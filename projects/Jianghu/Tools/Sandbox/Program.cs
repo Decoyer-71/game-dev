@@ -2005,6 +2005,16 @@ namespace Jianghu.Sandbox
         }
 
         /// <summary>
+        /// 혼합 편성 탐침의 판수(시드 수). ⚠ 다른 `multi.*` 블록의 <see cref="MultiFights"/>(40)와 **따로 둔다**.
+        ///
+        /// ⚠⚠ **40 에서 400 으로 올렸다** (2026-10-02 · `verify` 2회 · 인계 §4-20-3).
+        ///   40판에서는 기여의 시드 군집 SE 가 **2.75~4.38%p** 라 `±3%p` 문턱 근처의 판정이 잡음에 뒤집혔다 —
+        ///   `유천창군` 6성 +5.1 ✅ 가 400판에서 **+2.0**, `후참혈군` 10성 −6.8 ⛔ 가 **−2.9** 였다.
+        ///   400판이면 SE 가 약 **1.0~1.25%p** 다. 대문파 탐침 전체가 약 10초 는다. 700 이상은 불필요하다(`verify`).
+        /// </summary>
+        private const int MixedProbeFights = 400;
+
+        /// <summary>
         /// **혼합 편성 탐침 — 범위 무공을 "한 명만" 들었을 때의 값** (2026-09-24 신설 · `verify` 통과).
         ///
         /// ⚠⚠ **왜 별도 탐침인가** — 설계 §D8 의 동질 팀 측정은 **넷 전부가 범위를 드는** 조건이라
@@ -2015,13 +2025,26 @@ namespace Jianghu.Sandbox
         ///   조합 폭발"* 인데, 이 탐침은 **편성을 하나로 못박는다** — 팀 4인 · 전2후2 · 범위 정확히 1명 ·
         ///   나머지와 상대 전원이 같은 대조 무공. 변수는 ⓐ 어느 범위 무공 ⓑ 전열/후열 **둘뿐**이다.
         ///
-        /// ⚠⚠ **거울(대조)을 반드시 측정해서 뺀다.** 같은 무공끼리 붙여도 승률이 정확히 50% 가 아니다
-        ///   (`TeamBattleSummary` 주석의 실측: 100판에서 43%). 50 을 가정하고 빼면 그 편차가
-        ///   범위 무공의 값으로 잘못 잡힌다.
+        /// ⚠⚠ **거울(대조)을 반드시 측정해서 뺀다.** 같은 무공끼리 붙여도 표본 승률이 정확히 50% 가 아니다.
+        ///   50 을 가정하고 빼면 그 편차가 범위 무공의 값으로 잘못 잡힌다.
+        ///   ⚠ 거울이 50 에서 벗어나는 것은 **엔진 비대칭의 증거가 아니라 표본 변동**으로 설명된다 — 대문파 39종 ×
+        ///   시드 1..2000 이면 **49.97 / 49.68 / 49.68%**(3·6·10성, SE ≈0.37%p)다(2026-10-02 · 인계 §4-20-3).
+        ///   ⚠ 확인한 것은 **거울 대칭성뿐**이다. 엔진 전체의 정합성을 말하는 근거가 아니다.
         ///
-        /// ⚠ **정밀도** — `기여` 는 서로 다른 두 추정치의 **차**라 분산을 더해야 한다. 무공별 절대 판정은
-        ///   약 **±2.8%p**, 무공끼리의 **상대 비교**는 거울 항이 상쇄되므로 약 ±1.6%p 다.
-        ///   → **`기여` 절대값이 ±3%p 이내면 "판별 불가"** 로 읽는다(2026-09-24 `verify` 조건).
+        /// ⚠⚠ **표준오차는 시드 단위 군집으로 낸다** (2026-10-02 · `verify` 2회).
+        ///   필러·전열·후열·거울이 **전부 같은 시드 1..N 을 공유**한다(공통 난수). 같은 시드에서는 무공이 달라도
+        ///   결과가 함께 쏠려서, 시드별 평균의 분산이 독립 가정의 **4.1~4.3배**였다. 그전 공식(필러별 SE 를 독립으로 보고
+        ///   제곱합)은 그래서 **과소평가**였고, 인계 §4-20-3 의 *"거울 6성 1.9σ"* 는 그 SE 로 낸 값이다(보정하면 약 1.5σ).
+        ///   → 독립 단위는 **시드**다. 시드마다 `(필러 평균 혼합[전열·후열 평균] − 필러 평균 거울)` 을 내고 그 sd/√N 을 쓴다.
+        ///   ⛔ 혼합 SE 와 거울 SE 를 **따로 내서 제곱합하지 않는다** — 공통 시드의 상관이 사라진다. 차에서 **한 번만** 낸다.
+        ///
+        /// ⚠ **이 SE 는 시드 변동만 반영한다.** 대조 필러 12종은 고정 표본이라 값은 *"이 12종 대조 하에서의 기여"* 다.
+        ///   대문파 전체로 일반화해 읽지 말 것.
+        ///
+        /// ⚠ **판정 3단** — `|z| &lt; 2` 판별 불가 · `2 ≤ |z| &lt; 3` 기울기 · `|z| ≥ 3` 확실.
+        ///   판정이 약 18개(범위 5종×3경지 + 집계 + 전승)라 귀무 하에서도 `|z| ≥ 2` 가 **약 1건은 우연히** 나온다.
+        ///   그래서 2~3 구간은 *"있다"* 가 아니라 *"기울기"* 로만 읽는다. ⚠ 이 문턱은 400판과 짝으로만 유효하다 —
+        ///   40판이면 SE 가 3~4%p 라 2σ 문턱이 ±6~9%p 로 벌어진다.
         /// </summary>
         private static void PrintMixedScopeProbe(List<MartialArt> all, ArtTier tier, int stage)
         {
@@ -2035,69 +2058,129 @@ namespace Jianghu.Sandbox
             if (scoped.Count == 0 || plain.Count == 0) return;
 
             List<MartialArt> fillers = SampleEvenly(plain, MultiControlSample, TierName(tier) + " 혼합 대조");
-            var tally = new MultiTally();
+            int seeds = MixedProbeFights;
 
-            // ── 거울 — 대조 무공끼리. 범위 무공과 무관하므로 **필러당 한 번만** 잰다.
-            //    (러너가 완전 결정론이라 같은 쌍을 다시 재도 같은 값이다 — `verify` 코드 확인)
-            double mirrorSum = 0, mirrorVar = 0;
+            // ── 거울 — 시드별 필러 평균. 범위 무공과 무관하므로 **한 번만** 잰다.
+            double[] mirrorBySeed = new double[seeds];
             for (int f = 0; f < fillers.Count; f++)
             {
-                mirrorSum += TeamWinRate(
-                    HomogeneousTeam(fillers[f], stage), HomogeneousTeam(fillers[f], stage), tally, out double se);
-                mirrorVar += se * se;
+                for (int s = 0; s < seeds; s++)
+                {
+                    mirrorBySeed[s] += FightScore(TeamBattleRunner.RunOnce(
+                        HomogeneousTeam(fillers[f], stage), HomogeneousTeam(fillers[f], stage), ProbeSeed(s)))
+                        / fillers.Count;
+                }
             }
-            double mirror = mirrorSum / fillers.Count;
-            double mirrorSe = Math.Sqrt(mirrorVar) / fillers.Count;
+            double mirror = Mean(mirrorBySeed);
 
             Console.WriteLine();
-            Console.WriteLine("  ── 혼합 편성 탐침 (" + TierName(tier) + " · " + stage + "성) — 범위 1명 + 대조 3명 vs 대조 4명");
+            Console.WriteLine("  ── 혼합 편성 탐침 (" + TierName(tier) + " · " + stage + "성) — 범위 1명 + 대조 3명 vs 대조 4명 · "
+                              + seeds + "판(시드 군집 SE)");
             Console.WriteLine("     범위 " + scoped.Count + "종 · 대조 필러 " + fillers.Count + "종"
                               + (fillers.Count < MultiControlSample ? " ⚠ 표본이 " + MultiControlSample + " 미만이다" : "")
                               + (scoped.Count == 1 ? " ⚠ 범위가 1종이라 계층 집계 = 그 무공의 값이다" : ""));
-            Console.WriteLine("     거울(기준) " + (mirror * 100).ToString("F1") + "% ±" + (mirrorSe * 100).ToString("F1") + "%p");
+            Console.WriteLine("     거울(기준) " + (mirror * 100).ToString("F1") + "% ±" + (SeedClusterSe(mirrorBySeed) * 100).ToString("F1")
+                              + "%p  ⚠ 참고용 — 기여의 SE 는 아래 차에서 따로 낸다");
 
             double frontAll = 0, rearAll = 0;
+            double[] tierDiffBySeed = new double[seeds];
             for (int i = 0; i < scoped.Count; i++)
             {
-                double frontSum = 0, rearSum = 0, mixVar = 0;
+                double frontSum = 0, rearSum = 0;
+                double[] diffBySeed = new double[seeds];
                 for (int f = 0; f < fillers.Count; f++)
                 {
-                    frontSum += TeamWinRate(
-                        MixedTeam(scoped[i], fillers[f], stage, BattleRow.Front),
-                        HomogeneousTeam(fillers[f], stage), tally, out double seF);
-                    rearSum += TeamWinRate(
-                        MixedTeam(scoped[i], fillers[f], stage, BattleRow.Rear),
-                        HomogeneousTeam(fillers[f], stage), tally, out double seR);
-                    mixVar += seF * seF + seR * seR;
+                    for (int s = 0; s < seeds; s++)
+                    {
+                        double front = FightScore(TeamBattleRunner.RunOnce(
+                            MixedTeam(scoped[i], fillers[f], stage, BattleRow.Front),
+                            HomogeneousTeam(fillers[f], stage), ProbeSeed(s)));
+                        double rear = FightScore(TeamBattleRunner.RunOnce(
+                            MixedTeam(scoped[i], fillers[f], stage, BattleRow.Rear),
+                            HomogeneousTeam(fillers[f], stage), ProbeSeed(s)));
+                        frontSum += front;
+                        rearSum += rear;
+                        diffBySeed[s] += (front + rear) / 2.0 / fillers.Count;
+                    }
+                }
+                for (int s = 0; s < seeds; s++)
+                {
+                    diffBySeed[s] -= mirrorBySeed[s];
+                    tierDiffBySeed[s] += diffBySeed[s] / scoped.Count;
                 }
 
-                double front = frontSum / fillers.Count;
-                double rear = rearSum / fillers.Count;
-                double mixed = (front + rear) / 2.0;
-                double gain = mixed - mirror;
-
-                // ⚠ 두 추정치의 차라 분산을 더한다. 거울 항을 빼먹으면 정밀도를 과소평가한다.
-                double gainSe = Math.Sqrt(mixVar / (4.0 * fillers.Count * fillers.Count) + mirrorSe * mirrorSe);
-                string verdict = Math.Abs(gain) * 100 <= 3.0 ? "  ⚠ 판별 불가(±3%p)" : (gain > 0 ? "  ✅ 이득" : "  ⛔ 손해");
+                double frontRate = frontSum / (fillers.Count * seeds);
+                double rearRate = rearSum / (fillers.Count * seeds);
+                double gain = Mean(diffBySeed);
+                double gainSe = SeedClusterSe(diffBySeed);
 
                 Metrics.Add("multi.혼합." + scoped[i].Name + ".기여." + stage + "성", gain * 100);
                 Console.WriteLine("     " + scoped[i].Name.PadRight(10)
-                                  + " 전열 " + (front * 100).ToString("F1").PadLeft(5)
-                                  + " · 후열 " + (rear * 100).ToString("F1").PadLeft(5)
+                                  + " 전열 " + (frontRate * 100).ToString("F1").PadLeft(5)
+                                  + " · 후열 " + (rearRate * 100).ToString("F1").PadLeft(5)
                                   + " → 기여 " + (gain * 100).ToString("+0.0;-0.0").PadLeft(6)
-                                  + "%p ±" + (gainSe * 100).ToString("F1") + verdict);
+                                  + "%p ±" + (gainSe * 100).ToString("F1") + GainVerdict(gain, gainSe));
 
-                frontAll += front;
-                rearAll += rear;
+                frontAll += frontRate;
+                rearAll += rearRate;
             }
 
             double tierFront = frontAll / scoped.Count;
             double tierRear = rearAll / scoped.Count;
+            double tierGain = Mean(tierDiffBySeed);
+            double tierSe = SeedClusterSe(tierDiffBySeed);
+            Console.WriteLine("     " + "집계".PadRight(10)
+                              + " 전열 " + (tierFront * 100).ToString("F1").PadLeft(5)
+                              + " · 후열 " + (tierRear * 100).ToString("F1").PadLeft(5)
+                              + " → 기여 " + (tierGain * 100).ToString("+0.0;-0.0").PadLeft(6)
+                              + "%p ±" + (tierSe * 100).ToString("F1") + GainVerdict(tierGain, tierSe));
+            Console.WriteLine("     ⚠ |z|≥2 는 판정 약 18개 중 1건쯤 우연일 수 있다 · 값은 이 대조 필러 " + fillers.Count + "종 하에서의 기여다");
+
             Metrics.Add("multi.혼합." + TierName(tier) + ".거울." + stage + "성", mirror * 100);
             Metrics.Add("multi.혼합." + TierName(tier) + ".범위전열." + stage + "성", tierFront * 100);
             Metrics.Add("multi.혼합." + TierName(tier) + ".범위후열." + stage + "성", tierRear * 100);
-            Metrics.Add("multi.혼합." + TierName(tier) + ".기여." + stage + "성",
-                        ((tierFront + tierRear) / 2.0 - mirror) * 100);
+            Metrics.Add("multi.혼합." + TierName(tier) + ".기여." + stage + "성", tierGain * 100);
+        }
+
+        /// <summary>탐침의 s번째 시드. ⚠ 러너와 같은 첫 시드에서 시작한다 — 화면·다른 블록과 같은 관례다.</summary>
+        private static uint ProbeSeed(int s)
+        {
+            return unchecked(TeamBattleRunner.FirstSeed + (uint)s);
+        }
+
+        /// <summary>한 판의 A팀 점수. ⚠ 무승부 0.5 — `TeamBattleRunner.Run` 의 관례와 같다.</summary>
+        private static double FightScore(TeamCombatResult r)
+        {
+            return r.Outcome == TeamOutcome.TeamAWin ? 1.0 : r.Outcome == TeamOutcome.Draw ? 0.5 : 0.0;
+        }
+
+        private static double Mean(double[] values)
+        {
+            double sum = 0;
+            for (int i = 0; i < values.Length; i++) sum += values[i];
+            return sum / values.Length;
+        }
+
+        /// <summary>시드별 값의 표본 sd / √시드수. 독립 단위가 시드라는 전제다(<see cref="PrintMixedScopeProbe"/> 주석).</summary>
+        private static double SeedClusterSe(double[] bySeed)
+        {
+            if (bySeed.Length < 2) return 0;
+            double mean = Mean(bySeed);
+            double ss = 0;
+            for (int i = 0; i < bySeed.Length; i++) ss += (bySeed[i] - mean) * (bySeed[i] - mean);
+            return Math.Sqrt(ss / (bySeed.Length - 1) / bySeed.Length);
+        }
+
+        /// <summary>판정 3단 — <see cref="PrintMixedScopeProbe"/> 주석.</summary>
+        private static string GainVerdict(double gain, double se)
+        {
+            if (se <= 0) return "  ⚠ SE 0";
+            double z = gain / se;
+            string zText = "  z" + z.ToString("+0.0;-0.0");
+            if (Math.Abs(z) < 2.0) return zText + " ⚠ 판별 불가";
+            string sign = z > 0 ? "이득" : "손해";
+            return Math.Abs(z) >= 3.0 ? zText + (z > 0 ? " ✅ " : " ⛔ ") + sign + " 확실"
+                                      : zText + " · " + sign + " 기울기(우연 가능)";
         }
 
         /// <summary>공격 초식 + 보조 무공 하나를 함께 익힌 대전자. <see cref="ToCombatant"/> 와 같은 규칙이다.</summary>
@@ -2112,23 +2195,12 @@ namespace Jianghu.Sandbox
         ///   (2026-08-23 이관). 전투 화면도 같은 것을 쓴다 — 두 곳에 두면 갈라지고, 그러면
         ///   **화면과 측정표가 서로 다른 승률을 말하면서 둘 다 "승률" 이라고 부르게** 된다.
         /// ⚠ 여기 남은 것은 요약에 없는 집계(반격 횟수)뿐이고, `onEach` 갈고리로 얹는다.
+        /// ⚠ 표준오차를 내던 오버로드는 지웠다(2026-10-02) — 유일한 사용처였던 혼합 탐침이
+        ///   **시드 군집 SE** 로 바뀌었다. 판별 SE 가 필요하면 그 탐침의 방식을 따를 것:
+        ///   이 함수가 부르는 쌍들은 **모두 같은 시드 1..N 을 공유**하므로 쌍별 SE 를 독립으로 합치면 과소평가다.
         /// </summary>
         private static double TeamWinRate(
             List<BattlePlacement> a, List<BattlePlacement> b, MultiTally tally)
-        {
-            return TeamWinRate(a, b, tally, out _);
-        }
-
-        /// <summary>
-        /// 승률과 **표준오차**를 함께 낸다.
-        ///
-        /// ⚠⚠ `TeamBattleSummary` 가 `StandardError` 를 이미 계산해 두는데 그전 이 함수가
-        ///   **버리고 있었다**(2026-09-24 `verify` 가 지적). 손으로 다시 계산하면 러너와 갈라지므로
-        ///   러너가 낸 값을 그대로 쓴다 — 이 저장소가 `ArtPower` 에서 겪은 *"한 값을 두 곳에서
-        ///   따로 계산하면 언젠가 갈라진다"* 와 같은 선이다.
-        /// </summary>
-        private static double TeamWinRate(
-            List<BattlePlacement> a, List<BattlePlacement> b, MultiTally tally, out double standardError)
         {
             TeamBattleSummary summary = TeamBattleRunner.Run(a, b, MultiFights, onEach: r =>
             {
@@ -2146,7 +2218,6 @@ namespace Jianghu.Sandbox
                     }
                 }
             });
-            standardError = summary.StandardError;
             return summary.TeamAWinRate;
         }
 
