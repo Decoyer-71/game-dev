@@ -184,9 +184,18 @@ HARD_RULES = (
     "메인 세션은 '요약·판정'만 받아 설계/구현 판단. 원문 덤프를 컨텍스트에 싣지 말 것.\n"
     "\n"
     "· 검증은 싼 것부터: dotnet test -> Unity 컴파일 -> Test Runner -> 플레이 -> 빌드 (§3)\n"
+    "  ⚠ 2~3순위는 Unity CLI 로 Claude 단독 수행이 가능하다(아래).\n"
     "· PreToolUse 훅이 Unity 로그/Library/Temp/obj 직접 열람을 차단(deny)한다.\n"
     "  (작업공간 D:/GameDev 하위에만 적용 — 스크래치패드는 차단 대상이 아니다)\n"
-    "· 프로젝트는 D:\\GameDev\\projects\\ 아래. C 드라이브 여유 5.9GB 라 C 에 만들지 말 것.\n"
+    "· 프로젝트는 D:\\GameDev\\projects\\ 아래. C 에 만들지 말 것 —\n"
+    "  근거는 여유 용량이 아니라 Unity Library 가 빈 프로젝트도 1.8GB 라는 것이다(§6).\n"
+    "· Unity 에디터 조작은 Unity CLI 로 Claude 가 직접 한다(2026-12-01 실측):\n"
+    "  unity.exe open <프로젝트> --until-ready  ->  명령 수신 준비까지 완료(종료 0).\n"
+    "  script recompile -> script recompile_status (컴파일 · 파일/줄/열까지 준다)\n"
+    "    ⚠ status 가 completed 가 될 때까지 폴링하라. triggered/compiling 도\n"
+    "      failed:false 를 같이 내므로 깨끗해 보이지만 아직 안 끝난 것이다.\n"
+    "  test run --mode editor (EditMode 테스트 · 293건을 dotnet test 와 동일하게 냈다)\n"
+    "  ⚠ Play 확인·감각 판단은 그대로 사용자 몫. 상세 docs/unity-cli-verification-plan.md\n"
 )
 
 INDEX_HEADER = (

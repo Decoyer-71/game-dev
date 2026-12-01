@@ -9,6 +9,9 @@ namespace Jianghu.Unity
     ///
     /// ⚠⚠ **왜 프리팹이 아닌가** — Unity MCP 미연결이라 Claude 는 씬·프리팹·인스펙터를 못 만진다.
     ///   그 전부가 사용자 비용이고 작업공간 §9 가 *"가장 비쌈 · 사용자만 가능"* 으로 등재한 항목이다.
+    ///   ⚠⚠ **이 근거는 작성 당시(2026-08) 사실이고 2026-12-01 부터 틀렸다** — Unity CLI 로
+    ///   `prefab create`·`component set_field` 가 된다(`docs/unity-cli-verification-plan.md`).
+    ///   구조 변경은 **별건**이므로 이 공장은 그대로 둔다.
     ///   그래서 **에디터 작업 0** 을 유지한다(<see cref="UiBootstrap"/>).
     ///
     /// ⚠ **이 파일은 나중에 버려질 쪽이다**(설계 `docs/ui-martial-list-plan.md` §6). 프리팹 구조로
