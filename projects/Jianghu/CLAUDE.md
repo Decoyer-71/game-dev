@@ -62,7 +62,8 @@ Jianghu\
 │   ├── Tests\EditMode\              ← NUnit 테스트. Unity 와 dotnet 이 공유하는 한 벌
 │   ├── Scenes\  Settings\           ← 템플릿 생성물
 ├── Tools\                           ← ⚠ Assets 밖 = Unity 가 임포트하지 않는다
-│   ├── nuget.config                 ←   패키지 캐시를 D 로 (C 여유 5.9GB 라서)
+│   ├── nuget.config                 ←   패키지 캐시를 D 로 (⚠ 근거는 C 여유가 아니라
+│   │                                     Unity Library 1.8GB/프로젝트 — 루트 §6)
 │   ├── JianghuCore\                 ←   Core 를 링크로 컴파일 (netstandard2.1)
 │   └── CoreTests\                   ←   Tests 를 링크로 실행 (net8.0)
 ├── Packages\  ProjectSettings\      ← Unity 생성
@@ -79,8 +80,8 @@ Jianghu\
 |---|---|---|---|
 | 1 | **`dotnet test`** — Core 로직 | **Claude 단독, 사용자 개입 0** | 수 초 |
 | **1.5** | **`UnityLayerCheck` 빌드** — **Unity 층 컴파일** | **Claude 단독, 사용자 개입 0** | **약 1초** |
-| 2 | Unity C# 컴파일 | 에디터 자동 (창 포커스 시) | 수십 초 |
-| 3 | Unity Test Runner (EditMode) | 사용자 | 분 단위 |
+| 2 | **Unity C# 컴파일** — `unity command script recompile`(유발) → `script recompile_status`(읽기) | **✅ Claude 단독** (2026-12-01) | 수십 초 |
+| 3 | **Unity Test Runner (EditMode)** — `unity command test run --mode editor` | **✅ Claude 단독** (2026-12-01 · 293건 `dotnet test` 와 일치) | 분 단위 |
 | 4 | 플레이 테스트 (감각·밸런스) | 사용자 | 분~시간 |
 | 5 | 빌드 | — | 가장 비쌈 |
 
@@ -90,7 +91,7 @@ Jianghu\
 D:\Tools\dotnet\dotnet.exe test D:\GameDev\projects\Jianghu\Tools\CoreTests\CoreTests.csproj
 ```
 
-**⚠ 1순위 통과가 Unity 통과를 보장하지는 않는다.** netstandard2.1 + C# 9 로 좁혀 두어 위험을 크게 줄였을 뿐이다. Core 를 손댄 뒤에는 2순위(에디터 창에 포커스 → 자동 재컴파일 → Console 확인)를 건너뛰지 말 것.
+**⚠ 1순위 통과가 Unity 통과를 보장하지는 않는다.** netstandard2.1 + C# 9 로 좁혀 두어 위험을 크게 줄였을 뿐이다. Core 를 손댄 뒤에는 2순위를 건너뛰지 말 것 — **⚠⚠ 2026-12-01 부터 2순위는 Claude 가 직접 한다**: 에디터를 `unity open . --until-ready` 로 띄우고 `unity command script recompile` → `script recompile_status`. 사용자가 창을 클릭할 필요가 없다(§4 지뢰 참조).
 
 ### 3-1. ⚠⚠ 1.5순위 — Unity 층을 Unity 없이 컴파일한다 (2026-08-23 신설)
 
@@ -117,7 +118,10 @@ D:\Tools\dotnet\dotnet.exe build D:\GameDev\projects\Jianghu\Tools\UnityLayerChe
 
 밟은 것만 적는다.
 
-- **⚠ Unity 는 창에 포커스가 가야 파일 변경을 감지한다.** Claude 가 스크립트를 고쳐도 에디터가 백그라운드면 재컴파일이 안 된다. 컴파일 확인이 필요하면 사용자가 에디터 창을 한 번 클릭해야 한다
+- **⚠⚠ "창에 포커스가 가야 파일 변경을 감지한다" 는 해소됐다 (2026-12-01 실측)** — 에디터 GUI 를 사람이 건드릴 때는 여전히 맞지만, **Unity CLI 경로에는 해당하지 않는다.** 파일을 셸로 쓰고 **포커스를 주지 않은 채** `unity command script recompile` 을 보내면 재컴파일이 돈다.
+  - ⚠ **양성·음성 대조로 확인했다** — 일부러 `int x = "문자열";`(CS0029)을 심었더니 `script recompile_status` 가 `failed:true` 와 **`_CliCompileProbe.cs(8,21)`** 까지 짚었고, 지우니 `failed:false` 로 돌아왔다. `verify` 가 *"`compilationFailed=False` 는 실패가 없다는 것만 증명한다"* 고 요구해 돌린 대조다(`../../docs/unity-cli-verification-plan.md` §T14)
+  - ⚠⚠ **`"status":"completed"` 가 될 때까지 폴링한다.** 상태는 **`triggered` → `compiling` → `completed`** 이고, 앞의 둘도 `failed:false`·`errors:[]` 를 같이 낸다 — **깨끗해 보이지만 아직 안 끝난 것이다.** *"`compiling` 이 아니면 끝"* 으로 판정했다가 `triggered` 를 성공으로 오독했다(2026-12-01)
+  - ⚠ 쓸 명령은 `console status` 가 **아니라** `script recompile` → `script recompile_status` 다. 전자는 읽기 보조이고 **컴파일을 유발하지 않는다**
 - **⚠ 이 템플릿은 URP 다** (Built-in 아님). 인터넷 강좌 상당수가 구형 Built-in 기준이라 렌더링·셰이더·조명 자료를 그대로 따라 하면 안 된다. 새 렌더링 API 를 쓰기 전 `docs-lookup` 으로 URP 17.x 기준 대조
 - **⚠ 에디터 버전을 올리지 말 것.** `6000.0.58f1 LTS` 고정. Hub 가 6.2 설치를 권해도 무시한다. 버전이 섞이면 "어느 버전 문법인지" 가 흐려진다(`../../CLAUDE.md` §4)
 - **⚠ `Library\` `Temp\` `Logs\` 를 직접 읽지 말 것.** 훅이 차단한다. 로그 진단은 `diagnosis` sub-agent 에 위임
@@ -157,7 +161,7 @@ D:\Tools\dotnet\dotnet.exe build D:\GameDev\projects\Jianghu\Tools\UnityLayerChe
 | **1** | 성향 성장곡선 · 유형 · 초식 모델 · **전투 해결기** | **✅⚠⚠ 완료 (2026-07-28)** — dotnet 46/46 · Unity 컴파일 에러 0 · Unity Test Runner 46/46 |
 | **2** | 무공·문파·상태이상 체계 | **⚠⚠ 진행 중 (2026-08-05)** — 개별 수치 → **한자 형태소 조합 자동 유도**로 전환 완료. 사전 **88자** + 배경어 6자 · 파서 · 조합 규칙 · **무공 138종 작명 완료** · 카탈로그 수치 0줄. **치명 · 상태이상 · 방어군 4축 · 피해 눈금 · 속도 · 유형 숙달 · 절대경지 규칙 4종 · 기력 축 전부 연결 완료.** **✅ Unity 11차 확인 통과** — dotnet **202/202** · 컴파일 에러 0 · Test Runner 202/202(`Combat` **78** · `Martial` 115 · `Rng` 9). 남은 것은 **인계문서 §4-9-5**. 정의서 `../../docs/martial-resource-spec.md` |
 | **3** | 전수 고리 — 주인공 무공 → 제자 → 비무 | 미착수. ⚠ **다대다 전투**가 여기 붙는다 — 범위 형태소 4자와 절대경지 "2회 행동" 은 그전엔 측정 불가 |
-| **4** | Unity UI 바인딩 (텍스트/도형만, 2~3화면) | **✅ 스코프 완료 (2026-09-24 사용자 선언 · `main` 병합)** — 브랜치 `ui/combat-view`. **✅ 첫 화면(무공 목록·상세) 완료 — Play 4차 사용자 확인.** 한글 · 런타임 조립(에디터 작업 **0**) · Core 바인딩 · 스크롤 · 필터 · 표가 전부 섰다. `dotnet test` **293/0/0** · 기준선 791건 동일. **✅ 전투 화면 — 장착 규정(§0-1) 적용 · Play 확인 통과**(2026-09-24). 슬롯은 **종류당 1개**(공격·내공·경공)다. ⚠ 슬롯의 `1/3` 표시가 종류별 점유를 안 보여 준다 — 미착수(HANDOFF §4-18-5). 경위 [`HANDOFF §4-16`](../../docs/HANDOFF.md) · 설계 [`ui-martial-list-plan.md`](../../docs/ui-martial-list-plan.md). **✅ 범위 대가 T = 1.30 확정 + 무공 2종 개명**(2026-09-24 · HANDOFF §4-19). ⏸ `만우쾌사`(전승 유일 범위)는 어떤 조합으로도 35 미만이라 별건으로 남는다 |
+| **4** | Unity UI 바인딩 (텍스트/도형만, 2~3화면) | **✅ 스코프 완료 (2026-09-24 사용자 선언 · `main` 병합)** — 브랜치 `ui/combat-view`. **✅ 첫 화면(무공 목록·상세) 완료 — Play 4차 사용자 확인.** 한글 · 런타임 조립(에디터 작업 **0**) · Core 바인딩 · 스크롤 · 필터 · 표가 전부 섰다. `dotnet test` **293/0/0** · 기준선 791건 동일. **✅ 전투 화면 — 장착 규정(§0-1) 적용 · Play 확인 통과**(2026-09-24). 슬롯은 **종류당 1개**(공격·내공·경공)다. **✅ 슬롯 라벨 — 종류별 점유를 보인다** (`공격` → `공격·내공`). 코드는 2026-09-24 에 고쳐져 있었고 인계문서만 "미착수" 로 남아 있었다. **2026-12-01 Unity CLI 로 Play 에서 직접 확인 — 사용자 개입 0**(HANDOFF §4-18-5 · `unity-cli-verification-plan.md` §T15). 라벨 오브젝트 이름도 `Count` → `Fill` 로 개명했다. 경위 [`HANDOFF §4-16`](../../docs/HANDOFF.md) · 설계 [`ui-martial-list-plan.md`](../../docs/ui-martial-list-plan.md). **✅ 범위 대가 T = 1.30 확정 + 무공 2종 개명**(2026-09-24 · HANDOFF §4-19). ⏸ `만우쾌사`(전승 유일 범위)는 어떤 조합으로도 35 미만이라 별건으로 남는다 |
 | *(후순위)* | 아트 투입 — higgsfield | **로직 확정 전엔 뽑지 않는다** (생성 1회마다 비용) |
 
 **⚠⚠ Phase 0 검증 완료 (2026-07-27)**: `dotnet test` 9/9 · Unity 컴파일 에러 0 · Unity Test Runner(EditMode) 9/9.
@@ -167,7 +171,9 @@ D:\Tools\dotnet\dotnet.exe build D:\GameDev\projects\Jianghu\Tools\UnityLayerChe
 
 ## 6. ⚠⚠ 사용자에게 확인을 부탁할 때 — **찾는 길을 같이 준다**
 
-**Unity 조작은 사용자만 할 수 있다**(MCP 미연결). 그래서 사용자의 시간이 이 프로젝트에서 **가장 비싼 자원**이고, 찾는 비용을 내가 져야 한다.
+⚠⚠ **2026-12-01 정정 — 전제가 바뀌었다.** 원문은 *"Unity 조작은 사용자만 할 수 있다(MCP 미연결)"* 였는데, **Unity CLI 로 에디터 조작·컴파일·EditMode 테스트는 Claude 가 직접 한다**(`../../docs/unity-cli-verification-plan.md`).
+
+**그래도 이 절은 그대로 유효하다. 적용 범위만 좁아진다** — **Play 확인과 감각 판단**(실제로 눌러 보기·밸런스 체감·레이아웃 눈으로 보기)은 여전히 사용자만 할 수 있고, 그쪽은 **CLI 로 대체되지 않았다**(PlayMode 테스트는 미검증이다). 사용자의 시간이 이 프로젝트에서 **가장 비싼 자원**이라는 것도 그대로다. 찾는 비용은 내가 진다.
 
 ### 6-1. 무공을 열어 보라고 할 때는 **필터 경로**를 붙인다 (2026-08-23 사용자 요청)
 
