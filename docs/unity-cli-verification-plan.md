@@ -1,6 +1,6 @@
 # Unity CLI 검증안 — Claude 가 에디터를 직접 조작할 수 있는가
 
-**작성 2026-12-01** · 상태: **⚠⚠ 1부(T0~T9) 실측 완료 — R1·R2·R3·R4 전부 통과. 2부(본 프로젝트) 대기** → §0-1
+**작성 2026-12-01** · 상태: **⚠⚠ 1부·2부 실측 완료 — R1~R4 반증 없음 · 본 프로젝트에서 T10·T11·T12 통과. T13(비용 산정)만 남았다** → §0-1 · §3 2부
 판정 근거: [`concepts/unity-cli-adoption.md`](concepts/unity-cli-adoption.md) (조건부 채택 · `docs-lookup` → `verify` 부분 판정)
 관련: `../CLAUDE.md` §3(검증 사다리) · §6(지뢰) · §9(비용 판정표)
 
@@ -241,6 +241,41 @@ unity.exe command test run --format json
 
 **⚠ 1부가 전부 통과한 뒤에만 들어간다.** 브랜치: `chore/unity-cli` (⚠ 생성은 사용자 결정 — §5-B)
 
+
+### ⚠⚠ 2부 실측 결과 (2026-12-01) — **T10·T11·T12 전부 통과**
+
+브랜치 `chore/unity-cli`. 선행으로 `pipeline install` 을 돌려 `Packages/manifest.json`·`packages-lock.json` 2개 파일이 바뀌었다(되돌리기는 그 줄 삭제). 에디터는 `unity open . --until-ready` 로 **종료 코드 0** 에 열렸다.
+
+| 시험 | 명령 | 실측 출력 | 판정 |
+|---|---|---|---|
+| **T10** Core 호출 | `command script eval --code 'Jianghu.Core.Martial.MartialArtCatalog.All.Count'` | **`138`** (기대 138) | ✅ |
+| **T11** 테스트 | `command test run --mode editor --timeout 900 --json` | **293건 전부 `"status":"Passed"` · 비통과 0.** 그룹별 Combat 120 · Martial 120 · EditMode 44 · Rng 9. 출력 51,904바이트(NDJSON) | ✅ **`dotnet test` 293/0/0 과 일치** |
+| **T12** UI·한글·SO | `component add` Canvas · `UnityEngine.UI.Text` → `component set_field --field m_Text` → `scene save` → `asset create --type UnityEngine.Rendering.VolumeProfile` | 임시 씬 `Assets/_CliProbe/Probe.unity` 134행 `m_Name: "설명라벨"` · 192행 `m_Text:` 에 한글·한자. **코드포인트 12자 전부 일치**(한글 8 + 한자 `一劍落月` 4). `Probe.asset`(ScriptableObject) 생성됨 | ✅ |
+| 콘솔 상태 | `command console status --json` | `groundTruth.compilationFailed=False · compiling=False · consoleErrors=0 · consoleWarnings=0` | ✅ 읽힌다 |
+
+**T11 이 일치한 것 자체가 결론이다.** 이 검증안은 *"불일치하면 그 자체가 중요한 발견"* 이라고 적어 뒀는데, 두 러너(`dotnet test` · Unity Test Runner)가 **같은 293/0/0** 을 냈다. `HANDOFF` 의 *"Unity 14차 통과"* 는 사용자가 에디터에서 손으로 14번 돌린 기록이고, **그 왕복이 명령 한 줄로 대체된다.**
+
+⚠ **T12 는 임시 씬에서 했고 `UiBootstrap` 구조는 건드리지 않았다.** 탐침(`Assets/_CliProbe/`)과 `scene create` 가 부수로 만든 `ProjectSettings/SceneTemplateSettings.json` 은 지워 원상복구했고, 씬은 `SampleScene`(루트 2개 — Main Camera · Global Light 2D)으로 되돌렸다. 남은 변경은 `pipeline install` 의 2개 파일뿐이다.
+
+#### ⚠ 2부에서 추가로 밟은 것
+
+| 지뢰 | 증상 | 대응 |
+|---|---|---|
+| **`test run` 출력은 NDJSON 이고 크다** | 테스트당 한 줄 · **51,904바이트** | 파일로 받아 **로컬에서 집계**하고 숫자만 컨텍스트에 올린다 |
+| **`asset delete` 는 `--path` 가 아니라 `--asset`** | *"asset delete has no parameter --path"* | 명령마다 인자 이름이 다르다 — `--help` 를 본다 |
+| **`scene create` 가 `ProjectSettings/SceneTemplateSettings.json` 을 만든다** | 추적 안 된 새 파일이 생긴다 | 임시 씬을 만들었으면 이것도 지운다 |
+| **⚠⚠ Git Bash 가 한글 인자를 CP949 로 넘긴다** | `python -c` 에 한글을 직접 넘기면 `ord()` 가 틀린 값을 낸다 — 코드포인트 대조가 **전부 False** 로 나왔다 | 한글을 argv 로 넘기지 않는다. **16진 코드포인트만** 넘기거나 파일로 넘긴다 |
+| **`t.upper()` 가 `\uXXXX` 의 `u` 까지 대문자로 만든다** | `창` 가 `\UCC3D` 가 돼 비교가 실패한다 | 대소문자 변환 없이 파일 원문과 비교한다 |
+
+⚠⚠ 마지막 두 건은 **Unity 가 아니라 내 검증 도구의 결함**이다. 그런데도 적는다 — **검증 방법이 틀리면 통과도 반증도 믿을 수 없다.** 실제로 이 둘 때문에 R1 을 **두 번 거짓 반증으로 읽었다.**
+
+#### ⚠ 2부에서도 확인 안 된 것
+
+- **T13 비용 측정** — 미착수. *같은 작업*을 수동 대 CLI 로 비교해야 하는데 수동 쪽이 사용자 시간이라, 실측하려면 실제 작업 하나가 필요하다. **그래서 §9 를 "비용 중간" 으로 쓰는 것은 측정이 아니라 판단이다**
+- **`job batch`** — 존재와 제외 명령 목록은 읽었으나 **실제로 돌려 보지 않았다**
+- **Play 모드 · 실행시 결함** — `--mode playmode` 가 `--async-tests` 를 요구한다는 것만 확인했다. `projects/Jianghu/CLAUDE.md` §4 의 *"실행시 결함은 여전히 Play 로만 보인다"* 영역은 **그대로 남는다**
+- **명령 노출 ≠ 우리 자산에서 동작** — 확인한 것은 Canvas·`UI.Text`·한글 주입·ScriptableObject 생성뿐이다. 우리 프리팹 구조·TMP·커스텀 컴포넌트는 **미검증**이다
+
 ### T10. ★★ 우리 Core 에 닿는가
 
 ```powershell
@@ -275,6 +310,23 @@ unity.exe command test run --format json
 | ScriptableObject 를 만들 수 있는가 | 데이터 자산화의 전제 |
 
 ⚠ **아직 `UiBootstrap` 을 씬·프리팹 구조로 바꾸지 않는다.** 그건 검증이 끝난 뒤 별도 결정이다.
+
+---
+
+### ⚠⚠ T14. 컴파일 검증의 양성·음성 대조 (2026-12-01) — `verify` 요구로 추가
+
+`verify` 가 (F) 항목에서 정확히 짚었다: **`console status` 의 `compilationFailed=False` 는 "실패가 없다" 만 증명하고 "재컴파일이 실제로 돌았다" 는 증명하지 못한다.** 그래서 **일부러 틀린 코드를 심는 양성 대조**를 돌렸다.
+
+| 단계 | 조작 | 실측 |
+|---|---|---|
+| **양성** | `Assets/Scripts/Unity/_CliCompileProbe.cs` 에 `int x = "문자열";`(CS0029) 을 **Bash 로 쓰고**, 에디터 창에 **포커스를 주지 않은 채** `script recompile` | `recompile_status` → `{"status":"completed","failed":true,"errors":["…_CliCompileProbe.cs(8,21): error CS0029: Cannot implicitly convert type 'string' to 'int'"],"compilationFailed":true}` · `console status` → **`compilationFailed=True · errors=1`** |
+| **음성** | 그 파일을 지우고 다시 `script recompile` | `recompile_status` → `{"status":"completed","failed":false,"errors":[],"compilationFailed":false}` · `console status` → **`compilationFailed=False · errors=0`** |
+
+**⚠⚠ 이것이 지뢰 하나를 닫는다.** `projects/Jianghu/CLAUDE.md` §4 의 *"Unity 는 창에 포커스가 가야 파일 변경을 감지한다. 컴파일 확인이 필요하면 사용자가 에디터 창을 한 번 클릭해야 한다"* — **파일을 Bash 로 쓰고 포커스를 주지 않았는데도 `script recompile` 이 잡았다.** CLI 경로에서는 그 왕복이 필요 없다.
+
+**⚠ 쓸 명령은 `console status` 가 아니라 `script recompile` → `script recompile_status` 다.** 후자가 **파일(줄,열)과 오류 코드까지** 돌려준다. `console status` 는 보조로 쓴다.
+
+⚠ `recompile_status` 는 **`"compiling"` 동안 폴링해야 한다**(음성 대조에서 4회 걸렸다). 한 번 읽고 `False` 를 받으면 **아직 안 돌았을 뿐일 수 있다** — 그게 `verify` 가 경고한 바로 그 함정이다.
 
 ---
 
