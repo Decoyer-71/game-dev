@@ -270,9 +270,13 @@ namespace Jianghu.Unity
             LayoutHelp.Width(clear.gameObject, 60);
             clear.GetComponentInChildren<Text>().alignment = TextAnchor.MiddleCenter;
 
-            Text count = UiFactory.Label(head.transform, "Count",
+            // ⚠ 이름이 `Count` 였다 (2026-12-01 개명). 내용이 `1/3` 에서 **종류 이름**으로
+            //   바뀐 뒤에도 오브젝트 이름만 `Count` 로 남아 있었다 — **개수를 안 내는데 Count** 다.
+            //   §1-0 의 대원칙(*"이름과 실제 동작이 일치하는가"*)에 걸리므로 `SlotFill` 과 맞춘다.
+            //   ⚠ `MartialPicker` 의 `Count`(`138종`)는 **진짜 개수이므로 그대로 둔다.**
+            Text fill = UiFactory.Label(head.transform, "Fill",
                 SlotFill(slot), 13, UiFactory.InkDim, TextAnchor.MiddleLeft);
-            LayoutHelp.Flexible(count.gameObject);
+            LayoutHelp.Flexible(fill.gameObject);
 
             // ── 무공 줄 : 누르면 빠진다 ──
             GameObject artsRow = UiFactory.HorizontalStrip(rosterContent, "A_" + id, 26f, 4f);

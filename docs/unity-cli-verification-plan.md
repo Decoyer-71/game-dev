@@ -332,6 +332,42 @@ unity.exe command test run --format json
 
 ---
 
+### ⚠⚠ T15. **Play 화면을 Claude 가 직접 확인했다** (2026-12-01) — T13 의 실측 1점
+
+지금까지 *"코드는 그렇다"* 와 *"화면이 그렇게 보인다"* 사이에는 **사용자 Play 라는 왕복**이 있었다(`projects/Jianghu/CLAUDE.md` §4 — *"결함 5건 중 넷이 Unity 층이었는데 컴파일로 잡혔을 것은 하나도 없었다. 전부 레이아웃·표시 논리였다"*). 그 왕복을 CLI 로 대신했다.
+
+**과제**: `HANDOFF` §4-18-5 가 미착수로 적어 둔 **슬롯 `1/3` 표시 결함**. 코드를 읽어 보니 이미 고쳐져 있었고(§4-18-5 참조), 남은 것은 **화면에서의 확인**이었다.
+
+| 단계 | 명령 | 결과 |
+|---|---|---|
+| Play 진입 | `command editor.playmode start` | 종료 코드 0, 출력 없음. ✅ *"Run In Background 를 켜서 에디터가 포커스 없어도 돌린다"* 고 명령 설명에 있고 실제로 그랬다 |
+| Play 중인지 확인 | `script eval` → `Application.isPlaying` | `True` |
+| UI 찾기 | `script eval` → `FindObjectsByType<Canvas>` | 루트 `[Jianghu UI]` · **씬 `DontDestroyOnLoad`** · 버튼 158개 |
+| 탭 전환 | `script eval` → `Tab1.onClick.Invoke()` | 전투 화면으로 전환 |
+| 라벨 읽기 | `script eval` → `Fill` 라벨 전수 | `[공격]×8` — **`1/3` 아님** |
+| 내공 추가 | `script eval` → `양화신공` 줄 `onClick.Invoke()` | A1 → **`공격·내공`**, 나머지 7개는 `공격` |
+| 같은 종류 중복 | `script eval` → `음유심법` 줄 누름 | **거부.** `Status` 라벨 = *"A1 의 내공 자리엔 이미 양화신공 이(가) 있다 — 그것을 눌러 빼고 넣는다."* |
+| Play 종료 | `command editor.playmode stop` | `isPlaying` → false |
+
+#### ⚠ T13 에 대해 말할 수 있는 것과 말할 수 없는 것
+
+**말할 수 있는 것** — 이 확인은 **CLI 호출 약 12회**로 끝났고, 출력 합계는 **수 KB** 였다(가장 큰 것이 버튼 구조 덤프 한 번). **사용자 개입은 0 이다.**
+
+**⚠⚠ 말할 수 없는 것 — 비교값이 없다.** 수동 쪽은 *사용자가 Unity 를 열고 Play 를 누르고 탭을 눌러 138종에서 무공을 찾아 넣고 라벨을 읽어 보고하는* 과정이고, **그 시간은 내가 측정할 수 없다.** 그래서 **T13 은 여전히 미완이고, `CLAUDE.md` §9 의 "비용 중간" 도 여전히 판단이다.** 바뀐 것은 *"왕복이 0 이 된 사례가 하나 생겼다"* 는 것뿐이다 — `verify` 가 경계한 **"사례 하나로 전수 결론"** 을 여기서 내리지 않는다.
+
+#### ⚠ T15 에서 새로 밟은 지뢰
+
+| 지뢰 | 증상 | 대응 |
+|---|---|---|
+| **⚠⚠ 런타임 생성 UI 는 `scene get_hierarchy` 에 안 보인다** | `UiBootstrap` 이 만든 `[Jianghu UI]` 가 **`DontDestroyOnLoad` 씬**에 있어 활성 씬 계층에 없다. `roots=2` 만 나와 **UI 가 안 만들어진 줄 알았다** | `script eval` + `FindObjectsByType<T>()` 로 찾는다 |
+| **⚠⚠ `Object.Destroy` 는 프레임 끝까지 미뤄진다** | 화면 전환을 **유발한 같은 `script eval` 에서** 읽으면 옛 화면과 새 화면이 **같이 세어진다**(Text 407개 → 다음 프레임 213개). 하마터면 *"화면 전환 시 옛 화면이 남는 결함"* 으로 보고할 뻔했다 | **프레임을 넘겨, 별도 호출에서 읽는다.** `UiFactory.cs:208` 주석이 이미 이 지연을 적어 뒀다 |
+| **⚠ `console get --since 0` 은 해소된 과거 오류까지 준다** | 이미 지운 탐침 파일의 CS0029 가 `error:1` 로 올라와 **새 결함으로 오해**했다. `groundTruth.compilationFailed` 가 현재 상태다 | 커서(`cursor`)를 들고 **그 뒤만** 읽는다 |
+| **⚠ CLI 가 JSON 뒤에 팁 문구를 붙여 JSON 파싱이 깨진다** | *"AI 에이전트를 위한 팁: …"* 가 따라붙어 `json.load` 가 실패한다 | **첫 줄만** 파싱한다(`head -1`) |
+| **⚠ 목록 줄의 Text 는 이름만이 아니다** | 무공 줄이 `"양화신공   강호무학 · 내공 · -"` 한 문자열이라 `text == name` 매칭이 **전부 실패**했다 | 접두 일치(`StartsWith`)로 찾거나 오브젝트 이름(`A_<id>`)을 쓴다 |
+| **⚠ 확장 메서드·enum 은 선언 네임스페이스를 따로 써야 한다** | `Discipline.KindOf()`·`ArtKind` 가 `Jianghu.Core.Martial` 이 아니라 **`…Martial.Morphemes`** 에 있어 `script eval` 이 CS1061·CS0234 를 냈다 | `script eval` 안에서 `using` 을 직접 쓴다. `--auto-import true` 는 이 경우 **못 잡았다** |
+
+---
+
 ## 4. T13. 비용 측정 (R5) — 가정하지 말고 **같은 작업으로** 비교
 
 원안 §7 의 정신을 그대로 쓴다.
