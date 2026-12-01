@@ -1,5 +1,13 @@
 # Unity MCP 조사 결과
 
+> ## ⚠⚠ 2026-12-01 — **이 문서는 역사 기록이다**
+>
+> **`com.unity.ai.assistant` 의 MCP 서버는 공식적으로 deprecated 됐다.** 후속은 **Unity CLI** (`unity` 명령 + `com.unity.pipeline` 패키지)이고, **설치·인증·실측까지 끝났다**(2026-12-01).
+>
+> → 지금 쓸 것은 **[`unity-cli-verification-plan.md`](unity-cli-verification-plan.md)**(실측·지뢰·완화책)와 **[`concepts/unity-cli-adoption.md`](concepts/unity-cli-adoption.md)**(판정)이다.
+>
+> ⚠ **아래 본문은 지우지 않는다**(작업공간 `CLAUDE.md` §4 — *"실패한 시도와 반증을 지우지 않는다"*). 2026-07-27 시점에 무엇을 보고 무엇을 근거로 판단했는지가 남아 있어야, 같은 조사를 다시 하지 않는다. **다만 본문의 기술적 결론은 더 이상 현행이 아니다.**
+
 **조사일 2026-07-27** · 웹 리서치 sub-agent 위임 + 로컬 환경 실측
 관련: `../CLAUDE.md` §2(환경 실측값), §6(지뢰 목록)
 

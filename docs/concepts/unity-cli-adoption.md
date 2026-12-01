@@ -196,11 +196,15 @@
 
 ## 7. 함께 갱신할 것 (6단계)
 
+> ### ✅ 2026-12-01 — **전부 반영 완료 · 사용자 확정**
+> `verify` 조건부 판정을 받아 조건을 모두 넣어 적용했다: `CLAUDE.md` §1·§2·§3·§6·§9 · `projects/Jianghu/CLAUDE.md` §2·§3·§4·§6 · `docs/unity-mcp-research.md`(역사 기록 명시) · `docs/HANDOFF.md` · `.claude/hooks/session_banner.py` · 소스 주석 3곳(`UiBootstrap.cs`·`KoreanFont.cs`·`UiFactory.cs` — **지우지 않고 날짜를 병기**).
+> ⚠ 유지한 것 — *"C 에 프로젝트를 만들지 말 것"*(근거가 여유 용량이 아니라 `Library` 1.8GB/프로젝트라서) · *"연결 = 임의 코드 실행 권한"* 경고(`script eval` 로 그대로 유효).
+
 | 대상 | 무엇 |
 |---|---|
 | `docs/unity-mcp-research.md` | ⚠⚠ **MCP 서버 deprecated** 를 머리에 명시. 5개월 낡은 결론을 그대로 두면 다음 세션이 또 속는다 |
 | `CLAUDE.md` §2 | Unity CLI 설치 여부·경로 추가 |
-| `CLAUDE.md` §2·§6 | **C 드라이브 여유 4.9GB → 71.1GB**(2026-12-01 실측). *"C 에 만들지 말 것"* 제약의 근거가 사라졌다 |
+| `CLAUDE.md` §2·§6 | **C 드라이브 여유 4.9GB → 71.1GB**(2026-12-01 실측). ⚠⚠ **정정 — 최초에 *"제약의 근거가 사라졌다"* 고 썼는데 과잉이었다**(`verify` 지적). 제약의 근거는 여유 용량이 아니라 **`Library` 1.8GB/프로젝트**이고 그건 그대로다. **수치만 갱신하고 제약은 유지했다.** ✅ 2026-12-01 반영 완료 |
 | `hooks/session_banner.py` | 하드룰에 박힌 *"C 드라이브 여유 5.9GB"* 도 같은 이유로 낡았다 |
 | `CLAUDE.md` §3 | 검증 사다리에 **`unity command test run`** 을 삽입 — 지금은 `dotnet test` 다음이 사용자 수동이다 |
 | `CLAUDE.md` §6 | `UNITY_NO_ELEVATE` · MSIX 자동갱신 · `script eval` = 임의 코드 실행 |

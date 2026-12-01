@@ -326,7 +326,9 @@ unity.exe command test run --format json
 
 **⚠ 쓸 명령은 `console status` 가 아니라 `script recompile` → `script recompile_status` 다.** 후자가 **파일(줄,열)과 오류 코드까지** 돌려준다. `console status` 는 보조로 쓴다.
 
-⚠ `recompile_status` 는 **`"compiling"` 동안 폴링해야 한다**(음성 대조에서 4회 걸렸다). 한 번 읽고 `False` 를 받으면 **아직 안 돌았을 뿐일 수 있다** — 그게 `verify` 가 경고한 바로 그 함정이다.
+⚠⚠ **`recompile_status` 는 `"status":"completed"` 가 될 때까지 폴링해야 한다**(음성 대조에서 4회 걸렸다). 관측된 상태는 **`triggered` → `compiling` → `completed`** 셋이다.
+
+**⚠⚠ 그리고 그 함정을 내가 실제로 밟았다 (2026-12-01).** 처음에 폴링 조건을 *"`compiling` 이 아니면 끝"* 으로 썼더니, `{"status":"triggered","failed":false,"errors":[],"compilationFailed":false}` 를 **성공으로 읽었다.** `triggered`·`compiling` 상태도 `failed:false`·`errors:[]` 를 함께 돌려주기 때문에 **깨끗해 보인다.** `verify` 가 (F) 에서 경고한 *"`compilationFailed=False` 는 실패가 없다는 것만 증명한다"* 가 **정확히 이 형태로 재현됐다** — 그래서 판정 조건은 **상태값 `completed` 로 짓는다**, `failed`/`errors` 로 짓지 않는다.
 
 ---
 
