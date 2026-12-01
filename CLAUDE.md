@@ -281,8 +281,10 @@ CK3 와 결정적으로 다른 점: **여기엔 컴파일러도 테스트 러너
 | 브랜치 | 스코프 | 상태 |
 |---|---|---|
 | `main` | 통합. **직접 커밋 금지** | **스코프가 완료됐을 때만** 병합을 받는다 |
-| `feat/martial-engine` | **무공 컨셉 · 전투 엔진 · Core 로직 · 설계 문서** | **✅ 스코프 완료 — PR #4 로 `main` 병합** (2026-08-09). 지우지 않고 `main` 에 fast-forward 해 뒀다. 엔진을 다시 손대면 여기서 이어 간다 |
-| `ui/combat-view` | **Unity UI 바인딩(Phase 4)** — 화면·프리팹·바인딩 스크립트 | **⚙ 진행 중** (2026-08-09 신설, 사용자 확정). 엔진 로직과 섞지 않는다 |
+| `feat/martial-engine` | **무공 컨셉 · 전투 엔진 · Core 로직 · 설계 문서** | **✅ 스코프 완료 — PR #2·#3·#4·#5 로 `main` 병합**(마지막 #5, 2026-09-24 — 무공 장착 규정). 지우지 않고 `main` 에 fast-forward 해 뒀다. 엔진을 다시 손대면 여기서 이어 간다 |
+| `ui/combat-view` | **Unity UI 바인딩(Phase 4)** — 화면·프리팹·바인딩 스크립트 | **✅ 스코프 완료 — PR #7 로 `main` 병합** (2026-09-24 사용자 선언). ⚠ 이 표에 **"⚙ 진행 중" 으로 2개월 넘게 낡아 있었다**(2026-12-01 교정) — 프로젝트 규율 표는 완료로 적혀 있었는데 여기만 안 고쳤다. 같은 사고를 막으려면 **병합과 같은 커밋에 이 표를 고친다** |
+| `chore/session-guardrails` | **세션 규율 장치** — 배너 문서 인덱스(§10) · `main` 커밋 차단 훅(§5-B) | **✅ 스코프 완료 — PR #6·#8 로 `main` 병합** (2026-09-24) |
+| `chore/unity-cli` | **Unity CLI 도입** — 설치·검증·규율 반영. 에디터 조작을 Claude 가 직접 하게 만든 것 | **⚙ 2026-12-01 신설**(사용자 확정). 1부·2부 실측 통과 후 **스코프 완료 선언 → PR 병합**. ⚠ **T13(비용 비교)은 미완인 채로 닫았다** — 에디터 작업의 수동 대 CLI 비교라 UI 작업을 할 때만 재진다. §9 에 *"추정이다"* 로 명시해 뒀다. 상세 `docs/unity-cli-verification-plan.md` |
 
 ⚠ 이 브랜치는 원래 `chore/gitignore-unity-csproj` 였고 PR #1 로 `main` 에 병합된 뒤 무공·엔진 작업에 재사용됐다. 2026-07-31 이름을 내용에 맞춰 개명하고 옛 원격 브랜치는 삭제했다. **PR #1 의 브랜치 링크는 깨져 있다** — 그 PR 은 gitignore 작업이지 엔진 작업이 아니다.
 
@@ -369,6 +371,7 @@ git checkout <브랜치> && git merge --ff-only main
 - **⚠ `scene create` 가 `ProjectSettings/SceneTemplateSettings.json` 을 만든다** — 임시 씬을 만들었으면 이 파일도 지운다
 - **⚠ 출력이 크다** — `unity commands --json` 은 **1.74MB**, `test run --json` 은 **5만 바이트대 NDJSON** 이다. `--grep`·`--query`·`--result-only`·`get_fields --detail value`·`job batch` 로 좁히거나 **파일로 받아 로컬에서 집계**한다
 - **⚠ PowerShell 로 CLI 를 부를 때 한글 출력이 깨진다** — 호출 전 `[Console]::OutputEncoding = [Text.Encoding]::UTF8`
+- **⚠⚠ 에디터는 세션 도중 조용히 사라질 수 있다** (2026-12-01 밟음) — 잘 쓰다가 갑자기 `pipeline editors` 가 `serverReachable: false` · `pid` 공란이 되고, 명령이 **종료 코드 12 `EDITOR_NOT_RUNNING`** 을 낸다. ⚠ **증상이 "빈 출력"** 이라 명령이 조용히 실패한 것처럼 보인다 — `test run` 이 **0건**을 돌려주고 끝났다. 12 는 재시도 가능 코드이므로 **`unity open . --until-ready` 로 한 번 다시 띄우면 된다**(그러면 복구됐다). ⚠ **왜 죽었는지는 규명하지 않았다 — 추정도 세우지 않는다.** 반복되면 `diagnosis` 에 넘긴다. ⚠ 그리고 **빈 출력을 성공으로 읽지 말 것** — 결과 건수를 세는 쪽으로 판정한다
 
 새 지뢰를 밟으면 **이 목록에 추가한다.**
 
