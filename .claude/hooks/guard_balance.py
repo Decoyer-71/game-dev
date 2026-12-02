@@ -66,8 +66,22 @@ def main():
 
     for needle in BALANCE_PATHS:
         if needle in path:
-            # PostToolUse 는 stdout 을 모델에게 피드백으로 전달한다.
-            sys.stdout.write(MESSAGE)
+            # ⛔⛔ **2026-12-02 — 여기가 작동하지 않고 있었다.**
+            #   원래는 `sys.stdout.write(MESSAGE)` 였고 주석에 *"PostToolUse 는 stdout 을
+            #   모델에게 피드백으로 전달한다"* 고 적혀 있었다. **근거가 없었다.**
+            #   ⚠ 공식 문서(code.claude.com/docs/en/hooks)가 plain stdout 의 문맥 주입을
+            #     보장하는 이벤트는 `SessionStart`·`UserPromptSubmit` 계열뿐이다.
+            #   ⚠⚠ **실측으로 확인했다** — `AlignmentCurve.cs`(감시 경로)를 `Edit` 으로 고치고
+            #     훅이 settings.json 에 정상 등록된 상태에서 **메시지가 모델 문맥에 오지 않았다.**
+            #   → 즉 §5-D 가 *"✅ harness 가 실행한다"* 로 적어 둔 층이 **조용히 죽어 있었다.**
+            #     스킬은 ⚠(기억 의존), 훅은 ✅ 라는 그 절의 논거가 성립하지 않고 있었다.
+            #   문서가 보장하는 필드는 `hookSpecificOutput.additionalContext` 다.
+            print(json.dumps({
+                "hookSpecificOutput": {
+                    "hookEventName": "PostToolUse",
+                    "additionalContext": MESSAGE,
+                }
+            }, ensure_ascii=False))
             return 0
     return 0
 
