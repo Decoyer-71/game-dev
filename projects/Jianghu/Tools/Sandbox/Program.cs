@@ -416,16 +416,31 @@ namespace Jianghu.Sandbox
             //     HANDOFF §4-3-6 일반화 1(*"측정 방식이 0 을 0 으로 내는지부터 확인한다"*)의 **뒷면**이다 —
             //     sanity 행이 0 을 내는지만 봤지, **효과가 나와야 할 행이 나올 수 있는 조건인지**는 안 봤다.
             Console.WriteLine("     {0,-6}{1,10}{2,10}", "", "4자 압력", "탈 대전");
+            // ⚠⚠ **2026-12-02 — 이 표를 지표로 등재했다.** 그전에는 **화면에만 찍혔다.**
+            //   §5-D 의 *"안 본 지표를 도구가 들이민다"* 가 이 표에는 적용되지 않고 있었고,
+            //   그래서 **내공 형태소 4자의 가치가 변하는 것을 `--compare` 가 못 봤다.**
+            //   ⚠ 같은 형태의 공백을 하루에 **네 번** 찾았다(계층 간 · 글자별 순효과 ·
+            //     내공 형태소 · 절대경지 규칙). 새 표를 만들 때마다 *"`--compare` 에 뜨는가"* 를 묻는다.
+            //   ⚠ **값의 뜻은 `SymmetricAdvantage` 의 %p 차이**다 — 0 이 손익분기이고
+            //     **음수면 그 내공을 끼는 것이 손해**다. 승률(50 기준)이 아니다.
+            double sanePressure = InnerDuel("참정독명", null, stage);
+            double saneDrain = InnerDuel("참정탈", null, stage);
             Console.WriteLine("     {0,-6}{1,9}{2,10}  ← 0 이어야 한다 (sanity)",
-                "대조군", Signed(InnerDuel("참정독명", null, stage)), Signed(InnerDuel("참정탈", null, stage)));
+                "대조군", Signed(sanePressure), Signed(saneDrain));
+            // ⚠ sanity 행도 등재한다 — **이 값이 0 에서 벗어나면 표 전체를 못 쓴다**(§4-3-6 일반화 1).
+            //   `--compare` 가 0 이탈을 잡아 주는 쪽이 사람이 매번 확인하는 쪽보다 낫다.
+            Metrics.Add("inner.sanity.4자압력." + stage + "성", sanePressure * 100);
+            Metrics.Add("inner.sanity.탈대전." + stage + "성", saneDrain * 100);
 
             string[] inners = { "양공", "음공", "합공", "식공" };
             for (int i = 0; i < inners.Length; i++)
             {
+                double pressure = InnerDuel("참정독명", inners[i], stage);
+                double drain = InnerDuel("참정탈", inners[i], stage);
                 Console.WriteLine("     {0,-6}{1,9}{2,10}",
-                    inners[i],
-                    Signed(InnerDuel("참정독명", inners[i], stage)),
-                    Signed(InnerDuel("참정탈", inners[i], stage)));
+                    inners[i], Signed(pressure), Signed(drain));
+                Metrics.Add("inner." + inners[i] + ".4자압력." + stage + "성", pressure * 100);
+                Metrics.Add("inner." + inners[i] + ".탈대전." + stage + "성", drain * 100);
             }
         }
 
@@ -662,6 +677,16 @@ namespace Jianghu.Sandbox
                     : "";
                 Console.WriteLine("     {0,-12}{1}{2}{3}{4}",
                     rules[i][2], Signed(plain), Signed(status), Signed(counter), tail);
+
+                // ⚠⚠ **2026-12-02 — 등재했다.** 그전에는 화면에만 찍혔다(위 내공 표와 같은 공백).
+                //   ⚠⚠ **세 열을 평균으로 접지 않는다** — 면(免)·통(統)은 **조건부 규칙**이라
+                //     상대에 따라 0 에서 절대적까지 오간다. 평균 하나로 내면 *"쌍이 세다"* 로 보이지만
+                //     실은 **셋이 조건부이고 쌍만 무조건**일 수 있다(이 함수 위 주석).
+                //     그래서 지표도 **조건별로 따로** 둔다.
+                string rk = rules[i][2].Replace(" ", "");
+                Metrics.Add("absolute." + rk + ".무해." + stage + "성", plain * 100);
+                Metrics.Add("absolute." + rk + ".상태이상." + stage + "성", status * 100);
+                Metrics.Add("absolute." + rk + ".상성." + stage + "성", counter * 100);
             }
             Console.WriteLine("     ⚠ 무해=상태이상 없는 상대 · 상태이상=독 보유 · 상성=낙월(음기 상성) 보유");
 
