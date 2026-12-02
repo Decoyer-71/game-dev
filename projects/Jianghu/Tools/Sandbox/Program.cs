@@ -362,6 +362,10 @@ namespace Jianghu.Sandbox
             CompareOptional("자연속성", stage, "풍", "뇌", "수", "화", "냉");
             CompareOptional("상태이상", stage, "독", "혈", "비", "염", "빙", "탈", "경");
 
+            // ⚠⚠ 위 민감도는 3자 대 2자(기력이 마르지 않는 구간)의 **단독 효과**다.
+            //   비용을 갚는지는 아래가 잰다 — 4자 대 3자.
+            PrintNetEffect(stage);
+
             PrintInnerArtSensitivity(stage);
             PrintPinnacleSensitivity(stage);
             PrintAbsoluteRuleSensitivity(stage);
@@ -1030,6 +1034,112 @@ namespace Jianghu.Sandbox
                 rows.Add(new KeyValuePair<string, double>(chars[i], sum / n));
             }
             Report(rows, label, stage);
+        }
+
+        /// <summary>
+        /// ⚠⚠ **글자별 순효과 — 네 번째 형태소가 기력 비용을 갚는가** (2026-12-02 신설 · 사용자 확정).
+        ///
+        /// ⛔⛔ **왜 필요했나 — 기존 민감도가 비용을 구조적으로 못 본다.**
+        ///   <see cref="CompareOptional"/> 는 `참정X` 대 `참정`, 즉 **3자 대 2자**를 붙인다.
+        ///   3자의 기력 소모는 9 이고 턴당 회복이 10 이므로 **기력이 마르지 않는 구간**이다.
+        ///   그래서 `sens.*` 327개는 전부 **대가가 작동하지 않는 조건의 단독 효과**다.
+        ///   압력은 **4자부터** 생긴다(전락률 11.8~12.2%).
+        ///
+        /// ⛔⛔ **그리고 개수 단위 검증은 글자 하나로만 돼 있었다.**
+        ///   <see cref="PrintMorphemeCountSensitivity"/> 가 `참정독명` 대 `참정독` 을 재는데
+        ///   **네 번째가 `명(明)` 으로 고정**이고, 명은 수식 12글자 중 **가장 강하다**(민감도 60).
+        ///   → **가장 잘 갚는 글자로만 검증하고 "해소" 로 닫았다**(2026-08-01, 정의서 §1-1-a).
+        ///     그 뒤에 `암·야·한`(53 · 순효과 **−2.9**)과 `현`(46)이 가려져 있었다.
+        ///     **표본 하나로 전수 결론을 낸 것이 도구에 박혀 있었다**(`../../CLAUDE.md` L11).
+        ///
+        /// ⚠⚠ **그래서 이 함수는 베이스를 하나로 고정하지 않는다.** 같은 실수를 반복하지 않기 위해서다.
+        ///   베이스마다 3번째 글자의 범주가 다르므로, **재려는 글자와 같은 범주인 베이스는 건너뛴다**
+        ///   (조합 규칙상 같은 범주를 둘 넣을 수 없다).
+        ///
+        /// ⚠ **빌드 실패를 0.5 로 떨어뜨리지 않는다.** <see cref="Duel"/> 은 파싱 실패 시 0.5 를
+        ///   돌려주므로 그대로 쓰면 **"무의미" 로 오독**된다. 여기서는 성공한 베이스만 평균하고
+        ///   **몇 개가 들어갔는지 함께 찍는다.** 0 개면 아예 행을 내지 않는다.
+        ///
+        /// ⚠⚠ **읽는 법** — 50 이 손익분기다. 50 아래는 **그 글자를 넣는 것이 손해**라는 뜻이고,
+        ///   `sens.*` 가 50 을 넘겼어도 여기서 50 아래일 수 있다. 그것이 *"비용을 못 갚는다"* 의 정의다.
+        ///   ⚠ 이 값은 **1대1 기준**이다. 범위·후열 효과는 4대4(`multi.*`)에서만 나오므로,
+        ///     여기서 손해인 글자가 4대4 에서 제 몫을 할 수 있다(예: 어둡다 계열의 후열 성향).
+        /// </summary>
+        private static void PrintNetEffect(int stage)
+        {
+            // 베이스는 전부 3형태소(공격방식 참 + 무공형태 정 + 1자)다. 3번째 글자의 범주를 함께 적는다.
+            var bases = new[]
+            {
+                new KeyValuePair<string, string>("참정독", "상태이상"),
+                new KeyValuePair<string, string>("참정명", "수식"),
+                new KeyValuePair<string, string>("참정풍", "자연속성"),
+            };
+
+            Console.WriteLine();
+            Console.WriteLine("  ── 글자별 순효과 (4자 대 3자 · 베이스 " + bases.Length
+                              + "종 평균 · 50 이 손익분기) ──");
+
+            NetRow("방어", stage, bases, "방", "피", "반", "계");
+            NetRow("수식", stage, bases, "속", "신", "급", "적", "확", "명", "광", "휘", "야", "암", "한", "현");
+            NetRow("자연속성", stage, bases, "풍", "뇌", "수", "화", "냉");
+            NetRow("상태이상", stage, bases, "독", "혈", "비", "염", "빙", "탈", "경");
+        }
+
+        private static void NetRow(
+            string category, int stage, KeyValuePair<string, string>[] bases, params string[] chars)
+        {
+            // ⚠⚠ `Report` 를 쓰지 않는다 — 그 판은 키에 `sens.` 를 붙이는데(1154행)
+            //   `sens.*` 는 **단독 효과**를 뜻하므로 순효과를 거기 섞으면 이름이 거짓이 된다.
+            //   그리고 **베이스 개수를 키에 넣으면 안 된다** — 개수가 바뀌는 날 키가 바뀌어
+            //   `--compare` 가 같은 지표를 *사라짐 + 신규* 로 낸다. 개수는 화면에만 찍는다.
+            var rows = new List<KeyValuePair<string, double>>();
+            var counts = new List<int>();
+            for (int i = 0; i < chars.Length; i++)
+            {
+                double sum = 0;
+                int used = 0;
+                for (int b = 0; b < bases.Length; b++)
+                {
+                    // 같은 범주를 둘 넣을 수 없다 — 그 베이스는 건너뛴다.
+                    if (bases[b].Value == category) continue;
+
+                    string four = bases[b].Key + chars[i];
+                    MartialArt a = TryBuild(four);
+                    MartialArt c = TryBuild(bases[b].Key);
+                    if (a == null || c == null) continue;   // ⚠ 0.5 로 떨어뜨리지 않는다
+
+                    sum += WinRate(ToCombatant(a, stage), ToCombatant(c, stage), SensitivityFights);
+                    used++;
+                }
+                if (used == 0) continue;                    // ⚠ 행을 내지 않는다
+                rows.Add(new KeyValuePair<string, double>(chars[i], sum / used));
+                counts.Add(used);
+            }
+            if (rows.Count == 0) return;
+
+            rows.Sort((x, y) => y.Value.CompareTo(x.Value));
+            double worst = double.MaxValue, best = double.MinValue;
+            for (int i = 0; i < rows.Count; i++)
+            {
+                double v = rows[i].Value * 100;
+                if (v < worst) worst = v;
+                if (v > best) best = v;
+                // ⚠ 50 이 손익분기다. 그 아래는 "넣으면 손해" 다 — 기존 민감도의 47~53 무의미
+                //   구간과 **기준이 다르다**(거기는 단독 효과라 50 이 중립이 아니다).
+                string flag = v < 50 ? "  ⛔ 비용을 못 갚는다" : v < 51 ? "  ⚠ 겨우 본전" : "";
+                Console.WriteLine("     " + Pad(rows[i].Key, 8) + v.ToString("F1").PadLeft(5) + "%"
+                                  + "  베이스 " + counts[i] + "종" + flag);
+                Metrics.Add("net." + category + "." + rows[i].Key + "." + stage + "성", v);
+            }
+            Metrics.Add("net." + category + ".최저." + stage + "성", worst);
+            Metrics.Add("net." + category + ".못갚는글자수." + stage + "성", CountBelow(rows, 0.50));
+        }
+
+        private static int CountBelow(List<KeyValuePair<string, double>> rows, double threshold)
+        {
+            int n = 0;
+            for (int i = 0; i < rows.Count; i++) if (rows[i].Value < threshold) n++;
+            return n;
         }
 
         /// <summary>선택 카테고리 — 그 글자를 넣은 무공 vs 안 넣은 무공.</summary>
