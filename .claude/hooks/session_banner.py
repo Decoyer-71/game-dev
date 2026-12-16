@@ -107,6 +107,37 @@ def md_files(directory):
     return sorted(names)
 
 
+# ⚠⚠ 2026-12-16 추가 — **인덱스가 .md 만 보던 것이 사고를 냈다.**
+#   docs/concepts/무공게임 컨셉_초안.txt(창립 초안, 41줄)가 인덱스에 영영 안 떠서
+#   세션이 그 문서를 한 번도 열지 않았고, "마지막 종결 컨텐츠로 게임 엔딩" 이라는
+#   근간 설계를 모른 채 3주를 돌았다. verify 가 찾아내서야 알았다.
+#   → **2026-09-07 사고와 같은 형태다**(근간 규칙이 안 열린 문서에 있었다).
+#     그때 대책이 "안 찾은 것을 도구가 들이밀게" 였는데 **들이미는 범위 밖**에 있었다.
+#
+#   ⚠ 제목·판정은 못 뽑는다(.docx 는 바이너리, .txt 는 형식이 없다). 그래서 **이름만** 낸다 —
+#     "제목을 못 읽으니 빼자" 가 정확히 지금 고치는 병이다.
+DOC_EXTS = (".txt", ".docx", ".doc", ".pdf", ".rtf", ".odt", ".hwp", ".hwpx")
+
+# ⚠ 도구가 생성하는 파일은 설계 문서가 아니다. 여기 넣은 것만 제외한다 —
+#   넓은 패턴으로 거르면 언젠가 진짜 문서를 조용히 삼킨다.
+SKIP_NAMES = ("baseline-metrics.txt",)
+
+
+def other_docs(directory, label):
+    """.md 가 아니라 제목·판정을 못 뽑는 문서들. 이름만이라도 낸다."""
+    if not os.path.isdir(directory):
+        return []
+    out = []
+    for n in sorted(os.listdir(directory)):
+        if n.startswith(".") or n.startswith("_"):
+            continue
+        if n in SKIP_NAMES:
+            continue
+        if n.lower().endswith(DOC_EXTS):
+            out.append("%s/%s" % (label, n))
+    return out
+
+
 def build_index():
     """docs/ 를 스캔해 인덱스 줄들을 만든다. 실패는 호출부가 삼킨다."""
     out = []
@@ -142,6 +173,17 @@ def build_index():
             mark = clip(verdict, VERDICT_WIDTH) if verdict else "⚠ 판정 형식 불명 — 문서를 열어 확인할 것"
             out.append("  %-34s %s" % (name, clip(title_of(lines, name), TITLE_WIDTH)))
             out.append("  %-34s   └ %s" % ("", mark))
+            count += 1
+
+    # ── ⚠⚠ 인덱스가 제목을 못 읽는 문서 (.txt·.docx 등) — 이름만이라도 낸다
+    unscanned = other_docs(DOCS, "docs") + other_docs(CONCEPTS, "docs/concepts")
+    if unscanned:
+        out.append("")
+        out.append("[⚠⚠ 제목·판정을 못 뽑는 문서 — **창립 초안이 여기 있었다(2026-12-16)**. 관련 주제면 직접 열어라]")
+        for rel in unscanned:
+            if count >= MAX_ENTRIES:
+                break
+            out.append("  %s" % rel)
             count += 1
 
     # ── 프로젝트 고유 규율 (자동 주입 대상이 아니다)
