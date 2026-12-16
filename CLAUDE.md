@@ -36,6 +36,9 @@
 이 문서는 CK3 모드 작업공간 `mod/CLAUDE.md` 를 **벤치마킹**해 만들었다. **무엇을 왜 가져왔고 무엇을 왜 안 가져왔는지**는 → [`docs/RULES-ARCHIVE.md#port-origin`](docs/RULES-ARCHIVE.md)
 ⚠ 거기에만 있는 것: BOM 강제·`zz_` 접두사·바닐라 열람 차단을 **이식하지 않은 이유**(C#/JSON 에 BOM 을 넣으면 깨진다 등).
 
+**⭐ 둘째 이식 (2026-12-16)** — `Donchitos/Claude-Code-Game-Studios`(MIT, 스타 43.3k)에서 **선별 이식**했다(사용자 확정). 가져온 셋: `economy-designer`·`systems-designer` 에이전트 · `balance-audit` 판정 네 단계. **저쪽 `CLAUDE.md`·훅·`settings.json` 은 받지 않았다** — 커밋 규율과 정면 충돌하고 우리 훅 다섯을 덮는다. 전문 → [`docs/port-game-studios.md`](docs/port-game-studios.md)
+⚠⚠ **세 산출물 전부 아직 실전에서 안 돌려 봤다.** 다음 설계 라운드에서 확인하고 그 결과를 그 문서에 적는다.
+
 ---
 
 ## 1. 디렉터리 구조
@@ -45,8 +48,9 @@ D:\GameDev\                          ← 이 폴더 (작업공간 루트)
 ├── CLAUDE.md                        ← 이 파일 (공통 규율)
 ├── .claude\
 │   ├── settings.json                ← 훅 등록 + 권한 규칙
-│   ├── agents\                      ← 위임용 sub-agent 4종
+│   ├── agents\                      ← 위임용 sub-agent 6종
 │   │                                   diagnosis / docs-lookup / game-research / verify
+│   │                                   **economy-designer / systems-designer** (2026-12-16 이식)
 │   ├── skills\                      ← confirm-sync (§5-A) · commit-audit · **balance-audit (§5-D)**
 │   ├── hooks\                       ← 세션 배너(**docs/ 스캔 → 문서 인덱스 주입**, §10) ·
 │   │                                   **커밋 검사(guard_docdel — L10 사라진 줄 · L3 밸런스 파일)** ·
@@ -163,6 +167,8 @@ CK3 와 결정적으로 다른 점: **여기엔 컴파일러도 테스트 러너
 | Unity 콘솔·빌드 로그 진단, 오류 원인 규명 | `diagnosis` |
 | Unity API·패키지 문서 대조, 사용례 확인 | `docs-lookup` |
 | **게임 디자인 리서치** — 선행작 구조 분석, 장르 함정, 실패 사례 | **`game-research`** |
+| **자원 경제** — 운명·기연·노획·아이템 풀·돈. 공급/소비 수지, 무한 루프·지배 전략·벽돌 상태 | **`economy-designer`** (2026-12-16 신설) |
+| **공식·수치 체계** — 전투 공식, 성장 곡선, 상호작용 행렬. ⚠⚠ **출력 범위를 계산해 "존재할 수 없는 값"을 설계 단계에서 잡는다** | **`systems-designer`** (2026-12-16 신설) |
 | sub-agent 산출물 검증 | `verify` |
 | 그 외 웹 리서치(라이브러리 비교 등) | 일반 agent, 축별 분리 |
 
