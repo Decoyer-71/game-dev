@@ -99,7 +99,7 @@ D:/Tools/dotnet/dotnet.exe run --project D:/GameDev/projects/Jianghu/Tools/Sandb
 
 ## 6. Unity 첫 실행
 
-⚠ **Unity 층은 아직 아무것도 안 붙어 있다**(Phase 4 미착수). 지금 단계에서 Unity 는 *컴파일이 깨지지 않았는지* 확인하는 용도다. 급하지 않다면 §5 만으로도 작업을 이어갈 수 있다.
+⛔⛔ **2026-12-16 교정 — 이 문장은 낡았다.** ~~*"Unity 층은 아직 아무것도 안 붙어 있다(Phase 4 미착수)"*~~ → **Phase 4 는 완료됐다**(2026-09-24 `main` 병합). `Assets/Scripts/Unity/` 에 9개 파일 · `CombatScreen` 565줄이 있고, 무공 목록·전투 두 화면이 **Play 확인까지 끝났다.** 급하지 않다면 §5 만으로도 작업을 이어갈 수 있다.
 
 1. **Unity Hub** 를 연다 → `Add` → `Add project from disk` → `D:\GameDev\projects\Jianghu` 선택
 2. 목록에 뜬 프로젝트를 클릭해 연다
