@@ -48,6 +48,7 @@ namespace Jianghu.Unity
         private const int All = -1;
 
         private readonly Action<MartialArt> onPick;
+        private readonly Func<MartialArt, string> lockReason;
         private readonly bool highlightSelection;
 
         private readonly List<Button> tierButtons = new List<Button>();
@@ -75,10 +76,17 @@ namespace Jianghu.Unity
         /// 전투 화면은 누를 때마다 슬롯에 담기는 것이라 **끈다** — 켜 두면 담긴 것이 아니라
         /// 마지막으로 누른 것이 강조돼 거짓 신호가 된다.
         /// </param>
-        public MartialPicker(GameObject panel, Action<MartialArt> onPick, bool highlightSelection = true)
+        /// <param name="lockReason">
+        /// ⚠ 2026-12-19 — 못 배우는 무공을 **지우지 않고 흐리게** 보이기 위한 판정자.
+        /// 배울 수 있으면 <c>null</c> 을 돌려준다. 안 넘기면 아무것도 잠그지 않는다 —
+        /// **무공 목록·측정 전투 화면은 열람·측정용이라 잠글 이유가 없다.**
+        /// </param>
+        public MartialPicker(GameObject panel, Action<MartialArt> onPick, bool highlightSelection = true,
+                             Func<MartialArt, string> lockReason = null)
         {
             this.onPick = onPick;
             this.highlightSelection = highlightSelection;
+            this.lockReason = lockReason;
 
             UiFactory.VerticalStack(panel, 8, 6f);
             BuildFilters(panel.transform);
@@ -178,8 +186,12 @@ namespace Jianghu.Unity
             foreach (MartialArt art in shown)
             {
                 MartialArt captured = art;
-                Button row = UiFactory.Row(listContent, "A_" + art.Id, RowLabel(art), 16,
-                    UiFactory.RowFill, UiFactory.Ink, () => Pick(captured), 30f);
+                string locked = lockReason == null ? null : lockReason(art);
+                string label = locked == null ? RowLabel(art) : RowLabel(art) + "   🔒 " + locked;
+
+                Button row = UiFactory.Row(listContent, "A_" + art.Id, label, 16,
+                    UiFactory.RowFill, locked == null ? UiFactory.Ink : UiFactory.InkDim,
+                    () => { if (locked == null) Pick(captured); }, 30f);
                 rows[art] = row.GetComponent<Image>();
             }
 
@@ -193,7 +205,14 @@ namespace Jianghu.Unity
             //   *"이게 왜 여기 있지"* 가 된다.
             if (Selected != null && !rows.ContainsKey(Selected)) Selected = null;
 
-            if (Selected == null && shown.Count > 0) Pick(shown[0]);
+            // ⚠ 잠긴 무공을 자동 선택하면 안 된다 — 누를 수 없는 것이 선택돼 있게 된다.
+            MartialArt first = null;
+            foreach (MartialArt a in shown)
+            {
+                if (lockReason == null || lockReason(a) == null) { first = a; break; }
+            }
+
+            if (Selected == null && first != null) Pick(first);
             else if (Selected != null) Pick(Selected);
             else
             {

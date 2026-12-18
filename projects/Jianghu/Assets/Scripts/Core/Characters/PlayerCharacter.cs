@@ -211,6 +211,36 @@ namespace Jianghu.Core.Characters
         }
 
         /// <summary>
+        /// **성향 배타로 묶인 성향.** 아직 아무 성향 무공도 안 익혔으면 <c>null</c>.
+        /// </summary>
+        /// <remarks>
+        /// ⚠⚠ 정의서 §5-5-b 는 *"한 성향의 무공을 **배우면** 다른 성향을 배울 수 없다"* 이다.
+        ///   그래서 **입문 화면에서 고른 성향이 아니라 실제로 익힌 무공**이 이것을 정한다.
+        ///   고른 성향(<see cref="Alignment"/>)은 **성장 곡선**만 정한다.
+        /// ⚠ 성향 없는 무공(강호무학·제천성·절대경지)은 아무것도 묶지 않는다.
+        /// </remarks>
+        public Alignment? BoundAlignment
+        {
+            get
+            {
+                foreach (ArtKind kind in new[] { ArtKind.Attack, ArtKind.Internal, ArtKind.Movement })
+                {
+                    LearnedArt art = SlotOf(kind);
+                    if (art != null && art.Art.Alignment != null) return art.Art.Alignment.Value;
+                }
+                return null;
+            }
+        }
+
+        /// <summary>지금 이 무공을 못 배우는 이유. 배울 수 있으면 <c>null</c>.</summary>
+        public string LockReasonFor(MartialArt art)
+        {
+            string tier = LearningGate.TierLock(art);
+            if (tier != null) return tier;
+            return LearningGate.AlignmentLock(art, BoundAlignment);
+        }
+
+        /// <summary>
         /// 나와 **똑같은 사람**을 하나 만든다 — 같은 무공·같은 수련량·같은 능력치·같은 유형 숙달.
         /// 비무 상대로 쓴다.
         /// </summary>

@@ -93,7 +93,8 @@ namespace Jianghu.Unity
             titleRect.offsetMax = new Vector2(12 + PickerWidth, -12);
 
             // ⚠ 선택기는 자기 패널을 스스로 채운다. 콜백만 넘긴다.
-            var unusedPicker = new MartialPicker(left, OnPick);
+            // ⚠⚠ 2026-12-19 사용자 확정 *"성향·계층으로 제한해"* — 못 배우는 것은 **지우지 않고 잠근다**.
+            var unusedPicker = new MartialPicker(left, OnPick, true, hero.LockReasonFor);
 
             // ⚠⚠ **여기서부터 사람의 클릭이다.** 위 생성자가 부른 자동 선택은 삼킨다 —
             //   아니면 **수련 탭에 들어올 때마다 목록 첫 무공이 저절로 장착되어** 내가 고른 것을

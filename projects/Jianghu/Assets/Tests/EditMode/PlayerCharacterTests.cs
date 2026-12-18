@@ -323,5 +323,93 @@ namespace Jianghu.Tests
 
             Assert.AreNotSame(hero.Attack, foe.Loadout.Attack, "같은 LearnedArt 를 공유한다");
         }
+
+        // ───────────── 성향·계층 제한 (2026-12-19 사용자 확정) ─────────────
+
+        [Test]
+        public void 입문_직후에는_강호무학만_배울_수_있다()
+        {
+            PlayerCharacter hero = NewCharacter(Alignment.Orthodox, Discipline.Spear);
+
+            int open = 0, locked = 0;
+            foreach (MartialArt art in MartialArtCatalog.All)
+            {
+                if (hero.LockReasonFor(art) == null) open++; else locked++;
+            }
+
+            Assert.AreEqual(9, open, "열린 무공이 강호무학 9종이 아니다");
+            Assert.AreEqual(MartialArtCatalog.All.Count - 9, locked);
+        }
+
+        /// <remarks>
+        /// ⚠⚠ 정의서 §5-5-b 는 *"무공을 **배우면**"* 이라고 쓴다 — 입문에서 고른 성향은
+        /// 성장 곡선만 정하고 배타를 걸지 않는다. 강호무학 9종이 전부 성향 없음이라
+        /// **입문 직후에는 성향 축이 아무것도 막지 않는다.**
+        /// </remarks>
+        [Test]
+        public void 입문에서_고른_성향은_아직_아무것도_묶지_않는다()
+        {
+            PlayerCharacter hero = NewCharacter(Alignment.Demonic, Discipline.Spear);
+            Assert.IsNull(hero.BoundAlignment, "고르기만 했는데 성향이 묶였다");
+
+            foreach (MartialArt art in MartialArtCatalog.All)
+            {
+                Assert.IsNull(LearningGate.AlignmentLock(art, hero.BoundAlignment),
+                    "성향 배타가 입문 시점에 걸렸다: " + art.Name);
+            }
+        }
+
+        [Test]
+        public void 성향_무공을_익히면_다른_성향이_잠긴다()
+        {
+            PlayerCharacter hero = NewCharacter(Alignment.Orthodox, Discipline.Spear);
+            MartialArt orthodox = null;
+            foreach (MartialArt a in MartialArtCatalog.All)
+            {
+                if (a.Kind == ArtKind.Attack && a.Alignment == Alignment.Orthodox) { orthodox = a; break; }
+            }
+            Assert.IsNotNull(orthodox, "정파 공격 무공이 카탈로그에 없다");
+
+            hero.Learn(orthodox);
+
+            Assert.AreEqual(Alignment.Orthodox, hero.BoundAlignment);
+            foreach (MartialArt a in MartialArtCatalog.All)
+            {
+                string why = LearningGate.AlignmentLock(a, hero.BoundAlignment);
+                if (a.Alignment == Alignment.Unorthodox || a.Alignment == Alignment.Demonic)
+                    Assert.IsNotNull(why, "다른 성향인데 안 잠겼다: " + a.Name);
+                else
+                    Assert.IsNull(why, "잠기면 안 되는데 잠겼다: " + a.Name);
+            }
+        }
+
+        /// <remarks>⚠ 성향 없음은 **세 뜻**이다 — 한 문구로 뭉개면 거짓말이 된다.</remarks>
+        [Test]
+        public void 성향_없음은_계층마다_다르게_설명된다()
+        {
+            var seen = new System.Collections.Generic.HashSet<string>();
+            foreach (MartialArt a in MartialArtCatalog.All)
+            {
+                if (a.Alignment != null) continue;
+                string text = LearningGate.DescribeNoAlignment(a);
+                Assert.IsNotNull(text, a.Name + " 에 설명이 없다");
+                seen.Add(text);
+            }
+
+            Assert.AreEqual(3, seen.Count, "성향 없음 설명이 세 가지가 아니다: " + string.Join(" / ", new System.Collections.Generic.List<string>(seen).ToArray()));
+        }
+
+        [Test]
+        public void 잠금_사유에_조건_미정이_새지_않는다()
+        {
+            PlayerCharacter hero = NewCharacter(Alignment.Orthodox, Discipline.Spear);
+            foreach (MartialArt a in MartialArtCatalog.All)
+            {
+                string why = hero.LockReasonFor(a);
+                if (why == null) continue;
+                Assert.IsFalse(why.Contains("미정"), "화면에 '미정' 이 새어 나간다: " + why);
+                Assert.IsFalse(why.Contains("조건 없음"), why);
+            }
+        }
 }
 }
