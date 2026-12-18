@@ -1,3 +1,4 @@
+using System;
 using Jianghu.Core.Martial;
 using Jianghu.Core.Martial.Display;
 
@@ -45,7 +46,21 @@ namespace Jianghu.Core.Characters
             if (hero.School != null)
             {
                 if (hero.School == school) return "이미 이 문파 소속이다";
-                return "문파를 옮기는 규칙이 아직 정해지지 않았다";
+
+                // ⭐ 2026-12-19 사용자 확정 — *"소문파 -> 대문파 허용하고"*.
+                //   정의서 §7 ㉒ 가 *"제4의 이탈 유형, 미정"* 으로 열어 둔 칸이 이것으로 닫혔다.
+                // ⚠ **올라가는 것만** 열렸다. 대문파 → 소문파(하향)와 대문파 → 대문파(횡적)는
+                //   사용자가 말하지 않았으므로 **열지 않는다** — 넓혀 읽지 않는다.
+                if (hero.School.Tier == SchoolTier.Minor && school.Tier == SchoolTier.Major)
+                {
+                    // 통과 — 아래 성향·주병·조건 검사를 그대로 받는다.
+                    // ⚠⚠ 성향 검사가 이것을 자동으로 좁힌다: 소속이 성향을 묶으므로
+                    //   (`PlayerCharacter.BoundAlignment`) **같은 성향의 대문파로만** 갈 수 있다.
+                }
+                else
+                {
+                    return "문파를 옮기는 규칙이 아직 정해지지 않았다";
+                }
             }
 
             // ── ② 성향이 어긋난다 (정의서 §5-5-b) ──
@@ -85,5 +100,45 @@ namespace Jianghu.Core.Characters
     {
         /// <summary>못 채운 이유. 채웠으면 <c>null</c>.</summary>
         string Unmet(PlayerCharacter hero, School school);
+    }
+
+    /// <summary>
+    /// **주병 무공의 숙련이 기준선에 닿았는가.** 2026-12-19 사용자 확정
+    /// (*"주병 무공 숙련 기준으로 가자"*).
+    /// </summary>
+    /// <remarks>
+    /// ⚠⚠ **형태만 확정됐고 수치는 아직이다.** 그래서 이 클래스를 만들어 두되
+    ///   <see cref="SchoolAdmission.MinorRequirement"/>·<see cref="SchoolAdmission.MajorRequirement"/>
+    ///   에 **끼우지 않았다** — 끼우는 순간 내가 숫자를 정하는 것이 된다.
+    /// ⚠ **무엇의 숙련인가** — 사용자 말은 *"주병 무공 숙련"* 이다. 이것을
+    ///   **주병과 같은 유형인 장착 무공의 숙련**으로 읽었다(`LearnedArt.Proficiency`).
+    ///   ⚠⚠ 다른 읽기는 `DisciplineMastery`(유형 숙달)인데, 그쪽은 *"무공 숙련"* 이 아니라
+    ///     *"유형 숙달"* 이라 글자가 다르다. **이 독해는 추정이다.**
+    ///   ⚠ 이 사람은 **보유 목록이 없고 슬롯 3개가 전부**다(`Learn` 이 곧 `Equip`).
+    ///     그래서 *"장착을 바꾸면 자격이 사라진다"* 가 실제로 일어난다 — 주병 무공을 내리고
+    ///     다른 것을 올리면 입문 자격을 잃는다. **보유 개념이 생기면 다시 봐야 한다.**
+    /// </remarks>
+    public sealed class MainWeaponProficiency : IAdmissionRequirement
+    {
+        private readonly int required;
+
+        public MainWeaponProficiency(int requiredProficiency)
+        {
+            if (requiredProficiency < 0 || requiredProficiency > 100)
+                throw new ArgumentOutOfRangeException(nameof(requiredProficiency), "숙련은 0~100 이다");
+            required = requiredProficiency;
+        }
+
+        public int Required => required;
+
+        public string Unmet(PlayerCharacter hero, School school)
+        {
+            if (hero == null) return "사람이 없다";
+
+            int best = hero.BestProficiencyIn(hero.MainWeapon);
+            if (best >= required) return null;
+
+            return KoreanNames.Of(hero.MainWeapon) + " 무공 숙련 " + required + " 필요 (지금 " + best + ")";
+        }
     }
 }

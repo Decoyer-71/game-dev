@@ -532,5 +532,144 @@ namespace Jianghu.Tests
                 Assert.IsNotNull(LearningGate.TierLock(art, hwasan), "무림맹 무공이 저절로 열렸다: " + art.Name);
             }
         }
+
+        // ───────────── 소속이 성향을 묶는다 (2026-12-19 사용자 확정) ─────────────
+
+        /// <remarks>
+        /// ⭐⭐ 사용자 원문: *"무공을 안배우더라도 마도 즉, 신교에 입교한 사람은 정파무공 못배우지"*.
+        /// 정의서 §5-5-b 원문은 *"무공을 **배우면**"* 이라 **학습만** 트리거였고, 사용자가
+        /// **소속도 트리거**라고 확정했다.
+        /// </remarks>
+        [Test]
+        public void 신교에_입교하면_무공을_안_배웠어도_정파가_잠긴다()
+        {
+            School cheonma = SchoolCatalog.ByName("천마신교");
+            PlayerCharacter hero = NewCharacter(Alignment.Demonic, Discipline.Sword);
+
+            Assert.IsNull(hero.BoundAlignment, "입교 전인데 성향이 묶였다");
+
+            JoinByForce(hero, cheonma);
+
+            Assert.AreEqual(Alignment.Demonic, hero.BoundAlignment, "입교했는데 성향이 안 묶였다");
+
+            int blocked = 0;
+            foreach (MartialArt art in MartialArtCatalog.All)
+            {
+                if (art.Alignment != Alignment.Orthodox) continue;
+                Assert.IsNotNull(LearningGate.AlignmentLock(art, hero.BoundAlignment),
+                    "정파 무공이 안 잠겼다: " + art.Name);
+                blocked++;
+            }
+            Assert.Greater(blocked, 0, "정파 무공을 하나도 못 찾았다");
+        }
+
+        // ───────────── 소문파 → 대문파 이동 (2026-12-19 사용자 확정) ─────────────
+
+        /// <remarks>⭐ 사용자 원문: *"소문파 -> 대문파 허용하고"*. 정의서 §7 ㉒ 가 닫혔다.</remarks>
+        [Test]
+        public void 소문파에서_같은_성향_대문파로_옮길_수_있다()
+        {
+            School jongnam = SchoolCatalog.ByName("종남파");   // 정파 · 창
+            School sorim = SchoolCatalog.ByName("소림사");      // 정파 · 창/권
+
+            PlayerCharacter hero = NewCharacter(Alignment.Orthodox, Discipline.Spear);
+            JoinByForce(hero, jongnam);
+
+            string why = SchoolAdmission.CanJoin(hero, sorim);
+            StringAssert.DoesNotContain("옮기는 규칙", why ?? "", "이동이 막혔다");
+        }
+
+        /// <remarks>⚠ 사용자는 **올라가는 것만** 말했다. 넓혀 읽지 않는다.</remarks>
+        [Test]
+        public void 대문파에서_소문파로_내려가는_것은_아직_막혀_있다()
+        {
+            School sorim = SchoolCatalog.ByName("소림사");
+            School jongnam = SchoolCatalog.ByName("종남파");
+
+            PlayerCharacter hero = NewCharacter(Alignment.Orthodox, Discipline.Spear);
+            JoinByForce(hero, sorim);
+
+            StringAssert.Contains("옮기는 규칙", SchoolAdmission.CanJoin(hero, jongnam));
+        }
+
+        [Test]
+        public void 소문파에서_다른_성향_대문파로는_옮길_수_없다()
+        {
+            School jongnam = SchoolCatalog.ByName("종남파");   // 정파 · 창
+            School hyeolgyo = SchoolCatalog.ByName("혈교");     // 마도 · 권/창
+
+            PlayerCharacter hero = NewCharacter(Alignment.Orthodox, Discipline.Spear);
+            JoinByForce(hero, jongnam);
+
+            StringAssert.Contains("익혔다", SchoolAdmission.CanJoin(hero, hyeolgyo));
+        }
+
+        // ───────────── 주병 숙련 조건 (형태만 확정) ─────────────
+
+        /// <remarks>
+        /// ⚠⚠ **수치는 미정이다.** 이 테스트는 *"조건 틀이 동작하는가"* 만 본다 —
+        /// 숫자는 사용자가 정한다. 그래서 기준선을 테스트 안에서 임의로 준다.
+        /// </remarks>
+        [Test]
+        public void 주병_숙련_조건은_모자라면_거절하고_채우면_통과한다()
+        {
+            School jongnam = SchoolCatalog.ByName("종남파");
+            var need = new MainWeaponProficiency(30);
+
+            PlayerCharacter hero = NewCharacter(Alignment.Orthodox, Discipline.Spear);
+            hero.Learn(AttackArtOf(Discipline.Spear));
+
+            StringAssert.Contains("숙련 30 필요", need.Unmet(hero, jongnam));
+
+            hero.TrainTo(TrainingGoal.ArtMastery(ArtKind.Attack));
+            Assert.IsNull(need.Unmet(hero, jongnam), "만숙인데 거절당했다");
+        }
+
+        [Test]
+        public void 주병이_아닌_무공_숙련은_조건에_안_쳐준다()
+        {
+            School jongnam = SchoolCatalog.ByName("종남파");
+            var need = new MainWeaponProficiency(10);
+
+            // 주병은 창인데 검 무공만 올린다.
+            PlayerCharacter hero = NewCharacter(Alignment.Orthodox, Discipline.Spear);
+            hero.Learn(AttackArtOf(Discipline.Sword));
+            hero.TrainTo(TrainingGoal.ArtMastery(ArtKind.Attack));
+
+            StringAssert.Contains("지금 0", need.Unmet(hero, jongnam));
+        }
+
+        /// <remarks>⚠ 조건은 **아직 어디에도 끼워져 있지 않다** — 끼우면 내가 숫자를 정하는 것이 된다.</remarks>
+        [Test]
+        public void 조건은_아직_끼워져_있지_않다()
+        {
+            Assert.IsNull(SchoolAdmission.MinorRequirement, "소문파 조건이 임의로 끼워졌다");
+            Assert.IsNull(SchoolAdmission.MajorRequirement, "대문파 조건이 임의로 끼워졌다");
+        }
+
+        /// <summary>⚠ 입문이 막혀 있으므로 테스트는 소속을 직접 주입한다.</summary>
+        private static void JoinByForce(PlayerCharacter hero, School school)
+        {
+            IAdmissionRequirement savedMinor = SchoolAdmission.MinorRequirement;
+            IAdmissionRequirement savedMajor = SchoolAdmission.MajorRequirement;
+            try
+            {
+                SchoolAdmission.MinorRequirement = AlwaysMet.Instance;
+                SchoolAdmission.MajorRequirement = AlwaysMet.Instance;
+                string why = hero.JoinSchool(school);
+                Assert.IsNull(why, school.Name + " 입문 실패: " + why);
+            }
+            finally
+            {
+                SchoolAdmission.MinorRequirement = savedMinor;
+                SchoolAdmission.MajorRequirement = savedMajor;
+            }
+        }
+
+        private sealed class AlwaysMet : IAdmissionRequirement
+        {
+            public static readonly AlwaysMet Instance = new AlwaysMet();
+            public string Unmet(PlayerCharacter hero, School school) => null;
+        }
 }
 }

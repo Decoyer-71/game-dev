@@ -210,6 +210,26 @@ namespace Jianghu.Core.Characters
             return new Combatant(Name, Stats, new Loadout(equipped.ToArray()), owned);
         }
 
+        /// <summary>
+        /// 장착한 무공 중 <paramref name="discipline"/> 유형인 것의 **가장 높은 숙련**. 없으면 0.
+        /// </summary>
+        /// <remarks>
+        /// ⚠ 이 사람은 **보유 목록이 없다** — `Learn` 이 곧 `Equip` 이라 종류당 1개씩 슬롯 셋이
+        ///   전부다. 그래서 *"가장 높은"* 이 실제로 고르는 것은 **많아야 한 개**다.
+        ///   보유 개념이 생기면 이 함수의 뜻이 달라진다.
+        /// </remarks>
+        public int BestProficiencyIn(Discipline discipline)
+        {
+            int best = 0;
+            foreach (ArtKind kind in new[] { ArtKind.Attack, ArtKind.Internal, ArtKind.Movement })
+            {
+                LearnedArt art = SlotOf(kind);
+                if (art == null || art.Art.Discipline != discipline) continue;
+                if (art.Proficiency > best) best = art.Proficiency;
+            }
+            return best;
+        }
+
         /// <summary>**소속 문파.** 무소속이면 <c>null</c>.</summary>
         /// <remarks>
         /// ⚠⚠ 2026-12-19 — 구조만 세웠다. **진로(졸업·분파·탈퇴, §5-5-a)는 만들지 않았다** —
@@ -244,6 +264,14 @@ namespace Jianghu.Core.Characters
         {
             get
             {
+                // ⭐⭐ 2026-12-19 사용자 확정 — **소속 자체가 성향을 묶는다.**
+                //   원문: *"무공을 안배우더라도 마도 즉, 신교에 입교한 사람은 정파무공 못배우지"*
+                //   ⚠ 정의서 §5-5-b 원문은 *"무공을 **배우면**"* 이라 **학습만** 트리거였다.
+                //     사용자가 **소속도 트리거**라고 확정해 조건이 하나 늘었다.
+                //   ⚠ 소속이 학습보다 **먼저** 온다 — 들어간 순간 묶이고, 그다음에 그 문파
+                //     무공을 배우므로 순서가 뒤집힐 일은 없다.
+                if (School != null) return School.Alignment;
+
                 foreach (ArtKind kind in new[] { ArtKind.Attack, ArtKind.Internal, ArtKind.Movement })
                 {
                     LearnedArt art = SlotOf(kind);
