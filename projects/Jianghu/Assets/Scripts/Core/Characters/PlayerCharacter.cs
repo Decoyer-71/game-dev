@@ -210,6 +210,33 @@ namespace Jianghu.Core.Characters
             return new Combatant(Name, Stats, new Loadout(equipped.ToArray()), owned);
         }
 
+        /// <summary>
+        /// 나와 **똑같은 사람**을 하나 만든다 — 같은 무공·같은 수련량·같은 능력치·같은 유형 숙달.
+        /// 비무 상대로 쓴다.
+        /// </summary>
+        /// <remarks>
+        /// ⚠⚠ 2026-12-19 밟음 — 전에는 <c>CombatantBuilder.Build</c> 로 상대를 만들었는데,
+        /// 그 기본값이 <see cref="CharacterStats.MaxLevel"/> 이고 유형 숙달도 만숙으로 못박는다.
+        /// 그래서 **시작 능력치인 주인공이 이길 수 없는 상대**와 붙었다(체력 600 대 260).
+        /// 주석에는 *"같은 경지로 든 사람"* 이라고 적어 놓고 코드가 그걸 안 지킨 것이다.
+        /// ⚠ <c>CombatantBuilder</c> 는 **측정용**이다 — 그 기본값은 측정에 맞는 것이고 버그가 아니다.
+        ///   사람을 만드는 자리에서 그것을 쓴 쪽이 틀렸다.
+        /// </remarks>
+        public Combatant MirrorOf(string name)
+        {
+            var copied = new List<LearnedArt>();
+            foreach (ArtKind kind in new[] { ArtKind.Attack, ArtKind.Internal, ArtKind.Movement })
+            {
+                LearnedArt mine = SlotOf(kind);
+                if (mine != null) copied.Add(new LearnedArt(mine.Art, mine.TrainingSessions, Alignment));
+            }
+
+            var copiedMasteries = new List<DisciplineMastery>(masteries.Count);
+            foreach (KeyValuePair<Discipline, DisciplineMastery> pair in masteries)
+                copiedMasteries.Add(new DisciplineMastery(pair.Key, pair.Value.TrainingSessions));
+
+            return new Combatant(name, Stats, new Loadout(copied.ToArray()), copiedMasteries);
+        }
         private LearnedArt SlotOf(ArtKind kind)
         {
             switch (kind)

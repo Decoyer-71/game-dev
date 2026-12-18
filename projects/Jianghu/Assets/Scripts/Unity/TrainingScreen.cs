@@ -216,7 +216,7 @@ namespace Jianghu.Unity
         /// **비무.** 같은 성향·같은 유형의 대전자를 **지금 내 경지에 맞춰** 세우고 한 판 붙인다.
         ///
         /// ⚠⚠ **상대는 제자도 NPC 도 아니다** — `Disciple`·`Npc` 가 0 파일이라 로스터가 없다.
-        ///   그래서 측정 도구가 쓰는 <see cref="CombatantBuilder"/> 로 **대조군을 즉석 생성**한다.
+        ///   그래서 **나 자신을 복제해** 상대로 세운다(<c>PlayerCharacter.MirrorOf</c>).
         ///   ⇒ *"내 수련이 전투에 실리는가"* 는 확인되지만 **문파·제자 경험은 아직 아니다.**
         ///
         /// ⚠ 난수는 <see cref="IRandomSource"/> 로만 뽑는다(프로젝트 §1-2). 씨앗을 매번 바꿔
@@ -228,8 +228,11 @@ namespace Jianghu.Unity
 
             Combatant mine = hero.ToCombatant();
 
-            // 상대는 같은 무공을 같은 경지로 든 사람이다 — 수련 차이가 아니라 **운**과 **조합**만 남긴다.
-            Combatant foe = CombatantBuilder.Build("대련 상대", new[] { hero.Attack.Art }, hero.Attack.Stage);
+            // 상대는 나와 **똑같은 사람**이다 — 수련 차이가 아니라 **운**과 **조합**만 남긴다.
+            // ⚠⚠ 2026-12-19 교정 — 여기서 CombatantBuilder.Build 를 쓰면 안 된다. 그것은 측정용이라
+            //   능력치를 MaxLevel, 유형 숙달을 만숙으로 못박는다. 시작 능력치인 주인공과 붙이면
+            //   체력 600 대 260 이 되어 **이길 수 없다**. Play 로 직접 돌려 보고 찾았다.
+            Combatant foe = hero.MirrorOf("대련 상대");
 
             var rng = new XorShiftRandom((uint)(System.DateTime.Now.Ticks & 0x7FFFFFFF));
             CombatResult result = CombatResolver.Resolve(mine, foe, rng);

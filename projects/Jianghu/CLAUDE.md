@@ -128,6 +128,13 @@ D:\Tools\dotnet\dotnet.exe build D:\GameDev\projects\Jianghu\Tools\UnityLayerChe
   - ⚠ **양성·음성 대조로 확인했다** — 일부러 `int x = "문자열";`(CS0029)을 심었더니 `script recompile_status` 가 `failed:true` 와 **`_CliCompileProbe.cs(8,21)`** 까지 짚었고, 지우니 `failed:false` 로 돌아왔다. `verify` 가 *"`compilationFailed=False` 는 실패가 없다는 것만 증명한다"* 고 요구해 돌린 대조다(`../../docs/unity-cli-verification-plan.md` §T14)
   - ⚠⚠ **`"status":"completed"` 가 될 때까지 폴링한다.** 상태는 **`triggered` → `compiling` → `completed`** 이고, 앞의 둘도 `failed:false`·`errors:[]` 를 같이 낸다 — **깨끗해 보이지만 아직 안 끝난 것이다.** *"`compiling` 이 아니면 끝"* 으로 판정했다가 `triggered` 를 성공으로 오독했다(2026-12-01)
   - ⚠ 쓸 명령은 `console status` 가 **아니라** `script recompile` → `script recompile_status` 다. 전자는 읽기 보조이고 **컴파일을 유발하지 않는다**
+- **⚠⚠ Play 중에 `script recompile` 을 보내면 화면이 죽는다 (2026-12-19 밟음)** — 도메인 리로드가 돌면서 `ScreenRouter` 의 `tabs` 리스트(직렬화 대상이 아닌 `readonly List`)가 **빈 채로 되살아난다.** 증상은 **탭을 눌러도 아무 일도 안 일어나고 예외도 안 난다** — 조용히 죽는다.
+  - ⚠ **제품 결함으로 오해해 한참 쫓았다.** `Play` 를 껐다 켜니 `tabs=4` 로 정상이었다. **Unity 명령으로 Play 를 조작할 때는 재컴파일 뒤 반드시 Play 를 다시 켠다**
+  - ⚠ 같은 이유로 **`test run --mode editor` 는 Play 중에 돌지 않는다** — 600초를 쓰고 실패하며 콘솔에 *"Test tree is not available"* · *"cannot be used during play mode"* 가 남는다. **EditMode 테스트 전에 Play 를 끈다**
+- **⚠⚠ `CombatantBuilder` 는 측정용이다 — 사람을 만드는 데 쓰지 말 것 (2026-12-19 밟음)** — 기본값이 능력치 `CharacterStats.MaxLevel()`, 유형 숙달 `SessionsToMaster`(만숙)다. 비무 상대를 이것으로 세웠더니 **시작 능력치인 주인공과 체력 600 대 260** 이 되어 이길 수 없었다.
+  - ⚠ **기본값은 버그가 아니다** — 측정에는 그게 맞다. 틀린 것은 **쓰는 쪽**이다
+  - ⚠⚠ **바로 윗줄 주석에 *"같은 무공을 같은 경지로 든 사람"* 이라고 적어 놓고 코드가 딴짓을 했다.** 컴파일도 테스트도 통과했다 — **주석과 코드의 어긋남은 Play 로만 보였다**
+  - ⇒ 사람 복제는 `PlayerCharacter.MirrorOf` 를 쓴다(Core 에 있다)
 - **⚠ 이 템플릿은 URP 다** (Built-in 아님). 인터넷 강좌 상당수가 구형 Built-in 기준이라 렌더링·셰이더·조명 자료를 그대로 따라 하면 안 된다. 새 렌더링 API 를 쓰기 전 `docs-lookup` 으로 URP 17.x 기준 대조
 - **⚠ 에디터 버전을 올리지 말 것.** `6000.0.58f1 LTS` 고정. Hub 가 6.2 설치를 권해도 무시한다. 버전이 섞이면 "어느 버전 문법인지" 가 흐려진다(`../../CLAUDE.md` §4)
 - **⚠ `Library\` `Temp\` `Logs\` 를 직접 읽지 말 것.** 훅이 차단한다. 로그 진단은 `diagnosis` sub-agent 에 위임

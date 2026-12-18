@@ -1,4 +1,5 @@
 using System;
+using Jianghu.Core.Combat;
 using Jianghu.Core.Characters;
 using Jianghu.Core.Martial;
 using Jianghu.Core.Martial.Morphemes;
@@ -276,5 +277,51 @@ namespace Jianghu.Tests
             Assert.That(fighter.Loadout.Attack.Proficiency, Is.EqualTo(art.Proficiency));
             Assert.That(fighter.Loadout.Attack.Stage, Is.EqualTo(2));
         }
-    }
+    
+        // ───────────── 비무 상대 ─────────────
+
+        /// <remarks>
+        /// ⚠⚠ 2026-12-19 Play 에서 밟은 결함의 회귀 테스트. 전에는 CombatantBuilder 로 상대를
+        /// 만들어 **능력치가 MaxLevel, 유형 숙달이 만숙**으로 섰다 — 시작 능력치인 주인공이
+        /// 이길 수 없었다(체력 600 대 260).
+        /// </remarks>
+        [Test]
+        public void 비무_상대는_내_능력치를_그대로_쓴다()
+        {
+            PlayerCharacter hero = NewCharacter(Alignment.Orthodox, Discipline.Spear);
+            hero.Learn(AttackArtOf(Discipline.Spear));
+
+            Combatant mine = hero.ToCombatant();
+            Combatant foe = hero.MirrorOf("대련 상대");
+
+            Assert.AreEqual(mine.Stats.MaxHealth, foe.Stats.MaxHealth, "상대 체력이 나와 다르다");
+            Assert.AreEqual(mine.Stats.MaxQi, foe.Stats.MaxQi, "상대 기력이 나와 다르다");
+        }
+
+        [Test]
+        public void 비무_상대는_내_수련량을_그대로_쓴다()
+        {
+            PlayerCharacter hero = NewCharacter(Alignment.Orthodox, Discipline.Spear);
+            hero.Learn(AttackArtOf(Discipline.Spear));
+            hero.TrainTo(TrainingGoal.NextStage(ArtKind.Attack));
+
+            Combatant foe = hero.MirrorOf("대련 상대");
+
+            Assert.AreEqual(hero.Attack.TrainingSessions, foe.Loadout.Attack.TrainingSessions,
+                "상대 수련량이 나와 다르다");
+            Assert.AreEqual(hero.Attack.Stage, foe.Loadout.Attack.Stage, "상대 경지가 나와 다르다");
+        }
+
+        /// <remarks>⚠ 복제본이 원본과 **같은 객체를 공유하면** 한쪽을 수련시킬 때 양쪽이 오른다.</remarks>
+        [Test]
+        public void 비무_상대는_나와_같은_객체를_공유하지_않는다()
+        {
+            PlayerCharacter hero = NewCharacter(Alignment.Orthodox, Discipline.Spear);
+            hero.Learn(AttackArtOf(Discipline.Spear));
+
+            Combatant foe = hero.MirrorOf("대련 상대");
+
+            Assert.AreNotSame(hero.Attack, foe.Loadout.Attack, "같은 LearnedArt 를 공유한다");
+        }
+}
 }
