@@ -30,8 +30,13 @@ namespace Jianghu.Unity
         private PlayerCharacter hero;
         private Transform status;
         private Transform logBox;
-        private ArtKind pickingFor = ArtKind.Attack;
         private Text pickTitle;
+
+        /// <summary>
+        /// 화면 조립이 끝났는가. ⚠⚠ <see cref="MartialPicker"/> 가 **생성자 안에서 `onPick` 을 부르기 때문에**
+        /// 필요하다 — 그 한 번은 사람의 선택이 아니다.
+        /// </summary>
+        private bool ready;
 
         public static void Build(Transform parent)
         {
@@ -50,6 +55,25 @@ namespace Jianghu.Unity
                     16, UiFactory.InkDim);
                 return;
             }
+
+            // ── 우: 사람 상태 + 수련 목표 + 비무 ──
+            // ⚠⚠ **선택기보다 먼저 만든다** (2026-12-19 밟음). `MartialPicker` 는 생성자 끝에서
+            //   `Refresh()` 를 부르고, 그것이 목록 첫 항목을 자동 선택해 **생성자 안에서 `onPick` 을
+            //   호출한다**(`MartialPicker.cs:196` → `Pick` → `onPick`). 선택기를 먼저 만들면
+            //   그 콜백이 `status` 가 아직 null 인 상태로 `Refresh()` 를 때려 **생성자 호출 줄에서
+            //   `Compose` 가 통째로 중단된다** — 오른쪽 패널이 영영 안 생기고 이후 클릭마다 같은
+            //   NRE 가 반복됐다(콘솔 12건).
+            //   ⚠ `ScreenRouter` 가 같은 교훈을 이미 적어 뒀다 — *"화면 자리를 먼저 만든다"*.
+            GameObject right = UiFactory.Panel(root, "Status", UiFactory.PanelFill);
+            var rightRect = right.GetComponent<RectTransform>();
+            rightRect.anchorMin = new Vector2(0, 0);
+            rightRect.anchorMax = new Vector2(1, 1);
+            rightRect.offsetMin = new Vector2(12 + PickerWidth + 12, 12);
+            rightRect.offsetMax = new Vector2(-12, -12);
+
+            Transform scroll = UiFactory.ScrollArea(right.transform, "StatusScroll", out ScrollRect unusedScroll);
+            UiFactory.Stretch(scroll.parent.parent.gameObject);
+            status = scroll;
 
             // ── 좌: 무공 선택기 (기존 부품 재사용 — 138종 필터가 이미 있다) ──
             GameObject left = UiFactory.Panel(root, "Picker", UiFactory.PanelFill);
@@ -71,29 +95,21 @@ namespace Jianghu.Unity
             // ⚠ 선택기는 자기 패널을 스스로 채운다. 콜백만 넘긴다.
             var unusedPicker = new MartialPicker(left, OnPick);
 
-            // ── 우: 사람 상태 + 수련 목표 + 비무 ──
-            GameObject right = UiFactory.Panel(root, "Status", UiFactory.PanelFill);
-            var rightRect = right.GetComponent<RectTransform>();
-            rightRect.anchorMin = new Vector2(0, 0);
-            rightRect.anchorMax = new Vector2(1, 1);
-            rightRect.offsetMin = new Vector2(12 + PickerWidth + 12, 12);
-            rightRect.offsetMax = new Vector2(-12, -12);
-
-            Transform scroll = UiFactory.ScrollArea(right.transform, "StatusScroll", out ScrollRect unusedScroll);
-            UiFactory.Stretch(scroll.parent.parent.gameObject);
-            status = scroll;
+            // ⚠⚠ **여기서부터 사람의 클릭이다.** 위 생성자가 부른 자동 선택은 삼킨다 —
+            //   아니면 **수련 탭에 들어올 때마다 목록 첫 무공이 저절로 장착되어** 내가 고른 것을
+            //   덮어쓴다. 터지지만 않을 뿐 그쪽이 더 나쁘다.
+            ready = true;
 
             Refresh();
         }
 
         private void OnPick(MartialArt art)
         {
-            if (art == null || hero == null) return;
+            if (!ready || art == null || hero == null) return;
 
             // ⚠ 고른 무공의 종류가 곧 슬롯이다 — 장착은 종류당 1개다(정의서 §0-1).
             //   그래서 *"어느 칸에 넣을지"* 를 따로 묻지 않는다.
             hero.Learn(art);
-            pickingFor = art.Kind;
             Refresh();
         }
 
