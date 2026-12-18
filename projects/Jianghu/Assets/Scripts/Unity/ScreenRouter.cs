@@ -20,7 +20,10 @@ namespace Jianghu.Unity
         private Transform content;
         private int current = -1;
 
-        private static readonly string[] TabNames = { "무공 목록", "전투" };
+        private static readonly string[] TabNames = { "입문", "수련", "무공 목록", "측정 전투" };
+
+        /// <summary>⚠ 입문 화면이 "입문했다" 를 알리려고 쓴다. 화면 하나뿐이라 정적으로 둔다.</summary>
+        public static ScreenRouter Current { get; private set; }
 
         public static ScreenRouter Build(Transform parent)
         {
@@ -28,6 +31,7 @@ namespace Jianghu.Unity
             UiFactory.Stretch(root);
 
             var router = root.AddComponent<ScreenRouter>();
+            Current = router;
             router.Compose(root.transform);
             return router;
         }
@@ -75,6 +79,12 @@ namespace Jianghu.Unity
             Show(0);
         }
 
+        /// <summary>입문을 마치면 수련 화면으로 넘어간다.</summary>
+        public void GoToTraining()
+        {
+            Show(1);
+        }
+
         private void Show(int index)
         {
             if (index == current) return;
@@ -88,8 +98,13 @@ namespace Jianghu.Unity
 
             UiFactory.Clear(content);
 
-            if (index == 0) MartialListScreen.Build(content);
-            else CombatScreen.Build(content);
+            switch (index)
+            {
+                case 0: CreationScreen.Build(content); break;
+                case 1: TrainingScreen.Build(content); break;
+                case 2: MartialListScreen.Build(content); break;
+                default: CombatScreen.Build(content); break;
+            }
         }
     }
 }
