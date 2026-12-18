@@ -221,6 +221,7 @@ namespace Jianghu.Sandbox
                 PrintSensitivity(stage);
             }
 
+            PrintSwitchingCost(techniques);
             PrintDaggerMasteryCondition(techniques);
             PrintStartingViability();
             PrintSampleBattle(MartialStage.MaxStage);
@@ -1702,6 +1703,108 @@ namespace Jianghu.Sandbox
         /// ⚠ 판정은 **이름 문자열이 아니라 파싱된 델타**로 한다(§4-8 과 같은 이유 —
         ///   한글 한 글자가 키라 문자 대조는 틀린다).
         /// </summary>
+        /// <summary>
+        /// **관문 통과 후 갈아타기 손익** — 입문 관문을 강호무학으로 넘은 사람이
+        /// 문파 무공으로 **갈아타는 것이 이득인가**.
+        /// </summary>
+        /// <remarks>
+        /// ⚠⚠ **2026-12-19 사용자 확정이 이 측정을 가능하게 했다** —
+        ///   *"무공 숙련은 각 배운 무공 하나하나의 숙련이라, 새로운 무공을 배우면
+        ///   새롭게 숙련해야지."* 그전에는 승계 여부가 문서 0건이라 질문 자체가 성립하지 않았다.
+        ///
+        /// ⚠ **무엇을 재는가** — 갈아타는 순간 문파 무공은 **1성(숙련 0~9)** 이고
+        ///   강호무학은 관문 경지에 있다. 그래서 *"문파 무공이 몇 성이 되어야 따라잡는가"* 를
+        ///   찾는다. 이것이 **분기점(break-even)** 이다.
+        ///
+        /// ⚠⚠ **이 표는 승률이 아니라 <see cref="SymmetricAdvantage"/> 의 %p 차이다.**
+        ///   0 이 손익분기이고 **음수면 갈아탄 쪽이 손해**다. §5-D 의 지표 방향 표에서
+        ///   `inner.*`·`absolute.*` 와 같은 계열이다.
+        ///
+        /// ⚠ **주병마다 따로 잰다.** 양쪽을 **같은 유형**으로 맞춰야 유형 숙달이 상쇄되기 때문이다.
+        ///   섞으면 재는 것이 갈아타기가 아니라 유형 차이가 된다.
+        ///
+        /// ⚠ **전수가 아니다** — 계층 안의 같은 유형 공격 무공 **전부와 붙여 평균**한다.
+        ///   개별 무공의 편차는 순위표(`tier.*`)가 따로 본다.
+        /// </remarks>
+        private static void PrintSwitchingCost(List<MartialArt> all)
+        {
+            Console.WriteLine();
+            Console.WriteLine("████ 관문 통과 후 갈아타기 — 문파 무공이 몇 성에 강호무학을 따라잡는가 ████");
+            Console.WriteLine("     ⚠ 값은 SymmetricAdvantage %p (0 = 손익분기 · 음수 = 갈아탄 쪽 손해)");
+            Console.WriteLine("     ⚠ 숙련 승계 없음이 전제다 (2026-12-19 사용자 확정)");
+
+            // 관문 후보 셋 = 숙련 30·50·70 → 3·5·7성
+            int[] gates = { 3, 5, 7 };
+
+            Discipline[] weapons =
+            {
+                Discipline.Sword, Discipline.Blade, Discipline.Spear,
+                Discipline.Fist, Discipline.Dagger
+            };
+
+            foreach (Discipline weapon in weapons)
+            {
+                MartialArt wanderer = null;
+                foreach (MartialArt art in all)
+                {
+                    if (art.Tier != ArtTier.Wanderer || art.Discipline != weapon) continue;
+                    wanderer = art;
+                    break;
+                }
+                if (wanderer == null) continue;
+
+                foreach (ArtTier tier in new[] { ArtTier.Minor, ArtTier.Major })
+                {
+                    var rivals = new List<MartialArt>();
+                    foreach (MartialArt art in all)
+                        if (art.Tier == tier && art.Discipline == weapon) rivals.Add(art);
+                    if (rivals.Count == 0) continue;
+
+                    Console.WriteLine();
+                    Console.WriteLine("  ── " + KoreanNames.Of(weapon) + " · " + TierLabel(tier)
+                                      + " (" + rivals.Count + "종 평균) vs 강호무학 " + wanderer.Name + " ──");
+
+                    foreach (int gate in gates)
+                    {
+                        Combatant kept = CombatantBuilder.Build(wanderer, gate);
+
+                        var row = new StringBuilder();
+                        row.Append("     관문 ").Append(gate).Append("성 유지 vs 갈아탐: ");
+                        int breakEven = 0;
+
+                        for (int y = 1; y <= MartialStage.MaxStage; y++)
+                        {
+                            double sum = 0;
+                            foreach (MartialArt rival in rivals)
+                                sum += SymmetricAdvantage(CombatantBuilder.Build(rival, y), kept, FightsPerMatchup);
+                            double avg = sum / rivals.Count;
+
+                            if (y == 1 || y == gate || y == MartialStage.MaxStage)
+                                row.Append(y).Append("성 ").Append(Signed(avg)).Append("  ");
+                            if (breakEven == 0 && avg >= 0) breakEven = y;
+                        }
+
+                        // ⚠ 키에 가변 값을 넣지 않는다(§5-D) — 주병·계층·관문경지는 전부 고정 집합이다.
+                        string key = "switch." + TierLabel(tier) + "." + KoreanNames.Of(weapon) + "." + gate + "성";
+                        Metrics.Add(key + ".분기점", breakEven == 0 ? MartialStage.MaxStage + 1 : breakEven);
+
+                        row.Append(" → 분기점 ");
+                        row.Append(breakEven == 0 ? "없음(10성에도 못 따라잡는다)" : breakEven + "성");
+                        Console.WriteLine(row.ToString());
+                    }
+                }
+            }
+        }
+
+        private static string TierLabel(ArtTier tier)
+        {
+            if (tier == ArtTier.Wanderer) return "강호무학";
+            if (tier == ArtTier.Minor) return "소문파";
+            if (tier == ArtTier.Major) return "대문파";
+            if (tier == ArtTier.Legacy) return "전승";
+            return "절대";
+        }
+
         private static void PrintDaggerMasteryCondition(List<MartialArt> all)
         {
             Console.WriteLine();
