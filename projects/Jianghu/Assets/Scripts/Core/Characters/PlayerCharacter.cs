@@ -210,6 +210,27 @@ namespace Jianghu.Core.Characters
             return new Combatant(Name, Stats, new Loadout(equipped.ToArray()), owned);
         }
 
+        /// <summary>**소속 문파.** 무소속이면 <c>null</c>.</summary>
+        /// <remarks>
+        /// ⚠⚠ 2026-12-19 — 구조만 세웠다. **진로(졸업·분파·탈퇴, §5-5-a)는 만들지 않았다** —
+        ///   엔드컨텐츠 둘이 *"미정"* 이고 전적(§7 ㉒)도 미정이다.
+        /// ⚠ 그래서 지금은 **들어가는 길만 있고 나가는 길이 없다.** 입문 자체가 막혀 있어
+        ///   아직 드러나지 않을 뿐이다.
+        /// </remarks>
+        public School School { get; private set; }
+
+        /// <summary>
+        /// 문파에 든다. 들어갈 수 없으면 <see cref="SchoolAdmission.CanJoin"/> 의 사유를 돌려주고
+        /// 아무것도 바꾸지 않는다. 들어갔으면 <c>null</c>.
+        /// </summary>
+        public string JoinSchool(School school)
+        {
+            string why = SchoolAdmission.CanJoin(this, school);
+            if (why != null) return why;
+            School = school;
+            return null;
+        }
+
         /// <summary>
         /// **성향 배타로 묶인 성향.** 아직 아무 성향 무공도 안 익혔으면 <c>null</c>.
         /// </summary>
@@ -235,7 +256,7 @@ namespace Jianghu.Core.Characters
         /// <summary>지금 이 무공을 못 배우는 이유. 배울 수 있으면 <c>null</c>.</summary>
         public string LockReasonFor(MartialArt art)
         {
-            string tier = LearningGate.TierLock(art);
+            string tier = LearningGate.TierLock(art, School);
             if (tier != null) return tier;
             return LearningGate.AlignmentLock(art, BoundAlignment);
         }

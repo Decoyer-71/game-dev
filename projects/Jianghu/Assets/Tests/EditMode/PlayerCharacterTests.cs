@@ -411,5 +411,126 @@ namespace Jianghu.Tests
                 Assert.IsFalse(why.Contains("조건 없음"), why);
             }
         }
+
+        // ───────────── 문파 소속 (2026-12-19) ─────────────
+
+        /// <remarks>
+        /// ⛔⛔ **지금은 어느 문파에도 들어갈 수 없다.** 입문 조건이 정의서에 없기 때문이다.
+        /// 이 테스트는 *"조건이 생기기 전까지 막혀 있다"* 를 못박는다 — 누가 조건을 0 으로
+        /// 두고 열어 버리면 여기서 깨진다.
+        /// </remarks>
+        [Test]
+        public void 입문_조건이_미정인_동안_어느_문파에도_들어갈_수_없다()
+        {
+            foreach (Alignment alignment in new[] { Alignment.Orthodox, Alignment.Unorthodox, Alignment.Demonic })
+            {
+                foreach (Discipline weapon in new[] { Discipline.Sword, Discipline.Blade, Discipline.Spear, Discipline.Fist, Discipline.Dagger })
+                {
+                    PlayerCharacter hero = NewCharacter(alignment, weapon);
+                    foreach (School school in SchoolCatalog.All)
+                    {
+                        Assert.IsNotNull(SchoolAdmission.CanJoin(hero, school),
+                            alignment + "/" + weapon + " 이(가) " + school.Name + " 에 들어갔다");
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void 주병을_가르치지_않는_문파는_주병_사유로_거절한다()
+        {
+            // 종남파는 창만 가르친다.
+            School jongnam = SchoolCatalog.ByName("종남파");
+            Assert.IsNotNull(jongnam);
+
+            PlayerCharacter swordsman = NewCharacter(Alignment.Orthodox, Discipline.Sword);
+            StringAssert.Contains("가르치지 않는다", SchoolAdmission.CanJoin(swordsman, jongnam));
+
+            // 창객은 주병 사유로는 안 막힌다 — 조건 미정 사유로 막힌다.
+            PlayerCharacter spearman = NewCharacter(Alignment.Orthodox, Discipline.Spear);
+            StringAssert.Contains("정해지지 않았다", SchoolAdmission.CanJoin(spearman, jongnam));
+        }
+
+        /// <remarks>
+        /// ⚠⚠ 정의서 §5-2 가 *"사파 권·마도 도·마도 비도는 대문파가 아예 없다"* 고 적은
+        /// **막다른 길 3조합**이다. 소속 기구가 그것을 실제로 재현하는지 본다.
+        /// </remarks>
+        [Test]
+        public void 막다른_길_3조합은_들어갈_문파가_한_곳도_없다()
+        {
+            var deadEnds = new[]
+            {
+                new object[] { Alignment.Unorthodox, Discipline.Fist },
+                new object[] { Alignment.Demonic, Discipline.Blade },
+                new object[] { Alignment.Demonic, Discipline.Dagger },
+            };
+
+            foreach (object[] pair in deadEnds)
+            {
+                var alignment = (Alignment)pair[0];
+                var weapon = (Discipline)pair[1];
+                PlayerCharacter hero = NewCharacter(alignment, weapon);
+
+                foreach (School school in SchoolCatalog.All)
+                {
+                    if (school.Alignment != alignment) continue;
+                    StringAssert.Contains("가르치지 않는다", SchoolAdmission.CanJoin(hero, school),
+                        alignment + "/" + weapon + " 이 " + school.Name + " 에 주병으로 걸리지 않았다");
+                }
+            }
+        }
+
+        /// <remarks>
+        /// ⚠ 입문을 막아 둔 채로도 **열림 규칙 자체**는 검사할 수 있다. 소속을 직접 주입한다.
+        /// ⚠⚠ 대문파는 **8종**이다 — 전승무학 1종은 별도 계층이라 소속만으로 안 열린다.
+        /// </remarks>
+        [Test]
+        public void 대문파에_소속되면_문파무학_8종만_열린다()
+        {
+            School hwasan = SchoolCatalog.ByName("화산파");
+            Assert.IsNotNull(hwasan);
+
+            int open = 0, legacy = 0;
+            foreach (MartialArt art in MartialArtCatalog.All)
+            {
+                if (art.School != hwasan.Name) continue;
+                if (LearningGate.TierLock(art, hwasan) == null) open++;
+                else if (art.Tier == ArtTier.Legacy) legacy++;
+            }
+
+            Assert.AreEqual(8, open, "화산파 소속에게 열린 문파무학이 8종이 아니다");
+            Assert.AreEqual(1, legacy, "화산파 전승무학이 1종이 아니다");
+        }
+
+        /// <remarks>
+        /// ⚠⚠ 천마신교는 **문파 겸 연맹체**라 소속 무공이 13종이다(정의서 §5-5).
+        /// 다른 대문파와 다르다 — 이것이 깨지면 교도가 세력 4종을 잃는다.
+        /// </remarks>
+        [Test]
+        public void 천마신교_교도는_세력_무공까지_13종을_받는다()
+        {
+            School cheonma = SchoolCatalog.ByName("천마신교");
+            Assert.IsNotNull(cheonma);
+
+            int open = 0;
+            foreach (MartialArt art in MartialArtCatalog.All)
+            {
+                if (LearningGate.TierLock(art, cheonma) == null && art.School == cheonma.Name) open++;
+            }
+
+            Assert.AreEqual(12, open, "천마신교 교도에게 열린 무공이 12종이 아니다 (13 - 전승 1)");
+        }
+
+        /// <remarks>⚠ 정파 소속이 무림맹 4종을 자동으로 여는지는 정의서가 말하지 않는다 — 열지 않는다.</remarks>
+        [Test]
+        public void 정파_문파_소속이_연맹_무공을_자동으로_열지_않는다()
+        {
+            School hwasan = SchoolCatalog.ByName("화산파");
+            foreach (MartialArt art in MartialArtCatalog.All)
+            {
+                if (art.School != "무림맹") continue;
+                Assert.IsNotNull(LearningGate.TierLock(art, hwasan), "무림맹 무공이 저절로 열렸다: " + art.Name);
+            }
+        }
 }
 }
