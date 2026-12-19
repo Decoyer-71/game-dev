@@ -63,6 +63,13 @@ namespace Jianghu.Unity
         private Transform rosterContent;
         private Transform outputContent;
 
+        /// <summary>전투 재생기. ⚠ 처음 [재생] 을 누를 때 만든다 — 안 쓰면 카메라도 안 만든다.</summary>
+        private CombatStage visual;
+
+        /// <summary>그림을 띄우는 덮개. 평소엔 꺼 둔다.</summary>
+        private GameObject stagePanel;
+        private RawImage stageView;
+
         /// <summary>
         /// 위쪽 띠의 알림 자리.
         /// ⚠⚠ **알림을 결과 패널에 쓰지 않는다** (2026-08-23 사용자가 밟음). 처음엔 거기에 썼는데,
@@ -131,6 +138,8 @@ namespace Jianghu.Unity
             //   마지막으로 누른 줄을 강조하면 담긴 것과 헷갈린다.
             new MartialPicker(left, AddToSelectedSlot, highlightSelection: false);
 
+            BuildStagePanel(root);
+
             RefreshRoster();
             ShowMessage("슬롯을 누르고 왼쪽에서 무공을 고른다.");
             AddLine("편성을 고르고 [1회] 나 [" + ManyFights + "회] 를 누른다.", UiFactory.InkDim, 16);
@@ -195,6 +204,7 @@ namespace Jianghu.Unity
             }
             PaintStage();
 
+            AddRunButton(bar.transform, "재생", () => RunVisual());
             AddRunButton(bar.transform, "1회", () => RunOnce());
             AddRunButton(bar.transform, ManyFights + "회", () => RunMany());
 
@@ -456,6 +466,94 @@ namespace Jianghu.Unity
             var sb = new StringBuilder();
             for (int i = 0; i < r.Log.Count; i++) sb.Append(r.Log[i]).Append('\n');
             AddLine(sb.ToString(), UiFactory.InkDim, 14);
+        }
+
+        /// <summary>
+        /// **보이는 전투.** 편성을 그대로 1회 돌리고, 그 결과를 <see cref="CombatStage"/> 가 재생한다.
+        ///
+        /// ⚠⚠ **전투를 두 번 돌리지 않는다.** <see cref="RunOnce"/> 와 똑같이 한 번만 돌리고
+        ///   그 <see cref="TeamCombatResult"/> 하나를 그림과 글 양쪽에 쓴다 — 따로 돌리면
+        ///   시드가 달라져 **그림과 기록이 어긋난다.**
+        /// </summary>
+        private void RunVisual()
+        {
+            List<BattlePlacement> a, b;
+            if (!TryBuildTeams(out a, out b)) return;
+
+            ShowMessage("");
+            TeamCombatResult r = TeamBattleRunner.RunOnce(a, b);
+
+            UiFactory.Clear(outputContent);
+
+            stagePanel.SetActive(true);
+            if (visual == null) visual = CombatStage.Create(stageView);
+            else visual.Attach(stageView);
+
+            visual.Setup(a, b);
+            visual.Play(r);
+
+            AddHeading("1회 — 시드 " + TeamBattleRunner.FirstSeed);
+            AddLine(r.ToString(), UiFactory.Ink, 18);
+            AddLine(Composition(), UiFactory.InkDim, 14);
+
+            AddHeading("전투 기록");
+            var sb = new StringBuilder();
+            for (int i = 0; i < r.Log.Count; i++) sb.Append(r.Log[i]).Append('\n');
+            AddLine(sb.ToString(), UiFactory.InkDim, 14);
+        }
+
+        /// <summary>
+        /// 전투 그림을 띄우는 **덮개 패널**. 세 칸 위를 통째로 덮는다.
+        ///
+        /// ⚠⚠ **처음엔 결과 패널 안에 끼워 넣었다가 실패했다** (2026-12-19 Play 실측).
+        ///   렌더링은 멀쩡했는데 — 카메라도 스프라이트 168개도 다 살아 있었다 —
+        ///   <c>RawImage</c> 가 **243×114** 밖에 안 됐다. 결과 칸이 좁기 때문이고,
+        ///   거기에 비율(900:420)을 지켜 넣으면 **띠 한 줄**이 된다.
+        ///   ⚠ *"안 보인다"* 를 *"안 그려진다"* 로 읽어 카메라를 두 번 고쳤다. 틀린 진단이었다 —
+        ///     **먼저 잰 것은 그림이 아니라 자리였어야 한다.**
+        /// </summary>
+        private void BuildStagePanel(Transform root)
+        {
+            stagePanel = UiFactory.Panel(root, "StagePanel", new Color(0.05f, 0.05f, 0.07f, 0.97f));
+            var rect = stagePanel.GetComponent<RectTransform>();
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = new Vector2(16, 16);
+            rect.offsetMax = new Vector2(-16, -56);
+
+            var viewGo = new GameObject("StageView", typeof(RectTransform), typeof(RawImage));
+            viewGo.transform.SetParent(stagePanel.transform, false);
+            var vr = viewGo.GetComponent<RectTransform>();
+            vr.anchorMin = new Vector2(0.5f, 0.5f);
+            vr.anchorMax = new Vector2(0.5f, 0.5f);
+            vr.pivot = new Vector2(0.5f, 0.5f);
+            // ⚠ 비율 고정은 **부모 크기 기준**이라, 부모를 채우는 크기로 먼저 벌려 둔다.
+            vr.sizeDelta = new Vector2(1400, 654);
+
+            stageView = viewGo.GetComponent<RawImage>();
+            stageView.color = Color.white;
+
+            var fitter = viewGo.AddComponent<AspectRatioFitter>();
+            fitter.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+            fitter.aspectRatio = CombatStage.ViewAspect;
+
+            Button close = UiFactory.Row(stagePanel.transform, "Close", "닫기", 15,
+                UiFactory.RowSelected, UiFactory.Ink, () => HideStage(), 30f);
+            var cr = close.GetComponent<RectTransform>();
+            cr.anchorMin = new Vector2(1, 1);
+            cr.anchorMax = new Vector2(1, 1);
+            cr.pivot = new Vector2(1, 1);
+            cr.anchoredPosition = new Vector2(-10, -10);
+            cr.sizeDelta = new Vector2(70, 30);
+            close.GetComponentInChildren<Text>().alignment = TextAnchor.MiddleCenter;
+
+            stagePanel.SetActive(false);
+        }
+
+        private void HideStage()
+        {
+            if (visual != null) visual.Stop();
+            if (stagePanel != null) stagePanel.SetActive(false);
         }
 
         private void RunMany()

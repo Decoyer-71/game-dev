@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 namespace Jianghu.Unity
@@ -27,6 +28,33 @@ namespace Jianghu.Unity
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Boot()
         {
+            // ⛔⛔ **게임 씬이 아니면 뜨지 않는다** (2026-12-19 신설).
+            //   이 메서드는 **어느 씬에서 Play 를 켜든 호출된다** — 그것이 `RuntimeInitializeOnLoadMethod`
+            //   의 성질이고, 위 주석이 *"씬에 아무것도 없어도 뜬다"* 고 자랑하는 바로 그 점이다.
+            //   거기에 `DontDestroyOnLoad` 가 붙어 있어 **전체화면 Canvas 가 모든 씬을 덮는다.**
+            //
+            //   ⚠⚠ **실제로 밟았다** — `com.unity.2d.animation` 샘플의 `_Character` 씬을 열고
+            //     Play 를 눌러 스크린샷을 찍었더니 **리깅된 캐릭터 대신 입문 화면이 찍혔다.**
+            //     캐릭터는 이 Canvas 뒤에 멀쩡히 있었다. 전투 씬을 만들면 똑같이 가려진다.
+            //
+            //   ✅ **판정 기준은 Build Settings 등재 여부다.** 우리 씬(`Assets/Scenes/SampleScene.unity`)은
+            //     등재돼 있어 `buildIndex >= 0` 이고, 패키지 샘플·데모 씬은 등재되지 않아 **-1** 이다
+            //     (`ProjectSettings/EditorBuildSettings.asset` 실측 — 등재 씬은 그 하나뿐).
+            //   ⚠ **빌드에서는 이 판정이 저절로 무력해진다** — 빌드에는 등재된 씬만 들어가므로
+            //     모든 씬이 `buildIndex >= 0` 이다. 즉 **에디터에서만 걸러 주는 가드**이고,
+            //     그것이 의도다. 런타임 동작을 바꾸지 않는다.
+            //   ⚠ 씬 이름 목록을 박지 않은 이유 — 전투 씬·마을 씬이 늘 때마다 고쳐야 하고,
+            //     **고치는 것을 잊으면 화면이 안 뜨는 쪽으로 조용히 실패한다.** 등재 여부는
+            //     새 씬을 Build Settings 에 넣는 순간 저절로 맞는다.
+            Scene active = SceneManager.GetActiveScene();
+            if (active.buildIndex < 0)
+            {
+                Debug.Log("[Jianghu] UiBootstrap 건너뜀 — '" + active.name
+                          + "' 은(는) Build Settings 에 없는 씬이다(패키지 샘플 등). "
+                          + "게임 화면을 띄우려면 Assets/Scenes/SampleScene 을 열고 Play 하라.");
+                return;
+            }
+
             // ⚠⚠ **중복 가드** (설계 §2 에서 미리 등재한 함정). 도메인 리로드를 끈 상태로 Play 를 재진입하면
             //   정적 상태가 남아 두 번 만들어질 수 있다. 이미 있으면 지우고 다시 만든다 —
             //   *"남겨 두고 건너뛴다"* 가 아니라 **다시 만든다.** 스크립트를 고친 뒤 Play 를 눌렀을 때
