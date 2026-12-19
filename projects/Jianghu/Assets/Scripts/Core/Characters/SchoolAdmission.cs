@@ -20,17 +20,28 @@ namespace Jianghu.Core.Characters
     public static class SchoolAdmission
     {
         /// <summary>
-        /// ⛔ **소문파 입문 조건 — 미정.** 정의서가 *"낮은 조건"* 이라고만 적는다.
-        /// 값이 정해지면 여기에 넣는다. <c>null</c> 인 동안 소문파 입문은 거절된다.
+        /// **소문파 입문 조건 — 주병 무공 숙련 20(2성).** 2026-12-19 사용자 확정(*"후보2로 가고"*).
         /// </summary>
-        /// <remarks>⚠ 대문파와 **다른 칸**이다(정의서 §5-1 표에서 서로 다른 행).</remarks>
-        public static IAdmissionRequirement MinorRequirement;
+        /// <remarks>
+        /// ✅ 실측 비용: 정파 29세션 · 사파 13 · 마도 45.
+        /// ⚠ 대문파와 **다른 칸**이다(정의서 §5-1 표에서 서로 다른 행).
+        /// ⚠ `static` 가변 필드다 — 테스트가 임시로 갈아끼우고 되돌린다. 게임 중에는 바꾸지 않는다.
+        /// </remarks>
+        public static IAdmissionRequirement MinorRequirement = new MainWeaponProficiency(20);
 
         /// <summary>
-        /// ⛔ **대문파 입문 조건 — 미정.** 정의서에 **정의가 아예 없다**
-        /// (`concepts/disciple-inheritance-loop.md` §7 ㉑).
+        /// **대문파 입문 조건 — 주병 무공 숙련 50(5성).** 2026-12-19 사용자 확정.
+        /// `concepts/disciple-inheritance-loop.md` §7 ㉑(*"정의가 아예 없다"*)이 이것으로 닫혔다.
         /// </summary>
-        public static IAdmissionRequirement MajorRequirement;
+        /// <remarks>
+        /// ✅ 실측 비용: 정파 72세션 · 사파 32 · 마도 112.
+        /// ⚠⚠ **갈아타기가 이 값을 막지 않는다** — 관문을 강호무학으로 넘은 뒤 문파 무공으로
+        ///   갈아탈 때 분기점이 비도·도 **1성(즉시)**, 검 1~3성이다(`Sandbox --metrics` 의 `switch.*`).
+        ///   창·권만 5~8성으로 밀리므로 **숙련 70(후보 3)은 그 둘에게 과하다고 보고 택하지 않았다.**
+        /// ⛔ **분모는 여전히 미정이다** — 운명 단가·회차 길이가 0건이라
+        ///   *"예산의 1/6"* 이라는 환산은 **하한 산출 위에 선 값**이다(`samdanjeon-stats.md`).
+        /// </remarks>
+        public static IAdmissionRequirement MajorRequirement = new MainWeaponProficiency(50);
 
         /// <summary>들어갈 수 없는 이유. 들어갈 수 있으면 <c>null</c>.</summary>
         public static string CanJoin(PlayerCharacter hero, School school)
@@ -107,9 +118,7 @@ namespace Jianghu.Core.Characters
     /// (*"주병 무공 숙련 기준으로 가자"*).
     /// </summary>
     /// <remarks>
-    /// ⚠⚠ **형태만 확정됐고 수치는 아직이다.** 그래서 이 클래스를 만들어 두되
-    ///   <see cref="SchoolAdmission.MinorRequirement"/>·<see cref="SchoolAdmission.MajorRequirement"/>
-    ///   에 **끼우지 않았다** — 끼우는 순간 내가 숫자를 정하는 것이 된다.
+    /// ✅ **2026-12-19 수치도 확정됐다** — 소문파 20(2성) · 대문파 50(5성).
     /// ⚠ **무엇의 숙련인가** — 사용자 말은 *"주병 무공 숙련"* 이다. 이것을
     ///   **주병과 같은 유형인 장착 무공의 숙련**으로 읽었다(`LearnedArt.Proficiency`).
     ///   ⚠⚠ 다른 읽기는 `DisciplineMastery`(유형 숙달)인데, 그쪽은 *"무공 숙련"* 이 아니라

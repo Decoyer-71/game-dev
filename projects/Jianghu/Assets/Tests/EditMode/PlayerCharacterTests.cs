@@ -420,8 +420,10 @@ namespace Jianghu.Tests
         /// 두고 열어 버리면 여기서 깨진다.
         /// </remarks>
         [Test]
-        public void 입문_조건이_미정인_동안_어느_문파에도_들어갈_수_없다()
+        public void 수련하지_않은_사람은_어느_문파에도_들어갈_수_없다()
         {
+            // ⚠ 2026-12-19 교정 — 전에는 *"조건이 미정이라"* 전부 거절됐다. 이제 조건이 섰으므로
+            //   거절 사유가 **숙련 부족**이다. 전수(3성향 × 5주병 × 16문파)는 그대로 돈다.
             foreach (Alignment alignment in new[] { Alignment.Orthodox, Alignment.Unorthodox, Alignment.Demonic })
             {
                 foreach (Discipline weapon in new[] { Discipline.Sword, Discipline.Blade, Discipline.Spear, Discipline.Fist, Discipline.Dagger })
@@ -446,9 +448,12 @@ namespace Jianghu.Tests
             PlayerCharacter swordsman = NewCharacter(Alignment.Orthodox, Discipline.Sword);
             StringAssert.Contains("가르치지 않는다", SchoolAdmission.CanJoin(swordsman, jongnam));
 
-            // 창객은 주병 사유로는 안 막힌다 — 조건 미정 사유로 막힌다.
+            // 창객은 주병 사유로는 안 막힌다 — 숙련 사유로 막힌다.
+            // ⚠ 2026-12-19 교정 — 전에는 *"조건 미정"* 사유였다. 조건이 서면서 사유가 바뀌었다.
             PlayerCharacter spearman = NewCharacter(Alignment.Orthodox, Discipline.Spear);
-            StringAssert.Contains("정해지지 않았다", SchoolAdmission.CanJoin(spearman, jongnam));
+            string why = SchoolAdmission.CanJoin(spearman, jongnam);
+            StringAssert.DoesNotContain("가르치지 않는다", why, "창객이 주병 사유로 막혔다");
+            StringAssert.Contains("숙련", why);
         }
 
         /// <remarks>
@@ -639,12 +644,35 @@ namespace Jianghu.Tests
             StringAssert.Contains("지금 0", need.Unmet(hero, jongnam));
         }
 
-        /// <remarks>⚠ 조건은 **아직 어디에도 끼워져 있지 않다** — 끼우면 내가 숫자를 정하는 것이 된다.</remarks>
+        /// <remarks>
+        /// ⭐ 2026-12-19 사용자 확정(*"후보2로 가고"*) — 소문파 숙련 20 · 대문파 50.
+        /// ⚠ **값을 테스트에 박는다.** 보통은 상수를 참조해야 하지만(프로젝트 §4 지뢰), 여기서는
+        ///   **그 상수 자체가 사용자 확정값**이라 테스트가 지켜야 할 대상이다. 바꾸려면 확정이 필요하다.
+        /// </remarks>
         [Test]
-        public void 조건은_아직_끼워져_있지_않다()
+        public void 입문_조건은_확정값으로_서_있다()
         {
-            Assert.IsNull(SchoolAdmission.MinorRequirement, "소문파 조건이 임의로 끼워졌다");
-            Assert.IsNull(SchoolAdmission.MajorRequirement, "대문파 조건이 임의로 끼워졌다");
+            var minor = SchoolAdmission.MinorRequirement as MainWeaponProficiency;
+            var major = SchoolAdmission.MajorRequirement as MainWeaponProficiency;
+
+            Assert.IsNotNull(minor, "소문파 조건이 주병 숙련 조건이 아니다");
+            Assert.IsNotNull(major, "대문파 조건이 주병 숙련 조건이 아니다");
+            Assert.AreEqual(20, minor.Required, "소문파 숙련 기준이 바뀌었다 — 사용자 확정값은 20");
+            Assert.AreEqual(50, major.Required, "대문파 숙련 기준이 바뀌었다 — 사용자 확정값은 50");
+        }
+
+        /// <remarks>⚠ 관문을 실제로 넘을 수 있는지 — 조건만 세워 두고 못 넘으면 소용이 없다.</remarks>
+        [Test]
+        public void 강호무학으로_수련하면_소문파_관문을_넘는다()
+        {
+            School jongnam = SchoolCatalog.ByName("종남파");   // 정파 · 창
+            PlayerCharacter hero = NewCharacter(Alignment.Orthodox, Discipline.Spear);
+            hero.Learn(AttackArtOf(Discipline.Spear));
+
+            Assert.IsNotNull(SchoolAdmission.CanJoin(hero, jongnam), "수련 전인데 통과했다");
+
+            hero.TrainTo(TrainingGoal.ArtMastery(ArtKind.Attack));
+            Assert.IsNull(SchoolAdmission.CanJoin(hero, jongnam), "만숙인데 못 들어갔다");
         }
 
         /// <summary>⚠ 입문이 막혀 있으므로 테스트는 소속을 직접 주입한다.</summary>

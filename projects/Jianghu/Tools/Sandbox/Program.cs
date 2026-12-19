@@ -1725,6 +1725,23 @@ namespace Jianghu.Sandbox
         ///
         /// ⚠ **전수가 아니다** — 계층 안의 같은 유형 공격 무공 **전부와 붙여 평균**한다.
         ///   개별 무공의 편차는 순위표(`tier.*`)가 따로 본다.
+        ///
+        /// ⛔⛔ **2026-12-19 교정 — 첫 판에 범위 무공을 거르지 않아 값이 오염됐다.**
+        ///   `PrintRanking`·`PrintCrossTier` 는 **이미 거르고 있었는데**(각각 `HasScopeMorpheme`)
+        ///   이 블록만 빠뜨렸다. 범위 무공은 1대1 에서 대가만 내고 이점이 0 이라 −30~−50%p 가
+        ///   나오고, 그것이 평균에 섞였다. 실측 차이:
+        ///     · 도 대문파 **−3.57 → +13.40** (오염원: 후참혈군 −47.0 · 환벌혈군 −45.0)
+        ///     · 창 대문파 **+2.71 → +19.80** (유천창군 −50.0 · 정창혈만 −30.0)
+        ///     · 권 대문파 +6.96 → +12.14 (궤격비전 −50.0)
+        ///   ⚠⚠ **검·비도가 멀쩡했던 것은 우연이 아니다** — 그 둘은 대문파에 범위 무공이 **0종**이다.
+        ///     *"일부 주병만 이상하다"* 가 곧 *"데이터가 이상하다"* 는 뜻은 아니었고,
+        ///     **거르는 코드가 있는 곳과 없는 곳의 차이**였다.
+        ///   ⇒ **새 측정 블록을 만들 때 옆 블록의 필터를 그대로 가져왔는지 확인한다.**
+        ///
+        /// ⚠⚠ **유지 쪽은 관문 경지에 멈춰 있다.** 그래서 *"관문 7성 · 10성 −7.93"* 은
+        ///   **대문파 10성 대 강호무학 7성**이지 10성 대 10성이 아니다. 같은 경지 비교는
+        ///   아래 `동경지` 행이 따로 낸다 — **내가 이 둘을 섞어 읽고 "대문파 도가 진다" 고
+        ///   보고할 뻔했다**(2026-12-19).
         /// </remarks>
         private static void PrintSwitchingCost(List<MartialArt> all)
         {
@@ -1757,7 +1774,12 @@ namespace Jianghu.Sandbox
                 {
                     var rivals = new List<MartialArt>();
                     foreach (MartialArt art in all)
-                        if (art.Tier == tier && art.Discipline == weapon) rivals.Add(art);
+                    {
+                        if (art.Tier != tier || art.Discipline != weapon) continue;
+                        // ⛔ 범위 무공을 뺀다 — `PrintRanking`·`PrintCrossTier` 와 같은 기준이다.
+                        if (HasScopeMorpheme(art)) continue;
+                        rivals.Add(art);
+                    }
                     if (rivals.Count == 0) continue;
 
                     Console.WriteLine();
@@ -1792,6 +1814,20 @@ namespace Jianghu.Sandbox
                         row.Append(breakEven == 0 ? "없음(10성에도 못 따라잡는다)" : breakEven + "성");
                         Console.WriteLine(row.ToString());
                     }
+
+                    // ⚠⚠ **같은 경지 비교는 따로 낸다.** 위 행들은 유지 쪽이 관문에 멈춰 있어
+                    //   *"갈아타는 것이 이득인가"* 를 재는 것이지 **무공의 세기 비교가 아니다.**
+                    //   둘을 섞어 읽으면 계층 역전을 거짓으로 본다(2026-12-19 실제로 그럴 뻔했다).
+                    Combatant peerKept = CombatantBuilder.Build(wanderer, MartialStage.MaxStage);
+                    double peerSum = 0;
+                    foreach (MartialArt rival in rivals)
+                        peerSum += SymmetricAdvantage(
+                            CombatantBuilder.Build(rival, MartialStage.MaxStage), peerKept, FightsPerMatchup);
+                    double peer = peerSum / rivals.Count;
+                    Console.WriteLine("     동경지 10성 대 10성: " + Signed(peer)
+                                      + "   ← 계층 세기 비교 (위 행들과 섞어 읽지 말 것)");
+                    Metrics.Add("switch." + TierLabel(tier) + "." + KoreanNames.Of(weapon) + ".동경지",
+                                peer * 100);
                 }
             }
         }
