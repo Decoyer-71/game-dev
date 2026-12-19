@@ -687,7 +687,13 @@ namespace Jianghu.Core.Combat
             //   유형 숙련도로 굴리면 3성부터 보너스가 통째로 들어가 초반이 과해진다.
             int critChance = BaseCritChance
                              + DisciplineCurve.CritChanceBonus(chosen.Art.Discipline, chosen.Proficiency);
-            double critMultiplier = BaseCritMultiplier;
+            // ⚠⚠ **도 숙달의 치명 배율이 여기 얹힌다** (2026-12-19 신설).
+            //   도의 유일한 보상이던 방어관통은 **깎을 방어가 없어 죽어 있었다**(피해 +6%).
+            //   경위·수치·과잉 교정 위험은 `DisciplineCurve.BladeMaxCritMultiplier` 주석에 있다.
+            // ⚠ 비도 치명률과 같이 **무공 숙련도**로 굴린다(같은 이유).
+            double critMultiplier = BaseCritMultiplier
+                                    + DisciplineCurve.CritMultiplierBonus(
+                                          chosen.Art.Discipline, chosen.Proficiency);
             if (chosen.Art.IsMorphemeDerived)
             {
                 critChance += (int)Math.Round(chosen.Art.Delta.CritChance, MidpointRounding.AwayFromZero);

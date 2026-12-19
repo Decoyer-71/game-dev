@@ -219,5 +219,110 @@ namespace Jianghu.Tests.Combat
             Assert.Greater(normalN, 0, "평범한 타격 표본이 없다.");
             return ((double)critSum / critN) / ((double)normalSum / normalN);
         }
-    }
+    
+        // ───────────── 도(刀) 숙달의 치명 배율 (2026-12-19 신설) ─────────────
+
+        /// <remarks>
+        /// ⚠⚠ **이 축이 생기기 전 도의 보상은 방어관통 하나뿐이었고, 그것이 죽어 있었다** —
+        ///   모든 전투자의 방어가 3 이라 **100% 관통해도 피해가 +6% 늘 뿐**이었다.
+        /// ⚠ 여기서도 **절대 수치를 박지 않는다**(이 파일 머리말). 상수는 스윕으로 바뀐다.
+        ///   검사하는 것은 **모양**이다 — 도에만 붙는가 · 숙련에 비례하는가 · 상한이 있는가.
+        /// </remarks>
+        [Test]
+        public void 도_숙달만_치명_배율을_올린다()
+        {
+            Assert.Greater(DisciplineCurve.CritMultiplierBonus(Discipline.Blade, 100), 0,
+                "도 만숙인데 치명 배율이 0 이다");
+
+            foreach (Discipline other in new[]
+                     { Discipline.Sword, Discipline.Spear, Discipline.Fist, Discipline.Dagger })
+            {
+                Assert.AreEqual(0, DisciplineCurve.CritMultiplierBonus(other, 100),
+                    other + " 에 도 보상이 샜다");
+            }
+        }
+
+        [Test]
+        public void 도_치명_배율은_숙련에_비례한다()
+        {
+            double none = DisciplineCurve.CritMultiplierBonus(Discipline.Blade, 0);
+            double half = DisciplineCurve.CritMultiplierBonus(Discipline.Blade, 50);
+            double full = DisciplineCurve.CritMultiplierBonus(Discipline.Blade, 100);
+
+            Assert.AreEqual(0, none, "수련 0 인데 보너스가 있다");
+            Assert.Greater(half, none);
+            Assert.Greater(full, half);
+            // 선형이므로 절반은 만숙의 절반이다. 상수값과 무관한 검사다.
+            Assert.AreEqual(full / 2.0, half, 1e-9, "비례가 선형이 아니다");
+        }
+
+        /// <remarks>⚠ 숙련 상한을 넘겨도 더 자라지 않아야 한다 — 다른 숙달 축과 같은 규율이다.</remarks>
+        [Test]
+        public void 도_치명_배율은_만숙에서_멈춘다()
+        {
+            double full = DisciplineCurve.CritMultiplierBonus(Discipline.Blade, 100);
+            Assert.AreEqual(full, DisciplineCurve.CritMultiplierBonus(Discipline.Blade, 500),
+                "숙련 상한을 넘겼는데 보너스가 더 자랐다");
+        }
+
+        /// <remarks>
+        /// ⚠⚠ **엔진까지 닿는지 본다.** `DisciplineCurve` 단위 검사만으로는
+        ///   *"상수는 있는데 `CombatResolver` 가 안 읽는다"* 를 못 잡는다 —
+        ///   치명 축이 처음 죽어 있던 것이 정확히 그 형태였다(이 파일 머리말).
+        /// </remarks>
+        [Test]
+        public void 도_숙달_치명_배율이_엔진_피해에_닿는다()
+        {
+            MartialArt blade = null;
+            foreach (MartialArt art in MartialArtCatalog.Techniques())
+            {
+                if (art.Discipline != Discipline.Blade) continue;
+                blade = art;
+                break;
+            }
+            Assert.IsNotNull(blade, "도 공격 무공을 못 찾았다");
+
+            // ⚠⚠ **총 피해가 아니라 행동당 평균 피해를 본다.** 두 번 틀린 뒤 고친 것이다:
+            //   ⓐ 양쪽을 같은 경지로 올렸더니 **방어도 같이 자랐다**(215160 < 219789).
+            //   ⓑ 방어자를 고정해도 여전히 졌다(213458 < 219789) — **강할수록 전투가 빨리 끝나
+            //     누적 피해가 줄기** 때문이다. 총합은 전투 길이에 좌우되는 지표다.
+            //   ⇒ 치명 배율은 **한 방의 크기**를 바꾸는 축이므로 한 방으로 재야 한다.
+            double master = AverageHit(blade, MartialStage.MaxStage);
+            double novice = AverageHit(blade, 1);
+
+            Assert.Greater(master, novice,
+                "만숙 도의 한 방이 1성보다 크지 않다 — 숙달이 엔진에 안 닿는다");
+        }
+
+        /// <summary>
+        /// 공격자만 <paramref name="stage"/> 로 두고 방어자는 1성으로 고정한 뒤,
+        /// 공격자가 낸 **피해 행동 한 번의 평균 피해**를 돌려준다.
+        /// </summary>
+        private static double AverageHit(MartialArt art, int stage)
+        {
+            long dealt = 0;
+            long hits = 0;
+
+            for (uint seed = 1; seed <= Seeds; seed++)
+            {
+                Combatant attacker = CombatantBuilder.Build(art, stage);
+                Combatant defender = CombatantBuilder.Build(art, 1);
+                CombatResult result = CombatResolver.Resolve(attacker, defender, new XorShiftRandom(seed));
+
+                IReadOnlyList<CombatLogEntry> log = result.Log;
+                for (int i = 0; i < log.Count; i++)
+                {
+                    CombatLogEntry e = log[i];
+                    if (e.Kind != CombatLogKind.Action) continue;
+                    if (e.ActorName != attacker.Name) continue;
+                    if (e.Damage <= 0) continue;   // 빗나감·막힘은 한 방의 크기와 무관하다
+                    dealt += e.Damage;
+                    hits++;
+                }
+            }
+
+            Assert.Greater(hits, 0, "피해 행동이 한 번도 없었다 — 측정이 성립하지 않는다");
+            return (double)dealt / hits;
+        }
+}
 }
