@@ -41,6 +41,15 @@
             "statusMessage": "L10·L3 검사: 사라지는 위험 줄과 밸런스 파일"
           }
         ]
+      },
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"D:/GameDev/.claude/hooks/guard_verdict.py\""
+          }
+        ]
       }
     ],
     "PostToolUse": [
@@ -63,6 +72,15 @@
             "type": "command",
             "command": "python \"D:/GameDev/.claude/hooks/session_banner.py\"",
             "timeout": 15
+          }
+        ]
+      },
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"D:/GameDev/.claude/hooks/project_reality.py\""
           }
         ]
       }
