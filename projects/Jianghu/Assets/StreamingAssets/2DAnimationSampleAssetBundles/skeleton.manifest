@@ -1,0 +1,44 @@
+ManifestFileVersion: 0
+UnityVersion: 6000.0.58f1
+CRC: 1560479161
+Hashes:
+  AssetFileHash:
+    serializedVersion: 2
+    Hash: a0c410c1016a3472b71fae104c9ef35c
+  TypeTreeHash:
+    serializedVersion: 2
+    Hash: ef9bb33633c124abd07aefa7fbfdd5be
+  IncrementalBuildHash:
+    serializedVersion: 2
+    Hash: 593a9c5b4be62f578c7bd0fd2254f5d8
+HashAppended: 0
+ClassTypes:
+- Class: 1
+  Script: {instanceID: 0}
+- Class: 4
+  Script: {instanceID: 0}
+- Class: 21
+  Script: {instanceID: 0}
+- Class: 28
+  Script: {instanceID: 0}
+- Class: 48
+  Script: {instanceID: 0}
+- Class: 114
+  Script: {fileID: 11500000, guid: 5bf7c34a0dc4e6348bea04faa70406ee, type: 3}
+- Class: 114
+  Script: {fileID: 11500000, guid: 57c008f954fe54a8bb972de1018a2cb8, type: 3}
+- Class: 115
+  Script: {instanceID: 0}
+- Class: 212
+  Script: {instanceID: 0}
+- Class: 213
+  Script: {instanceID: 0}
+SerializeReferenceClassIdentifiers:
+- AssemblyName: Unity.2D.Animation.Runtime
+  ClassName: UnityEngine.U2D.Animation.SpriteCategoryEntry
+- AssemblyName: Unity.2D.Animation.Runtime
+  ClassName: UnityEngine.U2D.Animation.SpriteLibCategory
+Assets:
+- Assets/Samples/2D Animation/10.2.1/Animation Samples/4 SpriteSwap/Sprite Library/Skeleton.spriteLib
+- Assets/Samples/2D Animation/10.2.1/Animation Samples/4 SpriteSwap/Sprites/Skeleton.psb
+Dependencies: []
