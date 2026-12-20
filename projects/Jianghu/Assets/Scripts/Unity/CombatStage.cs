@@ -26,14 +26,21 @@ namespace Jianghu.Unity
     ///   `ScreenSpaceOverlay` 라 월드 스프라이트가 그 뒤로 가려지기 때문이다. 이 방식이면
     ///   기존 UI 를 한 줄도 건드리지 않고 그림을 패널 안에 끼워 넣을 수 있다.
     ///
-    /// ⚠ 지금 쓰는 몸은 `com.unity.2d.animation` 샘플의 **knightboy** 다(`Resources/Combat/Knight`).
-    ///   **자리표(placeholder)** 이고 무협도 아니다. 동작 네 가지(대기·공격·피격·사망)가
-    ///   갖춰져 있어서 골랐다 — 턴제 자동전투의 최소 세트가 정확히 그 넷이다.
+    /// ⚠⚠ **2026-12-19 — 몸을 바꿨다.** ~~`com.unity.2d.animation` 샘플의 knightboy~~ 는
+    ///   무협이 아닌 자리표였다. 지금은 **우리가 만든 정파 검객**이다
+    ///   (`Resources/Combat/SwordsmanB` · 그림 `Art/Characters/JeongpaSwordsmanB.png`).
+    ///   그림 한 장을 13개 뼈로 리깅하고, 동작 네 가지를 **코드로 만든 `AnimationClip`** 으로 붙였다
+    ///   (`Resources/Combat/Clips/Swordsman_*.anim` · 컨트롤러 `Resources/Combat/Swordsman.controller`).
+    ///   상태 이름 `idle`·`attack`·`hit`·`die` 는 knightboy 와 **같게 맞췄다** — 이 파일은 안 고쳐도 된다.
+    ///
+    /// ⚠ **전이(transition)가 없다.** 상태만 넷이고 서로 잇지 않았다 — 아래 재생기가
+    ///   <c>Animator.Play(이름, 0, 0f)</c> 로 직접 건다. 턴제라 섞을 일이 없고,
+    ///   전이를 깔면 "누가 지금 무슨 동작인가" 가 두 군데(여기와 컨트롤러)로 갈린다.
     /// </summary>
     internal sealed class CombatStage : MonoBehaviour
     {
         /// <summary>프리팹 경로. ⚠ `Resources` 아래여야 런타임에 읽힌다.</summary>
-        private const string PrefabPath = "Combat/Knight";
+        private const string PrefabPath = "Combat/SwordsmanB";
 
         private const int TexWidth = 900;
         private const int TexHeight = 420;
