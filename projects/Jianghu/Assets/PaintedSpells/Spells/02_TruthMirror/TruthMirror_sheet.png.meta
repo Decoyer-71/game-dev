@@ -1,0 +1,1648 @@
+fileFormatVersion: 2
+guid: 3b95437dae6fb45e68783f953b5876de
+TextureImporter:
+  internalIDToNameTable: []
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 49.408783
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 4096
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 2
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: iOS
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: TruthMirror_000
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 3555
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 7c81eaa3378c244d7bbb0fdc83763565
+      internalID: 880976843
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_001
+      rect:
+        serializedVersion: 2
+        x: 585
+        y: 3555
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: e33b2f0d74a3d4bf88aa28272fef786a
+      internalID: 1886014163
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_002
+      rect:
+        serializedVersion: 2
+        x: 1170
+        y: 3555
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: ceb62873c76574c628be37c5f3108dbc
+      internalID: 1528679205
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_003
+      rect:
+        serializedVersion: 2
+        x: 1755
+        y: 3555
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 52095aab08ca844d5a166b5f74b1b8f2
+      internalID: 626163951
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_004
+      rect:
+        serializedVersion: 2
+        x: 2340
+        y: 3555
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: e41fd62fc96f54b82bebbd987662577b
+      internalID: -1463888393
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_005
+      rect:
+        serializedVersion: 2
+        x: 2925
+        y: 3555
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 2ef723f261fdd4efb89f3b977c84134b
+      internalID: 1733696460
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_006
+      rect:
+        serializedVersion: 2
+        x: 3510
+        y: 3555
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 6bf9d84cd7be2427dbc59f6438be28ac
+      internalID: -459584751
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_007
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 3160
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 2116b04a51b404240ac8a0dedb185247
+      internalID: 1651715210
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_008
+      rect:
+        serializedVersion: 2
+        x: 585
+        y: 3160
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 848cee29b0e4c4d0ab36d783be0b99e3
+      internalID: 218270514
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_009
+      rect:
+        serializedVersion: 2
+        x: 1170
+        y: 3160
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 7dad1e7ad6a774605b270c08683a9d85
+      internalID: -701292871
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_010
+      rect:
+        serializedVersion: 2
+        x: 1755
+        y: 3160
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: c3637c60731cd45768d2579c0eccbf95
+      internalID: -1586360635
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_011
+      rect:
+        serializedVersion: 2
+        x: 2340
+        y: 3160
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 6ae24fedcdb9a48ec872f57d1ac9cefa
+      internalID: 642197103
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_012
+      rect:
+        serializedVersion: 2
+        x: 2925
+        y: 3160
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 3b30c90d7ea9e4d719fc0ba490633ecf
+      internalID: 36389156
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_013
+      rect:
+        serializedVersion: 2
+        x: 3510
+        y: 3160
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 4a56efe6fc24d4a1689dc75520ebd646
+      internalID: -1438531961
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_014
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 2765
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 590bf2f02990142f9a2dfbdea587e4a2
+      internalID: 145636204
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_015
+      rect:
+        serializedVersion: 2
+        x: 585
+        y: 2765
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 3bdccaecf33e549d5910929ed614307a
+      internalID: 12106132
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_016
+      rect:
+        serializedVersion: 2
+        x: 1170
+        y: 2765
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: d22b9f3200dd846d99cb069b0519cf20
+      internalID: 1183951980
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_017
+      rect:
+        serializedVersion: 2
+        x: 1755
+        y: 2765
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: c3238e51131714c1eb57f8269019e93c
+      internalID: -939188110
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_018
+      rect:
+        serializedVersion: 2
+        x: 2340
+        y: 2765
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: d4838d1c8fb474175a0717b4ff442892
+      internalID: 1554221799
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_019
+      rect:
+        serializedVersion: 2
+        x: 2925
+        y: 2765
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 8632473e557b5473b90b18c3dea45ff6
+      internalID: -133574633
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_020
+      rect:
+        serializedVersion: 2
+        x: 3510
+        y: 2765
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 4e8e41cc5a1404a84aadb63145d7a551
+      internalID: 2040840785
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_021
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 2370
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: ff2db88e37a6f494695c5bf0f99a7bed
+      internalID: -867881215
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_022
+      rect:
+        serializedVersion: 2
+        x: 585
+        y: 2370
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: a11404173dd2945bb82e1ba784b210c4
+      internalID: 772514438
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_023
+      rect:
+        serializedVersion: 2
+        x: 1170
+        y: 2370
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 39a05bdf9699446f29d65a909424ee30
+      internalID: -218438707
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_024
+      rect:
+        serializedVersion: 2
+        x: 1755
+        y: 2370
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 6ea2381ca85ec4810a123d457876e4fe
+      internalID: -1497226909
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_025
+      rect:
+        serializedVersion: 2
+        x: 2340
+        y: 2370
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 7fd9d1a0ae0ac4d6e86a3d6c6581e5d8
+      internalID: -1064535087
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_026
+      rect:
+        serializedVersion: 2
+        x: 2925
+        y: 2370
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 540ebe8a9207443fd8f2f235b4752920
+      internalID: -768217334
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_027
+      rect:
+        serializedVersion: 2
+        x: 3510
+        y: 2370
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 399d46b0d887d4e21bf248395ab4ad1a
+      internalID: 1560759938
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_028
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 1975
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: ca6fc554ec594461ba064b1390d80cb1
+      internalID: 1174652516
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_029
+      rect:
+        serializedVersion: 2
+        x: 585
+        y: 1975
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 5363dd8ae3f1b42058348567c31091de
+      internalID: -761661134
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_030
+      rect:
+        serializedVersion: 2
+        x: 1170
+        y: 1975
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 4503e0f3f93c44d47bc3e4365510cec4
+      internalID: 143047517
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_031
+      rect:
+        serializedVersion: 2
+        x: 1755
+        y: 1975
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: d6a6bd3a16e7146c9974332a47cd66df
+      internalID: 228575593
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_032
+      rect:
+        serializedVersion: 2
+        x: 2340
+        y: 1975
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 94e622373d1984ef9891917a069b7a89
+      internalID: 1248567835
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_033
+      rect:
+        serializedVersion: 2
+        x: 2925
+        y: 1975
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 05bebfa007c724062a8a239b226870e7
+      internalID: 1565169528
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_034
+      rect:
+        serializedVersion: 2
+        x: 3510
+        y: 1975
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: d8ad6eb9140e845c0ba952e757fb6375
+      internalID: 470040685
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_035
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 1580
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 5e460acf515e34f0499c449211874e1e
+      internalID: 82565473
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_036
+      rect:
+        serializedVersion: 2
+        x: 585
+        y: 1580
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 81a2337038c73407393a251650e2c9d1
+      internalID: 1179017337
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_037
+      rect:
+        serializedVersion: 2
+        x: 1170
+        y: 1580
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: ea162a9280d554ba596aa8497a985d65
+      internalID: -204459632
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_038
+      rect:
+        serializedVersion: 2
+        x: 1755
+        y: 1580
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: b6f4a4b9df7164429a7b05076df384ba
+      internalID: -1138478287
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_039
+      rect:
+        serializedVersion: 2
+        x: 2340
+        y: 1580
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: ea7abe33ea4594c25b7fb02c5ae53a61
+      internalID: 1614854124
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_040
+      rect:
+        serializedVersion: 2
+        x: 2925
+        y: 1580
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: d15dcb427aeac47a7ad11bb79f3e7961
+      internalID: -884669292
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_041
+      rect:
+        serializedVersion: 2
+        x: 3510
+        y: 1580
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 8370ad9912e52426f95db675f9b099e5
+      internalID: 235199469
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_042
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 1185
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: c2c5a6bcd2a03446c88bcf74a6a59b29
+      internalID: 886731383
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_043
+      rect:
+        serializedVersion: 2
+        x: 585
+        y: 1185
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 642409325a0d94ac1b8b7d82f1bd8ba1
+      internalID: -804127335
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_044
+      rect:
+        serializedVersion: 2
+        x: 1170
+        y: 1185
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: e9a09176990864ac69b64a894146bdfc
+      internalID: 738201045
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_045
+      rect:
+        serializedVersion: 2
+        x: 1755
+        y: 1185
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 77577a2a4de3e4976960eaaab983f84b
+      internalID: -1657655014
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_046
+      rect:
+        serializedVersion: 2
+        x: 2340
+        y: 1185
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: fad683f281f7d4cf8bfd430cfa242c48
+      internalID: 720255604
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_047
+      rect:
+        serializedVersion: 2
+        x: 2925
+        y: 1185
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: f532b24eba4d749e78318709393cffd7
+      internalID: 405885568
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_048
+      rect:
+        serializedVersion: 2
+        x: 3510
+        y: 1185
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 9bd38062e5b0b4a2d99355096e261996
+      internalID: -1159300836
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_049
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 790
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 26d69b3483e454837853331af89dcfab
+      internalID: -1568685386
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_050
+      rect:
+        serializedVersion: 2
+        x: 585
+        y: 790
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 3a2bd8a6247494710a57c1c21e46693f
+      internalID: -1569188340
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_051
+      rect:
+        serializedVersion: 2
+        x: 1170
+        y: 790
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 10c832198166148969ada5bb9b3cc118
+      internalID: -1633427742
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_052
+      rect:
+        serializedVersion: 2
+        x: 1755
+        y: 790
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 1d45fa80b035f482a8da2e1b4fd0f789
+      internalID: -573215632
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_053
+      rect:
+        serializedVersion: 2
+        x: 2340
+        y: 790
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: acb59681fa9514a6c863172a8d01f36d
+      internalID: 1612536089
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_054
+      rect:
+        serializedVersion: 2
+        x: 2925
+        y: 790
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 04da9980926184d3fbd90436ea0daef7
+      internalID: 212453836
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_055
+      rect:
+        serializedVersion: 2
+        x: 3510
+        y: 790
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 3440828ff164a4984992d183d1152493
+      internalID: -1133005951
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_056
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 395
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 7ed5620190967475d87f65196a6523c3
+      internalID: 708198525
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_057
+      rect:
+        serializedVersion: 2
+        x: 585
+        y: 395
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 833b4bf52dddc48e3919c5125955f2d5
+      internalID: -1652333112
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_058
+      rect:
+        serializedVersion: 2
+        x: 1170
+        y: 395
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: cfea52379661a4698b4985ddd7a4cd21
+      internalID: 901845368
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_059
+      rect:
+        serializedVersion: 2
+        x: 1755
+        y: 395
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 1af76a618a68e48ef8d1e30f8467e877
+      internalID: -854250818
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_060
+      rect:
+        serializedVersion: 2
+        x: 2340
+        y: 395
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: c45bf2238d2734754a475add386237ab
+      internalID: 474096595
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_061
+      rect:
+        serializedVersion: 2
+        x: 2925
+        y: 395
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: fc90d3431598147cf902ed360b321e2e
+      internalID: 122396929
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_062
+      rect:
+        serializedVersion: 2
+        x: 3510
+        y: 395
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: ce1f518d61ac749f6811bf5469d85745
+      internalID: -2141341822
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_063
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 0
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: eee7e527fdbdc4f0f8df50b2c31d7945
+      internalID: -779321650
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_064
+      rect:
+        serializedVersion: 2
+        x: 585
+        y: 0
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: bebd16f6cf4e24a449bcf042791591eb
+      internalID: 6116112
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: TruthMirror_065
+      rect:
+        serializedVersion: 2
+        x: 1170
+        y: 0
+        width: 585
+        height: 395
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 343fd05bb6f214399b38c244900ccc5d
+      internalID: 1375957224
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    customData: 
+    physicsShape: []
+    bones: []
+    spriteID: da1221528db3140a3bf52026c7615ef9
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries: []
+    nameFileIdTable:
+      TruthMirror_000: 880976843
+      TruthMirror_001: 1886014163
+      TruthMirror_002: 1528679205
+      TruthMirror_003: 626163951
+      TruthMirror_004: -1463888393
+      TruthMirror_005: 1733696460
+      TruthMirror_006: -459584751
+      TruthMirror_007: 1651715210
+      TruthMirror_008: 218270514
+      TruthMirror_009: -701292871
+      TruthMirror_010: -1586360635
+      TruthMirror_011: 642197103
+      TruthMirror_012: 36389156
+      TruthMirror_013: -1438531961
+      TruthMirror_014: 145636204
+      TruthMirror_015: 12106132
+      TruthMirror_016: 1183951980
+      TruthMirror_017: -939188110
+      TruthMirror_018: 1554221799
+      TruthMirror_019: -133574633
+      TruthMirror_020: 2040840785
+      TruthMirror_021: -867881215
+      TruthMirror_022: 772514438
+      TruthMirror_023: -218438707
+      TruthMirror_024: -1497226909
+      TruthMirror_025: -1064535087
+      TruthMirror_026: -768217334
+      TruthMirror_027: 1560759938
+      TruthMirror_028: 1174652516
+      TruthMirror_029: -761661134
+      TruthMirror_030: 143047517
+      TruthMirror_031: 228575593
+      TruthMirror_032: 1248567835
+      TruthMirror_033: 1565169528
+      TruthMirror_034: 470040685
+      TruthMirror_035: 82565473
+      TruthMirror_036: 1179017337
+      TruthMirror_037: -204459632
+      TruthMirror_038: -1138478287
+      TruthMirror_039: 1614854124
+      TruthMirror_040: -884669292
+      TruthMirror_041: 235199469
+      TruthMirror_042: 886731383
+      TruthMirror_043: -804127335
+      TruthMirror_044: 738201045
+      TruthMirror_045: -1657655014
+      TruthMirror_046: 720255604
+      TruthMirror_047: 405885568
+      TruthMirror_048: -1159300836
+      TruthMirror_049: -1568685386
+      TruthMirror_050: -1569188340
+      TruthMirror_051: -1633427742
+      TruthMirror_052: -573215632
+      TruthMirror_053: 1612536089
+      TruthMirror_054: 212453836
+      TruthMirror_055: -1133005951
+      TruthMirror_056: 708198525
+      TruthMirror_057: -1652333112
+      TruthMirror_058: 901845368
+      TruthMirror_059: -854250818
+      TruthMirror_060: 474096595
+      TruthMirror_061: 122396929
+      TruthMirror_062: -2141341822
+      TruthMirror_063: -779321650
+      TruthMirror_064: 6116112
+      TruthMirror_065: 1375957224
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

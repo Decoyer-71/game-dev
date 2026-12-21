@@ -1,0 +1,2131 @@
+fileFormatVersion: 2
+guid: e93652bc83fb146868d2ccd7a1380cb2
+TextureImporter:
+  internalIDToNameTable: []
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 28.4375
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 4096
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 2
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: iOS
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: DharmaAvatar_000
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 3231
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: e6b61c0a82bd148e09d67dd69e3f171d
+      internalID: -1850986665
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_001
+      rect:
+        serializedVersion: 2
+        x: 455
+        y: 3231
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 3397b3732a9a64fde852d73630cae459
+      internalID: 1654319536
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_002
+      rect:
+        serializedVersion: 2
+        x: 910
+        y: 3231
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 28f7cac30bbd0465289a531c6d66654f
+      internalID: 1113567222
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_003
+      rect:
+        serializedVersion: 2
+        x: 1365
+        y: 3231
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: c3b18e9787955419da7c3128fa0279b4
+      internalID: 557074586
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_004
+      rect:
+        serializedVersion: 2
+        x: 1820
+        y: 3231
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: d71e66dd13baa4e2eb72c4ddee89350b
+      internalID: 1010458896
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_005
+      rect:
+        serializedVersion: 2
+        x: 2275
+        y: 3231
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 38ef1e69802bd4bca9ef7fb1f1406197
+      internalID: 1304304826
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_006
+      rect:
+        serializedVersion: 2
+        x: 2730
+        y: 3231
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 9d1706da0359644989068a8fff2a5060
+      internalID: -1895625366
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_007
+      rect:
+        serializedVersion: 2
+        x: 3185
+        y: 3231
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 141075a10f1474c499360a9b1773818f
+      internalID: 1589509745
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_008
+      rect:
+        serializedVersion: 2
+        x: 3640
+        y: 3231
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 0b3ab34f38cdf4bba9621c433db05ae7
+      internalID: 572093242
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_009
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 2872
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: f2eb92f1b2a804dca8e968f047be6239
+      internalID: -693873586
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_010
+      rect:
+        serializedVersion: 2
+        x: 455
+        y: 2872
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 089537273b88a44019e41f22ade87802
+      internalID: 1701800212
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_011
+      rect:
+        serializedVersion: 2
+        x: 910
+        y: 2872
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 20fc7a1d495f74bd384f705855e106df
+      internalID: -1874711068
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_012
+      rect:
+        serializedVersion: 2
+        x: 1365
+        y: 2872
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 5e74b684da725462897e0cab11aa2c88
+      internalID: -1498637403
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_013
+      rect:
+        serializedVersion: 2
+        x: 1820
+        y: 2872
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 8562f2f42c94c466a8713083dbe3cf75
+      internalID: -200783323
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_014
+      rect:
+        serializedVersion: 2
+        x: 2275
+        y: 2872
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: b774b2a3c8a0e420490b98393b1dc60a
+      internalID: -1414309740
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_015
+      rect:
+        serializedVersion: 2
+        x: 2730
+        y: 2872
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 10b89e5a4b129465da67ea6954f6c0e4
+      internalID: 1677365869
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_016
+      rect:
+        serializedVersion: 2
+        x: 3185
+        y: 2872
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 9be7989e728e7400da0690f7a1a026f4
+      internalID: 510913169
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_017
+      rect:
+        serializedVersion: 2
+        x: 3640
+        y: 2872
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 31749bca96c9744e0b27a68a5ba3f738
+      internalID: -490489589
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_018
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 2513
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: e12944c2542bd40a488ef9c12751190a
+      internalID: -1688883851
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_019
+      rect:
+        serializedVersion: 2
+        x: 455
+        y: 2513
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 3674dd3cdd06b4920921195af53c916b
+      internalID: 919469893
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_020
+      rect:
+        serializedVersion: 2
+        x: 910
+        y: 2513
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: d8abae2a2a2574eb484b5815ed90dcfc
+      internalID: -1551952047
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_021
+      rect:
+        serializedVersion: 2
+        x: 1365
+        y: 2513
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 7df3288ce91b942bbae301df80400f98
+      internalID: -564224614
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_022
+      rect:
+        serializedVersion: 2
+        x: 1820
+        y: 2513
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: d919777931daf4e0292499fd6ec5fdd1
+      internalID: -261325866
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_023
+      rect:
+        serializedVersion: 2
+        x: 2275
+        y: 2513
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: f08bfad729a604b40b75ec03cf703c52
+      internalID: -409456203
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_024
+      rect:
+        serializedVersion: 2
+        x: 2730
+        y: 2513
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: f09db12a33d5349b29101b7c3232ec9a
+      internalID: 862802073
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_025
+      rect:
+        serializedVersion: 2
+        x: 3185
+        y: 2513
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: f75e86a123037498caacd9ef98ac750c
+      internalID: 1366970468
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_026
+      rect:
+        serializedVersion: 2
+        x: 3640
+        y: 2513
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 0d12ad7e62efb406583187f6513b4ec3
+      internalID: 1405617898
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_027
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 2154
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 8e4c18504a8844cd19852cc03535f2c8
+      internalID: 2130669274
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_028
+      rect:
+        serializedVersion: 2
+        x: 455
+        y: 2154
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 5d438a44ca73946808ff57acc0b4c7d7
+      internalID: -1751133815
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_029
+      rect:
+        serializedVersion: 2
+        x: 910
+        y: 2154
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 4d1d95f7ce7ae42349e837f19828ab98
+      internalID: 1634274661
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_030
+      rect:
+        serializedVersion: 2
+        x: 1365
+        y: 2154
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 0b574e64bf1254f518e6421eb2256cbe
+      internalID: -379486947
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_031
+      rect:
+        serializedVersion: 2
+        x: 1820
+        y: 2154
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 448d9944821214927a04afeeb329094f
+      internalID: -264055500
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_032
+      rect:
+        serializedVersion: 2
+        x: 2275
+        y: 2154
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: afc922be6e3254186a6da9d0a78a2d0d
+      internalID: 603647488
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_033
+      rect:
+        serializedVersion: 2
+        x: 2730
+        y: 2154
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: de20207789b7b46258e9f778e4c5f1a6
+      internalID: 852450486
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_034
+      rect:
+        serializedVersion: 2
+        x: 3185
+        y: 2154
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: ba2a2b8ffb0934e98991c550fb0993f4
+      internalID: -1584338537
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_035
+      rect:
+        serializedVersion: 2
+        x: 3640
+        y: 2154
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: ff012cd72a4714fd78ebf1d4d8768822
+      internalID: 1057641567
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_036
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 1795
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 62ffe91a95b774dc28c77f6a977165e8
+      internalID: -690903732
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_037
+      rect:
+        serializedVersion: 2
+        x: 455
+        y: 1795
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 307b04c67615e4846818d866bd741f57
+      internalID: 1717634389
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_038
+      rect:
+        serializedVersion: 2
+        x: 910
+        y: 1795
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: f672d21a21c5c458fa25251d81b8dbb7
+      internalID: 469924914
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_039
+      rect:
+        serializedVersion: 2
+        x: 1365
+        y: 1795
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: e6c217b21fc6942f28a10f85a9bdf2e8
+      internalID: 922193151
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_040
+      rect:
+        serializedVersion: 2
+        x: 1820
+        y: 1795
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 1ba8d72b5c2174972ac35110b334f92f
+      internalID: 253177225
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_041
+      rect:
+        serializedVersion: 2
+        x: 2275
+        y: 1795
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 286a0a43f74624082a34d6b7a04e0920
+      internalID: 173880365
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_042
+      rect:
+        serializedVersion: 2
+        x: 2730
+        y: 1795
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: e62c67fcda60f446fa52108bf9578874
+      internalID: 1944561423
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_043
+      rect:
+        serializedVersion: 2
+        x: 3185
+        y: 1795
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 394287f8f153b48d38bebf48df709a74
+      internalID: 94458290
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_044
+      rect:
+        serializedVersion: 2
+        x: 3640
+        y: 1795
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 6c3d68ec76f81414e9953122af752e3d
+      internalID: 650777013
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_045
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 1436
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 3d43298f536aa4b1eac633f23c98e26c
+      internalID: -1594712345
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_046
+      rect:
+        serializedVersion: 2
+        x: 455
+        y: 1436
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: ce75d369d89764203989f738e3708dbe
+      internalID: 1436518120
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_047
+      rect:
+        serializedVersion: 2
+        x: 910
+        y: 1436
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: d782bec355a4448a1906c91b81412c4b
+      internalID: -1066619215
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_048
+      rect:
+        serializedVersion: 2
+        x: 1365
+        y: 1436
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: f66f18021ef714ce89ddfd84b56ecbf5
+      internalID: -280240127
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_049
+      rect:
+        serializedVersion: 2
+        x: 1820
+        y: 1436
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: ddba6fb260e2e45aeac890281abc72ac
+      internalID: -342468136
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_050
+      rect:
+        serializedVersion: 2
+        x: 2275
+        y: 1436
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 488afbbb4ce9449a09b13a4024ae6a2a
+      internalID: -590446622
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_051
+      rect:
+        serializedVersion: 2
+        x: 2730
+        y: 1436
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 70d067c6ae2be4915ad914c3115b38bc
+      internalID: 937475177
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_052
+      rect:
+        serializedVersion: 2
+        x: 3185
+        y: 1436
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 606aa7ca100a24348a1b93bf99520d82
+      internalID: 80323382
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_053
+      rect:
+        serializedVersion: 2
+        x: 3640
+        y: 1436
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 4358a058b417f49cd8dd82fe5550268e
+      internalID: 1414565635
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_054
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 1077
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 35fd0af3a7b9a4b53a88ad3d3b149607
+      internalID: 1948367473
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_055
+      rect:
+        serializedVersion: 2
+        x: 455
+        y: 1077
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 066e0975a7ee3493bb010c9fe03e62c2
+      internalID: 1131476955
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_056
+      rect:
+        serializedVersion: 2
+        x: 910
+        y: 1077
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 756d2f41d58b24158987242d8f8f33bf
+      internalID: 787144598
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_057
+      rect:
+        serializedVersion: 2
+        x: 1365
+        y: 1077
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 2e9122482496941719fff190732e3a63
+      internalID: 2010926594
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_058
+      rect:
+        serializedVersion: 2
+        x: 1820
+        y: 1077
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 0772521a820434ef1a448e6cfde1a050
+      internalID: 1313189658
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_059
+      rect:
+        serializedVersion: 2
+        x: 2275
+        y: 1077
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: af8c1181a3262481b967400383f39e38
+      internalID: 1518948463
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_060
+      rect:
+        serializedVersion: 2
+        x: 2730
+        y: 1077
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 23b0b0b59e4d5463297df31e25b2dd86
+      internalID: -1643555389
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_061
+      rect:
+        serializedVersion: 2
+        x: 3185
+        y: 1077
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: a36c3e3df1b054b5d8dbfe5135cf0755
+      internalID: 1276745831
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_062
+      rect:
+        serializedVersion: 2
+        x: 3640
+        y: 1077
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: e23d2f00d4e174498be02a3fdbd570b0
+      internalID: 1211049734
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_063
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 718
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: f4d595ba3cce647e78edd1291532db62
+      internalID: -944742454
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_064
+      rect:
+        serializedVersion: 2
+        x: 455
+        y: 718
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 98feaae24d18a4abdb128e280c3d4a3e
+      internalID: 1078895888
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_065
+      rect:
+        serializedVersion: 2
+        x: 910
+        y: 718
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 0371d76c19341491f923e382968605b1
+      internalID: 1473728675
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_066
+      rect:
+        serializedVersion: 2
+        x: 1365
+        y: 718
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 4559ed3173a4c40b599d950abe7c454b
+      internalID: 1727628593
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_067
+      rect:
+        serializedVersion: 2
+        x: 1820
+        y: 718
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 6041d863bf1b54cfcac97181effc144c
+      internalID: -1725379833
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_068
+      rect:
+        serializedVersion: 2
+        x: 2275
+        y: 718
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 1c708a78e51c044c982c82a12ed0bf53
+      internalID: 2025174532
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_069
+      rect:
+        serializedVersion: 2
+        x: 2730
+        y: 718
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: b593dbef3669448c28c8c545f3880354
+      internalID: 770260809
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_070
+      rect:
+        serializedVersion: 2
+        x: 3185
+        y: 718
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 48b5091994cda4af09b49757e8389077
+      internalID: -577934277
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_071
+      rect:
+        serializedVersion: 2
+        x: 3640
+        y: 718
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: d6e6fc1cacd4e47cdb3168e598510c8a
+      internalID: 1180226715
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_072
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 359
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: dd3cfe2b5fd924591a3f7e16dfebfb78
+      internalID: 733597988
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_073
+      rect:
+        serializedVersion: 2
+        x: 455
+        y: 359
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: abc46d3c1f9504efbae7b79b499246ed
+      internalID: -396514680
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_074
+      rect:
+        serializedVersion: 2
+        x: 910
+        y: 359
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 9a2edc58246e249338c4b5be276ba239
+      internalID: -714436806
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_075
+      rect:
+        serializedVersion: 2
+        x: 1365
+        y: 359
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: a319854b31b7d4ee29ad16ab8b77d136
+      internalID: -634085301
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_076
+      rect:
+        serializedVersion: 2
+        x: 1820
+        y: 359
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 2167e4e06033c4d8a9cbc1f4315f9740
+      internalID: 1126121533
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_077
+      rect:
+        serializedVersion: 2
+        x: 2275
+        y: 359
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 880d1ad9020b2426893707e8095242fe
+      internalID: 295772768
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_078
+      rect:
+        serializedVersion: 2
+        x: 2730
+        y: 359
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: c0daa5ea3a96040e9ae229eefc7dcc8a
+      internalID: -965575011
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_079
+      rect:
+        serializedVersion: 2
+        x: 3185
+        y: 359
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 7a1fd3f3d3a1545df945d3b808ce84bd
+      internalID: -687682467
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_080
+      rect:
+        serializedVersion: 2
+        x: 3640
+        y: 359
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 37defa735a74d4820b10dd8364314f2f
+      internalID: -9154828
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_081
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 0
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 7e103677e1a4749019928b5c0ffce246
+      internalID: -969838400
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_082
+      rect:
+        serializedVersion: 2
+        x: 455
+        y: 0
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 1466f6d0523b34e06a77ac73cdddfa13
+      internalID: 1799056458
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_083
+      rect:
+        serializedVersion: 2
+        x: 910
+        y: 0
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 04125bf0854fc4e0fad286983c887367
+      internalID: -1319541016
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_084
+      rect:
+        serializedVersion: 2
+        x: 1365
+        y: 0
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: f44500047045a414f9cc1402e3776007
+      internalID: -1438364783
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_085
+      rect:
+        serializedVersion: 2
+        x: 1820
+        y: 0
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: a4d9272943e6040408cf813322c280d7
+      internalID: -723529788
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: DharmaAvatar_086
+      rect:
+        serializedVersion: 2
+        x: 2275
+        y: 0
+        width: 455
+        height: 359
+      alignment: 9
+      pivot: {x: 0, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: ad9cb9d36b76643e5b4abaaf889a4ca2
+      internalID: 866789221
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    customData: 
+    physicsShape: []
+    bones: []
+    spriteID: d37ec8356bb734018be042a06ae87d7d
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries: []
+    nameFileIdTable:
+      DharmaAvatar_000: -1850986665
+      DharmaAvatar_001: 1654319536
+      DharmaAvatar_002: 1113567222
+      DharmaAvatar_003: 557074586
+      DharmaAvatar_004: 1010458896
+      DharmaAvatar_005: 1304304826
+      DharmaAvatar_006: -1895625366
+      DharmaAvatar_007: 1589509745
+      DharmaAvatar_008: 572093242
+      DharmaAvatar_009: -693873586
+      DharmaAvatar_010: 1701800212
+      DharmaAvatar_011: -1874711068
+      DharmaAvatar_012: -1498637403
+      DharmaAvatar_013: -200783323
+      DharmaAvatar_014: -1414309740
+      DharmaAvatar_015: 1677365869
+      DharmaAvatar_016: 510913169
+      DharmaAvatar_017: -490489589
+      DharmaAvatar_018: -1688883851
+      DharmaAvatar_019: 919469893
+      DharmaAvatar_020: -1551952047
+      DharmaAvatar_021: -564224614
+      DharmaAvatar_022: -261325866
+      DharmaAvatar_023: -409456203
+      DharmaAvatar_024: 862802073
+      DharmaAvatar_025: 1366970468
+      DharmaAvatar_026: 1405617898
+      DharmaAvatar_027: 2130669274
+      DharmaAvatar_028: -1751133815
+      DharmaAvatar_029: 1634274661
+      DharmaAvatar_030: -379486947
+      DharmaAvatar_031: -264055500
+      DharmaAvatar_032: 603647488
+      DharmaAvatar_033: 852450486
+      DharmaAvatar_034: -1584338537
+      DharmaAvatar_035: 1057641567
+      DharmaAvatar_036: -690903732
+      DharmaAvatar_037: 1717634389
+      DharmaAvatar_038: 469924914
+      DharmaAvatar_039: 922193151
+      DharmaAvatar_040: 253177225
+      DharmaAvatar_041: 173880365
+      DharmaAvatar_042: 1944561423
+      DharmaAvatar_043: 94458290
+      DharmaAvatar_044: 650777013
+      DharmaAvatar_045: -1594712345
+      DharmaAvatar_046: 1436518120
+      DharmaAvatar_047: -1066619215
+      DharmaAvatar_048: -280240127
+      DharmaAvatar_049: -342468136
+      DharmaAvatar_050: -590446622
+      DharmaAvatar_051: 937475177
+      DharmaAvatar_052: 80323382
+      DharmaAvatar_053: 1414565635
+      DharmaAvatar_054: 1948367473
+      DharmaAvatar_055: 1131476955
+      DharmaAvatar_056: 787144598
+      DharmaAvatar_057: 2010926594
+      DharmaAvatar_058: 1313189658
+      DharmaAvatar_059: 1518948463
+      DharmaAvatar_060: -1643555389
+      DharmaAvatar_061: 1276745831
+      DharmaAvatar_062: 1211049734
+      DharmaAvatar_063: -944742454
+      DharmaAvatar_064: 1078895888
+      DharmaAvatar_065: 1473728675
+      DharmaAvatar_066: 1727628593
+      DharmaAvatar_067: -1725379833
+      DharmaAvatar_068: 2025174532
+      DharmaAvatar_069: 770260809
+      DharmaAvatar_070: -577934277
+      DharmaAvatar_071: 1180226715
+      DharmaAvatar_072: 733597988
+      DharmaAvatar_073: -396514680
+      DharmaAvatar_074: -714436806
+      DharmaAvatar_075: -634085301
+      DharmaAvatar_076: 1126121533
+      DharmaAvatar_077: 295772768
+      DharmaAvatar_078: -965575011
+      DharmaAvatar_079: -687682467
+      DharmaAvatar_080: -9154828
+      DharmaAvatar_081: -969838400
+      DharmaAvatar_082: 1799056458
+      DharmaAvatar_083: -1319541016
+      DharmaAvatar_084: -1438364783
+      DharmaAvatar_085: -723529788
+      DharmaAvatar_086: 866789221
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

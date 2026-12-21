@@ -1,0 +1,77 @@
+{
+ "name": "Burning",
+ "name_zh": "燃烧",
+ "type": "status",
+ "frames": 60,
+ "fps": 30,
+ "duration_s": 2.0,
+ "size": [
+  608,
+  672
+ ],
+ "anchor": "bottom",
+ "loop": false,
+ "sheet": {
+  "columns": 9,
+  "rows": 7,
+  "cell": [
+   455,
+   503
+  ]
+ },
+ "rpgmaker_mv_cells": 30,
+ "segments": {
+  "Apply": {
+   "start": 0,
+   "frames": 12,
+   "loop": false
+  },
+  "Loop": {
+   "start": 12,
+   "frames": 36,
+   "loop": true
+  },
+  "End": {
+   "start": 48,
+   "frames": 12,
+   "loop": false
+  }
+ },
+ "parts": [
+  {
+   "name": "Apply",
+   "start": 0,
+   "frames": 12,
+   "loop": false
+  },
+  {
+   "name": "Loop",
+   "start": 12,
+   "frames": 36,
+   "loop": true
+  },
+  {
+   "name": "End",
+   "start": 48,
+   "frames": 12,
+   "loop": false
+  }
+ ],
+ "mount": "body",
+ "layers": {
+  "order": [
+   "Back",
+   "your target",
+   "Front"
+  ],
+  "folders": [
+   "Layers/Back",
+   "Layers/Front"
+  ]
+ },
+ "target_feet": {
+  "x": 297,
+  "y": 472,
+  "who": "target"
+ }
+}

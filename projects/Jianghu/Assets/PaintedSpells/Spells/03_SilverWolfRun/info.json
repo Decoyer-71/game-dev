@@ -1,0 +1,74 @@
+{
+ "name": "Silver Wolf Run",
+ "name_zh": "银狼群掠",
+ "type": "summon",
+ "frames": 72,
+ "fps": 30,
+ "duration_s": 2.4,
+ "size": [
+  2016,
+  912
+ ],
+ "anchor": "left",
+ "loop": false,
+ "sheet": {
+  "columns": 6,
+  "rows": 12,
+  "cell": [
+   682,
+   308
+  ]
+ },
+ "rpgmaker_mv_cells": 36,
+ "layers": {
+  "order": [
+   "Back",
+   "your target",
+   "Front"
+  ],
+  "folders": [
+   "Layers/Back",
+   "Layers/Front"
+  ]
+ },
+ "target_feet": {
+  "x": 1129,
+  "y": 696,
+  "who": "target"
+ },
+ "hits": [
+  {
+   "frame": 22,
+   "x": 1129,
+   "y": 506
+  },
+  {
+   "frame": 35,
+   "x": 1129,
+   "y": 506
+  },
+  {
+   "frame": 48,
+   "x": 1129,
+   "y": 506
+  }
+ ],
+ "hit_clip": {
+  "frames": 16,
+  "contact_frame": 1,
+  "box_in_canvas": [
+   969,
+   346,
+   320,
+   320
+  ],
+  "sheet": {
+   "columns": 4,
+   "rows": 4,
+   "cell": [
+    320,
+    320
+   ]
+  }
+ }
+}

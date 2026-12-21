@@ -1,0 +1,64 @@
+{
+ "name": "Dharma Avatar",
+ "name_zh": "法相天地",
+ "type": "impact",
+ "frames": 87,
+ "fps": 30,
+ "duration_s": 2.9,
+ "size": [
+  1600,
+  1264
+ ],
+ "anchor": "left",
+ "loop": false,
+ "sheet": {
+  "columns": 9,
+  "rows": 10,
+  "cell": [
+   455,
+   359
+  ]
+ },
+ "rpgmaker_mv_cells": 44,
+ "layers": {
+  "order": [
+   "Back",
+   "your target",
+   "Front"
+  ],
+  "folders": [
+   "Layers/Back",
+   "Layers/Front"
+  ]
+ },
+ "target_feet": {
+  "x": 1065,
+  "y": 936,
+  "who": "target"
+ },
+ "hits": [
+  {
+   "frame": 42,
+   "x": 1065,
+   "y": 746
+  }
+ ],
+ "hit_clip": {
+  "frames": 16,
+  "contact_frame": 1,
+  "box_in_canvas": [
+   905,
+   586,
+   320,
+   320
+  ],
+  "sheet": {
+   "columns": 4,
+   "rows": 4,
+   "cell": [
+    320,
+    320
+   ]
+  }
+ }
+}
