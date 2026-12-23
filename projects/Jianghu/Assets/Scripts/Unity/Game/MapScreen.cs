@@ -19,7 +19,7 @@ namespace Jianghu.Unity.Game
 
         public MapScreen(GameApp app) : base(app, "Map")
         {
-            Image dim = InkUi.Fill(Root, "Dim", new Color(0, 0, 0, 0.62f), true);
+            Image dim = InkUi.Fill(Root, "Dim", new Color(0.025f, 0.04f, 0.09f, 0.78f), true);
             InkUi.Place(dim.gameObject, 0, 0, 1, 1);
             RawImage paper = InkUi.Picture(Root, "Paper", MapPainter.Paint());
             sheet = InkUi.Pin(paper.gameObject, 0.5f, 0.5f, 0, 10, 1280, 768);
@@ -34,21 +34,21 @@ namespace Jianghu.Unity.Game
             {
                 bool current = place == here;
                 bool near = here.Roads.TryGetValue(place.Name, out int days);
-                Image dot = InkUi.Fill(sheet, "Dot " + place.Name, current ? InkUi.Blood : MapInk);
+                Image dot = InkUi.Fill(sheet, "Dot " + place.Name, current ? new Color(0.66f, 0.18f, 0.10f) : MapInk);
                 RectTransform rect = InkUi.Pin(dot.gameObject, (float)place.X, (float)place.Y, 0, 0, current ? 24 : 18, current ? 24 : 18);
                 rect.localRotation = Quaternion.Euler(0, 0, 45);
 
                 string name = place.Name;
                 string label = place.Name + (current ? "\n지금 여기" : near ? "\n" + days + "일 길" : "\n길이 이어지지 않는다");
-                Button button = InkUi.Button(sheet, "Go " + name, label, 22, () => { target = name; done = true; }, near);
-                InkUi.Pin(button.gameObject, (float)place.X, (float)place.Y, 0, -62, 200, 86);
+                Button button = InkUi.Button(sheet, "Go " + name, label, 24, () => { target = name; done = true; }, near);
+                InkUi.Pin(button.gameObject, (float)place.X, (float)place.Y, 0, -64, 258, 88);
                 button.interactable = near;
             }
 
             Text title = InkUi.Label(sheet, "Title", "강호", 50, MapInk, TextAnchor.UpperLeft, true);
-            InkUi.Pin(title.gameObject, 0f, 1f, 60, -44, 300, 70, 0f, 1f);
+            InkUi.Pin(title.gameObject, 0f, 1f, 72, -56, 300, 70, 0f, 1f);
             Button close = InkUi.Button(Root, "Close", "접는다", 24, () => done = true);
-            InkUi.Pin(close.gameObject, 1f, 0f, -36, 34, 200, 58, 1f, 0f);
+            InkUi.Pin(close.gameObject, 1f, 0f, -44, 26, 218, 62, 1f, 0f);
         }
 
         private void Road(Place a, Place b)

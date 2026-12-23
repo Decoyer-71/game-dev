@@ -29,17 +29,17 @@ namespace Jianghu.Unity.Game
             app.Stage.Aim(StageShot.Wide, 0f);
 
             Image sign = InkUi.Panel(Root, "Sign", InkUi.Ink);
-            InkUi.Pin(sign.gameObject, 0f, 1f, 36, -30, 500, 190, 0f, 1f);
+            InkUi.Pin(sign.gameObject, 0f, 1f, 32, -28, 508, 206, 0f, 1f);
             Text name = InkUi.Label(sign.transform, "Name", place.Name, 42, InkUi.Gold, TextAnchor.UpperLeft, true);
-            InkUi.Place(name.gameObject, 0, 0, 1, 1, 28, 0, 20, 14);
-            Text about = InkUi.Label(sign.transform, "About", place.Description, 21, InkUi.Paper, TextAnchor.UpperLeft);
-            InkUi.Place(about.gameObject, 0, 0, 1, 1, 28, 8, 24, 82);
+            InkUi.Place(name.gameObject, 0, 0, 1, 1, 36, 0, 32, 18);
+            Text about = InkUi.Label(sign.transform, "About", place.Description, 24, InkUi.Paper, TextAnchor.UpperLeft);
+            InkUi.Place(about.gameObject, 0, 0, 1, 1, 36, 12, 32, 88);
 
-            Image status = InkUi.Panel(Root, "Status", InkUi.Ink);
-            InkUi.Pin(status.gameObject, 1f, 1f, -36, -30, 440, 60, 1f, 1f);
-            day = InkUi.Label(status.transform, "Day", "", 23, InkUi.Paper, TextAnchor.MiddleLeft);
+            Image status = InkUi.Panel(Root, "Status", InkUi.Ink, "Jade");
+            InkUi.Pin(status.gameObject, 1f, 1f, -32, -28, 460, 66, 1f, 1f);
+            day = InkUi.Label(status.transform, "Day", "", 24, InkUi.Paper, TextAnchor.MiddleLeft);
             InkUi.Place(day.gameObject, 0, 0, 0.42f, 1, 24, 0, 0, 0);
-            injury = InkUi.Label(status.transform, "Injury", "", 21, InkUi.Faint, TextAnchor.MiddleRight);
+            injury = InkUi.Label(status.transform, "Injury", "", 24, InkUi.Faint, TextAnchor.MiddleRight);
             InkUi.Place(injury.gameObject, 0.42f, 0, 1, 1, 0, 0, 24, 0);
 
             menu = InkUi.Group(Root, "Menu").transform;
@@ -68,7 +68,7 @@ namespace Jianghu.Unity.Game
             for (int i = 0; i < rows.Count; i++)
             {
                 Button button = InkUi.Button(menu, rows[i].name, rows[i].label, 25, rows[i].act, rows[i].strong);
-                InkUi.Pin(button.gameObject, 1f, 0f, -36, 34 + (rows.Count - 1 - i) * 72, 440, 62, 1f, 0f);
+                InkUi.Pin(button.gameObject, 1f, 0f, -32, 32 + (rows.Count - 1 - i) * 76, 460, 64, 1f, 0f);
             }
         }
 

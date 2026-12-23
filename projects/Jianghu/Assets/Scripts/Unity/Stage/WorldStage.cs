@@ -187,7 +187,7 @@ namespace Jianghu.Unity.Stage
         /// <summary>색을 빼고 어둡게 — 시간이 멈춘 순간에 쓴다. 0 이면 평소.</summary>
         public IEnumerator Mute(float amount, float seconds)
         {
-            float fromSat = grade.saturation.value, toSat = Mathf.Lerp(12f, -72f, amount);
+            float fromSat = grade.saturation.value, toSat = Mathf.Lerp(12f, -46f, amount);
             float fromExp = grade.postExposure.value, toExp = current.Set.Mood.Exposure - amount * 0.85f;
             for (float t = 0f; t < seconds; t += Time.unscaledDeltaTime)
             {

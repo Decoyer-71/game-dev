@@ -43,7 +43,7 @@ namespace Jianghu.Tests
 
         /// <summary>어떻게 고르든 막다른 길이 없어야 한다. 여러 난수로 끝까지 걸어 본다.</summary>
         [Test]
-        public void 아무렇게나_골라도_1장의_결말에_닿는다()
+        public void 아무렇게나_골라도_결말에_닿는다()
         {
             StoryLibrary library = Load();
             var endings = new HashSet<string>();
@@ -112,7 +112,7 @@ namespace Jianghu.Tests
                 Steps++;
                 switch (runner.Beat)
                 {
-                    case StoryBeat.Say: runner.Next(); break;
+                    case StoryBeat.Say: case StoryBeat.Curtain: runner.Next(); break;
                     case StoryBeat.Choice: runner.Choose((int)(rng.NextUInt() % (uint)runner.Options.Count)); break;
                     case StoryBeat.Battle:
                         string foe = runner.Battle.FoeAt(0).Name + (runner.Battle.FoeCount > 1 ? " 외 " + (runner.Battle.FoeCount - 1) : "");

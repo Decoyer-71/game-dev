@@ -2,14 +2,18 @@ using UnityEditor;
 using UnityEngine;
 
 /// <summary>
-/// 도트 그림의 임포트 설정 — 번지지 않게, 눌리지 않게. 도트 시트와 무대 그림은 넣기만 하면 된다.
+/// 도트 그림의 임포트 설정 — 번지지 않게, 눌리지 않게. 도트 시트 · 무대 · 이펙트 · 화면 틀은 넣기만 하면 된다.
 /// </summary>
 internal sealed class DotImport : AssetPostprocessor
 {
+    private static readonly string[] Folders =
+    {
+        "Assets/Resources/Dots/", "Assets/Resources/Stage/Sets/", "Assets/Resources/Stage/Fx/", "Assets/Resources/Ui/",
+    };
+
     private void OnPreprocessTexture()
     {
-        bool set = assetPath.StartsWith("Assets/Resources/Stage/Sets/");
-        if (!set && !assetPath.StartsWith("Assets/Resources/Dots/")) return;
+        if (!System.Array.Exists(Folders, assetPath.StartsWith)) return;
         var importer = (TextureImporter)assetImporter;
         importer.textureType = TextureImporterType.Default;
         importer.npotScale = TextureImporterNPOTScale.None;

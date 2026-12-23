@@ -12,7 +12,7 @@ namespace Jianghu.Unity.Game
     {
         private const float LettersPerSecond = 46f;
         /// <summary>흉상은 화면 구석에 붙어 글상자를 덮는다. 상자 끝이 어깨 뒤로 들어간다.</summary>
-        private const float FaceSize = 468f, PortraitHeight = 640f, Tuck = 70f, Edge = 28f;
+        private const float FaceSize = 468f, PortraitHeight = 640f, Tuck = 70f, Edge = 18f;
 
         private readonly GameObject box;
         private readonly Text body, plate, more;
@@ -30,17 +30,20 @@ namespace Jianghu.Unity.Game
             button.transition = Selectable.Transition.None;
             button.onClick.AddListener(() => clicked = true);
 
-            Image panel = InkUi.Panel(Root, "Box", InkUi.Ink);
+            Image panel = InkUi.Panel(Root, "Box", InkUi.InkSoft);
             panel.raycastTarget = false;
             box = panel.gameObject;
-            InkUi.Place(box, 0, 0, 1, 0, 130, 34, 130, -234);
+            InkUi.Place(box, 0, 0, 1, 0, Edge, 26, Edge, -244);
             face = InkUi.Picture(Root, "Face", null);
-            body = InkUi.Label(box.transform, "Body", "", 29, InkUi.Paper, TextAnchor.UpperLeft);
-            more = InkUi.Label(box.transform, "More", "▼", 20, InkUi.Gold, TextAnchor.MiddleCenter);
+            body = InkUi.Label(box.transform, "Body", "", 34, InkUi.Paper, TextAnchor.UpperLeft);
+            body.lineSpacing = 1f;
+            more = InkUi.Label(box.transform, "More", "◆", 22, InkUi.Gold, TextAnchor.MiddleCenter);
             InkUi.Pin(more.gameObject, 1f, 0f, -40, 30, 30, 30);
 
-            platePanel = InkUi.Group(box.transform, "Plate");
-            plate = InkUi.Label(platePanel.transform, "Text", "", 27, InkUi.Gold, TextAnchor.MiddleLeft, true);
+            Image plaque = InkUi.Panel(box.transform, "Plate", InkUi.Ink, "Plate");
+            plaque.raycastTarget = false;
+            platePanel = plaque.gameObject;
+            plate = InkUi.Label(platePanel.transform, "Text", "", 29, InkUi.Gold, TextAnchor.MiddleCenter, true);
             InkUi.Place(plate.gameObject, 0, 0, 1, 1);
 
             choices = InkUi.Group(Root, "Choices").transform;
@@ -65,12 +68,12 @@ namespace Jianghu.Unity.Game
             InkUi.Pin(face.gameObject, isHero ? 0f : 1f, 0f, 0f, 0f, width, height, isHero ? 0f : 1f, 0f);
 
             bool left = bust != null && isHero, right = bust != null && !isHero;
-            InkUi.Place(box, 0, 0, 1, 0, left ? width - Tuck : narration ? 130f : Edge, Edge, right ? width - Tuck : narration ? 130f : Edge, -236f);
-            float textLeft = left ? Tuck + 40f : 60f, textRight = right ? Tuck + 40f : 60f;
+            InkUi.Place(box, 0, 0, 1, 0, left ? width - Tuck : Edge, 26, right ? width - Tuck : Edge, -244f);
+            float textLeft = left ? Tuck + 40f : 52f, textRight = right ? Tuck + 40f : 52f;
             platePanel.SetActive(!narration);
-            InkUi.Place(platePanel, 0, 1, 1, 1, textLeft, -72f, textRight, 26f);
+            InkUi.Pin(platePanel, 0, 1, textLeft - 20, -10, 302, 62, 0, 0.5f);
             plate.text = speaker;
-            InkUi.Place(body.gameObject, 0, 0, 1, 1, textLeft, 26, textRight, narration ? 46f : 80f);
+            InkUi.Place(body.gameObject, 0, 0, 1, 1, textLeft, 26, textRight, narration ? 36f : 50f);
             InkUi.Pin(more.gameObject, 1f, 0f, right ? -Tuck - 34f : -40f, 30, 30, 30);
             body.color = narration ? new Color(0.84f, 0.82f, 0.78f) : InkUi.Paper;
 
@@ -108,12 +111,18 @@ namespace Jianghu.Unity.Game
         public IEnumerator Choose(IReadOnlyList<StoryOption> options)
         {
             chosen = -1;
+            // 선택 중에는 직전 말을 왼쪽에 남겨 두고 아래 띠 안에 답을 모은다.
+            face.gameObject.SetActive(false);
+            InkUi.Place(box, 0, 0, 1, 0, Edge, 22, Edge, -288);
+            InkUi.Pin(platePanel, 0, 1, 32, -10, 302, 62, 0, 0.5f);
+            InkUi.Place(body.gameObject, 0, 0, 0.5f, 1, 48, 20, 26, 48);
             more.gameObject.SetActive(false);
             for (int i = 0; i < options.Count; i++)
             {
                 int index = i;
                 Button button = InkUi.Button(choices, "Choice" + i, options[i].Text, 27, () => chosen = index);
-                InkUi.Pin(button.gameObject, 0.5f, 0.5f, 0, 110 + (options.Count - 1) * 39 - i * 78, 760, 66);
+                float center = 155 + (options.Count - 1 - 2 * i) * 38;
+                InkUi.Place(button.gameObject, 0.5f, 0, 1, 0, 10, center - 33, 56, -center - 33);
             }
             while (chosen < 0)
             {

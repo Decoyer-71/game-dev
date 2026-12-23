@@ -1,7 +1,7 @@
 // 입체 무대가 쓰는 자산을 만든다 — 재질 넷 · 이펙트 묶음 · 3D 렌더러 설정.
 //
 // 실행:  unity command script run --file AgentScripts/dots/PrepareStage.cs --entry PrepareStage.Run
-// 결과:  Assets/Resources/Stage/{Dot,Ground,WetFloor,Mote}.mat · SpellBook.asset
+// 결과:  Assets/Resources/Stage/{Dot,Ground,WetFloor,Mote,Spell}.mat
 //        Assets/Settings/Renderer3D.asset (예전 __Tmp3D 에서 옮긴다. GUID 는 그대로다)
 //
 // 다시 돌려도 결과가 같다.
@@ -12,7 +12,6 @@ using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 using Jianghu.Unity.Stage;
-using PaintedSpells;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -59,7 +58,11 @@ public static class PrepareStage
         mote.SetFloat("_Surface", 1f); mote.SetFloat("_Blend", 0f); mote.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha); mote.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
         mote.SetFloat("_ZWrite", 0f); mote.EnableKeyword("_SURFACE_TYPE_TRANSPARENT"); mote.SetOverrideTag("RenderType", "Transparent"); mote.renderQueue = (int)RenderQueue.Transparent;
 
-        log.AppendLine(Spells());
+        // 도트 이펙트 — 스스로 빛나고, 도트 테두리를 또렷이 남기려고 알파를 자른다. 앞뒤는 깊이로 가린다.
+        Material spell = Mat("Spell", "Universal Render Pipeline/Unlit");
+        spell.SetFloat("_AlphaClip", 1f); spell.SetFloat("_Cutoff", 0.35f); spell.EnableKeyword("_ALPHATEST_ON"); spell.SetOverrideTag("RenderType", "TransparentCutout");
+        spell.SetFloat("_Cull", 0f); spell.renderQueue = (int)RenderQueue.AlphaTest + 20;
+
         AssetDatabase.SaveAssets();
         return log.ToString();
     }
@@ -81,36 +84,5 @@ public static class PrepareStage
         material.shader = found;
         EditorUtility.SetDirty(material);
         return material;
-    }
-
-    static string Spells()
-    {
-        const string path = "Assets/Resources/Stage/SpellBook.asset";
-        var book = AssetDatabase.LoadAssetAtPath<SpellBook>(path);
-        if (book == null) { book = ScriptableObject.CreateInstance<SpellBook>(); AssetDatabase.CreateAsset(book, path); }
-
-        var entries = new List<SpellBook.Entry>();
-        foreach (string folder in Directory.GetDirectories("Assets/PaintedSpells/Spells").Select(d => d.Replace('\\', '/')))
-        {
-            string prefabPath = Directory.GetFiles(folder, "*.prefab").First().Replace('\\', '/');
-            var spell = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath).GetComponent<PaintedSpell>();
-            Sprite sprite = spell.GetComponent<SpriteRenderer>().sprite;
-            // 이 스크립트는 메모리에서 컴파일돼 JsonUtility 가 안쪽 형을 못 읽는다. 필요한 셋만 직접 찾는다.
-            string info = File.ReadAllText(folder + "/info.json");
-            float full = float.Parse(Regex.Match(info, "\"size\"\\s*:\\s*\\[\\s*(\\d+)").Groups[1].Value);
-            Match foot = Regex.Match(info, "\"target_feet\"\\s*:\\s*\\{\\s*\"x\"\\s*:\\s*(\\d+)\\s*,\\s*\"y\"\\s*:\\s*(\\d+)");
-            int[] hits = Regex.Matches(info, "\"frame\"\\s*:\\s*(\\d+)").Cast<Match>().Select(m => int.Parse(m.Groups[1].Value)).ToArray();
-            // 원본 그림의 발 자리(왼쪽 위가 원점, px) → 스프라이트 피벗 기준 거리
-            float unit = sprite.bounds.size.x / full;
-            var feet = new Vector2(sprite.bounds.min.x + float.Parse(foot.Groups[1].Value) * unit, sprite.bounds.max.y - float.Parse(foot.Groups[2].Value) * unit);
-            entries.Add(new SpellBook.Entry
-            {
-                name = Path.GetFileNameWithoutExtension(prefabPath), prefab = spell, feet = feet, width = sprite.bounds.size.x,
-                hitTime = hits.Length > 0 ? hits.Min() / 30f : 0.4f,
-            });
-        }
-        book.entries = entries.ToArray();
-        EditorUtility.SetDirty(book);
-        return string.Join("\n", entries.Select(e => e.name + " feet " + e.feet + " width " + e.width + " hit " + e.hitTime.ToString("0.00")));
     }
 }

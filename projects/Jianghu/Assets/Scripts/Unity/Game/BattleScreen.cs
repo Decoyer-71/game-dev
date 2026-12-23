@@ -17,6 +17,9 @@ namespace Jianghu.Unity.Game
     {
         private const float HeroX = -2.1f;
 
+        /// <summary>이펙트 한 칸의 높이(m) — 평소 · 살초 · 절초.</summary>
+        private const float PlainSize = 3.6f, CrisisSize = 4.8f, FinisherSize = 6.4f;
+
         /// <summary>적 수에 따른 자리(가로, 깊이).</summary>
         private static readonly Vector2[][] FoeSpots =
         {
@@ -45,6 +48,9 @@ namespace Jianghu.Unity.Game
             public Gauge Health;
             public GameObject Tag;
             public int MaxHealth;
+
+            /// <summary>든 무공. 이름으로 못 찾는 평타는 이것의 병기로 그린다.</summary>
+            public MartialArt Weapon;
         }
 
         private readonly CombatResolver.LiveBattle battle;
@@ -61,19 +67,29 @@ namespace Jianghu.Unity.Game
             stage.ClearActors();
             stage.Aim(StageShot.Battle, 0f);
 
-            hero = new Side { Actor = stage.Enter("주인공", HeroX, true), MaxHealth = battle.Hero.Stats.MaxHealth };
+            hero = new Side { Actor = stage.Enter("주인공", HeroX, true), MaxHealth = battle.Hero.Stats.MaxHealth, Weapon = WeaponOf(battle.Hero) };
             sides[battle.Hero.Name] = hero;
             Vector2[] spots = FoeSpots[Mathf.Min(battle.FoeCount, FoeSpots.Length) - 1];
             for (int i = 0; i < battle.FoeCount; i++)
             {
                 Vector2 spot = spots[i % spots.Length] + new Vector2(0.9f, 0f) * (i / spots.Length);
-                var side = new Side { Actor = stage.Enter(foeLooks[i], spot.x, false, spot.y), MaxHealth = battle.FoeAt(i).Stats.MaxHealth };
-                (side.Tag, side.Health) = FoeTag.Build(Root, app, side.Actor, battle.FoeAt(i).Name);
+                var side = new Side { Actor = stage.Enter(foeLooks[i], spot.x, false, spot.y), MaxHealth = battle.FoeAt(i).Stats.MaxHealth, Weapon = WeaponOf(battle.FoeAt(i)) };
+                (side.Tag, side.Health) = FoeTag.Build(Root, app, side.Actor, battle.FoeAt(i).Name, i);
                 sides[battle.FoeAt(i).Name] = side;
             }
 
             hud = new BattleHud(Root, battle, kind => wanted = kind, Finishers);
             Sync(true);
+        }
+
+        private static MartialArt WeaponOf(Combatant who) => who.Loadout.SlotOf(ArtKind.Attack)?.Art;
+
+        /// <summary>기록에는 이름만 있다. 창안한 무공은 목록에 없으므로 지닌 것부터 찾는다.</summary>
+        private MartialArt ArtOf(string name, Side actor)
+        {
+            foreach (var known in App.State.Arts) if (known.Art.Name == name) return known.Art;
+            foreach (MartialArt art in MartialArtCatalog.All) if (art.Name == name) return art;
+            return actor.Weapon;
         }
 
         // ─────────────── 흐름 ───────────────
@@ -90,7 +106,7 @@ namespace Jianghu.Unity.Game
 
                 if (battle.Phase == LiveBattlePhase.Crisis) yield return Crisis();
                 else if (wanted.HasValue && battle.CanUseFinisher(wanted.Value)) yield return Finisher(wanted.Value);
-                else yield return Play(battle.Step(), 4.2f);
+                else yield return Play(battle.Step(), PlainSize);
                 wanted = null;
                 Sync(false);
                 yield return Wait(0.10f);
@@ -127,7 +143,7 @@ namespace Jianghu.Unity.Game
 
         // ─────────────── 기록을 연기한다 ───────────────
 
-        private IEnumerator Play(IReadOnlyList<CombatLogEntry> log, float spellWidth)
+        private IEnumerator Play(IReadOnlyList<CombatLogEntry> log, float size, string finisher = null)
         {
             for (int i = 0; i < log.Count; i++)
             {
@@ -151,13 +167,13 @@ namespace Jianghu.Unity.Game
                         while (i + 1 < log.Count && log[i + 1].Kind == CombatLogKind.Action && log[i + 1].ActorName == entry.ActorName
                                && log[i + 1].ArtName == entry.ArtName && !strikes.Exists(s => s.TargetName == log[i + 1].TargetName))
                             strikes.Add(log[++i]);
-                        yield return Strike(actor, strikes, spellWidth);
+                        yield return Strike(actor, strikes, size, finisher);
                         break;
                 }
             }
         }
 
-        private IEnumerator Strike(Side from, List<CombatLogEntry> strikes, float spellWidth)
+        private IEnumerator Strike(Side from, List<CombatLogEntry> strikes, float size, string finisher)
         {
             Side target = sides[strikes[0].TargetName];
             bool right = from == hero;
@@ -165,40 +181,48 @@ namespace Jianghu.Unity.Game
 
             Vector3 reach = target.Actor.Home + (right ? Vector3.left : Vector3.right) * 1.25f + Vector3.back * 0.4f;
             from.Actor.Play(DotMotion.Leap, 0.30f);
+            DotSpell.Cast("dust", from.Actor.Chest, 2.6f, right, new Color(0.9f, 0.86f, 0.8f), 0.45f);
             yield return from.Actor.MoveTo(reach, 0.26f, 0.55f);
 
-            SpellBook.Style style = SpellBook.StyleOf(strikes[0].ArtName);
-            float untilHit = 0f;
+            ArtLook look = ArtLook.Of(ArtOf(strikes[0].ArtName, from), swings++);
+            const float swing = 0.62f, cut = swing * 5f / 12f, spell = 0.66f;   // 휘두르는 그림은 열두 칸의 여섯째에서 나온다
+            from.Actor.Play(look.Motion, swing);
+            yield return Wait(cut - spell * DotSpell.HitAt);
             foreach (CombatLogEntry strike in strikes)
-                untilHit = SpellBook.Instance.Cast(style, sides[strike.TargetName].Actor.Home, spellWidth, right, 2f);
-            from.Actor.Play(swings++ % 2 == 0 ? DotMotion.Slash : DotMotion.Thrust, 0.62f);
-            yield return Wait(untilHit);
+            {
+                Vector3 chest = sides[strike.TargetName].Actor.Chest;
+                if (finisher != null) DotSpell.Cast(finisher, chest + Vector3.back * 0.5f, size, right, ArtLook.Glow, 1.1f);
+                if (look.Energy != null) DotSpell.Cast(look.Energy, chest + Vector3.back * 0.3f, size, right, ArtLook.Glow, spell * 1.3f);
+                DotSpell.Cast(look.Mark, chest + Vector3.back * 0.4f, Mathf.Min(size, CrisisSize), right, look.Tint, spell);
+            }
+            yield return Wait(spell * DotSpell.HitAt);
 
-            foreach (CombatLogEntry strike in strikes) Land(sides[strike.TargetName], strike, spellWidth);
+            foreach (CombatLogEntry strike in strikes) Land(sides[strike.TargetName], strike, size, right);
             yield return Wait(0.32f);
 
             from.Actor.Play(DotMotion.Leap, 0.32f);
             yield return from.Actor.MoveTo(from.Actor.Home, 0.30f, 0.45f);
         }
 
-        private void Land(Side target, CombatLogEntry strike, float spellWidth)
+        private void Land(Side target, CombatLogEntry strike, float size, bool right)
         {
             string note = PlainNote(strike.Note);
             if (strike.LandedHits == 0)
             {
-                Pop(target.Actor.OverHead, "빗나감", InkUi.Faint, 28);
+                Pop(target.Actor.OverHead + Vector3.up * 0.55f, "빗나감", InkUi.Faint, 28);
                 App.StartCoroutine(target.Actor.Recoil(0.55f));
                 return;
             }
 
             bool heavy = strike.Damage * 5 >= target.MaxHealth;
             Color ink = target == hero ? new Color(1f, 0.45f, 0.36f) : heavy ? InkUi.Gold : InkUi.Paper;
-            Pop(target.Actor.OverHead, strike.Damage + (strike.LandedHits > 1 ? "  ×" + strike.LandedHits : ""), ink, heavy ? 54 : 38);
+            Pop(target.Actor.OverHead + Vector3.up * 0.55f, strike.Damage + (strike.LandedHits > 1 ? "  ×" + strike.LandedHits : ""), ink, heavy ? 54 : 38);
             if (note.Length > 0) Pop(target.Actor.Chest, note, InkUi.Jade, 24);
             ShowHealth(target, strike.TargetHealthAfter);
-            App.Stage.Shake(Mathf.Clamp(spellWidth * 0.012f + (heavy ? 0.06f : 0f), 0.03f, 0.16f));
+            App.Stage.Shake(Mathf.Clamp(size * 0.015f + (heavy ? 0.06f : 0f), 0.03f, 0.16f));
 
             target.Actor.Flash(Color.white);
+            DotSpell.Cast("hit", target.Actor.Chest + Vector3.back * 0.6f, heavy ? 3.4f : 2.4f, right, ArtLook.Glow, 0.4f);
             if (strike.TargetHealthAfter <= 0)
             {
                 App.StartCoroutine(target.Actor.Fall());
@@ -245,6 +269,7 @@ namespace Jianghu.Unity.Game
             Time.timeScale = 0.06f;
             App.Stage.Aim(StageShot.CloseOn(foe.Actor.Home.x), 0.5f);
             foe.Actor.Flash(InkUi.Blood, 1.2f);
+            DotSpell menace = DotSpell.Cast("menace", foe.Actor.Chest + Vector3.forward * 0.1f, 4.2f, false, new Color(2.4f, 1f, 0.9f), 0.9f, true);
             yield return App.Stage.Mute(1f, 0.35f);
 
             var panel = new CrisisPanel(Root, App.State, battle, foe.Actor.Look, Answers);
@@ -255,6 +280,7 @@ namespace Jianghu.Unity.Game
             }
             CrisisAnswer answer = Answers[panel.Chosen].answer;
             panel.Close();
+            if (menace != null) Object.Destroy(menace.gameObject);
             hud.ShowFinishers(true);
             CrisisGrade grade = battle.GradeOf(answer);
             IReadOnlyList<CombatLogEntry> log = battle.Answer(answer);
@@ -264,11 +290,12 @@ namespace Jianghu.Unity.Game
             yield return Banner(word, ink, 1.0f, Lesson(art));
 
             Time.timeScale = hud.Fast ? 2f : 1f;
+            if (grade == CrisisGrade.Good) DotSpell.Cast("break", foe.Actor.Chest + Vector3.back * 0.3f, 4.2f, true, ArtLook.Glow, 0.8f);
             App.Stage.Aim(StageShot.Battle, 0.35f);
             App.StartCoroutine(App.Stage.Mute(0f, 0.3f));
             if (answer == CrisisAnswer.Block)
-                SpellBook.Instance.Cast(new SpellBook.Style("GildedDeflection"), hero.Actor.Home, 3.6f, false, 1.4f);
-            yield return Play(log, 6.4f);
+                DotSpell.Cast("guard", hero.Actor.Chest + Vector3.back * 0.3f, 3.8f, true, ArtLook.Glow, 1.1f);
+            yield return Play(log, CrisisSize);
         }
 
         /// <summary>한 번 겪은 글자는 기억한다. 다음에 같은 글자가 오면 뜻이 함께 보인다.</summary>
@@ -299,11 +326,12 @@ namespace Jianghu.Unity.Game
             IReadOnlyList<CombatLogEntry> log = battle.UseFinisher(kind);
             if (kind == ArtKind.Internal)
             {
-                SpellBook.Instance.Cast(new SpellBook.Style("VerdantMend"), hero.Actor.Home, 3.6f, true, 1.5f);
-                yield return Wait(0.5f);
+                DotSpell.Cast("finisher_qi", hero.Actor.Chest + Vector3.back * 0.3f, 4.6f, true, ArtLook.Glow, 1.5f);
+                yield return Wait(0.6f);
+                DotSpell.Cast("heal", hero.Actor.Chest + Vector3.back * 0.4f, 3.6f, true, ArtLook.Glow, 1.1f);
                 hud.ShowHealth(battle.HeroHealth);
             }
-            yield return Play(log, kind == ArtKind.Attack ? 9.5f : 5f);
+            yield return Play(log, FinisherSize, kind == ArtKind.Attack ? "finisher_strike" : kind == ArtKind.Movement ? "finisher_flurry" : null);
             yield return App.Stage.Mute(0f, 0.3f);
         }
 
@@ -311,7 +339,7 @@ namespace Jianghu.Unity.Game
 
         private void Pop(Vector3 world, string text, Color color, int size)
         {
-            Text label = InkUi.Label(Root, "Pop", text, size, color, TextAnchor.MiddleCenter, true).Outlined();
+            Text label = InkUi.Label(Root, "Pop", text, size + 2, color, TextAnchor.MiddleCenter, true).Outlined();
             Vector2 at = App.ToScreen(world);
             InkUi.Pin(label.gameObject, 0.5f, 0.5f, at.x, at.y, 420, 70);
             App.StartCoroutine(Rise(label, at));
@@ -336,13 +364,14 @@ namespace Jianghu.Unity.Game
         /// <param name="from">글씨가 시작하는 가로 자리(0~1). 가까이 잡은 인물을 가리지 않게 비킨다.</param>
         private IEnumerator Banner(string text, Color color, float seconds, string under = null, float from = 0f)
         {
-            Image strip = InkUi.Fill(Root, "Banner", InkUi.Ink);
-            InkUi.Place(strip.gameObject, 0, 0.5f, 1, 0.5f, 0, -20, 0, -170);
+            Image strip = InkUi.Panel(Root, "Banner", InkUi.InkSoft, "Jade");
+            strip.raycastTarget = false;
+            InkUi.Place(strip.gameObject, 0, 0.5f, 1, 0.5f, 48, -20, 48, -170);
             Text big = InkUi.Label(strip.transform, "Big", text, 84, color, TextAnchor.MiddleCenter, true);
             InkUi.Place(big.gameObject, from, 0, 1, 1, 0, under == null ? 0 : 44, 0, 0);
             if (under != null)
             {
-                Text small = InkUi.Label(strip.transform, "Small", under, 28, InkUi.Paper, TextAnchor.MiddleCenter);
+                Text small = InkUi.Label(strip.transform, "Small", under, 30, InkUi.Paper, TextAnchor.MiddleCenter);
                 InkUi.Place(small.gameObject, from, 0, 1, 0, 0, 14, 0, -58);
             }
             var group = strip.gameObject.AddComponent<CanvasGroup>();

@@ -10,7 +10,7 @@ namespace Jianghu.Core.Journey
     /// </summary>
     internal sealed class StoryCommand
     {
-        private enum Arg { Scene, Art, Foes, Place, Number, Mark, Ending }
+        private enum Arg { Scene, Art, Foes, Place, Number, Mark, Ending, Words }
 
         private string name;
         private Arg[] args;
@@ -28,6 +28,7 @@ namespace Jianghu.Core.Journey
             Make("치료", (r, a) => Heal(r, int.Parse(a[1])), Arg.Number),
             Make("내상", (r, a) => Hurt(r, int.Parse(a[1])), Arg.Number),
             Make("이동", (r, a) => r.State.Place = a[1], Arg.Place),
+            Make("장막", (r, a) => r.DropCurtain(a[1], a[2]), Arg.Words, Arg.Words),
             Make("결말", (r, a) => r.Finish(a[1]), Arg.Ending));
 
         public static StoryCommand Find(string name) => All.TryGetValue(name, out StoryCommand command) ? command : null;

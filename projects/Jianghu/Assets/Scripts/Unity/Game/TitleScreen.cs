@@ -17,27 +17,31 @@ namespace Jianghu.Unity.Game
         public TitleScreen(GameApp app) : base(app, "Title")
         {
             Text title = InkUi.Label(Root, "Name", "강호", 150, InkUi.Paper, TextAnchor.MiddleCenter, true).Outlined(3f);
-            InkUi.Pin(title.gameObject, 0.5f, 0.80f, 0, 0, 900, 200);
-            Text sub = InkUi.Label(Root, "Sub", "이름을 읽는 자가 칼을 본다", 27, InkUi.Gold, TextAnchor.MiddleCenter).Outlined();
-            InkUi.Pin(sub.gameObject, 0.5f, 0.80f, 0, -112, 900, 40);
+            InkUi.Pin(title.gameObject, 0.63f, 0.84f, 0, 0, 600, 200);
+            Image ribbon = InkUi.Panel(Root, "Motto", InkUi.Ink, "Plate");
+            InkUi.Pin(ribbon.gameObject, 0.63f, 0.84f, 0, -126, 520, 66);
+            Text sub = InkUi.Label(Root, "Sub", "이름을 읽는 자가 칼을 본다", 30, InkUi.Gold, TextAnchor.MiddleCenter);
+            InkUi.Pin(sub.gameObject, 0.63f, 0.84f, 0, -124, 412, 44);
 
-            const float left = -250f;
-            Image box = InkUi.Panel(Root, "NameBox", InkUi.Ink);
-            InkUi.Pin(box.gameObject, 0.5f, 0.17f, left, 0, 300, 62);
+            const float left = -260f;
+            Image box = InkUi.Panel(Root, "NameBox", InkUi.Ink, "Jade");
+            InkUi.Pin(box.gameObject, 0.5f, 0.17f, left, 0, 300, 70);
             Text typed = InkUi.Label(box.transform, "Typed", "", 26, InkUi.Paper, TextAnchor.MiddleCenter);
             InkUi.Place(typed.gameObject, 0, 0, 1, 1, 14, 4, 14, 4);
             nameField = box.gameObject.AddComponent<InputField>();
             nameField.textComponent = typed;
             nameField.characterLimit = 6;
             nameField.text = DefaultName;
-            Text hint = InkUi.Label(Root, "NameHint", "이름", 20, InkUi.Faint, TextAnchor.MiddleCenter).Outlined();
+            Text hint = InkUi.Label(Root, "NameHint", "이름", 24, InkUi.Paper, TextAnchor.MiddleCenter).Outlined();
             InkUi.Pin(hint.gameObject, 0.5f, 0.17f, left, 50, 300, 28);
 
             Button fresh = InkUi.Button(Root, "NewGame", "새 여정", 28, () => Finish(false), true);
-            InkUi.Pin(fresh.gameObject, 0.5f, 0.17f, 40, 0, 240, 62);
+            InkUi.Pin(fresh.gameObject, 0.5f, 0.17f, 40, 0, 240, 70);
             Button resume = InkUi.Button(Root, "Continue", "이어 가기", 28, () => Finish(true));
-            InkUi.Pin(resume.gameObject, 0.5f, 0.17f, 300, 0, 240, 62);
+            InkUi.Pin(resume.gameObject, 0.5f, 0.17f, 300, 0, 240, 70);
             resume.interactable = GameApp.HasSave;
+            Button quit = InkUi.Button(Root, "Quit", "그만둔다", 22, Application.Quit);
+            InkUi.Pin(quit.gameObject, 1f, 1f, -96, -44, 150, 50);
         }
 
         private void Finish(bool resume)

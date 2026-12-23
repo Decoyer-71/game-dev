@@ -12,21 +12,25 @@ namespace Jianghu.Unity.Game
 
         public EndingScreen(GameApp app, string ending) : base(app, "Ending")
         {
-            Image night = InkUi.Fill(Root, "Night", new Color(0.02f, 0.02f, 0.04f, 0.86f), true);
+            Image night = InkUi.Fill(Root, "Night", new Color(0.02f, 0.03f, 0.07f, 0.68f), true);
             app.Stage.ClearActors();
             InkUi.Place(night.gameObject, 0, 0, 1, 1);
+            Image record = InkUi.Panel(Root, "Record", InkUi.InkSoft);
+            InkUi.Pin(record.gameObject, 0.5f, 0.5f, 0, 30, 1380, 556);
+            Image heading = InkUi.Panel(Root, "Journey", InkUi.Ink, "Plate");
+            InkUi.Pin(heading.gameObject, 0.5f, 0.5f, 0, 104, 630, 66);
             JourneyState state = app.State;
 
-            Put("Name", ending, 64, InkUi.Gold, 170, true);
-            Put("Hero", state.HeroName + " · 강호에서 " + state.Day + "일", 28, InkUi.Paper, 80);
+            Put("Name", ending, 64, InkUi.Gold, 208, true);
+            Put("Hero", state.HeroName + " · 강호에서 " + state.Day + "일", 28, InkUi.Paper, 106);
             var arts = new System.Text.StringBuilder();
             foreach (var art in state.Arts) arts.Append(arts.Length > 0 ? " · " : "").Append(art.Art.Name).Append(' ').Append(art.Stage).Append("성");
             Put("Arts", arts.ToString(), 24, InkUi.Faint, 10);
-            Put("Marks", "의협 " + state.MarkOf("의협") + "   악명 " + state.MarkOf("악명") + "   싸움 " + state.Battles, 24, InkUi.Faint, -40);
-            Put("Next", "1장 끝 — 다른 길을 걸으면 다른 이름으로 남는다", 24, InkUi.Paper, -120);
+            Put("Marks", "의협 " + state.MarkOf("의협") + "   악명 " + state.MarkOf("악명") + "   싸움 " + state.Battles, 24, InkUi.Jade, -78);
+            Put("Next", "다른 길을 걸으면 다른 이름으로 남는다", 24, InkUi.Paper, -164);
 
             Button leave = InkUi.Button(Root, "Leave", "표지로", 26, () => done = true, true);
-            InkUi.Pin(leave.gameObject, 0.5f, 0.5f, 0, -220, 240, 62);
+            InkUi.Pin(leave.gameObject, 0.5f, 0.5f, 0, -302, 280, 68);
         }
 
         private void Put(string name, string text, int size, Color color, float y, bool bold = false)

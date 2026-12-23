@@ -3,6 +3,7 @@
   python pack_dots.py sheet <원본 폴더> <시트.png>        동작 줄 여섯을 시트 한 장으로
   python pack_dots.py bust  <원본.png> <결과.png> [칸수]    대화용 흉상 (칸수 = 세로 도트 수)
   python pack_dots.py props <원본.png> <폴더> <배율> 이름…  한 줄로 그린 소품을 낱장으로
+  python pack_dots.py fx    <원본 폴더> <폴더>           이펙트 (4×2 격자, 1536×1024 → 256×170)
   python pack_dots.py layer <원본.png> <결과.png> <칸수>    무대 그림 (칸수 = 세로 도트 수, floor 는 가로)
 
 원본의 도트는 칸 크기가 고르지 않다. 색을 줄인 뒤 칸마다 가장 많은 색을 골라 격자를 새로 맞춘다.
@@ -150,6 +151,19 @@ if __name__ == "__main__":
         sheet(source, target)
     elif kind == "bust":
         single(source, target, int(sys.argv[4]) if len(sys.argv) > 4 else 190, 64, 6, False)
+    elif kind == "fx":              # 격자를 지키려고 빈 테두리를 자르지 않고 칸마다 따로 줄인다
+        for name in sorted(os.listdir(source)):
+            a = load(os.path.join(source, name))
+            h, w = a.shape[0] // 2, a.shape[1] // 4
+            out = Image.new("RGBA", (256, 170))
+            for i in range(8):
+                r, c = divmod(i, 4)
+                cell = a[r * h:r * h + h, c * w:c * w + w]
+                if (cell[..., 3] > 127).sum() > 200:
+                    small = Image.fromarray(regrid(cell, 64.0 / w, 16))
+                    out.paste(small, (c * 64, r * 85))
+            out.save(os.path.join(target, name))
+            print(name, out.size)
     elif kind == "layer":
         single(source, target, int(sys.argv[4]), 96, 1, target.endswith("floor.png"))
     elif kind == "props":           # 한 줄로 늘어놓은 소품을 낱장으로: props <원본> <폴더> <배율> 이름 이름 ...

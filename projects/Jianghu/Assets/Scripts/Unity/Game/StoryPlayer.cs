@@ -53,6 +53,18 @@ namespace Jianghu.Unity.Game
                         runner.Choose(talk.Chosen);
                         break;
 
+                    case StoryBeat.Curtain:
+                        yield return app.Cover();
+                        talk.Show(false);
+                        var card = new ActCard(app, runner.Text, runner.Speaker);
+                        yield return card.Run();
+                        card.Close();
+                        runner.Next();
+                        talk.Show(true);
+                        SetStage();
+                        yield return app.Uncover();
+                        break;
+
                     case StoryBeat.Battle:
                         yield return app.Cover();
                         talk.Show(false);

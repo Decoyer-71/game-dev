@@ -22,6 +22,9 @@ namespace Jianghu.Core.Journey
 
         /// <summary>이야기의 결말에 닿았다.</summary>
         Ending = 4,
+
+        /// <summary>장이 바뀌는 막. <see cref="StoryRunner.Text"/> 가 큰 글, <see cref="StoryRunner.Speaker"/> 가 작은 글이다. <c>Next</c> 로 넘긴다.</summary>
+        Curtain = 5,
     }
 
     public readonly struct StoryOption
@@ -91,7 +94,7 @@ namespace Jianghu.Core.Journey
 
         public void Next()
         {
-            Require(StoryBeat.Say);
+            if (Beat != StoryBeat.Curtain) Require(StoryBeat.Say);
             Advance();
         }
 
@@ -178,6 +181,14 @@ namespace Jianghu.Core.Journey
         internal void Notify(string text) => notices.Add(text);
 
         internal void GoTo(string sceneName) => Enter(library.SceneOf(sceneName));
+
+        internal void DropCurtain(string title, string line)
+        {
+            Beat = StoryBeat.Curtain;
+            Text = title;
+            Speaker = line;
+            stop = true;
+        }
 
         internal void Finish(string ending)
         {

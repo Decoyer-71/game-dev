@@ -1,6 +1,7 @@
 // 사람 대신 단추를 눌러 게임을 걷고, 처음 보는 화면마다 한 장씩 찍는다. Play 중에 실행한다.
 // 실행:  unity command script run --file AgentScripts/dots/PlayWalk.cs --entry PlayWalk.Run --args '["<폴더>",50,1,""]' --timeout 90
 // 인자:  찍을 폴더 · 걷는 시간(초) · 살초에 옳게 답하는가(1/0). 살초·결말처럼 이 낱말이 든 화면만 찍는다(빈 값이면 전부).
+//        폴더의 seen.txt 에 "이어" 한 줄을 미리 적어 두면 표지에서 이어 가기를 누른다(journey_walk.txt).
 //        이어서 다시 부르면 그 자리에서 계속 걷는다.
 using System.Collections.Generic;
 using System.IO;
@@ -73,7 +74,8 @@ public static class PlayWalk
                 continue;
             }
             Button go = Named("NewGame");
-            if (go != null) { await Shot("표지", 700); go.onClick.Invoke(); continue; }
+            if (go != null) { await Shot("표지", 700); (seen.Contains("이어") ? Named("Continue") : go).onClick.Invoke(); continue; }
+            if (GameObject.Find("Act") != null) { await Shot("막", 900); GameObject.Find("Night").GetComponent<Button>().onClick.Invoke(); await Task.Delay(800); continue; }
             go = Starts("Choice");
             if (go != null) { if (seen.Add("choice")) await Shot("고르기", 300); go.onClick.Invoke(); continue; }
             go = Named("Advance");

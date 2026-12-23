@@ -68,7 +68,6 @@
     <Compile Include="$(UguiSource)\**\*.cs" />
     <Compile Include="$(ScriptsRoot)\Core\**\*.cs" />
     <Compile Include="$(ScriptsRoot)\Unity\**\*.cs" />
-    <Compile Include="$(ScriptsRoot)\..\PaintedSpells\Runtime\PaintedSpell.cs" />
   </ItemGroup>
 
   <ItemGroup>

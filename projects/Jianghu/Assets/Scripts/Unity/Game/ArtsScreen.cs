@@ -19,22 +19,23 @@ namespace Jianghu.Unity.Game
             (ArtKind.Attack, "초식"), (ArtKind.Internal, "내공"), (ArtKind.Movement, "경공"),
         };
 
-        private readonly Transform list, detail;
+        private readonly RectTransform list;
+        private readonly Transform detail;
         private LearnedArt picked;
         private bool done;
 
         public ArtsScreen(GameApp app) : base(app, "Arts")
         {
-            Image dim = InkUi.Fill(Root, "Dim", new Color(0.01f, 0.01f, 0.02f, 0.66f), true);
+            Image dim = InkUi.Fill(Root, "Dim", new Color(0.025f, 0.04f, 0.09f, 0.62f), true);
             InkUi.Place(dim.gameObject, 0, 0, 1, 1);
             Text title = InkUi.Label(Root, "Title", "무공", 46, InkUi.Gold, TextAnchor.MiddleLeft, true).Outlined();
-            InkUi.Pin(title.gameObject, 0f, 1f, 70, -30, 400, 64, 0f, 1f);
+            InkUi.Pin(title.gameObject, 0f, 1f, 78, -22, 400, 64, 0f, 1f);
 
-            Image left = InkUi.Panel(Root, "List", InkUi.Ink);
-            InkUi.Place(left.gameObject, 0, 0, 0.38f, 1, 60, 40, 10, 106);
-            list = InkUi.Group(left.transform, "Rows").transform;
+            Image left = InkUi.Panel(Root, "List", InkUi.InkSoft, "Jade");
+            InkUi.Place(left.gameObject, 0, 0, 0.38f, 1, 60, 40, 10, 116);
+            list = InkUi.Scroll(left.transform, "Scroll");
             Image right = InkUi.Panel(Root, "Detail", InkUi.Ink);
-            InkUi.Place(right.gameObject, 0.38f, 0, 1, 1, 10, 40, 60, 106);
+            InkUi.Place(right.gameObject, 0.38f, 0, 1, 1, 10, 40, 60, 116);
             detail = InkUi.Group(right.transform, "Body").transform;
 
             Button invent = InkUi.Button(Root, "Invent", "새 무공을 짓는다", 24, () => app.StartCoroutine(OpenInvent()), true);
@@ -50,7 +51,7 @@ namespace Jianghu.Unity.Game
         {
             UiFactory.Clear(list);
             UiFactory.Clear(detail);
-            float y = -26f;
+            float y = -12f;
             foreach ((ArtKind kind, string label) in Kinds)
             {
                 Text head = InkUi.Label(list, label, label, 24, InkUi.Gold, TextAnchor.MiddleLeft, true);
@@ -70,12 +71,13 @@ namespace Jianghu.Unity.Game
                 }
                 if (count == 0)
                 {
-                    Text none = InkUi.Label(list, label + " 없음", "아직 없다", 21, InkUi.Faint);
+                    Text none = InkUi.Label(list, label + " 없음", "아직 없다", 24, InkUi.Faint);
                     InkUi.Pin(none.gameObject, 0f, 1f, 40, y, 300, 30, 0f, 1f);
                     y -= 40f;
                 }
                 y -= 18f;
             }
+            list.sizeDelta = new Vector2(list.sizeDelta.x, -y);
             if (picked != null) ShowDetail(picked);
         }
 
@@ -84,17 +86,17 @@ namespace Jianghu.Unity.Game
             Text name = InkUi.Label(detail, "Name", art.Art.Name, 48, InkUi.Paper, TextAnchor.MiddleLeft, true);
             InkUi.Pin(name.gameObject, 0f, 1f, 40, -28, 560, 66, 0f, 1f);
             Text kind = InkUi.Label(detail, "Kind", Describe.Weapon(art.Art.Discipline) + " · " + art.Stage + "성 / " + MartialStage.MaxStage + "성"
-                + (art.Art.QiCost > 0 ? " · 기력 " + art.Art.QiCost : ""), 23, InkUi.Faint);
+                + (art.Art.QiCost > 0 ? " · 기력 " + art.Art.QiCost : ""), 24, InkUi.Faint);
             InkUi.Pin(kind.gameObject, 0f, 1f, 42, -98, 700, 34, 0f, 1f);
 
             IReadOnlyList<Morpheme> letters = Invention.LettersOf(art.Art);
             for (int i = 0; i < letters.Count; i++)
             {
-                Image card = InkUi.Panel(detail, "Letter" + i, new Color(0.13f, 0.11f, 0.12f, 0.95f));
-                InkUi.Pin(card.gameObject, 0f, 1f, 40 + i * 176, -152, 162, 200, 0f, 1f);
+                Image card = InkUi.Panel(detail, "Letter" + i, InkUi.Ink, "Glyph");
+                InkUi.Pin(card.gameObject, 0f, 1f, 42 + i * 180, -146, 164, 198, 0f, 1f);
                 Text hanja = InkUi.Label(card.transform, "Hanja", letters[i].Hanja.ToString(), 74, InkUi.Gold, TextAnchor.MiddleCenter);
                 InkUi.Place(hanja.gameObject, 0, 0.42f, 1, 1);
-                Text read = InkUi.Label(card.transform, "Read", letters[i].Korean + "\n" + letters[i].Meaning, 21, InkUi.Paper, TextAnchor.MiddleCenter);
+                Text read = InkUi.Label(card.transform, "Read", letters[i].Korean + "\n" + letters[i].Meaning, 24, InkUi.Paper, TextAnchor.MiddleCenter);
                 InkUi.Place(read.gameObject, 0, 0, 1, 0.42f, 4, 8, 4, 0);
             }
 
@@ -111,8 +113,8 @@ namespace Jianghu.Unity.Game
             }
             else if (art.Art.Kind == ArtKind.Internal) notes.Add("절초 — 체력과 기력을 되돌리고 독과 상처를 씻는다. 살초를 막을 때 받쳐 준다.");
             else notes.Add("절초 — 두 번 연달아 치고 적의 살초를 끊는다. 살초를 피할 때 받쳐 준다.");
-            Text about = InkUi.Label(detail, "About", string.Join("\n", notes), 23, InkUi.Paper, TextAnchor.UpperLeft);
-            InkUi.Place(about.gameObject, 0, 0, 1, 1, 42, 120, 42, 384);
+            Text about = InkUi.Label(detail, "About", string.Join("\n", notes), 24, InkUi.Paper, TextAnchor.UpperLeft);
+            InkUi.Place(about.gameObject, 0, 0, 1, 1, 42, 118, 42, 366);
 
             bool worn = App.State.EquippedIn(art.Art.Kind) == art;
             Button equip = InkUi.Button(detail, "Equip", worn ? "차고 있다" : "이 무공을 찬다", 25, () => { App.State.Equip(art); Refresh(); }, true);

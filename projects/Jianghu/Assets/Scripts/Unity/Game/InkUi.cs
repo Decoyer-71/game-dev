@@ -7,17 +7,17 @@ namespace Jianghu.Unity.Game
     /// <summary>게임 화면의 붓과 먹 — 색·글꼴·틀·단추. 화면들은 이것만 조합한다.</summary>
     internal static class InkUi
     {
-        public static readonly Color Ink = new Color(0.055f, 0.050f, 0.065f, 0.90f);
-        public static readonly Color InkSoft = new Color(0.055f, 0.050f, 0.065f, 0.66f);
+        public static readonly Color Ink = new Color(0.045f, 0.054f, 0.105f, 0.94f);
+        public static readonly Color InkSoft = new Color(0.045f, 0.054f, 0.105f, 0.88f);
         public static readonly Color Paper = new Color(0.95f, 0.91f, 0.82f);
-        public static readonly Color Faint = new Color(0.72f, 0.68f, 0.60f);
-        public static readonly Color Gold = new Color(0.90f, 0.74f, 0.42f);
+        public static readonly Color Faint = new Color(0.79f, 0.77f, 0.73f);
+        public static readonly Color Gold = new Color(1f, 0.83f, 0.52f);
         public static readonly Color Blood = new Color(0.84f, 0.25f, 0.20f);
-        public static readonly Color Jade = new Color(0.36f, 0.70f, 0.56f);
+        public static readonly Color Jade = new Color(0.53f, 0.85f, 0.75f);
         public static readonly Color Sky = new Color(0.38f, 0.60f, 0.86f);
 
         private static Font serif;
-        private static Sprite frame;
+        private static readonly System.Collections.Generic.Dictionary<string, Sprite> frames = new();
 
         /// <summary>본명조가 있으면 그것을, 없으면 바탕체를 쓴다. 뒤의 것은 없는 글자를 메운다.</summary>
         public static Font Serif => serif != null ? serif
@@ -67,31 +67,34 @@ namespace Jianghu.Unity.Game
             return image;
         }
 
-        /// <summary>먹빛 바탕에 금실 테두리를 두른 틀.</summary>
-        public static Image Panel(Transform parent, string name, Color fill)
+        // 양쪽 끝의 회문과 구름은 고정하고 그 사이의 직선만 늘린다.
+        internal static Sprite Frame(string key)
         {
-            Image back = Fill(parent, name, fill, true);
-            Image line = Fill(back.transform, "Frame", new Color(Gold.r, Gold.g, Gold.b, 0.55f));
-            line.sprite = Frame();
-            line.type = Image.Type.Sliced;
-            Place(line.gameObject, 0, 0, 1, 1, 5, 5, 5, 5);
-            return back;
+            if (frames.TryGetValue(key, out Sprite cached) && cached != null) return cached;
+            Texture2D tex = Resources.Load<Texture2D>("Ui/" + key);
+            if (tex == null) return null;
+            tex.filterMode = FilterMode.Point;
+            tex.wrapMode = TextureWrapMode.Clamp;
+            (int x, int y) = key switch
+            {
+                "Plate" => (46, 30),
+                "Glyph" => (18, 18),
+                "Meter" => (8, 6),
+                "Quiet" or "Light" => (12, 13),
+                "Cursor" => (0, 0),
+                _ => (22, 20)
+            };
+            return frames[key] = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height),
+                new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(x, y, x, y));
         }
 
-        private static Sprite Frame()
+        public static Image Panel(Transform parent, string name, Color fill, string key = "Panel")
         {
-            if (frame != null) return frame;
-            const int n = 32;
-            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point };
-            for (int y = 0; y < n; y++) for (int x = 0; x < n; x++)
-            {
-                int dx = Mathf.Min(x, n - 1 - x), dy = Mathf.Min(y, n - 1 - y);
-                bool line = (dx == 0 && dy >= 7) || (dy == 0 && dx >= 7);
-                bool corner = (dx == 6 && dy <= 6) || (dy == 6 && dx <= 6) || (dx == 3 && dy == 3);     // 모서리의 꺾임무늬
-                tex.SetPixel(x, y, line || corner ? Color.white : Color.clear);
-            }
-            tex.Apply();
-            return frame = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(10, 10, 10, 10));
+            Image back = Fill(parent, name, fill, true);
+            back.sprite = Frame(key);
+            if (back.sprite != null) back.color = new Color(1, 1, 1, fill.a);
+            back.type = Image.Type.Sliced;
+            return back;
         }
 
         public static Text Label(Transform parent, string name, string value, int size, Color color, TextAnchor anchor = TextAnchor.MiddleLeft, bool bold = false)
@@ -123,22 +126,49 @@ namespace Jianghu.Unity.Game
 
         public static Button Button(Transform parent, string name, string label, int size, UnityAction onClick, bool strong = false)
         {
-            Image back = Panel(parent, name, strong ? new Color(0.30f, 0.10f, 0.08f, 0.94f) : Ink);
-            var button = back.gameObject.AddComponent<Button>();
+            Image back = Panel(parent, name, Ink, strong ? "Light" : "Quiet");
+            var button = back.gameObject.AddComponent<InkButton>();
             button.targetGraphic = back;
-            ColorBlock colors = button.colors;
-            colors.normalColor = Color.white;
-            colors.highlightedColor = new Color(1.9f, 1.75f, 1.5f, 1f);
-            colors.pressedColor = new Color(2.6f, 2.2f, 1.7f, 1f);
-            colors.selectedColor = Color.white;
-            colors.disabledColor = new Color(0.8f, 0.8f, 0.8f, 0.55f);
-            colors.colorMultiplier = 1f;
-            button.colors = colors;
+            button.transition = Selectable.Transition.None;
+            Image cursor = Fill(back.transform, "Cursor", Color.white);
+            cursor.sprite = Frame("Cursor");
+            Pin(cursor.gameObject, 0, 0.5f, 5, 0, 32, 16);
+            button.Style(cursor, strong);
             button.onClick.AddListener(onClick);
 
             Text text = Label(back.transform, "Text", label, size, strong ? Gold : Paper, TextAnchor.MiddleCenter);
             Place(text.gameObject, 0, 0, 1, 1, 14, 4, 14, 4);
             return button;
+        }
+
+        /// <summary>판 안에서 위아래로 굴리는 목록. 줄을 다 놓은 뒤 돌려받은 것의 높이(sizeDelta.y)를 정한다.</summary>
+        public static RectTransform Scroll(Transform parent, string name)
+        {
+            // 투명한 그림을 깔아야 줄 사이의 빈 자리에서도 휠과 끌기가 먹는다.
+            Image view = Fill(parent, name, Color.clear, true);
+            Place(view.gameObject, 0, 0, 1, 1, 0, 14, 0, 14);
+            view.gameObject.AddComponent<RectMask2D>();
+            RectTransform rows = Place(Group(view.transform, "Rows"), 0, 1, 1, 1);
+            rows.pivot = new Vector2(0.5f, 1f);
+
+            Image track = Fill(view.transform, "Track", new Color(1f, 1f, 1f, 0.07f), true);
+            Place(track.gameObject, 1, 0, 1, 1, -13, 12, 7, 12);
+            Image grip = Fill(track.transform, "Grip", new Color(Gold.r, Gold.g, Gold.b, 0.6f), true);
+            Place(grip.gameObject, 0, 0, 1, 1);
+            var bar = track.gameObject.AddComponent<Scrollbar>();
+            bar.direction = Scrollbar.Direction.BottomToTop;
+            bar.handleRect = grip.rectTransform;
+            bar.targetGraphic = grip;
+
+            var scroll = view.gameObject.AddComponent<ScrollRect>();
+            scroll.viewport = view.rectTransform;
+            scroll.content = rows;
+            scroll.horizontal = false;
+            scroll.movementType = ScrollRect.MovementType.Clamped;
+            scroll.scrollSensitivity = 44f;
+            scroll.verticalScrollbar = bar;
+            scroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
+            return rows;
         }
 
         public static RawImage Picture(Transform parent, string name, Texture texture)
@@ -154,14 +184,42 @@ namespace Jianghu.Unity.Game
         /// <summary>차오르는 막대. <see cref="Gauge.Set"/> 으로 값을 준다.</summary>
         public static Gauge Bar(Transform parent, string name, Color color)
         {
-            Image back = Fill(parent, name, new Color(0.03f, 0.03f, 0.04f, 0.88f));
-            Image late = Fill(back.transform, "Late", new Color(1f, 0.93f, 0.78f, 0.75f));
-            Image fill = Fill(back.transform, "Fill", color);
-            Place(late.gameObject, 0, 0, 1, 1, 2, 2, 2, 2);
-            Place(fill.gameObject, 0, 0, 1, 1, 2, 2, 2, 2);
+            Image back = Panel(parent, name, Ink, "Meter");
+            back.raycastTarget = false;
+            Transform track = Group(back.transform, "Track").transform;
+            Place(track.gameObject, 0, 0, 1, 1, 6, 3, 6, 3);
+            Image late = Fill(track, "Late", new Color(1f, 0.93f, 0.78f, 0.75f));
+            Image fill = Fill(track, "Fill", color);
+            Place(late.gameObject, 0, 0, 1, 1);
+            Place(fill.gameObject, 0, 0, 1, 1);
             var gauge = back.gameObject.AddComponent<Gauge>();
             gauge.Bind(fill.rectTransform, late.rectTransform);
             return gauge;
+        }
+    }
+
+    // uGUI가 정한 선택 상태만 따라가므로 키보드와 마우스의 표식이 같다.
+    internal sealed class InkButton : Button
+    {
+        private Image cursor;
+        private bool strong;
+
+        public void Style(Image mark, bool emphasis)
+        {
+            cursor = mark;
+            strong = emphasis;
+            DoStateTransition(currentSelectionState, true);
+        }
+
+        protected override void DoStateTransition(SelectionState state, bool instant)
+        {
+            if (cursor == null || image == null) return;
+            bool active = state != SelectionState.Normal && state != SelectionState.Disabled;
+            cursor.gameObject.SetActive(active);
+            image.sprite = InkUi.Frame(active || (strong && state != SelectionState.Disabled) ? "Light" : "Quiet");
+            image.color = state == SelectionState.Pressed ? InkUi.Gold :
+                state == SelectionState.Disabled ? new Color(0.70f, 0.74f, 0.81f, 0.84f) :
+                new Color(1, 1, 1, active ? 1f : 0.94f);
         }
     }
 
