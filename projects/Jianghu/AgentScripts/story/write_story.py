@@ -10,7 +10,7 @@ import re
 
 SOURCE = 'Assets/Resources/Story'
 TARGET = '../../docs/story'
-HEADERS = ('장소', '시작', '자리', '사람', '제목', '배경', '조건', '반복')
+HEADERS = ('장소', '시작', '자리', '사람', '제목', '배경', '조건', '반복', '갈래', '무대', '다시', '숨음', '그림', '말동무', '길에서', '키')
 
 
 def told(condition):
@@ -38,7 +38,7 @@ def order(line):
     if match:
         condition, line = '**' + told(match.group(1)) + '**이면 ', match.group(2)
     verb, _, rest = line.partition(' ')
-    if verb in ('자세', '퇴장', '이동'):
+    if verb in ('자세', '퇴장', '이동', '등장'):
         return None
     if verb == '장면':
         return '➜ ' + condition + link(rest)
@@ -49,7 +49,12 @@ def order(line):
         return '\n**〔 ' + rest.replace(' / ', ' — ') + ' 〕**\n'
     if verb == '결말':
         return '\n**★ 결말 — ' + rest.replace(' / ', ' — ') + '**\n'
-    words = {'시간': '%s일이 지난다', '은전': '은전 %s', '치료': '내상 %s 회복', '무공': '무공 — %s', '물건': '얻은 물건 — %s',
+    if verb == '비무':
+        return '⚔ ' + condition + '**비무 — ' + rest.split(' / ')[0] + '**'
+    if verb in ('얻음', '건넴'):
+        name, _, count = rest.partition(' / ')
+        return '`' + condition.replace('**', '') + {'얻음': '얻음', '건넴': '건넴'}[verb] + ' — ' + name + ' ×' + (count or '1') + '`'
+    words = {'심득': '심득 %s', '인연': '인연 — %s', '시간': '%s일이 지난다', '은전': '은전 %s', '치료': '내상 %s 회복', '무공': '무공 — %s', '물건': '얻은 물건 — %s',
              '깨달음': '깨달음 +%s', '기록': '%s', '깃발': '기록 — %s'}
     if verb == '무공':
         rest = rest.replace(' / ', ' ') + '성'
@@ -71,7 +76,9 @@ def chapter(path):
         line = raw.strip()
         if line.startswith('//'):
             note = line.strip('/ ─').strip()
-            if not out and note.startswith(number + '장'):
+            if not out and number == '50' and note.startswith('곁가지'):
+                out.append('# ' + note + '\n\n본줄기와 상관없이 열린다. 순서도 없다.\n')
+            elif not out and note.startswith(number + '장'):
                 out.append('# ' + note + '\n\n갈림길은 ▸, 다음 장면은 ➜, 싸움은 ⚔ 로 적었다. 장면 이름을 누르면 그 자리로 간다.\n')
             elif '─' in line and note:
                 out.append('\n---\n\n# ' + note + '\n')
@@ -84,10 +91,14 @@ def chapter(path):
         key, _, value = line.partition(':')
         if not body and key in HEADERS:
             value = value.strip()
-            if key in ('장소', '사람', '제목'):
+            if key in ('장소', '사람', '제목', '말동무', '길에서'):
                 head.append((key + ' ' if key != '제목' else '') + value)
             elif key == '조건':
                 head.append('나타나는 때 — ' + told(value))
+            elif key == '다시':
+                head.append(value + '일 뒤 다시')
+            elif key == '숨음':
+                head.append('가까이 가야 보인다')
             elif key == '시작' and value == '바로':
                 head.append('저절로 시작')
             continue
@@ -111,7 +122,7 @@ def chapter(path):
             out.append(text.replace('{이름}아', '운아').replace('{이름}', '강운') + '\n')
     close_head()
     os.makedirs(TARGET, exist_ok=True)
-    target = TARGET + '/' + number + '장.md'
+    target = TARGET + '/' + ('곁가지' if number == '50' else number + '장') + '.md'
     io.open(target, 'w', encoding='utf-8', newline='\n').write(re.sub(r'\n{3,}', '\n\n', '\n'.join(out)))
     return target
 

@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Globalization;
 using UnityEngine;
 
 namespace Jianghu.Unity.Stage
@@ -19,6 +21,46 @@ namespace Jianghu.Unity.Stage
         public float Exposure = 0.35f;
         public StageWeather Weather = StageWeather.Clear;
         public bool Dark;
+
+        /// <summary>바탕 소리. 정하지 않으면 날씨와 때를 따른다.</summary>
+        public string Air;
+
+        private static readonly Dictionary<string, StageWeather> Weathers = new Dictionary<string, StageWeather>
+        {
+            { "맑음", StageWeather.Clear }, { "비", StageWeather.Rain }, { "꽃잎", StageWeather.Petals }, { "불티", StageWeather.Embers }, { "반딧불", StageWeather.Fireflies },
+        };
+
+        /// <summary>배치 파일의 한 줄이 빛이나 공기를 말하면 받아들인다. 무대(set.txt)와 마을(field)이 같은 말을 쓴다.</summary>
+        public bool Read(string[] w)
+        {
+            switch (w[0])
+            {
+                case "공기":
+                    Take(w[1] == "밤" ? Night() : w[1] == "노을" ? Dusk() : Day());
+                    if (w.Length > 2) Weather = Weathers[w[2]];
+                    return true;
+                case "노출": Exposure = Number(w[1]); return true;
+                case "안개": HazeStart = Number(w[1]); HazeEnd = Number(w[2]); Haze = Hex(w[3]); return true;
+                case "해": SunPower = Number(w[1]); SunAngle = new Vector3(Number(w[2]), Number(w[3]), 0f); if (w.Length > 4) Sun = Hex(w[4]); return true;
+                case "하늘빛": Sky = Hex(w[1]); Ground = Hex(w[2]); return true;
+                case "소리": Air = w[1]; return true;
+                default: return false;
+            }
+        }
+
+        private void Take(StageMood from)
+        {
+            Sun = from.Sun; SunPower = from.SunPower; SunAngle = from.SunAngle; Fill = from.Fill; FillPower = from.FillPower;
+            Sky = from.Sky; Ground = from.Ground; Haze = from.Haze; Exposure = from.Exposure; Dark = from.Dark;
+        }
+
+        private static float Number(string word) => float.Parse(word, CultureInfo.InvariantCulture);
+
+        internal static Color Hex(string word)
+        {
+            int rgb = int.Parse(word, NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+            return new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255);
+        }
 
         public static StageMood Day() => new StageMood();
 

@@ -73,28 +73,19 @@ namespace Jianghu.Unity.Stage
 
         private void Read(string[] w, StageSet set)
         {
+            if (set.Mood.Read(w)) return;
             switch (w[0])
             {
-                case "공기":
-                    set.Mood = w[1] == "밤" ? StageMood.Night() : w[1] == "노을" ? StageMood.Dusk() : StageMood.Day();
-                    if (w.Length > 2) set.Mood.Weather = Weathers[w[2]];
-                    break;
                 case "카메라": set.Pull = Number(w[1]); break;
-                case "노출": set.Mood.Exposure = Number(w[1]); break;
-                case "안개": set.Mood.HazeStart = Number(w[1]); set.Mood.HazeEnd = Number(w[2]); set.Mood.Haze = Hex(w[3]); break;
-                case "해": set.Mood.SunPower = Number(w[1]); set.Mood.SunAngle = new Vector3(Number(w[2]), Number(w[3]), 0f); if (w.Length > 4) set.Mood.Sun = Hex(w[4]); break;
-                case "하늘빛": set.Mood.Sky = Hex(w[1]); set.Mood.Ground = Hex(w[2]); break;
                 case "바닥": FloorTile = Number(w[1]); if (w.Length > 3 && w[2] == "젖음") Wet = Number(w[3]); break;
-                case "등불":
-                    Lamps.Add(new StageLamp { At = Point(w, 1), Power = Number(w[4]), Range = Number(w[5]), Color = w.Length > 6 ? Hex(w[6]) : new Color(1f, 0.70f, 0.36f) });
-                    break;
+                case "등불": Lamps.Add(ReadLamp(w)); break;
                 case "그림":
                     Vector3 at = Point(w, 2);
                     var layer = new PaintedLayer { Picture = w[1], X = at.x, Y = at.y, Z = at.z, Height = Number(w[5]) };
                     for (int i = 6; i < w.Length; i++)
                     {
                         if (w[i] == "밝기") layer.SelfLight = Number(w[++i]);
-                        else if (w[i] == "색") layer.Tint = Hex(w[++i]);
+                        else if (w[i] == "색") layer.Tint = StageMood.Hex(w[++i]);
                         else if (w[i] == "뒤집기") layer.Flip = true;
                         else if (w[i] == "이어짐") layer.Spread = true;
                         else if (w[i] == "비침없음") layer.Mirrored = false;
@@ -106,18 +97,14 @@ namespace Jianghu.Unity.Stage
             }
         }
 
-        private static readonly Dictionary<string, StageWeather> Weathers = new Dictionary<string, StageWeather>
+        /// <summary><c>등불 가로 높이 깊이 세기 거리 [색]</c></summary>
+        internal static StageLamp ReadLamp(string[] w) => new StageLamp
         {
-            { "맑음", StageWeather.Clear }, { "비", StageWeather.Rain }, { "꽃잎", StageWeather.Petals }, { "불티", StageWeather.Embers }, { "반딧불", StageWeather.Fireflies },
+            At = Point(w, 1), Power = Number(w[4]), Range = Number(w[5]), Color = w.Length > 6 ? StageMood.Hex(w[6]) : new Color(1f, 0.70f, 0.36f),
         };
 
         private static float Number(string word) => float.Parse(word, CultureInfo.InvariantCulture);
         private static Vector3 Point(string[] w, int from) => new Vector3(Number(w[from]), Number(w[from + 1]), Number(w[from + 2]));
-        private static Color Hex(string word)
-        {
-            int rgb = int.Parse(word, NumberStyles.HexNumber, CultureInfo.InvariantCulture);
-            return new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255);
-        }
 
         public void Raise(Transform root)
         {
@@ -129,18 +116,20 @@ namespace Jianghu.Unity.Stage
                 if (Wet > 0f && layer.Mirrored) Stand(root, layer, picture, true);
             }
             LayFloor(root);
-            foreach (StageLamp lamp in Lamps)
-            {
-                var go = new GameObject("Lamp");
-                go.transform.SetParent(root, false);
-                go.transform.position = lamp.At;
-                var light = go.AddComponent<Light>();
-                light.type = LightType.Point;
-                light.color = lamp.Color;
-                light.intensity = lamp.Power;
-                light.range = lamp.Range;
-                go.AddComponent<LampFlicker>();
-            }
+            foreach (StageLamp lamp in Lamps) Hang(root, lamp);
+        }
+
+        internal static void Hang(Transform root, StageLamp lamp)
+        {
+            var go = new GameObject("Lamp");
+            go.transform.SetParent(root, false);
+            go.transform.position = lamp.At;
+            var light = go.AddComponent<Light>();
+            light.type = LightType.Point;
+            light.color = lamp.Color;
+            light.intensity = lamp.Power;
+            light.range = lamp.Range;
+            go.AddComponent<LampFlicker>();
         }
 
         /// <summary>눈앞을 가리는 그림은 화면 구석에 붙어 다닌다 — 걸을 때 사람을 덮거나 잘린 끝이 지나가지 않게.</summary>
@@ -197,7 +186,7 @@ namespace Jianghu.Unity.Stage
             Piece(root, "Floor", mesh, material);
         }
 
-        private static GameObject Piece(Transform root, string name, Mesh mesh, Material material)
+        internal static GameObject Piece(Transform root, string name, Mesh mesh, Material material)
         {
             var go = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
             go.transform.SetParent(root, false);

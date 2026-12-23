@@ -23,10 +23,33 @@ namespace Jianghu.Unity.Game
         /// <summary>화면들이 붙는 자리.</summary>
         public RectTransform Screen { get; private set; }
 
-        /// <summary>거리에서 주인공이 선 자리와 보는 쪽. 이야기를 보고 돌아와도 그 자리다.</summary>
-        public float StreetX { get; set; }
-        public bool StreetRight { get; set; } = true;
-        private string street;
+        /// <summary>마을에서 주인공이 선 자리와 보는 쪽(동 · 북). 이야기를 보고 돌아와도 그 자리다.</summary>
+        public FieldPoint At { get; set; }
+        public Vector2 Way { get; set; } = Vector2.down;
+        private string standing;
+
+        private readonly Dictionary<string, int> spoken = new Dictionary<string, int>();
+
+        /// <summary>그 사람의 다음 말.</summary>
+        public string WordOf(Passerby person)
+        {
+            int turn = spoken.TryGetValue(person.Name, out int before) ? before : 0;
+            spoken[person.Name] = turn + 1;
+            return person.Words[turn % person.Words.Count];
+        }
+
+        /// <summary>다른 곳에서 왔으면 그쪽 길목에, 저장을 이었으면 객잔 앞이나 첫 길목에 선다.</summary>
+        private void Arrive()
+        {
+            if (standing == State.Place) return;
+            Place place = Library.Places[State.Place];
+            FieldGate gate = standing == null ? null : StoryLibrary.GateTo(place, standing);
+            FieldPoint at = gate != null ? gate.At : place.InnPrice > 0 ? place.InnAt : place.Field.Gates[0].At;
+            At = place.Field.Nearest(at);
+            var inward = new Vector2(place.Field.Width * 0.5f - (float)At.X, place.Field.Depth * 0.5f - (float)At.Z);
+            Way = gate != null ? inward : Vector2.down;
+            standing = State.Place;
+        }
 
         /// <summary>든 병기에 맞는 주인공의 모습.</summary>
         public string HeroLook
@@ -79,7 +102,7 @@ namespace Jianghu.Unity.Game
             var files = new List<TextAsset>(Resources.LoadAll<TextAsset>("Story"));
             files.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
             foreach (TextAsset file in files) if (file.name.StartsWith("ch")) chapters.Add(file.text);
-            return StoryLibrary.Load(name => Resources.Load<TextAsset>("Story/" + name).text, chapters);
+            return StoryLibrary.Load(name => Resources.Load<TextAsset>("Story/" + name)?.text ?? "", chapters);
         }
 
         // ─────────────── 흐름 ───────────────
@@ -99,6 +122,8 @@ namespace Jianghu.Unity.Game
                                         : new JourneyState(title.HeroName, FirstPlace(), (uint)System.Environment.TickCount | 1u);
                 yield return Cover();
                 title.Close();
+                standing = null;
+                spoken.Clear();
                 yield return Journey();
             }
         }
@@ -117,14 +142,15 @@ namespace Jianghu.Unity.Game
                 StoryScene scene = Library.AutomaticScene(State);
                 if (scene == null)
                 {
-                    if (street != State.Place) { street = State.Place; StreetX = 0.5f; StreetRight = true; }
+                    Arrive();
                     var place = new PlaceScreen(this);
                     yield return Uncover();
                     yield return place.Run();
                     yield return Cover();
                     place.Close();
                     if (place.Leaving) { Save(); yield break; }
-                    scene = place.Chosen;
+                    if (place.Ending != null) { yield return Finish(place.Ending); yield break; }
+                    scene = place.Travelled ? Library.RoadScene(State) : place.Chosen;
                 }
 
                 if (scene != null)
@@ -133,15 +159,20 @@ namespace Jianghu.Unity.Game
                     yield return story.Run();
                     if (story.Ending != null)
                     {
-                        var ending = new EndingScreen(this, story.Ending);
-                        yield return ending.Run();
-                        ending.Close();
-                        File.Delete(SavePath);      // 끝난 여정이다. 다음은 새 여정으로 시작한다
+                        yield return Finish(story.Ending);
                         yield break;
                     }
                 }
                 Save();
             }
+        }
+
+        private IEnumerator Finish(string name)
+        {
+            var ending = new EndingScreen(this, name);
+            yield return ending.Run();
+            ending.Close();
+            File.Delete(SavePath);      // 끝난 여정이다. 다음은 새 여정으로 시작한다
         }
 
         public void Save() => File.WriteAllText(SavePath, JourneySave.Write(State));
@@ -171,11 +202,12 @@ namespace Jianghu.Unity.Game
             if (any) Sound.Play(paid ? "coin" : "notice", 0.7f);
         }
 
-        /// <summary>화면의 한 점이 거리의 어디인가.</summary>
-        public float ToStreet(Vector3 pixel)
+        /// <summary>화면의 한 점이 마을 땅의 어디인가.</summary>
+        public FieldPoint ToGround(Vector3 pixel)
         {
             Ray ray = Stage.Eye.ScreenPointToRay(pixel);
-            return ray.origin.x + ray.direction.x * ((WorldStage.ActorZ - ray.origin.z) / ray.direction.z);
+            Vector3 at = ray.GetPoint(ray.direction.y < -0.01f ? -ray.origin.y / ray.direction.y : 60f);
+            return new FieldPoint(at.x, at.z);
         }
 
         /// <summary>세계의 한 점이 화면 어디인가 — 머리 위 이름표와 피해 숫자의 자리.</summary>

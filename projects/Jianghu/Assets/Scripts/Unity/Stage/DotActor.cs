@@ -129,7 +129,26 @@ namespace Jianghu.Unity.Stage
             };
         }
 
-        public void Face(bool right) => facingRight = right;
+        /// <summary>옆을 본다.</summary>
+        public void Face(bool right)
+        {
+            facingRight = right;
+            toward = DotMotion.Walk;
+        }
+
+        /// <summary>마을 땅 위에서 가는 쪽을 본다. x 는 동쪽, y 는 북쪽(화면 안쪽)이다.</summary>
+        public void Turn(Vector2 way)
+        {
+            float side = Mathf.Abs(way.x), deep = Mathf.Abs(way.y);
+            if (side > deep * 0.2f) facingRight = way.x > 0f;
+            bool back = way.y > 0f;
+            toward = deep < side * 0.4f ? DotMotion.Walk : side < deep * 0.4f ? (back ? DotMotion.WalkBack : DotMotion.WalkFront) : back ? DotMotion.WalkBack34 : DotMotion.WalkFront34;
+        }
+
+        private DotMotion toward = DotMotion.Walk;
+
+        /// <summary>발을 모은 장. 걷다 멈추면 이 그림으로 선다.</summary>
+        private const int StillFrame = 1;
 
         // ─────────────── 동작 ───────────────
 
@@ -220,15 +239,18 @@ namespace Jianghu.Unity.Stage
         {
             DotMotion shown = playing ? motion : Rest;
             if (!DotSheet.Has(sheet, shown)) shown = DotMotion.Stand;
+            bool walking = shown == DotMotion.Walk;
+            if (!playing && toward != DotMotion.Walk && (walking || shown == DotMotion.Stand) && DotSheet.Has(sheet, toward)) shown = toward;
             int frames = DotSheet.FramesOf(shown), frame = 0, sink = 0;
             if (playing) frame = Mathf.Min(frames - 1, (int)(clock / Mathf.Max(0.01f, motionLength) * frames));
-            else if (shown == DotMotion.Walk) frame = (int)(clock / WalkSeconds * frames) % frames;
+            else if (walking) frame = (int)(clock / WalkSeconds * frames) % frames;
             else if (shown == DotMotion.Hurt) frame = frames - 1;
             else if (shown != DotMotion.Down)
             {
                 // 겨눌 때는 숨이 짧고, 무릎 꿇은 사람은 헐떡인다.
                 float length = breathSeconds * (shown == DotMotion.Guard ? 0.6f : shown == DotMotion.Kneel ? 0.5f : 1f);
                 sink = Breath[(int)(clock / length * Breath.Length) % Breath.Length];
+                if (shown > DotMotion.Down) frame = StillFrame;
             }
             Shape(shown == DotMotion.Kneel ? 0.27f : 0.37f, sink);
 

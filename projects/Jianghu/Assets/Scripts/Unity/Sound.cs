@@ -4,7 +4,8 @@ using UnityEngine;
 namespace Jianghu.Unity
 {
     /// <summary>
-    /// 소리. <c>Resources/Sound</c> 의 파일 이름으로 부른다. 소리는 전부 <c>AgentScripts/sound/make_sounds.py</c> 가 만든다.
+    /// 소리. <c>Resources/Sound</c> 의 파일 이름으로 부른다. <c>이름_2 · 이름_3</c> 이 있으면 부를 때마다 섞어 낸다.
+    /// 녹음에서 잘라 내는 표는 <c>AgentScripts/sound/cut_sounds.py</c> 에 있다.
     /// </summary>
     internal static class Sound
     {
@@ -31,7 +32,7 @@ namespace Jianghu.Unity
         {
             Ready();
             AudioSource voice = voices[next++ % Voices];
-            voice.clip = Clip(name);
+            voice.clip = Take(name);
             voice.volume = volume;
             voice.pitch = pitch * (1f + Random.Range(-spread, spread));
             voice.Play();
@@ -45,6 +46,19 @@ namespace Jianghu.Unity
             if (air.clip == clip && air.isPlaying) return;
             air.clip = clip;
             air.Play();
+        }
+
+        private static readonly Dictionary<string, List<AudioClip>> Takes = new Dictionary<string, List<AudioClip>>();
+
+        /// <summary>같은 소리의 여러 벌 가운데 하나.</summary>
+        private static AudioClip Take(string name)
+        {
+            if (!Takes.TryGetValue(name, out List<AudioClip> takes))
+            {
+                Takes[name] = takes = new List<AudioClip> { Clip(name) };
+                for (int i = 2; Resources.Load<AudioClip>("Sound/" + name + "_" + i) is AudioClip more; i++) takes.Add(more);
+            }
+            return takes[Random.Range(0, takes.Count)];
         }
 
         private static AudioClip Clip(string name)

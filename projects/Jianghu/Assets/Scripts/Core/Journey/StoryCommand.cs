@@ -10,7 +10,7 @@ namespace Jianghu.Core.Journey
     /// </summary>
     internal sealed class StoryCommand
     {
-        private enum Arg { Scene, Art, Foes, Place, Number, Mark, Ending, Words, Person, Pose, Weapon }
+        private enum Arg { Scene, Art, Foes, Place, Number, Mark, Ending, Words, Person, Pose, Weapon, Goods, Bond }
 
         private string name;
         private Arg[] args;
@@ -19,6 +19,7 @@ namespace Jianghu.Core.Journey
 
         private static readonly Dictionary<string, StoryCommand> All = Table(
             Make("전투", (r, a) => r.StartBattle(TextBlock.SplitList(a[1]), a[2], a[3]), Arg.Foes, Arg.Scene, Arg.Scene),
+            Make("비무", (r, a) => r.StartBattle(TextBlock.SplitList(a[1]), a[2], a[3], true), Arg.Foes, Arg.Scene, Arg.Scene),
             Make("장면", (r, a) => r.GoTo(a[1]), Arg.Scene),
             Make("무공", (r, a) => Learn(r, a[1], a.Length > 2 ? int.Parse(a[2]) : 1), 1, Arg.Art, Arg.Number),
             Make("깃발", (r, a) => r.State.SetMark(a[1], 1), Arg.Mark),
@@ -27,6 +28,9 @@ namespace Jianghu.Core.Journey
             Make("자세", (r, a) => r.Pose(a[1], Poses[a[2]]), Arg.Person, Arg.Pose),
             Make("퇴장", (r, a) => r.Pose(a[1], StoryPose.Gone), Arg.Person),
             Make("물건", (r, a) => r.Give(a[1]), Arg.Weapon),
+            Make("얻음", (r, a) => Gain(r, a[1], a.Length > 2 ? int.Parse(a[2]) : 1), 1, Arg.Goods, Arg.Number),
+            Make("건넴", (r, a) => Gain(r, a[1], a.Length > 2 ? -int.Parse(a[2]) : -1), 1, Arg.Goods, Arg.Number),
+            Make("인연", (r, a) => Befriend(r, a[1], int.Parse(a[2])), Arg.Bond, Arg.Number),
             Make("은전", (r, a) => Pay(r, int.Parse(a[1])), Arg.Number),
             Make("심득", (r, a) => Ponder(r, int.Parse(a[1])), Arg.Number),
             Make("시간", (r, a) => PassDays(r, int.Parse(a[1])), Arg.Number),
@@ -59,6 +63,19 @@ namespace Jianghu.Core.Journey
         {
             r.State.AddMark(mark, amount);
             r.Notify(mark + (amount >= 0 ? " +" : " ") + amount);
+        }
+
+        private static void Gain(StoryRunner r, string name, int count)
+        {
+            Goods goods = r.Library.Goods[name];
+            r.State.Gain(goods, Math.Max(count, -r.State.CountOf(goods)));
+            r.Notify(count > 0 ? name + " +" + count : name + " " + count);
+        }
+
+        private static void Befriend(StoryRunner r, string who, int amount)
+        {
+            r.State.AddMark(Bond.MarkOf(who), amount);
+            r.Notify(who + "와(과)의 인연 +" + amount);
         }
 
         private static void Awaken(StoryRunner r, int steps)
@@ -140,6 +157,13 @@ namespace Jianghu.Core.Journey
                         break;
                     case Arg.Weapon:
                         if (!library.Weapons.ContainsKey(value)) report("없는 병기 — " + value);
+                        break;
+                    case Arg.Goods:
+                        written.Add(Goods.MarkOf(value));
+                        if (!library.Goods.ContainsKey(value)) report("없는 물건 — " + value);
+                        break;
+                    case Arg.Bond:
+                        if (!library.HasBond(value)) report("인연이 없는 사람 — " + value);
                         break;
                     case Arg.Mark:
                         written.Add(value);

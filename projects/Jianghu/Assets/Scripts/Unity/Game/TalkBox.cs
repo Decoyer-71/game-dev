@@ -119,21 +119,32 @@ namespace Jianghu.Unity.Game
 
         public int Chosen => chosen;
 
-        public IEnumerator Choose(IReadOnlyList<StoryOption> options)
+        /// <summary>한마디 하고 고르게 한다. 앞의 말은 넘기지 않아도 된다.</summary>
+        public IEnumerator Ask(string speaker, string text, params string[] options)
+        {
+            platePanel.SetActive(speaker.Length > 0);
+            plate.text = speaker;
+            body.text = text;
+            body.color = InkUi.Paper;
+            yield return Choose(options);
+        }
+
+        public IEnumerator Choose(IReadOnlyList<string> options)
         {
             chosen = -1;
             box.SetActive(true);
             // 선택 중에는 직전 말을 왼쪽에 남겨 두고 아래 띠 안에 답을 모은다.
             face.gameObject.SetActive(false);
-            InkUi.Place(box, 0, 0, 1, 0, Edge, 22, Edge, -288);
+            float tall = Mathf.Max(266f, options.Count * 76f + 30f);      // 답이 넷을 넘으면 띠를 높인다
+            InkUi.Place(box, 0, 0, 1, 0, Edge, 22, Edge, -22f - tall);
             InkUi.Pin(platePanel, 0, 1, 32, -10, 302, 62, 0, 0.5f);
             InkUi.Place(body.gameObject, 0, 0, 0.5f, 1, 48, 20, 26, 48);
             more.gameObject.SetActive(false);
             for (int i = 0; i < options.Count; i++)
             {
                 int index = i;
-                Button button = InkUi.Button(choices, "Choice" + i, options[i].Text, 27, () => chosen = index);
-                float center = 155 + (options.Count - 1 - 2 * i) * 38;
+                Button button = InkUi.Button(choices, "Choice" + i, options[i], 27, () => chosen = index);
+                float center = 22f + tall * 0.5f + (options.Count - 1 - 2 * i) * 38;
                 InkUi.Place(button.gameObject, 0.5f, 0, 1, 0, 10, center - 33, 56, -center - 33);
             }
             while (chosen < 0)

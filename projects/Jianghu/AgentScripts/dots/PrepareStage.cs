@@ -1,7 +1,7 @@
-// 입체 무대가 쓰는 자산을 만든다 — 재질 넷 · 이펙트 묶음 · 3D 렌더러 설정.
+// 입체 무대가 쓰는 자산을 만든다 — 재질 여섯 · 이펙트 묶음 · 3D 렌더러 설정.
 //
 // 실행:  unity command script run --file AgentScripts/dots/PrepareStage.cs --entry PrepareStage.Run
-// 결과:  Assets/Resources/Stage/{Dot,Ground,WetFloor,Mote,Spell}.mat
+// 결과:  Assets/Resources/Stage/{Dot,DotClear,Ground,WetFloor,Mote,Spell}.mat
 //        Assets/Settings/Renderer3D.asset (예전 __Tmp3D 에서 옮긴다. GUID 는 그대로다)
 //
 // 다시 돌려도 결과가 같다.
@@ -40,6 +40,14 @@ public static class PrepareStage
         dot.SetFloat("_EnvironmentReflections", 0f); dot.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
         dot.EnableKeyword("_EMISSION"); dot.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive; dot.SetColor("_EmissionColor", Color.white * 0.4f);
         dot.SetTexture("_EmissionMap", Texture2D.whiteTexture);
+
+        // 주인공을 가린 지붕과 나무가 비칠 때만 갈아 끼우는 투명한 도트. 자르는 문턱을 낮춰 _BaseColor.a 를 낮춰도 사라지지 않게 한다.
+        Material clear = Mat("DotClear", "Universal Render Pipeline/Lit");
+        clear.CopyPropertiesFromMaterial(dot);
+        clear.DisableKeyword("_ALPHATEST_ON"); clear.SetFloat("_AlphaClip", 0f);
+        clear.SetFloat("_Surface", 1f); clear.SetFloat("_Blend", 0f); clear.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+        clear.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha); clear.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha); clear.SetFloat("_ZWrite", 0f);
+        clear.SetOverrideTag("RenderType", "Transparent"); clear.renderQueue = (int)RenderQueue.Transparent;
 
         Material voxel = Mat("Ground", "Universal Render Pipeline/Lit");
         voxel.SetFloat("_Smoothness", 0.04f); voxel.SetFloat("_Metallic", 0f);

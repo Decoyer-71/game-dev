@@ -13,7 +13,7 @@ namespace Jianghu.Core.Journey
     {
         public static readonly StoryCondition Always = new StoryCondition(new List<Func<JourneyState, bool>>(), new List<string>());
 
-        private static readonly Regex Compare = new Regex(@"^(\S+?)\s*(>=|<=|>|<|=)\s*(\S+)$");
+        private static readonly Regex Compare = new Regex(@"^(.+?)\s*(>=|<=|>|<|=)\s*(.+)$");
 
         private readonly List<Func<JourneyState, bool>> tests;
 

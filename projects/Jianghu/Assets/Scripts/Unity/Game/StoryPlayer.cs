@@ -6,7 +6,10 @@ using UnityEngine;
 
 namespace Jianghu.Unity.Game
 {
-    /// <summary>장면 하나를 처음부터 끝까지 보여 준다. 무엇이 일어나는지는 <see cref="StoryRunner"/> 가 안다.</summary>
+    /// <summary>
+    /// 장면 하나를 처음부터 끝까지 보여 준다. 무엇이 일어나는지는 <see cref="StoryRunner"/> 가 안다.
+    /// 마을(<see cref="FieldView"/>)을 받으면 무대를 바꾸지 않고 거기 선 사람들과 이야기한다. 이야기가 다른 배경을 부르면 그때 무대로 옮긴다.
+    /// </summary>
     internal sealed class StoryPlayer
     {
         private const string Me = "나";
@@ -15,6 +18,10 @@ namespace Jianghu.Unity.Game
         private readonly GameApp app;
         private readonly StoryRunner runner;
         private readonly IReadOnlyList<string> waiting;
+        private readonly FieldView view;
+        private readonly string home;
+        private readonly StoryScene scene;
+        private bool inField;
         private readonly Dictionary<string, DotActor> cast = new Dictionary<string, DotActor>();
         private readonly Dictionary<string, int> taken = new Dictionary<string, int>();
         private readonly HashSet<string> gone = new HashSet<string>();
@@ -22,28 +29,39 @@ namespace Jianghu.Unity.Game
         /// <summary>결말에 닿았으면 그 이름.</summary>
         public string Ending { get; private set; }
 
-        public StoryPlayer(GameApp app, StoryScene scene)
+        public StoryPlayer(GameApp app, StoryScene scene, FieldView view = null)
         {
             this.app = app;
             waiting = scene.Waiting;
             runner = new StoryRunner(app.Library, app.State, scene);
+            this.view = view;
+            inField = view != null;
+            home = runner.Stage;
+            this.scene = scene;
         }
 
         public IEnumerator Run()
         {
             var talk = new TalkBox(app);
             SetStage();
-            foreach (string who in waiting) Join(who, app.Library.People[who].Look);     // 거리에서 보고 다가간 사람은 이미 거기 있다
+            if (!inField) foreach (string who in waiting) Join(who, app.Library.People[who].Look);     // 거리에서 보고 다가간 사람은 이미 거기 있다
             Pose();
+            if (inField && scene.Prop.Length > 0)
+            {
+                bool chest = scene.Prop == "chest";
+                if (chest) view.Thing("chest_open", scene.At.Value, 1.2f);
+                Sound.Play(chest ? "chest" : "pick");
+            }
             yield return app.Uncover();
 
             while (runner.Beat != StoryBeat.Done && runner.Beat != StoryBeat.Ending)
             {
                 app.Announce(runner.TakeNotices());
-                if (app.Stage.StageName != runner.Stage)
+                if (inField ? runner.Stage != home : app.Stage.StageName != runner.Stage)
                 {
                     yield return app.Cover();
                     talk.Hush();
+                    inField = false;
                     SetStage();
                     Pose();
                     yield return app.Uncover();
@@ -58,7 +76,7 @@ namespace Jianghu.Unity.Game
                         break;
 
                     case StoryBeat.Choice:
-                        yield return talk.Choose(runner.Options);
+                        yield return talk.Choose(Labels(runner.Options));
                         runner.Choose(talk.Chosen);
                         break;
 
@@ -79,6 +97,7 @@ namespace Jianghu.Unity.Game
                     case StoryBeat.Battle:
                         yield return app.Cover();
                         talk.Show(false);
+                        app.Stage.Show(runner.Stage);
                         var battle = new BattleScreen(app, runner.Battle, runner.FoeLooks);
                         yield return battle.Run();
                         yield return app.Cover();
@@ -95,12 +114,37 @@ namespace Jianghu.Unity.Game
 
             app.Announce(runner.TakeNotices());
             Ending = runner.EndingName;
+            if (inField && Ending == null)
+            {
+                talk.Close();
+                view.Close = 0f;
+                yield break;
+            }
             yield return app.Cover();
             talk.Close();
+            if (view == null || Ending != null) yield break;
+            view.Raise();                       // 무대로 옮겨 갔던 이야기가 마을로 돌아온다
+            yield return app.Uncover();
+        }
+
+        private static List<string> Labels(IReadOnlyList<StoryOption> options)
+        {
+            var labels = new List<string>();
+            foreach (StoryOption option in options) labels.Add(option.Text);
+            return labels;
         }
 
         private void SetStage()
         {
+            if (inField)
+            {
+                if (app.Stage.Land == null) view.Raise();           // 싸우고 돌아왔다
+                cast.Clear();
+                taken.Clear();
+                cast[Me] = view.Hero;
+                view.Close = 1f;
+                return;
+            }
             app.Stage.ClearActors();
             cast.Clear();
             taken.Clear();
@@ -124,7 +168,7 @@ namespace Jianghu.Unity.Game
                 }
                 gone.Remove(cue.Who);
                 Join(cue.Who, app.Library.People[cue.Who].Look);
-                cast[cue.Who].Settle(cue.Pose == StoryPose.Kneel ? DotMotion.Kneel : cue.Pose == StoryPose.Down ? DotMotion.Down : DotMotion.Stand);
+                if (cast.TryGetValue(cue.Who, out DotActor actor)) actor.Settle(cue.Pose == StoryPose.Kneel ? DotMotion.Kneel : cue.Pose == StoryPose.Down ? DotMotion.Down : DotMotion.Stand);
             }
         }
 
@@ -145,6 +189,12 @@ namespace Jianghu.Unity.Game
         private void Join(string name, string look)
         {
             if (cast.ContainsKey(name)) return;
+            if (inField)
+            {
+                DotActor there = view.Near(look);
+                if (there != null) cast[name] = there;              // 가까이 없는 사람은 목소리만 낸다
+                return;
+            }
             int others = 0;                          // 빈자리부터 채운다
             while (taken.ContainsValue(others)) others++;
             if (name != Me) taken[name] = others;

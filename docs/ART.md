@@ -89,6 +89,15 @@ GPT 는 **동작마다 그림 한 장**을 낸다. Claude 가 `AgentScripts/dots
 
 - **거리의 폭** — 옆으로 이어지는 뒷그림 `back2.png` 를 `back` 양옆에 세우고, 이음매 앞에 `tree.png` 를 놓아 가린다. 소품 넷으로 빈 데를 채운다
 
+### 3-1. 마을 땅 (위에서 본 땅)
+
+- 땅 배치는 `Resources/Story/field/<마을>.txt` — 글자 격자다. 손으로 고치지 않고 `AgentScripts/fields/draw_fields.py` 를 고쳐 다시 뽑는다
+- 바닥 타일은 `Resources/Stage/Tiles/`, 집 · 나무 · 짐승은 `Resources/Stage/Fields/`. 원본에서 잘라 내는 것은 `AgentScripts/fields/cut_fields.py`
+- 집과 나무는 **정면에서 본 그림**이다. 판으로 세우고 카메라가 비스듬히 내려다본다. 앞쪽 큰길가에는 키 큰 것을 세우지 않는다(주인공을 가린다)
+- 걷는 사람 시트는 줄마다 방향이 다르다(정면 · 뒤 · 옆 · 대각선 앞 · 대각선 뒤). 왼쪽은 뒤집어 쓴다
+- 지도 그림은 `Resources/Map/` — `china`(천하도) · `mid`(중원도) · `icons`(8칸 표식). 표식의 자리는 `atlas.txt` · `places.txt` 의 경위도가 정한다
+- 비무하는 마을 사람은 싸우는 동작까지 여섯 줄을 다 그린다. 줄마다 사람 크기가 어긋나 오면 `pack.json` 의 `scale` 로 맞춘다
+
 ## 4. 무공 이펙트
 
 `Assets/Resources/Stage/Fx/<이름>.png` — 가로 4칸 × 세로 2줄에 8프레임, 칸 하나가 64×85. **칸의 정가운데가 맞는 사람의 가슴**, 왼쪽에서 오른쪽으로 들어가고, 셋째 프레임이 닿는 순간이다.
@@ -101,7 +110,8 @@ GPT 는 **동작마다 그림 한 장**을 낸다. Claude 가 `AgentScripts/dots
 
 ## 5. 소리
 
-`Assets/Resources/Sound/<이름>.wav` 를 `Sound.Play("이름")` 으로 부른다. **같은 이름으로 바꿔 넣으면 코드 없이 바뀐다.** 지금 것은 전부 `AgentScripts/sound/make_sounds.py` 가 합성한 임시 소리다(효과음 22 · 환경음 3, 내려받은 것 없음). 배경음악은 아직 없다.
+`Assets/Resources/Sound/<이름>.wav` 를 `Sound.Play("이름")` 으로 부른다. **같은 이름으로 바꿔 넣으면 코드 없이 바뀐다.** `이름_2` · `이름_3` 이 있으면 섞어 낸다. 지금 것은 Sonniss GDC 2026 묶음의 실제 녹음을 `AgentScripts/sound/cut_sounds.py` 가 잘라 낸 것이다(51개). 상업 이용은 되지만 **원본을 그대로 다시 나눠 주면 안 된다** — 원본은 `refs/sound/`(커밋 안 함)에 둔다.
+배경음악은 `refs/sound/bgm/` 에 받는다 — WAV(44.1/48kHz · 16비트 이상 · 스테레오)가 으뜸, OGG 도 된다. MP3 는 되풀이할 때 이음매가 빈다.
 
 ## 6. UI
 

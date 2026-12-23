@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using Jianghu.Core.Journey;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
@@ -23,7 +24,10 @@ namespace Jianghu.Unity.Stage
         private sealed class Built
         {
             public GameObject Root;
+            public StageMood Mood;
+            /// <summary>그림 무대면 이것이, 마을 땅이면 <see cref="Land"/> 가 있다.</summary>
             public StageSet Set;
+            public FieldStage Land;
         }
 
         private readonly Dictionary<string, Built> built = new Dictionary<string, Built>();
@@ -124,7 +128,29 @@ namespace Jianghu.Unity.Stage
             if (!built.TryGetValue(stageName, out current)) built[stageName] = current = Construct(stageName);
             current.Root.SetActive(true);
             StageName = stageName;
-            ApplyMood(current.Set.Mood);
+            ApplyMood(current.Mood);
+        }
+
+        /// <summary>걸어 다니는 마을 땅을 편다. 처음 가는 곳은 땅을 그리느라 한순간 멈춘다.</summary>
+        public FieldStage Land => current?.Land;
+
+        public FieldStage ShowField(string placeName, Field field)
+        {
+            string key = "마을 땅 " + placeName;
+            if (StageName == key) return current.Land;
+            if (current != null) current.Root.SetActive(false);
+            if (!built.TryGetValue(key, out current))
+            {
+                var root = new GameObject(key);
+                root.transform.SetParent(transform, false);
+                var land = new FieldStage(field);
+                land.Raise(root.transform);
+                built[key] = current = new Built { Root = root, Land = land, Mood = land.Mood };
+            }
+            current.Root.SetActive(true);
+            StageName = key;
+            ApplyMood(current.Mood);
+            return current.Land;
         }
 
         private Built Construct(string stageName)
@@ -138,7 +164,7 @@ namespace Jianghu.Unity.Stage
             var root = new GameObject("Set " + stageName);
             root.transform.SetParent(transform, false);
             set.Painted.Raise(root.transform);
-            return new Built { Root = root, Set = set };
+            return new Built { Root = root, Set = set, Mood = set.Mood };
         }
 
         private void ApplyMood(StageMood mood)
@@ -156,7 +182,7 @@ namespace Jianghu.Unity.Stage
             RenderSettings.fogEndDistance = mood.HazeEnd;
             eye.backgroundColor = mood.Haze;
             grade.postExposure.Override(mood.Exposure);
-            Sound.Ambience(mood.Weather == StageWeather.Rain ? "rain" : mood.Dark ? "night" : "wind");
+            Sound.Ambience(mood.Air ?? (mood.Weather == StageWeather.Rain ? "rain" : mood.Dark ? "night" : "wind"));
             if (weather != null) Destroy(weather);
             weather = StageWeatherMaker.Make(mood.Weather, transform);
             if (weather != null) weatherHome = weather.transform.position;
@@ -168,7 +194,17 @@ namespace Jianghu.Unity.Stage
         {
             float z = ActorZ + depth;
             DotActor actor = DotActor.Create(transform, look, new Vector3(x, 0f, z), facingRight, scale);
-            actor.Mirrored = current.Set.Painted.Wet > 0f;
+            actor.Mirrored = current.Set != null && current.Set.Painted.Wet > 0f;
+            actors.Add(actor);
+            return actor;
+        }
+
+        /// <summary>마을 땅 위에 사람을 세운다. 내려다보는 각도에 눌린 만큼 늘여 세운다.</summary>
+        public DotActor EnterField(string look, FieldPoint at, bool facingRight)
+        {
+            DotActor actor = DotActor.Create(transform, look, new Vector3((float)at.X, 0f, (float)at.Z), facingRight);
+            actor.transform.localScale = new Vector3(1f, FieldStage.Stretch, 1f);
+            actor.Rest = DotMotion.Stand;
             actors.Add(actor);
             return actor;
         }
@@ -199,6 +235,22 @@ namespace Jianghu.Unity.Stage
             shot = from = StageShot.Lerp(Current(), s, ease);
         }
 
+        /// <summary>마을 땅을 걷는 사람을 따라간다. 땅의 끝에서는 멈춰 선다. 매 프레임 부른다.</summary>
+        /// <param name="close">1 이면 이야기하느라 다가선 거리.</param>
+        public void Roam(Field field, Vector3 at, float close = 0f, bool now = false)
+        {
+            float far = Mathf.Lerp(19f, 13.5f, close), pitch = FieldStage.Pitch * Mathf.Deg2Rad;
+            var s = new StageShot
+            {
+                X = Mathf.Clamp(at.x, 9f, field.Width - 9f), Z = Mathf.Clamp(at.z, 6f, field.Depth - 8f) - close * 1.4f,
+                Height = 0.8f + far * Mathf.Sin(pitch), Distance = far * Mathf.Cos(pitch), Pitch = FieldStage.Pitch, Fov = 30f,
+            };
+            float ease = now ? 1f : 1f - Mathf.Exp(-6f * Time.deltaTime);
+            shot = from = StageShot.Lerp(Current(), s, ease);
+            if (now) ApplyShot(shot);
+            current.Land?.Unveil(eye.transform.position, at + Vector3.up * 0.9f);
+        }
+
         public void Shake(float amount) => shake = Mathf.Max(shake, amount);
 
         /// <summary>맞는 순간 화면이 확 다가섰다 물러난다(도).</summary>
@@ -208,7 +260,7 @@ namespace Jianghu.Unity.Stage
         public IEnumerator Mute(float amount, float seconds)
         {
             float fromSat = grade.saturation.value, toSat = Mathf.Lerp(12f, -46f, amount);
-            float fromExp = grade.postExposure.value, toExp = current.Set.Mood.Exposure - amount * 0.85f;
+            float fromExp = grade.postExposure.value, toExp = current.Mood.Exposure - amount * 0.85f;
             for (float t = 0f; t < seconds; t += Time.unscaledDeltaTime)
             {
                 grade.saturation.value = Mathf.Lerp(fromSat, toSat, t / seconds);
@@ -243,22 +295,24 @@ namespace Jianghu.Unity.Stage
 
         private void ApplyShot(StageShot s)
         {
-            float pull = current != null ? current.Set.Pull : 1f;
+            float pull = current?.Set != null ? current.Set.Pull : 1f;
             s.Height += s.Distance * (pull - 1f) * Mathf.Tan(s.Pitch * Mathf.Deg2Rad);   // 물러난 만큼 올라가 같은 곳을 본다
             s.Distance *= pull;
-            eye.transform.position = new Vector3(s.X, s.Height, -s.Distance);
-            current?.Set.Painted.KeepNear(s.X);
+            eye.transform.position = new Vector3(s.X, s.Height, s.Z - s.Distance);
+            current?.Set?.Painted.KeepNear(s.X);
             eye.transform.rotation = Quaternion.Euler(s.Pitch, 0f, 0f);
-            if (weather != null) weather.transform.position = new Vector3(weatherHome.x + s.X, weatherHome.y, weatherHome.z);
+            if (weather != null) weather.transform.position = new Vector3(weatherHome.x + s.X, weatherHome.y, weatherHome.z + s.Z);
             eye.fieldOfView = s.Fov;
-            focus.focusDistance.Override(s.Distance + ActorZ);
+            bool land = current?.Land != null;
+            focus.focusDistance.Override(land ? new Vector2(s.Distance, s.Height).magnitude : s.Distance + ActorZ);
+            focus.aperture.Override(land ? 1f : 2.4f);          // 멀리서 내려다보는 만큼 더 열어야 앞뒤가 흐려진다
         }
     }
 
     /// <summary>카메라 자리.</summary>
     public struct StageShot
     {
-        public float X, Height, Distance, Pitch, Fov;
+        public float X, Z, Height, Distance, Pitch, Fov;
 
         public static readonly StageShot Wide = new StageShot { X = 0f, Height = 3.7f, Distance = 11.2f, Pitch = 10f, Fov = 34f };
 
@@ -270,7 +324,7 @@ namespace Jianghu.Unity.Stage
 
         public static StageShot Lerp(StageShot a, StageShot b, float t) => new StageShot
         {
-            X = Mathf.Lerp(a.X, b.X, t), Height = Mathf.Lerp(a.Height, b.Height, t), Distance = Mathf.Lerp(a.Distance, b.Distance, t),
+            X = Mathf.Lerp(a.X, b.X, t), Z = Mathf.Lerp(a.Z, b.Z, t), Height = Mathf.Lerp(a.Height, b.Height, t), Distance = Mathf.Lerp(a.Distance, b.Distance, t),
             Pitch = Mathf.Lerp(a.Pitch, b.Pitch, t), Fov = Mathf.Lerp(a.Fov, b.Fov, t),
         };
     }

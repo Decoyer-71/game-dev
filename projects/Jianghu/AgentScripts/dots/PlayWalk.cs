@@ -43,8 +43,9 @@ public static class PlayWalk
             List<Button> buttons = Object.FindObjectsByType<Button>(FindObjectsSortMode.None).Where(b => b.isActiveAndEnabled && b.interactable).ToList();
             var curtain = GameObject.Find("Curtain");
             if (curtain == null || curtain.GetComponent<Image>().raycastTarget) continue;
-            Button Named(string n) => buttons.FirstOrDefault(b => b.name == n);
-            Button Starts(string n) { var a = buttons.Where(b => b.name.StartsWith(n)).ToList(); return a.Count == 0 ? null : a[rng.Next(a.Count)]; }
+            buttons.RemoveAll(b => b == null);
+            Button Named(string n) => buttons.FirstOrDefault(b => b != null && b.name == n);
+            Button Starts(string n) { var a = buttons.Where(b => b != null && b.name.StartsWith(n)).ToList(); return a.Count == 0 ? null : a[rng.Next(a.Count)]; }
 
             if (GameObject.Find("Battle") != null)
             {
@@ -77,7 +78,7 @@ public static class PlayWalk
             if (go != null) { await Shot("표지", 700); (seen.Contains("이어") ? Named("Continue") : go).onClick.Invoke(); continue; }
             if (GameObject.Find("Act") != null) { await Shot("막", 900); GameObject.Find("Night").GetComponent<Button>().onClick.Invoke(); await Task.Delay(800); continue; }
             go = Starts("Choice");
-            if (go != null) { if (seen.Add("choice")) await Shot("고르기", 300); go.onClick.Invoke(); continue; }
+            if (go != null) { if (seen.Add("choice" + buttons.Count(b => b != null && b.name.StartsWith("Choice")))) await Shot("고르기", 300); go.onClick.Invoke(); continue; }
             go = Named("Advance");
             if (go != null)
             {
@@ -105,6 +106,8 @@ public static class PlayWalk
                 go.onClick.Invoke(); await Task.Delay(500); Named2("CloseRest")?.onClick.Invoke();
                 continue;
             }
+            foreach (string page in new[] { "ClosePack", "CloseDiary" })
+                if (Named2(page) != null) { if (seen.Add(page)) await Shot(page, 300); (Starts("Give ") ?? Named2(page)).onClick.Invoke(); await Task.Delay(300); }
             if (Named("CloseShop") != null)
             {
                 await Shot("병기 가게", 300);
@@ -118,7 +121,7 @@ public static class PlayWalk
                 {
                     await Shot("머무는 곳 " + Stage(), 500);
                     // 거리를 걸어 사람에게 말을 건다.
-                    foreach (string who in Object.FindObjectsByType<Button>(FindObjectsInactive.Include, FindObjectsSortMode.None).Where(b => b.name.StartsWith("Folk ") || b.name == "Shop").Select(b => b.name).ToList())
+                    foreach (string who in Object.FindObjectsByType<Button>(FindObjectsInactive.Include, FindObjectsSortMode.None).Where(b => b.name.StartsWith("Folk ") || b.name == "Shop" || b.name == "Goods" || b.name == "Journal").Select(b => b.name).OrderBy(n => rng.Next()).Take(3).ToList())
                     {
                         Button near = Object.FindObjectsByType<Button>(FindObjectsInactive.Include, FindObjectsSortMode.None).FirstOrDefault(b => b.name == who);
                         if (near == null) continue;
@@ -132,7 +135,7 @@ public static class PlayWalk
                     continue;
                 }
                 // 한 번 본 사건은 다시 고르지 않는다 — 되풀이되는 사건에서 맴돌지 않게.
-                List<Button> fresh = buttons.Where(b => b.name.StartsWith("Scene ") && !seen.Contains("did" + b.name)).ToList();
+                List<Button> fresh = buttons.Where(b => b != null && b.name.StartsWith("Scene ") && !seen.Contains("did" + b.name)).ToList();
                 go = fresh.Count == 0 ? null : fresh[rng.Next(fresh.Count)];
                 if (go == null || seen.Add("artsOnce")) go = seen.Contains("arts") ? go : Named("Arts");
                 if (go != null && go.name == "Arts") seen.Add("arts");

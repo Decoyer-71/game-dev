@@ -31,6 +31,10 @@ ROWS = [
     ("stand", 0, [0, 0, 1, 2, 2, 3]),      # 숨은 코드가 쉰다(DotActor). 여러 장을 그려도 첫 장만 쓰인다
     ("walk", 8, [0, 1, 2, 3, 4, 5, 6, 7]),
     ("pose", 2, [0, 1]),                   # 무릎 꿇음 · 쓰러짐
+    ("walk_front", 6, [0, 1, 2, 3, 4, 5]),     # 마을을 걷는 주인공만 가진다. 둘째 장이 발을 모은 장이라 설 때도 쓴다
+    ("walk_back", 6, [0, 1, 2, 3, 4, 5]),
+    ("walk_front34", 6, [0, 1, 2, 3, 4, 5]),
+    ("walk_back34", 6, [0, 1, 2, 3, 4, 5]),
 ]
 
 
@@ -64,13 +68,13 @@ def regrid(a, scale, colors):
     return out
 
 
-def split(a, count):
+def split(a, count, least=0.25):
     """이어진 덩어리로 프레임을 나눈다. 뻗은 검이 옆 칸 위로 넘어가도 섞이지 않는다. 떨어진 조각은 가까운 몸에 붙인다."""
     marks, found = ndimage.label(a[..., 3] > 127, structure=np.ones((3, 3)))
     sizes = np.bincount(marks.ravel())[1:]
     boxes = ndimage.find_objects(marks)
     bodies = sorted(np.argsort(sizes)[::-1][:count], key=lambda i: boxes[i][1].start + boxes[i][1].stop)
-    if len(bodies) != count or sizes[bodies].min() < sizes.max() * 0.25:
+    if len(bodies) != count or sizes[bodies].min() < sizes.max() * least:
         raise SystemExit("frames: %d wanted, sizes %s" % (count, sorted(sizes)[::-1][:count + 2]))
     owner = np.zeros(found + 1, int)
     for i in range(found):
@@ -121,7 +125,7 @@ def sheet(folder, target, lend=None):
         notes = json.load(open(folder + "/pack.json", encoding="utf-8"))
     # 걷기와 자세는 있는 인물만 굽는다. 자세만 있으면 걷기 줄은 서기로 메운다
     has = [os.path.exists("%s/%s.png" % (folder, n)) for n in ("walk", "pose")]
-    rows = ROWS[:8 if has[1] else 7 if has[0] else 6]
+    rows = ROWS[:12 if os.path.exists(folder + "/walk_back34.png") else 8 if has[1] else 7 if has[0] else 6]
     out = np.zeros((CELL_H * len(rows), CELL_W * COLUMNS, 4), "uint8")
     stand = load(folder + "/stand.png")
     top, bottom = rows_of(stand)
@@ -139,7 +143,7 @@ def sheet(folder, target, lend=None):
         cuts = split(a, count)
         first = rows_of(cuts[0])
         # 그림마다 사람의 크기가 다르다. 걷기와 자세는 첫 사람의 키(도트)로 맞추고, 나머지는 서기에 견준 배율로 맞춘다
-        tall = note.get("tall", {"walk": 99, "pose": 62}.get(name) if path.endswith(name + ".png") else None)
+        tall = note.get("tall", {"walk": 99, "pose": 62, "walk_front": 100, "walk_back": 100, "walk_front34": 100, "walk_back34": 100}.get(name) if path.endswith(name + ".png") else None)
         scale = tall / float(first[1] - first[0]) if tall else base * note.get("scale", 1.0)
         floor = rows_of(a)[1]
         shift = note.get("shift", [0] * count)

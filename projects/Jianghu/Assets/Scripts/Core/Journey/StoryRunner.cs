@@ -70,6 +70,7 @@ namespace Jianghu.Core.Journey
         private StoryScene scene;
         private int line;
         private bool stop;
+        private bool friendly;
         private string winScene;
         private string loseScene;
 
@@ -85,6 +86,7 @@ namespace Jianghu.Core.Journey
         public static string EndingMark(string ending) => "결말:" + ending;
 
         public JourneyState State { get; }
+        internal StoryLibrary Library => library;
         public StoryBeat Beat { get; private set; }
         public string SceneTitle => scene.Title;
 
@@ -151,6 +153,11 @@ namespace Jianghu.Core.Journey
                 State.LearnFromBattle(SessionsPerVictory);
                 foreach (LearnedArt art in State.TakeInsights()) Notify(Invention.InsightLine(art));
             }
+            else if (friendly)
+            {
+                State.SufferSpar();
+                Notify("비무에서 졌다. 내상 " + JourneyState.SparInjury + "%");
+            }
             else
             {
                 State.SufferDefeat();
@@ -199,7 +206,7 @@ namespace Jianghu.Core.Journey
         {
             scene = next;
             line = 0;
-            State.SetMark(SeenMark(next.Name), 1);
+            State.SetMark(SeenMark(next.Name), State.Day);     // 며칠 뒤 다시 열리는 것이 있어 본 날을 적는다
             if (next.Stage.Length > 0) Stage = next.Stage;
             else if (Stage == null || next.PlaceName.Length > 0) Stage = library.Places[State.Place].Stage;
         }
@@ -238,8 +245,10 @@ namespace Jianghu.Core.Journey
             stop = true;
         }
 
-        internal void StartBattle(string[] foeNames, string win, string lose)
+        /// <param name="spar">벗과의 비무. 져도 멍만 든다.</param>
+        internal void StartBattle(string[] foeNames, string win, string lose, bool spar = false)
         {
+            friendly = spar;
             winScene = win;
             loseScene = lose;
             foeLooks.Clear();

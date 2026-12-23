@@ -3,8 +3,8 @@ using UnityEngine;
 
 namespace Jianghu.Unity.Stage
 {
-    /// <summary>도트 인물의 동작. 앞의 일곱은 값이 곧 시트의 줄 번호다(위에서부터). 무릎과 쓰러짐은 여덟째 줄의 두 칸이다.</summary>
-    public enum DotMotion { Guard = 0, Slash = 1, Thrust = 2, Hurt = 3, Leap = 4, Stand = 5, Walk = 6, Kneel = 7, Down = 8 }
+    /// <summary>도트 인물의 동작. 앞의 일곱은 값이 곧 시트의 줄 번호다(위에서부터). 무릎과 쓰러짐은 여덟째 줄의 두 칸이다. 그 뒤는 마을을 걷는 네 방향이고 주인공만 가진다.</summary>
+    public enum DotMotion { Guard = 0, Slash = 1, Thrust = 2, Hurt = 3, Leap = 4, Stand = 5, Walk = 6, Kneel = 7, Down = 8, WalkFront = 9, WalkBack = 10, WalkFront34 = 11, WalkBack34 = 12 }
 
     /// <summary>
     /// 도트 시트의 규격. **굽는 쪽**(<c>AgentScripts/dots/pack_dots.py</c>)과 **그리는 쪽**(<see cref="DotActor"/>)이
@@ -21,7 +21,7 @@ namespace Jianghu.Unity.Stage
         public const float FootMargin = 6f;
 
         private const int PoseRow = 7;
-        private static readonly int[] FrameCounts = { 10, 12, 12, 8, 8, 6, 8, 1, 1 };
+        private static readonly int[] FrameCounts = { 10, 12, 12, 8, 8, 6, 8, 1, 1, 6, 6, 6, 6 };
 
         public static int FramesOf(DotMotion motion) => FrameCounts[(int)motion];
 
@@ -50,13 +50,15 @@ namespace Jianghu.Unity.Stage
 
         private static int RowsOf(Texture sheet) => Mathf.RoundToInt(sheet.height / (sheet.width / (float)Columns * CellHeight / CellWidth));
 
+        private static int RowOf(DotMotion motion) => motion > DotMotion.Down ? (int)motion - 1 : Mathf.Min((int)motion, PoseRow);
+
         /// <summary>이 시트에 그 동작이 그려져 있는가.</summary>
-        public static bool Has(Texture sheet, DotMotion motion) => Mathf.Min((int)motion, PoseRow) < RowsOf(sheet);
+        public static bool Has(Texture sheet, DotMotion motion) => RowOf(motion) < RowsOf(sheet);
 
         /// <summary>한 칸의 UV 사각형.</summary>
         public static Rect CellUv(Texture sheet, DotMotion motion, int frame)
         {
-            int rows = RowsOf(sheet), row = Mathf.Min((int)motion, PoseRow);
+            int rows = RowsOf(sheet), row = RowOf(motion);
             if (motion == DotMotion.Down) frame = 1;
             return new Rect(frame / (float)Columns, (rows - 1 - row) / (float)rows, 1f / Columns, 1f / rows);
         }

@@ -1,0 +1,87 @@
+// draw_fields.py 가 지은 지도다. 고칠 때는 AgentScripts/fields/draw_fields.py 를 고치고 다시 돌린다.
+
+글자 # 밭
+글자 % 이끼
+글자 * 풀 flowers 0.55
+글자 , 흙
+글자 . 풀
+글자 T 풀 tree_oak|tree_oak|tree_cherry 4.8 막힘
+글자 b 풀 bush|flowerbush 1.1 막힘
+글자 g 풀 grass_tall 0.7
+글자 h 절돌
+글자 p 풀 pine 5.2 막힘
+글자 r 풀 rock|stones 0.9 막힘
+
+공기 노을 맑음
+해 1.25 34 -30 FFE4C0
+안개 26 70 F4DCC0
+노출 0.5
+둘레 pine|tree_oak 6
+소리 wind
+
+세움 mainhall 28.5 31 9.6 발판 12.72 3.6
+세움 belltower 14 28.5 7.4 발판 3.12 2.4
+세움 pagoda 43 28.5 9.6 발판 2.47 2
+세움 dorm 14.6 21.4 4.6 발판 11.12 2
+세움 templegate 28 12 5.6 발판 0.10 0.8
+세움 templewall 9.9968 12.4 2.6 발판 3.99 0.5
+세움 templewall 13.9105 12.4 2.6 발판 3.99 0.5
+세움 templewall 17.8243 12.4 2.6 발판 3.99 0.5
+세움 templewall 21.738 12.4 2.6 발판 3.99 0.5
+세움 templewall 34.1518 12.4 2.6 발판 3.99 0.5
+세움 templewall 38.0655 12.4 2.6 발판 3.99 0.5
+세움 templewall 41.9793 12.4 2.6 발판 3.99 0.5
+세움 templewall 45.893 12.4 2.6 발판 3.99 0.5
+세움 well 11.4 16 1.3 발판 1.45 0.8
+세움 censer 28.5 22.6 1.8 발판 1.61 0.7
+세움 dummy 38 24.6 1.9 발판 0.97 0.5
+세움 dummy 40.6 24.2 1.9 발판 0.97 0.5
+세움 veg 38.5 14.4 2.2 눕힘
+세움 veg 42.5 14.4 2.2 눕힘
+세움 stonebuddha 51 20 2.8 발판 1.40 1
+세움 steles 6.6 9.4 1.8 발판 1.40 0.4
+길목 낙양 28 1.2
+
+지도
+.p.pppp..pppppppppp.p.pppp.ppp..ppgppp.ppppp.ppp.ppppppp
+ppp..p...p.ppb.pp..ppp.pppppp..*pp.ppp...ppp.p.Tppp..p.p
+..p.ppp.p.pppp.p.pppp..p.p.pppp.pp...pppp.ppppppppppp...
+pppp.p..pp..pp.p...b.pppp.pppp.ppppgp...*p.p.pp..p.p..p.
+ppp.......p.p..pp........T.p.p.........pb......p....p..p
+ppp.p.................g.....................Tr....gp.p.p
+pppp............................p...b..........g....ppp.
+pppp...*..................................b......T...ppp
+pppp.........b.......................p........p.....pp..
+p.ppp..................hhhhhhhhhhh...................pp.
+p.p.*............p.....hhhhhhhhhhh................*.....
+p.p....................hhhhhhhhhhh.............b.r.....p
+.ppp....hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh......p.
+........hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh.......p
+.p.p....hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh........
+ppp.....hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh.......p
+p.......hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh......p.
+pp,,,...hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh......pp
+p.,,,,,,hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh.......p
+pp.,,,,,,hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh......p.
+p..pg.,,,hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh......pp
+.ppp....hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh.....ppp
+pp....b.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh.....p.p
+pp......hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhg..,,ppp
+p.......hhhhhhhhhhhhhhhhhhhhhhhhhhhh#########hhh...,,gpp
+.p..p...hhhhhhhhhhhhhhhhhhhhhhhhhhhh#########hhh..,,,ppp
+p..p....hhhhhhhhhhhhhhhhhhhhhhhhhhhh#########hhh..,,,pp.
+p.p.....hhhhhhhhhhhhhhhhhhhhhhhhhhhh#########hhh..,,.pp.
+pppp....hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh..,,pp.p
+.ppp......................%%%%....................,,g.pp
+.*p.......................%%%%..................r,,,..pp
+.ppp......................%%%%...................,,,.p.p
+pp........................%%%%............*.....,,,..ppp
+ppp..,,,,.................%%%%...............,,,,,,..p.p
+ppp..,,,,,,,,.............%%%%............,,,,,,,,..p.p.
+*.p...g,,,,,,,,,,,,,,,....%,,,,,,,,,,,,,,,,,,,,......pp.
+ppp........,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,.......b.ppp
+p.p.................,,,,,,,,,%.......................ppp
+ppp.........g............*%%%%..........g............pp.
+pppp.......g...gb........b%%%%......b........b....b.pp.p
+ppppbb....b.b.bbbbbbb..bbb%%%%b.b.b.bb........bb..b.p.pp
+pbpp.b....b..b...bb.b..g..%%%%.bb.b.bb....b.b..b..bbpppp

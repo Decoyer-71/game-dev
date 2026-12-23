@@ -32,6 +32,7 @@ namespace Jianghu.Core.Journey
         /// <summary>패배의 대가.</summary>
         public const int DefeatInjury = 20;
         public const int DefeatDays = 2;
+        public const int SparInjury = 8;
 
         private readonly Dictionary<string, int> marks = new Dictionary<string, int>();
         private readonly List<LearnedArt> arts = new List<LearnedArt>();
@@ -90,6 +91,40 @@ namespace Jianghu.Core.Journey
             else marks[name] = value;
         }
 
+        // ─────────────── 물건 ───────────────
+
+        public int CountOf(Goods goods) => MarkOf(Goods.MarkOf(goods.Name));
+
+        public void Gain(Goods goods, int count) => AddMark(Goods.MarkOf(goods.Name), count);
+
+        public void Spend(Goods goods, int count)
+        {
+            if (CountOf(goods) < count) throw new InvalidOperationException("물건이 모자란다: " + goods.Name);
+            AddMark(Goods.MarkOf(goods.Name), -count);
+        }
+
+        public void Buy(Goods goods)
+        {
+            if (Silver < goods.Price) throw new InvalidOperationException("은전이 모자란다.");
+            Silver -= goods.Price;
+            Gain(goods, 1);
+        }
+
+        public void Sell(Goods goods)
+        {
+            Spend(goods, 1);
+            Silver += goods.SellPrice;
+        }
+
+        public bool CanUse(Goods goods) => goods.Heals > 0 && Injury > 0 && CountOf(goods) > 0;
+
+        public void Use(Goods goods)
+        {
+            if (!CanUse(goods)) throw new InvalidOperationException("지금은 쓸 수 없다: " + goods.Name);
+            Spend(goods, 1);
+            Heal(goods.Heals);
+        }
+
         // ─────────────── 시간과 몸 ───────────────
 
         public void PassDays(int days)
@@ -121,6 +156,9 @@ namespace Jianghu.Core.Journey
         public void Heal(int amount) => Injury = Clamp(Injury - amount, 0, MaxInjury);
         public void Hurt(int amount) => Injury = Clamp(Injury + amount, 0, MaxInjury);
         public void Awaken(int steps) => Realm = Clamp(Realm + steps, 0, MaxRealm);
+
+        /// <summary>벗과 겨룬 비무에서 졌다. 날은 가지 않고 멍만 든다.</summary>
+        public void SufferSpar() => Hurt(SparInjury);
 
         public void SufferDefeat()
         {

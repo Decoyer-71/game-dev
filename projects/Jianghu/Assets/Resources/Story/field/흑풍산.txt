@@ -1,0 +1,75 @@
+// draw_fields.py 가 지은 지도다. 고칠 때는 AgentScripts/fields/draw_fields.py 를 고치고 다시 돌린다.
+
+글자 , 흙
+글자 . 풀
+글자 = 널
+글자 G 숲 grass_tall|bush 0.8
+글자 P 숲 pine_big|pine_small|pine_big 5.6 막힘
+글자 Q 숲 boulder|rock 1.3 막힘
+글자 f 숲
+글자 ~ 물 막힘
+
+공기 노을 맑음
+해 1.4 30 -35 FFB878
+안개 20 56 C08468
+노출 0.45
+둘레 pine_big|pine_small 6
+소리 wind
+
+세움 palisade 16.5969 28.4 3.4 발판 5.19 0.7
+세움 palisade 21.6869 28.4 3.4 발판 5.19 0.7
+세움 palisade 36.9569 28.4 3.4 발판 5.19 0.7
+세움 palisade 42.0469 28.4 3.4 발판 5.19 0.7
+세움 fortgate 28 28.2 6 발판 8.00 1.2
+세움 chiefhouse 28 34.5 6.4 발판 7.59 2.4
+세움 watchtower 38.5 30.2 7 발판 2.20 1.4
+세움 dugout 19 32 2.9 발판 3.84 1.4
+세움 cave 9 30 5 발판 5.88 1.6
+세움 cliff -0.6 30.4 4.6 발판 12.16 0.8
+세움 logs 20 11.6 1.2 발판 2.79 0.5
+세움 campfire 34.6 24.4 1.5 발판 1.08 0.5
+세움 totem 23 25.4 2.6 발판 1.00 0.4
+길목 청하진 1.2 9
+길목 낙수나루 54.6 12
+
+지도
+PfffPGffPPPPPfffffffffffffffffffPffffffffffffPPPfPfPGPPP
+ffPfPPfPfPPPffPfffffPfPPfffffffffPfffffffPffffPPffPfPPPP
+PPPPPPPPPPPPPffPPfPffffP,,,,,,,,,f,fPffffPffPPPPPfPPPGPP
+PPPPPPPPfffPPfPfffPff,,,,,,,,,,,,,,,,,ffffPffffPfPffPPGP
+PfPQPQffPfPfQffffff,,,,,,,,,,,,,,,,,,,,fffffffffffffPPPG
+PPPPffQfffQfPffffff,,,,,,,,,,,,,,,,,,,,fffffffffffffffff
+PfPffffPfQfQfffffff,,,,,,,,,,,,,,,,,,,ffffffffPffffffPPf
+fPQPffPfffPfPfffffff,,,,,,,,,,,,,,,,,,ffffffffffffffQPPf
+ffffffffffffffffffff,,,,,,,,,,,,,,,,,ffffffffffffffffPPP
+fffffffffffffffffffffff,,,,,,,,,,,fffffffffffffffffffPPP
+ffffffffffffffffffffffffffffffffffffffffffffffGf,,ffPPPf
+PPfPfQfffffQffffffffffffffffffffQGfffffffffffff,,,ffGPPf
+PPPfffff,,ffffffffffffffff,,,,fffffffffffffffff,,,ffPPPP
+fPPPffff,,ffffffffffffffff,,,,fGQfffffffPffffff,,ffPfPPP
+PPffffff,,fff......fffff,,,,,,,ffffffPffffffff,,,ffffPPf
+PPPfffff,,,ff......fff,,,,,,,,,,,fffffffGffG,,,,,ffffPPP
+PfPfQfff,,,ff......fff,,,,,,,,,,,,fffff,,,,,,,,,fQfffPPP
+PPPPffff,,,ff......fff,,,,,,,,,,,,,,,,,,,,,,,,ffffffPPfP
+fPPffffff,,fffffffffQff,,,,,,,,,,,,,,,,,,ffffffGfffffPPP
+PPPPfffff,,,fffffffffff,f,,,,,,,,,ffffffffffffffffffPPff
+PPPPfffff,,,ffffffQfffffff,,,,fffffffffffPffff~~~~~~~~~~
+PffPfffff,,,,ffPfffffffff,,,,,fPffGf....ff~~~~~~~~~~~~~~
+PPPfffffff,,,,ffffffffff,,,,,,ffff.......~~~~~~~~~~~~~fP
+PffPfffGfff,,,,ffffffff,,,,,,fffff.....~~~~~~ffQffffPffP
+PPfGffffffff,,,,,,,,,,,,,,,,fffPfff...~~~~~~ffffffffPfff
+PPPPfffffffff,,,,,,,,,,,,,,,fffPffff..~~~~fffffffffffffP
+fPPPfffffff,,,,,,,,,,,,,,,,,,,,fffffff====,,,,,,,,,,,,,,
+PfPfffffP,,,,,,,,,,,,,,,,,,,,,,,,,,,,,====,,,,,,,,,,,,,,
+fPPQfff,,,,,,,,,fQfffffffff,,,,,,,,,,,=====,,,,,,,,,,,,,
+,,,,,,,,,,,,,,fffffffffffffffG,,,,,,,,===ffffffffffffPPP
+,,,,,,,,,,,,fGPfffffffffffPfffffffffff===ffPGffffffffPPP
+,,,,,,,,,,,fffffGffffffffffffffffffff,,,,ffffffffffffPPf
+,,PfffGffffffffffffPffffffffffffffff~~~~~fffffffffffGPPP
+PffPfffffffffffffffffffffffffffffff~~~~~fffGfffffffffPPP
+PPfPGfQfffffffGffffffGffffffffGffff~~~~fffffffffffffPffP
+PfffffffffffffffffffffffffffGfffffP~~~ffffffffffffffPPPf
+PPPfPfffffPffPffPPPffffPffPPfPffPff~~~PffPffffPfffPffPfP
+PfPPffPPfPPPPPPPPPPPfPPfPPPPPPGPPPf~~~~PPPPPfPPPfPPPPfff
+PPfPPPPPPPfPPPPPPPPffPfPGPPPPfPPPPff~~~PPfPPfPPPPPfPffPP
+PPPPPfPfPPfPPPPfPPPPPPPPPPPPPfPPPPPf~~~PPPPfPPPfPPfPPPPQ

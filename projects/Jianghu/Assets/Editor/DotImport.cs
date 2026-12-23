@@ -6,9 +6,12 @@ using UnityEngine;
 /// </summary>
 internal sealed class DotImport : AssetPostprocessor
 {
+    /// <summary>땅을 그 자리에서 칠하느라 코드가 점을 읽는다(GroundPainter).</summary>
+    private const string Tiles = "Assets/Resources/Stage/Tiles/";
+
     private static readonly string[] Folders =
     {
-        "Assets/Resources/Dots/", "Assets/Resources/Stage/Sets/", "Assets/Resources/Stage/Fx/", "Assets/Resources/Ui/",
+        "Assets/Resources/Dots/", "Assets/Resources/Stage/Sets/", "Assets/Resources/Stage/Fx/", "Assets/Resources/Stage/Fields/", Tiles, "Assets/Resources/Map/", "Assets/Resources/Ui/",
     };
 
     private void OnPreprocessTexture()
@@ -21,6 +24,7 @@ internal sealed class DotImport : AssetPostprocessor
         importer.filterMode = FilterMode.Point;
         importer.textureCompression = TextureImporterCompression.Uncompressed;
         importer.maxTextureSize = 4096;
+        importer.isReadable = assetPath.StartsWith(Tiles);
         importer.wrapMode = assetPath.EndsWith("/floor.png") ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
         importer.mipmapEnabled = assetPath.EndsWith("/floor.png");   // 비스듬히 멀어지는 바닥만 자글거린다
     }
