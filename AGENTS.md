@@ -31,6 +31,11 @@ D:/Tools/dotnet/dotnet.exe test projects/Jianghu/Tools/CoreTests/CoreTests.cspro
 
 실제 화면은 Claude 가 Unity 를 띄워 찍는다. 찍은 그림을 받으면 그것을 보고 고친다.
 
+## 주고받는 법
+
+Claude 가 `.claude/gpt/ask.sh` 로 할 일을 보내고 답을 받는다. 고칠 것이 있으면 **같은 대화를 이어서** 보낸다. 한 가지 일에 왕복은 세 번 안쪽으로 끝낸다.
+쓰기는 `projects/Jianghu` 안에서만 되고 인터넷은 막혀 있다. 막히면 돌아가려 하지 말고 답에 적는다.
+
 ## 답하는 법
 
 끝나면 ① 바꾼 파일 ② 확인한 것 ③ 확인하지 못한 것 ④ Claude 에게 부탁할 것을 짧게 적는다.

@@ -40,6 +40,22 @@
 | **`gh` CLI** | 2.x | `D:\Tools\gh\bin\gh.exe` | PR 생성용(`../CLAUDE.md` §5-B). 없어도 당장 작업은 된다 |
 | IDE | Visual Studio 2022 또는 VS Code | — | ⚠ Rider 는 안 쓴다(관련 패키지를 제거해 뒀다) |
 
+**Codex CLI(GPT)** — `github.com/openai/codex` 릴리스의 `codex-package-x86_64-pc-windows-msvc.tar.gz` 를 `D:\Tools\codex` 에 풀고(sha256 대조), 사용자 환경변수 `CODEX_HOME=D:\Tools\codex\home` 과 PATH(`D:\Tools\codex\bin`)를 등록한 뒤 `codex login` 을 사용자가 한다. `home\config.toml` 은 아래와 같다.
+
+```toml
+approval_policy = "never"
+sandbox_mode = "workspace-write"
+
+[sandbox_workspace_write]
+network_access = false
+
+[features]
+apps = false
+
+[windows]
+sandbox = "unelevated"
+```
+
 **⚠⚠ `winget install` 로 MSI 패키지를 깔지 말 것.** 관리자 권한이 필요해 **UAC 대화상자에서 무한 대기**하고, 증상이 *출력이 완전히 빈 채로 타임아웃*이라 원인이 안 보인다(2026-07-30 실측). **포터블 zip 을 `D:\Tools\<도구>` 에 풀고 사용자 PATH 에 등록한다.**
 
 **⚠ 이 세션에서 새로 등록한 PATH 는 이미 열려 있는 셸에 반영되지 않는다.** 같은 대화 안에서는 계속 전체 경로로 호출해야 한다.
