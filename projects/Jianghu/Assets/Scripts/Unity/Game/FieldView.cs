@@ -43,9 +43,14 @@ namespace Jianghu.Unity.Game
 
             foreach (Passerby person in app.Library.FolkAt(app.State))
             {
-                if (person.Height <= 0) { bodies[person.Name] = Person(person.Look, person.At); continue; }
-                GameObject beast = Thing(person.Look, person.At, (float)person.Height);
-                if (beast != null) bodies[person.Name] = Critter.Release(beast, (float)person.Roams, at => Field.IsOpen(new FieldPoint(at.x, at.z)));
+                if (person.Height <= 0)
+                {
+                    DotActor body = Person(person.Look, person.At);
+                    bodies[person.Name] = body;
+                    if (body.Live()) Villager.Settle(body, Hero.transform, (float)person.Roams, Open);
+                    continue;
+                }
+                bodies[person.Name] = Critter.Release(things.transform, person.Look, World(person.At), (float)person.Height, (float)person.Roams, Open);
             }
             foreach (StoryScene scene in app.Library.OpenScenes(app.State))
             {
@@ -63,6 +68,8 @@ namespace Jianghu.Unity.Game
             bodies.Clear();
             if (things != null) Object.Destroy(things);
         }
+
+        private bool Open(Vector3 at) => Field.IsOpen(new FieldPoint(at.x, at.z));
 
         private DotActor Person(string look, FieldPoint at) => app.Stage.EnterField(look, at, at.X < app.At.X);
 

@@ -123,6 +123,7 @@ namespace Jianghu.Unity.Stage
         /// <summary>무대를 바꾼다. 처음 짓는 무대는 한순간 멈추므로 화면을 가린 채 부른다.</summary>
         public void Show(string stageName)
         {
+            Score.At(stageName);
             if (StageName == stageName) return;
             if (current != null) current.Root.SetActive(false);
             if (!built.TryGetValue(stageName, out current)) built[stageName] = current = Construct(stageName);
@@ -137,6 +138,7 @@ namespace Jianghu.Unity.Stage
         public FieldStage ShowField(string placeName, Field field)
         {
             string key = "마을 땅 " + placeName;
+            Score.At(placeName);
             if (StageName == key) return current.Land;
             if (current != null) current.Root.SetActive(false);
             if (!built.TryGetValue(key, out current))

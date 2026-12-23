@@ -332,7 +332,7 @@ def capital():
     a.stand("hqgate", 52, 25, 8, solid=2.6)
     a.stand("house", 5, 24.5, 4.8, solid=2.2)
     a.stand("paifang", 31, 22.6, 5.4)
-    a.stand("arena", 47.5, 12.4, 3, solid=2.4)
+    a.stand("arena", 47.5, 12.4, 3, solid=4.7)
     a.stand("pond", 21.5, 15, 2.6, solid=1.8)
     a.stand("greenshop", 8.6, 14.4, 2.9, solid=1.1); a.stand("redshop", 13, 11.8, 2.8, solid=1.1)
     a.row("railing", 20, 58, 7.4, 1.1, 0.3, skip=((27.5, 34.5),))

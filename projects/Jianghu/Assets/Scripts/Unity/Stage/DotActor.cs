@@ -7,24 +7,28 @@ namespace Jianghu.Unity.Stage
     public sealed class DotActor : MonoBehaviour
     {
         private static readonly int BaseMapSt = Shader.PropertyToID("_BaseMap_ST");
+        private static readonly int BaseMap = Shader.PropertyToID("_BaseMap"), EmissionMap = Shader.PropertyToID("_EmissionMap"), BumpMap = Shader.PropertyToID("_BumpMap");
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
         private static readonly int EmissionColor = Shader.PropertyToID("_EmissionColor");
 
         /// <summary>빛이 약한 무대에서도 인물이 읽히도록 스스로 내는 밝기.</summary>
-        private const float SelfLight = 0.42f;
+        private const float SelfLight = 0.38f;
 
         /// <summary>숨 쉴 때 윗몸이 내려앉는 도트 수. 들숨에 0, 날숨에 2 — 어깨가 들썩인다.</summary>
         private static readonly int[] Breath = { 0, 0, 0, 1, 2, 2, 2, 1 };
         private const float Dot = 0.5f / DotSheet.PixelsPerMeter;      // 시트는 규격보다 두 배 촘촘하다
 
         private Mesh mesh;
-        private Texture2D sheet;
+        private Texture2D sheet, relief, life, lifeRelief;
+        private bool strolling;
+        private int lifeFrame;
         private int sunk = -1;
         private float waist, breathSeconds;
 
         private MeshRenderer body, mirror;
+        private Transform shade;
         private MaterialPropertyBlock block;
-        private bool facingRight = true;
+        private bool facingRight = true, lit = true;
         private float flash;
         private Color flashColor = Color.white;
         private float dim = 1f;
@@ -81,27 +85,56 @@ namespace Jianghu.Unity.Stage
             bodyGo.transform.SetParent(go.transform, false);
             bodyGo.GetComponent<MeshFilter>().sharedMesh = actor.mesh = NewMesh();
             actor.body = bodyGo.GetComponent<MeshRenderer>();
-            var material = new Material(Resources.Load<Material>("Stage/Dot"));
+            var material = new Material(Resources.Load<Material>("Stage/DotBody"));
             actor.sheet = DotSheet.Load(look);
+            Texture2D relief = DotSheet.Relief(actor.sheet.name);
+            if (relief != null) material.SetTexture("_BumpMap", relief);
             material.SetTexture("_BaseMap", actor.sheet);
             material.SetTexture("_EmissionMap", actor.sheet);
             actor.body.material = material;
+            actor.relief = relief;
             actor.block = new MaterialPropertyBlock();
+            actor.shade = ContactShade.Under(go.transform, 0.95f, 0.5f);
             actor.Draw();
             return actor;
+        }
+
+        /// <summary>마을에서 일하고 거니는 그림이 있으면 꺼낸다. 싸움과 이야기의 자세는 그대로다.</summary>
+        internal bool Live()
+        {
+            life = DotSheet.Life(Look);
+            if (life == null) return false;
+            lifeRelief = DotSheet.Relief("Life/" + Look);
+            return true;
+        }
+
+        /// <summary>지금 보일 장면. 서 있는 동안에만 쓰인다.</summary>
+        internal void Pose(bool walking, int frame)
+        {
+            strolling = walking;
+            lifeFrame = frame;
         }
 
         private static Mesh NewMesh()
         {
             var made = new Mesh { name = "DotBody" };
             made.vertices = new Vector3[8];
-            // 위쪽을 조금 섞은 법선 — 판때기가 아니라 둥근 몸처럼 해를 받는다.
+            // 몸의 굴곡은 노멀맵이 안다. 여기서는 하늘빛을 조금 받게 위로 기울인다.
             var normals = new Vector3[8];
-            for (int i = 0; i < 8; i++) normals[i] = new Vector3(0, 0.6f, -0.8f);
+            for (int i = 0; i < 8; i++) normals[i] = new Vector3(0, 0.38f, -0.92f);
             made.normals = normals;
+            made.tangents = Along(true);
             made.triangles = new[] { 0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7 };
             made.bounds = new Bounds(new Vector3(0f, 1.5f, 0f), new Vector3(5f, 4f, 1f));
             return made;
+        }
+
+        /// <summary>그림의 오른쪽이 세상의 어느 쪽인가. 뒤집어 그릴 때 굴곡도 함께 뒤집는다.</summary>
+        private static Vector4[] Along(bool right)
+        {
+            var along = new Vector4[8];
+            for (int i = 0; i < 8; i++) along[i] = right ? new Vector4(1f, 0f, 0f, -1f) : new Vector4(-1f, 0f, 0f, 1f);
+            return along;
         }
 
         /// <summary>
@@ -252,9 +285,21 @@ namespace Jianghu.Unity.Stage
                 sink = Breath[(int)(clock / length * Breath.Length) % Breath.Length];
                 if (shown > DotMotion.Down) frame = StillFrame;
             }
+            bool living = life != null && !playing && shown == DotMotion.Stand;
+            if (living && (strolling || lifeFrame > 0)) sink = 0;      // 움직이는 동안에는 그림이 숨을 쉰다
             Shape(shown == DotMotion.Kneel ? 0.27f : 0.37f, sink);
 
-            Rect uv = DotSheet.CellUv(sheet, shown, frame);
+            if (lit != facingRight) { lit = facingRight; mesh.tangents = Along(lit); }
+            if (shade != null) shade.localPosition = new Vector3(0f, 0.012f - transform.position.y / transform.localScale.y, 0.04f);      // 뛰어올라도 그림자는 땅에 남는다
+
+            Rect uv = living ? DotSheet.LifeUv(strolling, lifeFrame) : DotSheet.CellUv(sheet, shown, frame);
+            if (life != null)
+            {
+                Texture2D now = living ? life : sheet, bump = living ? lifeRelief : relief;
+                block.SetTexture(BaseMap, now);
+                block.SetTexture(EmissionMap, now);
+                if (bump != null) block.SetTexture(BumpMap, bump);
+            }
             block.SetVector(BaseMapSt, facingRight
                 ? new Vector4(uv.width, uv.height, uv.x, uv.y)
                 : new Vector4(-uv.width, uv.height, uv.x + uv.width, uv.y));

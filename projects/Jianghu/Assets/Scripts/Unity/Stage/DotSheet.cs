@@ -48,6 +48,16 @@ namespace Jianghu.Unity.Stage
         /// <summary>대화용 큰 일러스트. 아직 그리지 않은 인물은 null — 그때는 도트 얼굴을 쓴다.</summary>
         public static Texture2D LoadPortrait(string look) => Resources.Load<Texture2D>("Portraits/" + look);
 
+        /// <summary>마을에서 사는 모습(<c>pack_dots.py life</c>) — 여섯 칸 두 줄, 위가 일하기 · 아래가 거닐기. 없는 인물은 null.</summary>
+        public static Texture2D Life(string look) => Resources.Load<Texture2D>("Dots/Life/" + look);
+
+        public const int LifeFrames = 6;
+
+        public static Rect LifeUv(bool walking, int frame) => new Rect(frame / (float)LifeFrames, walking ? 0f : 0.5f, 1f / LifeFrames, 0.5f);
+
+        /// <summary>몸의 굴곡. 아직 뽑지 않은 시트는 null (<c>AgentScripts/dots/give_relief.py</c>).</summary>
+        public static Texture2D Relief(string sheet) => Resources.Load<Texture2D>("Relief/" + sheet);
+
         private static int RowsOf(Texture sheet) => Mathf.RoundToInt(sheet.height / (sheet.width / (float)Columns * CellHeight / CellWidth));
 
         private static int RowOf(DotMotion motion) => motion > DotMotion.Down ? (int)motion - 1 : Mathf.Min((int)motion, PoseRow);

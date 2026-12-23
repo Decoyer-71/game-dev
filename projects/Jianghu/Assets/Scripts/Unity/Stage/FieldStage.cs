@@ -33,6 +33,7 @@ namespace Jianghu.Unity.Stage
         }
 
         private readonly List<Tall> talls = new List<Tall>();
+        private readonly List<Rect> soles = new List<Rect>();
         private readonly Dictionary<string, Material> solid = new Dictionary<string, Material>(), clear = new Dictionary<string, Material>();
         private readonly MaterialPropertyBlock block = new MaterialPropertyBlock();
         private readonly Field field;
@@ -51,6 +52,7 @@ namespace Jianghu.Unity.Stage
                 if (piece.Flat) Lay(piece);
                 else Stand(piece.Picture, (float)piece.At.X, (float)piece.At.Z, (float)piece.Height, piece.Flip);
             }
+            ContactShade.Spread(root, soles);
             foreach (string[] w in field.Looks)
             {
                 if (Mood.Read(w)) continue;
@@ -118,9 +120,14 @@ namespace Jianghu.Unity.Stage
             if (material == null) return null;
             Texture texture = material.GetTexture(BaseMap);
             float half = height * texture.width / texture.height * 0.5f;
-            GameObject go = PaintedSet.Piece(root, picture, Upright(new[] { new Vector3(0f, 0f, 0f) }, half, height * Stretch, new[] { flip }), material);
+            Mesh shape = FieldShape.Load(picture);
+            GameObject go = PaintedSet.Piece(root, picture, shape != null ? shape : Upright(new[] { new Vector3(0f, 0f, 0f) }, half, height * Stretch, new[] { flip }), material);
             go.transform.localPosition = new Vector3(x, 0f, z);
-            if (height > 1.3f) talls.Add(new Tall { Body = go.GetComponent<MeshRenderer>(), At = go.transform.localPosition, Half = half, Height = height * Stretch, Solid = material });
+            if (shape != null) go.transform.localScale = FieldShape.Scale(height, flip);
+            float deep = shape == null ? 0f : shape.bounds.size.z * height;
+            if (field.GroundAt((int)x, (int)z) != "물") soles.Add(new Rect(x - half - 0.25f, z - 0.35f, half * 2f + 0.5f, deep + 0.6f));
+            float rise = shape == null ? height * Stretch : shape.bounds.max.y * height;       // 비무대처럼 납작한 것은 아무도 가리지 않는다
+            if (rise > 1.5f) talls.Add(new Tall { Body = go.GetComponent<MeshRenderer>(), At = go.transform.localPosition, Half = half, Height = rise, Solid = material });
             return go;
         }
 
@@ -170,7 +177,9 @@ namespace Jianghu.Unity.Stage
                 Material material = Of(pictures[i], solid, "Stage/Dot");
                 if (material == null || feet[i].Count == 0) continue;
                 Texture texture = material.GetTexture(BaseMap);
-                PaintedSet.Piece(root, "Rim " + pictures[i], Upright(feet[i], height * texture.width / texture.height * 0.5f, height * Stretch, flips[i]), material);
+                Mesh shape = FieldShape.Load(pictures[i]);
+                PaintedSet.Piece(root, "Rim " + pictures[i], shape != null ? FieldShape.Many(shape, feet[i], flips[i], height)
+                    : Upright(feet[i], height * texture.width / texture.height * 0.5f, height * Stretch, flips[i]), material);
             }
         }
 

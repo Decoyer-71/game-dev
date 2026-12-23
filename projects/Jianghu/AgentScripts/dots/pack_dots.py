@@ -1,6 +1,8 @@
 """그림 생성기가 낸 도트풍 그림을 게임이 읽는 진짜 도트로 바꾼다.
 
   python pack_dots.py sheet <원본 폴더> <시트.png> [빌릴 폴더]      동작 줄(여섯 + 걷기 + 자세)을 시트 한 장으로
+  python pack_dots.py life  <원본 폴더> <시트.png>       마을에서 사는 모습 두 줄 (work 일하기 · walk 거닐기, 여섯 장씩)
+  python pack_dots.py beast <원본 폴더> <시트.png> <키>  짐승 세 줄 (rest · walk · fly, 정사각 칸, 키 = 서 있는 몸의 도트 수 = 칸의 절반)
   python pack_dots.py bust  <원본.png> <결과.png> [칸수]    대화용 흉상 (칸수 = 세로 도트 수)
   python pack_dots.py props <원본.png> <폴더> <배율> 이름…  한 줄로 그린 소품을 낱장으로
   python pack_dots.py fx    <원본 폴더> <폴더>           이펙트 (4×2 격자, 1536×1024 → 256×170)
@@ -124,7 +126,9 @@ def sheet(folder, target, lend=None):
     if os.path.exists(folder + "/pack.json"):
         notes = json.load(open(folder + "/pack.json", encoding="utf-8"))
     # 걷기와 자세는 있는 인물만 굽는다. 자세만 있으면 걷기 줄은 서기로 메운다
-    has = [os.path.exists("%s/%s.png" % (folder, n)) for n in ("walk", "pose")]
+    # 마을 사람의 걷기는 여섯 장이고 따로 묶는다(life)
+    lives = os.path.exists(folder + "/work.png")
+    has = [os.path.exists("%s/%s.png" % (folder, n)) and not (n == "walk" and lives) for n in ("walk", "pose")]
     rows = ROWS[:12 if os.path.exists(folder + "/walk_back34.png") else 8 if has[1] else 7 if has[0] else 6]
     out = np.zeros((CELL_H * len(rows), CELL_W * COLUMNS, 4), "uint8")
     stand = load(folder + "/stand.png")
@@ -132,7 +136,7 @@ def sheet(folder, target, lend=None):
     base = TALL / float(bottom - top)
     for row, (name, count, timeline) in enumerate(rows):
         path = "%s/%s.png" % (folder, name)
-        if not os.path.exists(path):        # 싸우지 않는 사람은 서기 한 줄이면 된다
+        if not os.path.exists(path) or (name == "walk" and lives):        # 싸우지 않는 사람은 서기 한 줄이면 된다
             path, count, note = folder + "/stand.png", 0, notes.get("stand", {})
             timeline = [0] * len(timeline)
         else:
@@ -169,6 +173,50 @@ def sheet(folder, target, lend=None):
     Image.fromarray(out).save(target)
 
 
+def place(cell, piece, foot):
+    """몸무게가 실린 곳의 가운데를 칸 가운데에 두고 바닥에 맞춘다."""
+    h, w = piece.shape[:2]
+    ys = np.where(piece[..., 3].any(1))[0]
+    low = piece[ys[0] + (ys[-1] - ys[0]) * 2 // 3:, :, 3] > 0
+    left = int(round(cell.shape[1] / 2 - np.average(np.arange(w), weights=low.sum(0) + 1e-6)))
+    y = cell.shape[0] - foot - h
+    sy, sx, ex = max(0, -y), max(0, -left), min(w, cell.shape[1] - left)
+    if (piece[:sy, :, 3].any() or piece[:, :sx, 3].any() or piece[:, ex:, 3].any()):
+        print("  cut", sy, sx, w - ex)
+    cell[max(0, y):cell.shape[0] - foot, left + sx:left + ex] = piece[sy:, sx:ex]
+
+
+def life(folder, target):
+    """일하는 줄과 거니는 줄. 저마다 첫 사람의 키로 크기를 맞춘다. 쪼그려 앉아 일하면 pack.json 에 {"work": {"like": "walk"}}"""
+    notes = json.load(open(folder + "/pack.json", encoding="utf-8")) if os.path.exists(folder + "/pack.json") else {}
+    tall = notes.get("stand", {}).get("tall", TALL)
+    out = np.zeros((CELL_H * 2, CELL_W * 6, 4), "uint8")
+    for row, name in enumerate(("work", "walk")):
+        if not os.path.exists("%s/%s.png" % (folder, name)):
+            continue
+        a = load("%s/%s.png" % (folder, name))
+        like = notes.get(name, {}).get("like", name)
+        head = rows_of(split(load("%s/%s.png" % (folder, like)), 6)[0])
+        scale = tall * (0.97 if like == "walk" else 1.0) / float(head[1] - head[0])
+        for i, cut in enumerate(split(a, 6)):
+            place(out[row * CELL_H:(row + 1) * CELL_H, i * CELL_W:(i + 1) * CELL_W], regrid(cut[:rows_of(a)[1]], scale, 40), FOOT)
+    Image.fromarray(out).save(target)
+
+
+def beast(folder, target, tall):
+    side = tall * 2
+    out = np.zeros((side * 3, side * 6, 4), "uint8")
+    head = rows_of(split(load(folder + "/walk.png"), 6)[0])
+    scale = tall / float(head[1] - head[0])
+    for row, name in enumerate(("rest", "walk", "fly")):
+        if not os.path.exists("%s/%s.png" % (folder, name)):
+            continue
+        a = load("%s/%s.png" % (folder, name))
+        for i, cut in enumerate(split(a, 6)):
+            place(out[row * side:(row + 1) * side, i * side:(i + 1) * side], regrid(cut[:rows_of(a)[1]], scale, 32), side // 8)
+    Image.fromarray(out).save(target)
+
+
 def trim(a):
     ys, xs = np.where(a[..., 3] > 127)
     return a[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
@@ -190,6 +238,10 @@ if __name__ == "__main__":
         sheet(source, target, sys.argv[4] if len(sys.argv) > 4 else None)
     elif kind == "bust":
         single(source, target, int(sys.argv[4]) if len(sys.argv) > 4 else 190, 64, 6, False)
+    elif kind == "life":
+        life(source, target)
+    elif kind == "beast":
+        beast(source, target, int(sys.argv[4]))
     elif kind == "fx":              # 격자를 지키려고 빈 테두리를 자르지 않고 칸마다 따로 줄인다
         for name in sorted(os.listdir(source)):
             a = load(os.path.join(source, name))

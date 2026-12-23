@@ -75,7 +75,7 @@ public static class PlayWalk
                 continue;
             }
             Button go = Named("NewGame");
-            if (go != null) { await Shot("표지", 700); (seen.Contains("이어") ? Named("Continue") : go).onClick.Invoke(); continue; }
+            if (go != null) { await Shot("표지", 700); (seen.Contains("이어") ? Named2("Continue") : Named2("NewGame"))?.onClick.Invoke(); continue; }
             if (GameObject.Find("Act") != null) { await Shot("막", 900); GameObject.Find("Night").GetComponent<Button>().onClick.Invoke(); await Task.Delay(800); continue; }
             go = Starts("Choice");
             if (go != null) { if (seen.Add("choice" + buttons.Count(b => b != null && b.name.StartsWith("Choice")))) await Shot("고르기", 300); go.onClick.Invoke(); continue; }

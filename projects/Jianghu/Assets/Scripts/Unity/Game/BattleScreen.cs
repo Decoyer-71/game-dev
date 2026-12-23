@@ -85,6 +85,7 @@ namespace Jianghu.Unity.Game
                 sides[battle.FoeAt(i).Name] = side;
             }
 
+            Score.Fight(sides.Keys);
             hud = new BattleHud(Root, battle, kind => wanted = kind, Finishers);
             Sync(true);
         }
@@ -124,6 +125,7 @@ namespace Jianghu.Unity.Game
             bool won = battle.Phase == LiveBattlePhase.Won;
             hud.HideControls();
             if (won) App.Stage.Aim(StageShot.CloseOn(HeroX), 1.2f);
+            Score.Hush();
             Sound.Play(won ? "win" : "lose", 0.8f, 1f, 0f);
             yield return Banner(won ? "승리" : "패배", won ? InkUi.Gold : InkUi.Blood, 1.9f, null, won ? 0.3f : 0f);
         }

@@ -41,12 +41,18 @@ public static class PrepareStage
         dot.EnableKeyword("_EMISSION"); dot.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive; dot.SetColor("_EmissionColor", Color.white * 0.4f);
         dot.SetTexture("_EmissionMap", Texture2D.whiteTexture);
 
+        // 인물 — 같은 도트에 굴곡을 얹는다. 굴곡을 쓰는 셰이더가 빌드에서 빠지지 않게 재질로 남겨 둔다.
+        Material body = Mat("DotBody", "Universal Render Pipeline/Lit");
+        body.CopyPropertiesFromMaterial(dot);
+        body.EnableKeyword("_NORMALMAP"); body.SetFloat("_BumpScale", 1f); body.SetTexture("_BumpMap", Texture2D.normalTexture);
+
         // 주인공을 가린 지붕과 나무가 비칠 때만 갈아 끼우는 투명한 도트. 자르는 문턱을 낮춰 _BaseColor.a 를 낮춰도 사라지지 않게 한다.
         Material clear = Mat("DotClear", "Universal Render Pipeline/Lit");
         clear.CopyPropertiesFromMaterial(dot);
         clear.DisableKeyword("_ALPHATEST_ON"); clear.SetFloat("_AlphaClip", 0f);
         clear.SetFloat("_Surface", 1f); clear.SetFloat("_Blend", 0f); clear.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-        clear.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha); clear.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha); clear.SetFloat("_ZWrite", 0f);
+        clear.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha); clear.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha); clear.SetFloat("_ZWrite", 1f);      // 입체라 앞면이 옆면과 뒷장을 가려야 한 겹으로 비친다
+       
         clear.SetOverrideTag("RenderType", "Transparent"); clear.renderQueue = (int)RenderQueue.Transparent;
 
         Material voxel = Mat("Ground", "Universal Render Pipeline/Lit");

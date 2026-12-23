@@ -46,6 +46,7 @@ namespace Jianghu.Unity.Game
             SetStage();
             if (!inField) foreach (string who in waiting) Join(who, app.Library.People[who].Look);     // 거리에서 보고 다가간 사람은 이미 거기 있다
             Pose();
+            Score.Tell(scene.Name);
             if (inField && scene.Prop.Length > 0)
             {
                 bool chest = scene.Prop == "chest";
@@ -102,6 +103,7 @@ namespace Jianghu.Unity.Game
                         yield return battle.Run();
                         yield return app.Cover();
                         battle.Close();
+                        Score.Back();
                         runner.FinishBattle();
                         talk.Show(true);
                         talk.Hush();
@@ -118,6 +120,7 @@ namespace Jianghu.Unity.Game
             {
                 talk.Close();
                 view.Close = 0f;
+                Score.Back();
                 yield break;
             }
             yield return app.Cover();

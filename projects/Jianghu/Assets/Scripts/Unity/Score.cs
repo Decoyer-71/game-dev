@@ -1,0 +1,112 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Jianghu.Unity
+{
+    /// <summary>
+    /// 배경음악. 어디서 무엇이 흐르는지는 <c>Resources/Music/곡목.txt</c> 가 안다.
+    /// 자리가 바뀌면 앞 곡이 잦아들고 새 곡이 올라온다. 싸움이 끝나면 그 자리의 곡으로 돌아온다.
+    /// </summary>
+    internal sealed class Score : MonoBehaviour
+    {
+        private const string BattleSong = "전투";
+        private const float Loud = 0.42f, FadeSeconds = 1.4f;
+
+        private static Score player;
+        private static Dictionary<string, string> songs;
+
+        private AudioSource now, before;
+        private string place = "", playing = "", wanted = "";
+        private int battles;
+
+        /// <summary>그 마을이나 무대의 곡으로 바꾼다.</summary>
+        public static void At(string name)
+        {
+            Player.place = name;
+            Back();
+        }
+
+        /// <summary>싸움이 붙었다. 이름난 적이 하나라도 있으면 그 곡을 튼다.</summary>
+        public static void Fight(IEnumerable<string> foes)
+        {
+            foreach (string foe in foes)
+                if (Songs.TryGetValue(foe, out string song)) { Player.Turn(song); return; }
+            Player.Turn(Player.battles++ % 2 == 1 && Clip(BattleSong + "_2") != null ? BattleSong + "_2" : BattleSong);
+        }
+
+        /// <summary>따로 곡이 정해진 이야기면 그 곡을 튼다.</summary>
+        public static void Tell(string scene)
+        {
+            if (Songs.TryGetValue(scene, out string song)) Player.Turn(song);
+        }
+
+        /// <summary>서 있는 자리의 곡으로 돌아간다.</summary>
+        public static void Back() => Player.Turn(Songs.TryGetValue(Player.place, out string song) ? song : "");
+
+        public static void Hush() => Player.Turn("");
+
+        private static Score Player
+        {
+            get
+            {
+                if (player != null) return player;
+                var go = new GameObject("[Jianghu Score]");
+                DontDestroyOnLoad(go);
+                player = go.AddComponent<Score>();
+                player.now = player.Voice();
+                player.before = player.Voice();
+                return player;
+            }
+        }
+
+        private AudioSource Voice()
+        {
+            var voice = gameObject.AddComponent<AudioSource>();
+            voice.loop = true;
+            voice.volume = 0f;
+            voice.priority = 0;
+            return voice;
+        }
+
+        private static AudioClip Clip(string song) => song.Length == 0 ? null : Resources.Load<AudioClip>("Music/" + song);
+
+        /// <summary>한 순간에 자리와 이야기가 잇달아 바뀌어도 마지막 것만 튼다.</summary>
+        private void Turn(string song) => wanted = song;
+
+        private void Change()
+        {
+            playing = wanted;
+            (now, before) = (before, now);
+            now.Stop();
+            now.clip = Clip(playing);
+            now.volume = 0f;
+            if (now.clip != null) now.Play();
+        }
+
+        private void Update()
+        {
+            if (wanted != playing) Change();
+            float step = Time.unscaledDeltaTime / FadeSeconds * Loud;
+            now.volume = Mathf.MoveTowards(now.volume, Loud, step);
+            if (!before.isPlaying) return;
+            before.volume = Mathf.MoveTowards(before.volume, 0f, step);
+            if (before.volume <= 0f) before.Stop();
+        }
+
+        private static Dictionary<string, string> Songs
+        {
+            get
+            {
+                if (songs != null) return songs;
+                songs = new Dictionary<string, string>();
+                foreach (string line in Resources.Load<TextAsset>("Music/곡목").text.Split('\n'))
+                {
+                    int cut = line.IndexOf(':');
+                    if (cut < 0 || line.StartsWith("//")) continue;
+                    foreach (string where in line.Substring(cut + 1).Split(',')) songs[where.Trim()] = line.Substring(0, cut).Trim();
+                }
+                return songs;
+            }
+        }
+    }
+}

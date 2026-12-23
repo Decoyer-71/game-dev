@@ -113,6 +113,7 @@ namespace Jianghu.Unity.Game
             {
                 Stage.ClearActors();
                 Stage.Show("나루");
+                Score.At("표지");
                 Stage.Enter("주인공", -1.9f, true).Rest = DotMotion.Stand;
                 Stage.Aim(StageShot.Wide, 0f);
                 var title = new TitleScreen(this);

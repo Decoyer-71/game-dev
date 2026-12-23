@@ -98,6 +98,19 @@ GPT 는 **동작마다 그림 한 장**을 낸다. Claude 가 `AgentScripts/dots
 - 지도 그림은 `Resources/Map/` — `china`(천하도) · `mid`(중원도) · `icons`(8칸 표식). 표식의 자리는 `atlas.txt` · `places.txt` 의 경위도가 정한다
 - 비무하는 마을 사람은 싸우는 동작까지 여섯 줄을 다 그린다. 줄마다 사람 크기가 어긋나 오면 `pack.json` 의 `scale` 로 맞춘다
 
+### 3-2. 입체 모양
+
+마을에 세우는 그림은 `AgentScripts/fields/give_depth.py` 가 접고 부풀려 `Resources/Stage/Shapes/<그림>.bytes` 로 만든다. 모양이 없는 그림은 판으로 선다. **새 건물을 그렸으면 그 파일의 표(`HOUSES` 처마와 벽의 높이 · `SLABS` 겹 · `DOMES` 둥근 것)에 한 줄을 넣고 다시 돌린다.** 정면에서 보면 그림과 똑같아야 한다.
+
+### 3-3. 마을 사람과 짐승의 움직임
+
+| | 원본 | 굽기 | 놓이는 곳 |
+|---|---|---|---|
+| 사람 | `ArtDrafts/raw/folk/<이름>/work.png` · `walk.png` (여섯 장, 오른쪽) | `pack_dots.py life <폴더> <시트>` | `Resources/Dots/Life/` |
+| 짐승 | `ArtDrafts/raw/beast/<이름>/rest.png` · `walk.png` · (`fly.png`) | `pack_dots.py beast <폴더> <시트> <키>` | `Resources/Dots/Beasts/` |
+
+시트를 새로 구웠으면 `give_relief.py` 로 굴곡(`Resources/Relief/`)도 다시 뽑는다. ⚠ 굴곡 그림이 sRGB 로 들어오면 몸이 시커멓게 나온다(`DotImport.cs` 가 막는다. 규칙을 고친 직후에는 다시 들여온다).
+
 ## 4. 무공 이펙트
 
 `Assets/Resources/Stage/Fx/<이름>.png` — 가로 4칸 × 세로 2줄에 8프레임, 칸 하나가 64×85. **칸의 정가운데가 맞는 사람의 가슴**, 왼쪽에서 오른쪽으로 들어가고, 셋째 프레임이 닿는 순간이다.
@@ -111,7 +124,8 @@ GPT 는 **동작마다 그림 한 장**을 낸다. Claude 가 `AgentScripts/dots
 ## 5. 소리
 
 `Assets/Resources/Sound/<이름>.wav` 를 `Sound.Play("이름")` 으로 부른다. **같은 이름으로 바꿔 넣으면 코드 없이 바뀐다.** `이름_2` · `이름_3` 이 있으면 섞어 낸다. 지금 것은 Sonniss GDC 2026 묶음의 실제 녹음을 `AgentScripts/sound/cut_sounds.py` 가 잘라 낸 것이다(51개). 상업 이용은 되지만 **원본을 그대로 다시 나눠 주면 안 된다** — 원본은 `refs/sound/`(커밋 안 함)에 둔다.
-배경음악은 `refs/sound/bgm/` 에 받는다 — WAV(44.1/48kHz · 16비트 이상 · 스테레오)가 으뜸, OGG 도 된다. MP3 는 되풀이할 때 이음매가 빈다.
+배경음악은 `python AgentScripts/sound/cut_music.py` 가 `Resources/Music/<곡>.ogg` 로 굽고, 어디서 흐르는지는 `Resources/Music/곡목.txt` 가 정한다. 원본은 `refs/sound/bgm/` 에 곡 이름(마을 · 낙양 · 산사 · 화산 · 긴장 · 슬픔 · 강적.wav)으로 받는다. Suno 곡은 **구독 중에 내려받은 것만** 상업 이용이 되고, 파일 속 출처 표시를 지우지 않는다.
+형식은 — WAV(44.1/48kHz · 16비트 이상 · 스테레오)가 으뜸, OGG 도 된다. MP3 는 되풀이할 때 이음매가 빈다.
 
 ## 6. UI
 
