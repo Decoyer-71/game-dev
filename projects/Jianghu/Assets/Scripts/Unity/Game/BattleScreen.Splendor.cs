@@ -259,12 +259,12 @@ namespace Jianghu.Unity.Game
                 Sound.Play("thunder", 1f, 1f, 0f);
                 Blow(5);
                 yield return Hold(skipping ? 0.05f : 0.18f);
-                yield return Beat(0.55f);
+                yield return Beat(mocking ? 1f : 0.55f);          // 도경의 웃음은 2.5초다. 벤 뒤에도 웃는 얼굴이 남아 끝까지 들린다
             }
 
             // 연기가 덮고, 걷히면 처음의 자리다.
             world.Close();
-            App.StartCoroutine(Sound.Hush(0.34f));
+            App.StartCoroutine(Sound.Hush(mocking ? 0.55f : 0.34f));
             yield return Beat(0.34f);
             App.Stage.Aim(StageShot.Battle, 0.5f);
             // 연기 속에서 뛰어 돌아와, 웅크려 내려앉고 미끄러지며 겨눈다.
