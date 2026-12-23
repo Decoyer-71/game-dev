@@ -127,6 +127,12 @@ namespace Jianghu.Unity.Stage
             var root = new GameObject("Set " + stageName);
             root.transform.SetParent(transform, false);
 
+            if (set.Painted != null)
+            {
+                set.Painted.Raise(root.transform);
+                return new Built { Root = root, Set = set };
+            }
+
             Mesh mesh = set.Canvas.BuildMesh(out Texture2D colors, out Color[] glows);
             var materials = new Material[1 + glows.Length];
             materials[0] = new Material(Resources.Load<Material>("Stage/Voxel"));
@@ -181,6 +187,7 @@ namespace Jianghu.Unity.Stage
         private float GroundAt(float x, float z)
         {
             VoxelCanvas c = current.Set.Canvas;
+            if (c == null) return 0f;
             int vx = Mathf.RoundToInt(x / VoxelCanvas.Voxel + c.Width * 0.5f), vz = Mathf.RoundToInt((z - VoxelCanvas.FrontZ) / VoxelCanvas.Voxel);
             int y = 0;
             while (y < 6 && c.Get(vx, y, vz) != 0) y++;
@@ -193,6 +200,7 @@ namespace Jianghu.Unity.Stage
         {
             float z = ActorZ + depth;
             DotActor actor = DotActor.Create(transform, look, new Vector3(x, GroundAt(x, z), z), facingRight, scale);
+            actor.Mirrored = current.Set.Painted != null && current.Set.Painted.Wet > 0f;
             actors.Add(actor);
             return actor;
         }
@@ -250,6 +258,9 @@ namespace Jianghu.Unity.Stage
 
         private void ApplyShot(StageShot s)
         {
+            float pull = current != null ? current.Set.Pull : 1f;
+            s.Height += s.Distance * (pull - 1f) * Mathf.Tan(s.Pitch * Mathf.Deg2Rad);   // 물러난 만큼 올라가 같은 곳을 본다
+            s.Distance *= pull;
             eye.transform.position = new Vector3(s.X, s.Height, -s.Distance);
             eye.transform.rotation = Quaternion.Euler(s.Pitch, 0f, 0f);
             eye.fieldOfView = s.Fov;

@@ -11,7 +11,8 @@ namespace Jianghu.Unity.Game
     internal sealed class TalkBox : GameScreen
     {
         private const float LettersPerSecond = 46f;
-        private const float FaceSize = 468f, PortraitHeight = 700f;
+        /// <summary>흉상은 화면 구석에 붙어 글상자를 덮는다. 상자 끝이 어깨 뒤로 들어간다.</summary>
+        private const float FaceSize = 468f, PortraitHeight = 640f, Tuck = 70f, Edge = 28f;
 
         private readonly GameObject box;
         private readonly Text body, plate, more;
@@ -38,11 +39,9 @@ namespace Jianghu.Unity.Game
             more = InkUi.Label(box.transform, "More", "▼", 20, InkUi.Gold, TextAnchor.MiddleCenter);
             InkUi.Pin(more.gameObject, 1f, 0f, -40, 30, 30, 30);
 
-            Image name = InkUi.Panel(Root, "Plate", new Color(0.24f, 0.09f, 0.07f, 0.96f));
-            name.raycastTarget = false;
-            platePanel = name.gameObject;
-            plate = InkUi.Label(name.transform, "Text", "", 25, InkUi.Gold, TextAnchor.MiddleCenter, true);
-            InkUi.Place(plate.gameObject, 0, 0, 1, 1, 8, 2, 8, 2);
+            platePanel = InkUi.Group(box.transform, "Plate");
+            plate = InkUi.Label(platePanel.transform, "Text", "", 27, InkUi.Gold, TextAnchor.MiddleLeft, true);
+            InkUi.Place(plate.gameObject, 0, 0, 1, 1);
 
             choices = InkUi.Group(Root, "Choices").transform;
         }
@@ -63,14 +62,16 @@ namespace Jianghu.Unity.Game
             face.texture = bust;
             // 주인공은 왼쪽, 남은 오른쪽. 서로 마주 본다(그림은 오른쪽을 본다).
             face.uvRect = isHero ? new Rect(0, 0, 1, 1) : new Rect(1, 0, -1, 1);
-            InkUi.Pin(face.gameObject, isHero ? 0f : 1f, 0f, isHero ? 112f : -112f, 40f, width, height, isHero ? 0f : 1f, 0f);
-            platePanel.SetActive(!narration);
-            InkUi.Pin(platePanel, isHero ? 0f : 1f, 0f, isHero ? width + 140f : -width - 140f, 244f, 250f, 54f, isHero ? 0f : 1f, 0f);
-            plate.text = speaker;
+            InkUi.Pin(face.gameObject, isHero ? 0f : 1f, 0f, 0f, 0f, width, height, isHero ? 0f : 1f, 0f);
 
-            float beside = width + 6f;
-            float textLeft = bust != null && isHero ? beside : 70f, textRight = bust != null && !isHero ? beside : 70f;
-            InkUi.Place(body.gameObject, 0, 0, 1, 1, textLeft, 26, textRight, 50);
+            bool left = bust != null && isHero, right = bust != null && !isHero;
+            InkUi.Place(box, 0, 0, 1, 0, left ? width - Tuck : narration ? 130f : Edge, Edge, right ? width - Tuck : narration ? 130f : Edge, -236f);
+            float textLeft = left ? Tuck + 40f : 60f, textRight = right ? Tuck + 40f : 60f;
+            platePanel.SetActive(!narration);
+            InkUi.Place(platePanel, 0, 1, 1, 1, textLeft, -72f, textRight, 26f);
+            plate.text = speaker;
+            InkUi.Place(body.gameObject, 0, 0, 1, 1, textLeft, 26, textRight, narration ? 46f : 80f);
+            InkUi.Pin(more.gameObject, 1f, 0f, right ? -Tuck - 34f : -40f, 30, 30, 30);
             body.color = narration ? new Color(0.84f, 0.82f, 0.78f) : InkUi.Paper;
 
             more.gameObject.SetActive(false);

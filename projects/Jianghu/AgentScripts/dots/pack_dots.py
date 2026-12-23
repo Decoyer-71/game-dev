@@ -1,0 +1,160 @@
+"""그림 생성기가 낸 도트풍 그림을 게임이 읽는 진짜 도트로 바꾼다.
+
+  python pack_dots.py sheet <원본 폴더> <시트.png>        동작 줄 여섯을 시트 한 장으로
+  python pack_dots.py bust  <원본.png> <결과.png> [칸수]    대화용 흉상 (칸수 = 세로 도트 수)
+  python pack_dots.py props <원본.png> <폴더> <배율> 이름…  한 줄로 그린 소품을 낱장으로
+  python pack_dots.py layer <원본.png> <결과.png> <칸수>    무대 그림 (칸수 = 세로 도트 수, floor 는 가로)
+
+원본의 도트는 칸 크기가 고르지 않다. 색을 줄인 뒤 칸마다 가장 많은 색을 골라 격자를 새로 맞춘다.
+시트 규격은 DotSheet.cs 와 같다(칸 비율 128:88). 두 배로 촘촘하게 굽는다 — UV 로 읽으므로 코드는 그대로다.
+폴더에 pack.json 이 있으면 프레임별 옮김(px)과 줄별 배율을 덧댄다: {"slash": {"scale": 1.0, "shift": [0, 0, 4, 6, 6, 0]}}
+"""
+import json
+import os
+import sys
+
+import numpy as np
+from PIL import Image
+from scipy import ndimage
+
+CELL_W, CELL_H, COLUMNS, FOOT, TALL = 256, 176, 12, 12, 100
+
+# 열두 칸(또는 그 줄의 프레임 수)에 어느 그림을 얼마나 오래 둘지. 힘은 당김을 길게, 휘두름을 짧게 해서 나온다.
+ROWS = [
+    ("guard", 4, [0, 0, 0, 1, 1, 2, 2, 2, 3, 3]),
+    ("slash", 6, [0, 1, 1, 1, 2, 3, 4, 4, 4, 4, 5, 5]),
+    ("thrust", 6, [0, 1, 1, 1, 2, 3, 3, 4, 4, 4, 5, 5]),
+    ("hurt", 3, [0, 0, 1, 1, 1, 1, 2, 2]),
+    ("leap", 4, [0, 0, 1, 1, 2, 2, 3, 3]),
+    ("stand", 4, [0, 0, 1, 2, 2, 3]),
+]
+
+
+def load(path):
+    return np.array(Image.open(path).convert("RGBA"))
+
+
+def regrid(a, scale, colors):
+    """scale 배로 줄이되 섞지 않고 칸마다 가장 많은 색을 고른다."""
+    h, w = a.shape[:2]
+    out_h, out_w = max(1, round(h * scale)), max(1, round(w * scale))
+    solid = a[..., 3] > 127
+    flat = Image.fromarray(np.where(solid[..., None], a[..., :3], 0).astype("uint8"))
+    # 투명한 곳의 찌꺼기 색이 팔레트를 먹지 않게, 보이는 점만 모아 팔레트를 뽑는다
+    seen = a[..., :3][solid]
+    side = int(np.sqrt(len(seen)))
+    palette = Image.fromarray(seen[:side * side].reshape(side, side, 3)).quantize(colors, method=Image.Quantize.MEDIANCUT)
+    index = np.array(flat.quantize(palette=palette, dither=Image.Dither.NONE))
+    table = np.array(palette.getpalette()[:colors * 3] + [0] * 768)[:768].reshape(256, 3)
+    ys = np.linspace(0, h, out_h + 1).round().astype(int)
+    xs = np.linspace(0, w, out_w + 1).round().astype(int)
+    out = np.zeros((out_h, out_w, 4), "uint8")
+    for y in range(out_h):
+        for x in range(out_w):
+            s = solid[ys[y]:ys[y + 1], xs[x]:xs[x + 1]]
+            if s.size == 0 or s.mean() < 0.5:
+                continue
+            counts = np.bincount(index[ys[y]:ys[y + 1], xs[x]:xs[x + 1]][s], minlength=256)
+            out[y, x, :3] = table[counts.argmax()]
+            out[y, x, 3] = 255
+    return out
+
+
+def split(a, count):
+    """이어진 덩어리로 프레임을 나눈다. 뻗은 검이 옆 칸 위로 넘어가도 섞이지 않는다. 떨어진 조각은 가까운 몸에 붙인다."""
+    marks, found = ndimage.label(a[..., 3] > 127, structure=np.ones((3, 3)))
+    sizes = np.bincount(marks.ravel())[1:]
+    boxes = ndimage.find_objects(marks)
+    bodies = sorted(np.argsort(sizes)[::-1][:count], key=lambda i: boxes[i][1].start + boxes[i][1].stop)
+    if len(bodies) != count or sizes[bodies].min() < sizes.max() * 0.25:
+        raise SystemExit("frames: %d wanted, sizes %s" % (count, sorted(sizes)[::-1][:count + 2]))
+    owner = np.zeros(found + 1, int)
+    for i in range(found):
+        middle = (boxes[i][1].start + boxes[i][1].stop) / 2.0
+        gaps = [max(boxes[k][1].start - middle, middle - boxes[k][1].stop, 0) for k in bodies]
+        owner[i + 1] = bodies.index(i) + 1 if i in bodies else int(np.argmin(gaps)) + 1
+    whose = owner[marks]
+    frames = []
+    for k in range(count):
+        piece = a.copy()
+        piece[whose != k + 1] = 0
+        xs = np.where((whose == k + 1).any(0))[0]
+        frames.append(piece[:, xs[0]:xs[-1] + 1])
+    return frames
+
+
+def rows_of(a):
+    ys = np.where((a[..., 3] > 127).sum(1) > 2)[0]
+    return ys[0], ys[-1] + 1
+
+
+def sheet(folder, target):
+    notes = {}
+    if os.path.exists(folder + "/pack.json"):
+        notes = json.load(open(folder + "/pack.json", encoding="utf-8"))
+    out = np.zeros((CELL_H * len(ROWS), CELL_W * COLUMNS, 4), "uint8")
+    stand = load(folder + "/stand.png")
+    top, bottom = rows_of(stand)
+    base = TALL / float(bottom - top)
+    for row, (name, count, timeline) in enumerate(ROWS):
+        path = "%s/%s.png" % (folder, name)
+        if not os.path.exists(path):        # 싸우지 않는 사람은 서기 한 줄이면 된다
+            path, count, note = folder + "/stand.png", 4, notes.get("stand", {})
+            timeline = [0] * len(timeline)
+        else:
+            note = notes.get(name, {})
+        a = load(path)
+        scale = base * note.get("scale", 1.0)
+        floor = rows_of(a)[1]
+        shift = note.get("shift", [0] * count)
+        frames = []
+        for i, cut in enumerate(split(a, count)):
+            piece = regrid(cut[:floor], scale, 40)
+            ys = np.where(piece[..., 3].any(1))[0]
+            # 몸무게가 실린 곳(아래 1/3)의 가운데를 칸 가운데에 둔다 — 뻗은 검이 몸을 밀어내지 않게
+            low = piece[ys[0] + (ys[-1] - ys[0]) * 2 // 3:, :, 3] > 0
+            middle = np.average(np.arange(piece.shape[1]), weights=low.sum(0) + 1e-6)
+            frames.append((piece, int(round(CELL_W / 2 - middle)) + shift[i]))
+            print(name, i, "size", piece.shape[1], ys[-1] - ys[0] + 1, "left", frames[-1][1])
+        for column, f in enumerate(timeline):
+            piece, left = frames[f]
+            h, w = piece.shape[:2]
+            y = CELL_H - FOOT - h
+            sy, sx = max(0, -y), max(0, -left)
+            ex = min(w, CELL_W - left)
+            if sy or sx or ex < w:
+                print("  cut", name, f, sy, sx, w - ex)
+            cell = out[row * CELL_H:(row + 1) * CELL_H, column * CELL_W:(column + 1) * CELL_W]
+            cell[max(0, y):CELL_H - FOOT, left + sx:left + ex] = piece[sy:, sx:ex]
+    Image.fromarray(out).save(target)
+
+
+def trim(a):
+    ys, xs = np.where(a[..., 3] > 127)
+    return a[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+
+
+def single(source, target, dots, colors, enlarge, by_width):
+    a = trim(load(source))          # 아래 끝이 곧 땅이 되게 빈 테두리를 버린다
+    small = regrid(a, dots / float(a.shape[1] if by_width else a.shape[0]), colors)
+    im = Image.fromarray(small)
+    if enlarge > 1:
+        im = im.resize((im.width * enlarge, im.height * enlarge), Image.Resampling.NEAREST)
+    im.save(target)
+    print(target.split("/")[-1].encode("ascii", "replace"), im.size)
+
+
+if __name__ == "__main__":
+    kind, source, target = sys.argv[1:4]
+    if kind == "sheet":
+        sheet(source, target)
+    elif kind == "bust":
+        single(source, target, int(sys.argv[4]) if len(sys.argv) > 4 else 190, 64, 6, False)
+    elif kind == "layer":
+        single(source, target, int(sys.argv[4]), 96, 1, target.endswith("floor.png"))
+    elif kind == "props":           # 한 줄로 늘어놓은 소품을 낱장으로: props <원본> <폴더> <배율> 이름 이름 ...
+        a, names = load(source), sys.argv[5:]
+        for name, cut in zip(names, split(a, len(names))):
+            out = regrid(trim(cut), float(sys.argv[4]), 64)
+            Image.fromarray(out).save("%s/%s.png" % (target, name))
+            print(name, out.shape[1], out.shape[0])

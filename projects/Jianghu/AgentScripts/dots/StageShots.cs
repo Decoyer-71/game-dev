@@ -1,41 +1,36 @@
-// 무대를 전부 세워 한 장씩 찍는다. Play 중에 실행한다.
-// 실행:  unity command script run --file AgentScripts/dots/StageShots.cs --entry StageShots.Run --args '["<폴더>","*"]' --timeout 120
+// 무대 하나에 인물을 세우고 한 장 찍는다. Play 중에 실행한다. set.txt 를 고친 뒤 다시 부르면 바뀐 배치로 다시 짓는다.
+// 실행:  unity command script run --file AgentScripts/dots/StageShots.cs --entry StageShots.Run --args '["<결과.png>","사당","talk","주인공,노검객"]' --timeout 60
+// 인자:  결과 그림 · 무대 · 구도(talk/battle/wide) · 인물들(첫 사람이 왼쪽, 나머지는 오른쪽에서 마주 본다)
 using System.IO;
-using System.Text;
 using System.Threading.Tasks;
 using Jianghu.Unity.Stage;
+using UnityEditor;
 using UnityEngine;
 
 public static class StageShots
 {
-    public static async Task<string> Run(string folder, string which)
+    public static async Task<string> Run(string target, string name, string framing, string looks)
     {
-        var log = new StringBuilder();
+        AssetDatabase.Refresh();
         foreach (Canvas canvas in Object.FindObjectsByType<Canvas>(FindObjectsSortMode.None)) canvas.enabled = false;
-        WorldStage stage = Object.FindFirstObjectByType<WorldStage>();
-        if (stage == null) stage = WorldStage.Create();
-        foreach (string name in StageRecipes.Names)
+        foreach (WorldStage old in Object.FindObjectsByType<WorldStage>(FindObjectsSortMode.None)) Object.DestroyImmediate(old.gameObject);
+        WorldStage stage = WorldStage.Create();
+        stage.Show(name);
+        string[] cast = looks.Split(',');
+        for (int i = 0; i < cast.Length; i++)
         {
-            if (which != "*" && which != name) continue;
-            float t0 = Time.realtimeSinceStartup;
-            stage.Show(name);
-            float built = Time.realtimeSinceStartup - t0;
-            stage.ClearActors();
-            stage.Enter("주인공", -2.1f, true);
-            stage.Enter("산적", 1.9f, false, 0.5f);
-            stage.Enter("산채주", 3.0f, false, -0.5f);
-            stage.Aim(StageShot.Battle, 0f);
-            await Task.Delay(700);
-            var rt = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
-            stage.Eye.targetTexture = rt; stage.Eye.Render(); stage.Eye.targetTexture = null;
-            RenderTexture.active = rt;
-            var shot = new Texture2D(1600, 900, TextureFormat.RGB24, false);
-            shot.ReadPixels(new Rect(0, 0, 1600, 900), 0, 0); RenderTexture.active = null;
-            int index = 0; foreach (string n in StageRecipes.Names) { if (n == name) break; index++; }
-            File.WriteAllBytes(Path.Combine(folder, "stage" + index + ".png"), shot.EncodeToPNG());
-            Object.Destroy(shot); rt.Release();
-            log.AppendLine(index + " " + name + " 짓는 데 " + built.ToString("0.00") + "초");
+            DotActor actor = stage.Enter(cast[i], i == 0 ? -1.3f : 1.1f + (i - 1) * 1.2f, i == 0, i < 2 ? 0f : (i % 2 == 0 ? 0.7f : -0.7f));
+            if (framing == "talk") actor.Rest = DotMotion.Stand;
         }
-        return log.ToString();
+        stage.Aim(framing == "talk" ? StageShot.Talk : framing == "battle" ? StageShot.Battle : StageShot.Wide, 0f);
+        await Task.Delay(1200);
+        var rt = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        stage.Eye.targetTexture = rt; stage.Eye.Render(); stage.Eye.targetTexture = null;
+        RenderTexture.active = rt;
+        var shot = new Texture2D(1920, 1080, TextureFormat.RGB24, false);
+        shot.ReadPixels(new Rect(0, 0, 1920, 1080), 0, 0); RenderTexture.active = null;
+        File.WriteAllBytes(target, shot.EncodeToPNG());
+        Object.Destroy(shot); rt.Release();
+        return target;
     }
 }

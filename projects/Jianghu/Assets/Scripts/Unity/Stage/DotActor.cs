@@ -16,7 +16,7 @@ namespace Jianghu.Unity.Stage
 
         private static Mesh quad;
 
-        private MeshRenderer body;
+        private MeshRenderer body, mirror;
         private MaterialPropertyBlock block;
         private bool facingRight = true;
         private float flash;
@@ -28,6 +28,20 @@ namespace Jianghu.Unity.Stage
         private bool playing;
 
         public string Look { get; private set; }
+
+        /// <summary>젖은 바닥에 비친 모습도 그린다.</summary>
+        public bool Mirrored
+        {
+            set
+            {
+                if (value == (mirror != null)) return;
+                if (!value) { Destroy(mirror.gameObject); mirror = null; return; }
+                mirror = Instantiate(body, transform);
+                mirror.name = "Mirror";
+                mirror.sharedMaterial = body.sharedMaterial;
+                mirror.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+        }
 
         /// <summary>쉬는 동작. 싸울 때는 겨눔, 이야기할 때는 서기.</summary>
         public DotMotion Rest { get; set; } = DotMotion.Guard;
@@ -161,6 +175,12 @@ namespace Jianghu.Unity.Stage
             block.SetColor(BaseColor, new Color(dim, dim, dim, 1f));
             block.SetColor(EmissionColor, Color.white * (SelfLight * dim) + flashColor * (flash * 2.4f));
             body.SetPropertyBlock(block);
+            if (mirror == null) return;
+            mirror.SetPropertyBlock(block);
+            Transform under = mirror.transform;
+            under.localScale = new Vector3(1f, -1f, 1f);
+            under.localPosition = new Vector3(0f, -2f * transform.position.y / transform.localScale.y, 0f);   // 뛰어오르면 비친 몸은 내려간다
+            under.localRotation = Quaternion.Inverse(body.transform.localRotation);
         }
     }
 }

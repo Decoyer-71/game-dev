@@ -43,13 +43,18 @@ namespace Jianghu.Unity.Stage
     /// <summary>무대 하나 — 쌓은 칸과 공기.</summary>
     public sealed class StageSet
     {
+        /// <summary>칸으로 쌓은 무대. 그림으로 지은 무대면 null.</summary>
         public VoxelCanvas Canvas;
+        public PaintedSet Painted;
         public StageMood Mood;
+        /// <summary>카메라를 물리는 배수. 그림 무대는 멀리서 길게 당겨 봐야 납작한 판이 드러나지 않는다.</summary>
+        public float Pull = 1f;
     }
 
     /// <summary>
     /// 이름으로 무대를 짓는다. 이야기 파일의 <c>배경:</c> 이 이 이름을 부른다.
-    /// 새 무대는 <see cref="All"/> 에 한 항목을 더한다.
+    /// 새 무대는 <c>Resources/Stage/Sets/&lt;이름&gt;/</c> 에 그림과 set.txt 를 넣는다(<see cref="PaintedSet"/>).
+    /// 여기 남은 것은 아직 그림이 없어 칸으로 쌓은 무대다. 그림이 생기면 항목을 지운다.
     /// </summary>
     public static class StageRecipes
     {
@@ -57,7 +62,7 @@ namespace Jianghu.Unity.Stage
 
         private static readonly Dictionary<string, Func<StageSet>> All = new Dictionary<string, Func<StageSet>>
         {
-            { "마을", Village }, { "객잔", Inn }, { "사당", Shrine }, { "암자", Hermitage },
+            { "마을", Village }, { "객잔", Inn }, { "암자", Hermitage },
             { "산길", MountainPath }, { "산채", BanditFort }, { "나루", Ferry },
         };
 
@@ -65,6 +70,8 @@ namespace Jianghu.Unity.Stage
 
         public static StageSet Build(string name)
         {
+            StageSet painted = PaintedSet.Load(name);
+            if (painted != null) return painted;
             if (All.TryGetValue(name, out Func<StageSet> recipe)) return recipe();
             Debug.LogWarning("[Stage] '" + name + "' 무대가 없다. 산길로 대신한다.");
             return MountainPath();
@@ -136,31 +143,6 @@ namespace Jianghu.Unity.Stage
             mood.Sun = new Color(1f, 0.84f, 0.66f); mood.SunPower = 0.7f; mood.Fill = new Color(1f, 0.76f, 0.54f); mood.FillPower = 0.7f;
             mood.Sky = new Color(0.62f, 0.52f, 0.44f); mood.Ground = new Color(0.34f, 0.27f, 0.22f); mood.Exposure = 1.0f;
             mood.Haze = new Color(0.20f, 0.12f, 0.09f);
-            return new StageSet { Canvas = c, Mood = mood };
-        }
-
-        private static StageSet Shrine()
-        {
-            VoxelCanvas c = NewCanvas(13);
-            byte stone = c.Ink(0x6D7480), stone2 = c.Ink(0x596069), moss = c.Ink(0x4C6350), post = c.Ink(0x4A332B), red = c.Ink(0x74332E);
-            byte roof = c.Ink(0x323B4A), roof2 = c.Ink(0x465266), wall = c.Ink(0x857F78), gold = c.Ink(0x9C8344), lamp = LampGlow(c);
-            c.Tiles(0, 60, 8, stone, stone2);
-            c.Earth(60, D, stone2, moss, moss);
-            for (int i = 0; i < 260; i++) c.Set(c.Next(W), 1, c.Range(40, 60), moss);
-            c.Box(34, 1, 60, 156, 4, 108, stone2); c.Box(38, 1, 56, 152, 2, 60, stone);
-            c.Box(42, 5, 100, 148, 34, 104, wall);
-            foreach (int x in new[] { 44, 74, 112, 142 }) { c.Box(x, 5, 64, x + 4, 34, 68, red); c.Box(x - 1, 32, 63, x + 5, 34, 69, gold); }
-            c.Box(40, 35, 62, 152, 38, 70, post);
-            // 부서진 불상
-            c.Box(84, 5, 88, 106, 11, 98, stone); c.Blob(95, 18, 93, 8f, gold, moss, 1f); c.Blob(95, 28, 92, 4.4f, gold, stone, 1f);
-            c.Roof(26, 39, 54, 164, 116, roof, roof2);
-            // 뚫린 지붕 — 비가 새는 자리
-            for (int x = 108; x < 134; x++) for (int z = 54; z < 84; z++) for (int y = 39; y < 62; y++)
-                if (VoxelCanvas.Hash(x / 3, y, z / 3) % 7 > 1) c.Set(x, y, z, 0);
-            c.Rock(20, 2, 48, 6f, stone, moss); c.Rock(170, 2, 40, 8f, stone2, moss); c.Rock(120, 2, 52, 3.4f, stone2, stone);
-            c.Pine(10, 1, 70, 50, post, c.Ink(0x24403A), c.Ink(0x305248)); c.Pine(180, 1, 78, 56, post, c.Ink(0x24403A), c.Ink(0x305248));
-            c.StoneLantern(58, 1, 50, stone, lamp, 6f);
-            StageMood mood = StageMood.Night(); mood.Weather = StageWeather.Rain;
             return new StageSet { Canvas = c, Mood = mood };
         }
 

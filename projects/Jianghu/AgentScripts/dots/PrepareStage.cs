@@ -1,7 +1,7 @@
 // 입체 무대가 쓰는 자산을 만든다 — 재질 넷 · 이펙트 묶음 · 3D 렌더러 설정.
 //
 // 실행:  unity command script run --file AgentScripts/dots/PrepareStage.cs --entry PrepareStage.Run
-// 결과:  Assets/Resources/Stage/{Dot,Voxel,Glow,Mote}.mat · SpellBook.asset
+// 결과:  Assets/Resources/Stage/{Dot,Voxel,WetFloor,Glow,Mote}.mat · SpellBook.asset
 //        Assets/Settings/Renderer3D.asset (예전 __Tmp3D 에서 옮긴다. GUID 는 그대로다)
 //
 // 다시 돌려도 결과가 같다.
@@ -45,6 +45,14 @@ public static class PrepareStage
         Material voxel = Mat("Voxel", "Universal Render Pipeline/Lit");
         voxel.SetFloat("_Smoothness", 0.04f); voxel.SetFloat("_Metallic", 0f);
         voxel.SetFloat("_EnvironmentReflections", 0f); voxel.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
+
+        // 젖은 바닥 — 비치지만 깊이는 남긴다. 투명 차례(3000)에 그리면 깊이가 없어 초점 흐림이 바닥을 통째로 뭉갠다.
+        Material wet = Mat("WetFloor", "Universal Render Pipeline/Lit");
+        wet.SetFloat("_Surface", 1f); wet.SetFloat("_Blend", 0f); wet.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+        wet.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha); wet.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+        wet.SetFloat("_ZWrite", 1f); wet.SetOverrideTag("RenderType", "TransparentCutout"); wet.renderQueue = 2460;
+        wet.SetFloat("_Smoothness", 0.55f); wet.SetFloat("_Metallic", 0f);
+        wet.SetFloat("_EnvironmentReflections", 0f); wet.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
 
         Mat("Glow", "Universal Render Pipeline/Unlit");
 

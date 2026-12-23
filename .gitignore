@@ -92,3 +92,6 @@ desktop.ini
 # Python 훅 캐시 (.claude/hooks/*.py 를 import 하면 생긴다)
 __pycache__/
 *.pyc
+
+# GPT 가 낸 그림의 원본·시안(한 장 2~4MB). 게임이 쓰는 것은 정리해서 Assets/Resources 에 넣고 그것만 커밋한다
+/projects/Jianghu/ArtDrafts/
