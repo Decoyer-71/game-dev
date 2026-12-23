@@ -71,17 +71,31 @@ namespace Jianghu.Core.Combat
             return TryRead(art, out read) ? read.Tell : UnknownTell;
         }
 
-        private static bool TryRead(MartialArt art, out FormRead read)
+        /// <summary>이 살초를 읽는 열쇠가 되는 글자. 읽을 글자가 없으면 null.</summary>
+        public static Morpheme FormOf(MartialArt art)
         {
-            read = default;
-            if (art == null || !art.IsMorphemeDerived) return false;
+            if (art == null || !art.IsMorphemeDerived) return null;
 
             IReadOnlyList<Morpheme> body = MartialArtFactory.Decompose(art).Body;
             for (int i = 0; i < body.Count; i++)
             {
-                if (body[i].Category == MorphemeCategory.Form && Table.TryGetValue(body[i].Meaning, out read)) return true;
+                if (body[i].Category == MorphemeCategory.Form && Table.ContainsKey(body[i].Meaning)) return body[i];
             }
-            return false;
+            return null;
+        }
+
+        /// <summary>이 살초에 가장 좋은 답. 읽을 글자가 없으면 null.</summary>
+        public static CrisisAnswer? BestAnswer(MartialArt art)
+        {
+            FormRead read;
+            return TryRead(art, out read) ? read.Good : (CrisisAnswer?)null;
+        }
+
+        private static bool TryRead(MartialArt art, out FormRead read)
+        {
+            Morpheme form = FormOf(art);
+            read = form == null ? default : Table[form.Meaning];
+            return form != null;
         }
     }
 }

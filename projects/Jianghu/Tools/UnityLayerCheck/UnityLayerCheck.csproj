@@ -68,6 +68,7 @@
     <Compile Include="$(UguiSource)\**\*.cs" />
     <Compile Include="$(ScriptsRoot)\Core\**\*.cs" />
     <Compile Include="$(ScriptsRoot)\Unity\**\*.cs" />
+    <Compile Include="$(ScriptsRoot)\..\PaintedSpells\Runtime\PaintedSpell.cs" />
   </ItemGroup>
 
   <ItemGroup>
@@ -80,6 +81,13 @@
     <Reference Include="UnityEngine.AnimationModule"><HintPath>$(UnityManaged)\UnityEngine.AnimationModule.dll</HintPath></Reference>
     <Reference Include="UnityEngine.PhysicsModule"><HintPath>$(UnityManaged)\UnityEngine.PhysicsModule.dll</HintPath></Reference>
     <Reference Include="UnityEngine.Physics2DModule"><HintPath>$(UnityManaged)\UnityEngine.Physics2DModule.dll</HintPath></Reference>
+    <Reference Include="UnityEngine.ParticleSystemModule"><HintPath>$(UnityManaged)\UnityEngine.ParticleSystemModule.dll</HintPath></Reference>
+    <!--
+      ⚠ URP 는 에디터 설치본에 DLL 이 없고 소스는 수백 파일이라, Unity 가 한 번 컴파일해 둔 결과를 빌린다.
+        프로젝트를 한 번도 연 적이 없는 PC 에서는 이 둘이 없어 빌드가 "참조를 못 찾는다" 고 말한다 — 에디터를 한 번 열면 풀린다.
+    -->
+    <Reference Include="Unity.RenderPipelines.Core.Runtime"><HintPath>$(ScriptsRoot)\..\..\Library\ScriptAssemblies\Unity.RenderPipelines.Core.Runtime.dll</HintPath></Reference>
+    <Reference Include="Unity.RenderPipelines.Universal.Runtime"><HintPath>$(ScriptsRoot)\..\..\Library\ScriptAssemblies\Unity.RenderPipelines.Universal.Runtime.dll</HintPath></Reference>
     <Reference Include="UnityEngine.TilemapModule"><HintPath>$(UnityManaged)\UnityEngine.TilemapModule.dll</HintPath></Reference>
   </ItemGroup>
 

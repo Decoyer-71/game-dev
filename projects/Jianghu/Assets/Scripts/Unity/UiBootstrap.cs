@@ -73,7 +73,7 @@ namespace Jianghu.Unity
 
             EnsureEventSystem();
             Canvas canvas = CreateCanvas(root);
-            ScreenRouter.Build(canvas.transform);
+            Game.GameApp.Build(canvas.transform);
         }
 
         /// <summary>
