@@ -24,7 +24,9 @@ namespace Jianghu.Unity.Game
         private Image curtain;
         private ToastLine toast;
 
-        private static string SavePath => Path.Combine(Application.persistentDataPath, "journey.txt");
+        /// <summary>저장 파일 이름. 자동으로 걷는 점검 스크립트는 다른 이름을 써서 사람의 여정을 덮지 않는다.</summary>
+        public static string SaveName = "journey.txt";
+        private static string SavePath => Path.Combine(Application.persistentDataPath, SaveName);
         public static bool HasSave => File.Exists(SavePath);
 
         public static GameApp Build(Transform canvas)

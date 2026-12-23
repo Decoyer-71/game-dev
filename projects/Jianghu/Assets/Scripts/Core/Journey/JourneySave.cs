@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 using Jianghu.Core.Martial;
+using Jianghu.Core.Martial.Morphemes;
 
 namespace Jianghu.Core.Journey
 {
@@ -25,6 +26,7 @@ namespace Jianghu.Core.Journey
             Line("몸", state.Day, state.Realm, state.Injury, state.Battles);
             foreach (LearnedArt art in state.Arts)
             {
+                if (Invention.IsOwn(art.Art)) Line("창안", art.Art.Name, (int)art.Art.Kind, (int)art.Art.Discipline);
                 Line("무공", art.Art.Name, art.TrainingSessions, (int)art.EffectiveAlignment,
                     state.EquippedIn(art.Art.Kind) == art ? 1 : 0);
             }
@@ -33,10 +35,11 @@ namespace Jianghu.Core.Journey
             return sb.ToString();
         }
 
-        /// <param name="findArt">이름으로 무공을 찾는 법. 스스로 지은 무공이 섞이므로 부르는 쪽이 준다.</param>
+        /// <param name="findArt">이름으로 옛 무공을 찾는 법. 스스로 지은 무공은 저장에 따로 적혀 있다.</param>
         public static JourneyState Read(string text, Func<string, MartialArt> findArt)
         {
             JourneyState state = null;
+            var own = new Dictionary<string, MartialArt>();
             foreach (string raw in text.Replace("\r\n", "\n").Split('\n'))
             {
                 if (raw.Length == 0) continue;
@@ -52,9 +55,12 @@ namespace Jianghu.Core.Journey
                     case "몸":
                         state.Restore(int.Parse(f[1]), int.Parse(f[2]), int.Parse(f[3]), int.Parse(f[4]));
                         break;
+                    case "창안":
+                        own[f[1]] = Invention.Rebuild(f[1], (ArtKind)int.Parse(f[2]), (Discipline)int.Parse(f[3]));
+                        break;
                     case "무공":
                     {
-                        MartialArt art = findArt(f[1]) ?? throw new FormatException("모르는 무공이다: " + f[1]);
+                        MartialArt art = (own.TryGetValue(f[1], out MartialArt mine) ? mine : findArt(f[1])) ?? throw new FormatException("모르는 무공이다: " + f[1]);
                         Alignment now = state.Alignment;
                         state.Alignment = (Alignment)int.Parse(f[3]);   // 배울 때의 성향으로 되살린다
                         LearnedArt learned = state.Learn(art, int.Parse(f[2]));

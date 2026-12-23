@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using Jianghu.Core.Combat;
+using Jianghu.Core.Journey;
 using Jianghu.Core.Martial;
 using Jianghu.Core.Martial.Morphemes;
 using UnityEngine;
@@ -36,6 +37,8 @@ namespace Jianghu.Unity.Game
             InkUi.Place(right.gameObject, 0.38f, 0, 1, 1, 10, 40, 60, 106);
             detail = InkUi.Group(right.transform, "Body").transform;
 
+            Button invent = InkUi.Button(Root, "Invent", "새 무공을 짓는다", 24, () => app.StartCoroutine(OpenInvent()), true);
+            InkUi.Pin(invent.gameObject, 1f, 1f, -256, -34, 280, 56, 1f, 1f);
             Button close = InkUi.Button(Root, "Close", "덮는다", 24, () => done = true);
             InkUi.Pin(close.gameObject, 1f, 1f, -60, -34, 180, 56, 1f, 1f);
 
@@ -84,7 +87,7 @@ namespace Jianghu.Unity.Game
                 + (art.Art.QiCost > 0 ? " · 기력 " + art.Art.QiCost : ""), 23, InkUi.Faint);
             InkUi.Pin(kind.gameObject, 0f, 1f, 42, -98, 700, 34, 0f, 1f);
 
-            IReadOnlyList<Morpheme> letters = art.Art.IsMorphemeDerived ? MartialArtFactory.Decompose(art.Art).Body : new Morpheme[0];
+            IReadOnlyList<Morpheme> letters = Invention.LettersOf(art.Art);
             for (int i = 0; i < letters.Count; i++)
             {
                 Image card = InkUi.Panel(detail, "Letter" + i, new Color(0.13f, 0.11f, 0.12f, 0.95f));
@@ -95,7 +98,11 @@ namespace Jianghu.Unity.Game
                 InkUi.Place(read.gameObject, 0, 0, 1, 0.42f, 4, 8, 4, 0);
             }
 
-            var notes = new List<string>();
+            var notes = new List<string>
+            {
+                art.Stage >= Invention.InsightStage ? "이 글자들을 깨쳤다. 새 무공을 짓는 데 쓸 수 있다."
+                    : Invention.InsightStage + "성에 이르면 이 글자들을 깨친다.",
+            };
             if (art.Art.Kind == ArtKind.Attack)
             {
                 Morpheme form = CrisisRule.FormOf(art.Art);
@@ -116,10 +123,22 @@ namespace Jianghu.Unity.Game
                 int before = art.Stage;
                 App.State.Train(art, TrainDays);
                 App.Announce(new[] { art.Stage > before ? art.Art.Name + " " + art.Stage + "성에 올랐다." : TrainDays + "일이 지났다." });
+                foreach (LearnedArt fresh in App.State.TakeInsights()) App.Announce(new[] { Invention.InsightLine(fresh) });
                 Refresh();
             });
             InkUi.Pin(train.gameObject, 0f, 0f, 316, 36, 320, 64, 0f, 0f);
             train.interactable = !art.IsMastered;
+        }
+
+        private IEnumerator OpenInvent()
+        {
+            Root.gameObject.SetActive(false);
+            var invent = new InventScreen(App);
+            yield return invent.Run();
+            Root.gameObject.SetActive(true);
+            invent.Close();
+            if (invent.Made != null) picked = invent.Made;
+            Refresh();
         }
 
         public IEnumerator Run()

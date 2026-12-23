@@ -31,6 +31,7 @@ namespace Jianghu.Core.Journey
 
         private readonly Dictionary<string, int> marks = new Dictionary<string, int>();
         private readonly List<LearnedArt> arts = new List<LearnedArt>();
+        private readonly List<LearnedArt> insights = new List<LearnedArt>();
         private readonly Dictionary<ArtKind, LearnedArt> equipped = new Dictionary<ArtKind, LearnedArt>();
         private readonly Dictionary<Discipline, DisciplineMastery> masteries = new Dictionary<Discipline, DisciplineMastery>();
 
@@ -160,8 +161,18 @@ namespace Jianghu.Core.Journey
 
         private void Practice(LearnedArt art, int sessions)
         {
+            bool before = art.Stage >= Invention.InsightStage;
             art.Train(sessions);
+            if (!before && art.Stage >= Invention.InsightStage) insights.Add(art);
             if (!art.Art.Discipline.IsSupport()) MasteryIn(art.Art.Discipline).Train(sessions);
+        }
+
+        /// <summary>방금 글자를 깨친 무공들. 한 번 가져가면 비워진다.</summary>
+        public List<LearnedArt> TakeInsights()
+        {
+            var taken = new List<LearnedArt>(insights);
+            insights.Clear();
+            return taken;
         }
 
         private DisciplineMastery MasteryIn(Discipline discipline)

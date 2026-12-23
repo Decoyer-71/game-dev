@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Jianghu.Core.Combat;
+using Jianghu.Core.Martial;
 using Jianghu.Core.Rng;
 
 namespace Jianghu.Core.Journey
@@ -112,6 +113,7 @@ namespace Jianghu.Core.Journey
             if (won)
             {
                 State.LearnFromBattle(SessionsPerVictory);
+                foreach (LearnedArt art in State.TakeInsights()) Notify(Invention.InsightLine(art));
             }
             else
             {

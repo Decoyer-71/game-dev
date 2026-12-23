@@ -15,6 +15,7 @@ public static class PlayWalk
     public static async Task<string> Run(string folder, int seconds, int wise, string only)
     {
         Application.runInBackground = true;
+        System.AppDomain.CurrentDomain.GetAssemblies().Select(a => a.GetType("Jianghu.Unity.Game.GameApp")).First(t => t != null).GetField("SaveName").SetValue(null, "journey_walk.txt");
         var log = new StringBuilder();
         string notes = Path.Combine(folder, "seen.txt");
         var seen = new HashSet<string>(File.Exists(notes) ? File.ReadAllLines(notes) : new string[0]);   // 이어 걸을 때 본 것을 기억한다
