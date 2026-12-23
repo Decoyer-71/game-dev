@@ -45,6 +45,13 @@ namespace Jianghu.Unity.Stage
         private float shotClock = 1f, shotSeconds = 1f;
         private float shake, punch;
 
+        /// <summary>무대는 이만한 칸으로 그린 뒤 정수 배로 늘린다. 글과 단추는 제 크기 그대로다.</summary>
+        private const int CellLines = 540;
+        private const float FieldFov = 30f;
+        private UniversalRenderPipelineAsset pipeline;
+        private float plainScale;
+        private UpscalingFilterSelection plainFilter;
+
         public string StageName { get; private set; }
         public Camera Eye => eye;
         public IReadOnlyList<DotActor> Actors => actors;
@@ -105,7 +112,44 @@ namespace Jianghu.Unity.Stage
             focus.mode.Override(DepthOfFieldMode.Bokeh);
             focus.aperture.Override(2.4f);
             focus.focalLength.Override(130f);
+            FitCells();
             ApplyShot(shot);
+        }
+
+        // ─────────────── 도트 칸 ───────────────
+
+        /// <summary>화면 높이를 정수로 나눠 칸을 정한다. 나머지가 남으면 굵은 칸과 가는 칸이 섞인다.</summary>
+        private void FitCells()
+        {
+            if (pipeline == null)
+            {
+                pipeline = (UniversalRenderPipelineAsset)GraphicsSettings.currentRenderPipeline;
+                plainScale = pipeline.renderScale;
+                plainFilter = pipeline.upscalingFilter;
+                pipeline.upscalingFilter = UpscalingFilterSelection.Point;
+            }
+            float scale = 1f / Mathf.Max(1, Mathf.RoundToInt(Screen.height / (float)CellLines));
+            if (!Mathf.Approximately(pipeline.renderScale, scale)) pipeline.renderScale = scale;
+        }
+
+        /// <summary>마을에서 인물의 도트 하나가 화면 칸 하나가 되는 거리. 해상도마다 칸 수가 달라 함께 달라진다(540줄이면 18).</summary>
+        private float FieldFar => Mathf.Clamp(Screen.height * pipeline.renderScale / (2f * DotSheet.PixelsPerMeter * 2f * Mathf.Tan(FieldFov * 0.5f * Mathf.Deg2Rad)), 14f, 21f);
+
+        /// <summary>카메라를 칸 하나씩 옮긴다. 칸 사이에 걸치면 걸을 때마다 도트가 자글거린다.</summary>
+        private void SnapEye()
+        {
+            float cell = 2f * focus.focusDistance.value * Mathf.Tan(eye.fieldOfView * 0.5f * Mathf.Deg2Rad) / (Screen.height * pipeline.renderScale);
+            Transform t = eye.transform;
+            float side = Vector3.Dot(t.position, t.right), up = Vector3.Dot(t.position, t.up);
+            t.position += t.right * (Mathf.Round(side / cell) * cell - side) + t.up * (Mathf.Round(up / cell) * cell - up);
+        }
+
+        // 에디터에서는 파이프라인 설정이 파일이라 되돌려 놓지 않으면 남는다.
+        private void OnDestroy()
+        {
+            if (pipeline == null) return;
+            pipeline.renderScale = plainScale;
+            pipeline.upscalingFilter = plainFilter;
         }
 
         private Light NewLight(string name, LightShadows shadows)
@@ -241,11 +285,11 @@ namespace Jianghu.Unity.Stage
         /// <param name="close">1 이면 이야기하느라 다가선 거리.</param>
         public void Roam(Field field, Vector3 at, float close = 0f, bool now = false)
         {
-            float far = Mathf.Lerp(19f, 13.5f, close), pitch = FieldStage.Pitch * Mathf.Deg2Rad;
+            float far = FieldFar * Mathf.Lerp(1f, 0.75f, close), pitch = FieldStage.Pitch * Mathf.Deg2Rad;
             var s = new StageShot
             {
                 X = Mathf.Clamp(at.x, 9f, field.Width - 9f), Z = Mathf.Clamp(at.z, 6f, field.Depth - 8f) - close * 1.4f,
-                Height = 0.8f + far * Mathf.Sin(pitch), Distance = far * Mathf.Cos(pitch), Pitch = FieldStage.Pitch, Fov = 30f,
+                Height = 0.8f + far * Mathf.Sin(pitch), Distance = far * Mathf.Cos(pitch), Pitch = FieldStage.Pitch, Fov = FieldFov,
             };
             float ease = now ? 1f : 1f - Mathf.Exp(-6f * Time.deltaTime);
             shot = from = StageShot.Lerp(Current(), s, ease);
@@ -280,19 +324,18 @@ namespace Jianghu.Unity.Stage
             shotClock = Mathf.Min(shotSeconds, shotClock + Time.unscaledDeltaTime);
             ApplyShot(Current());
 
-            // 가만히 있어도 살아 있도록 아주 조금 흔들린다.
-            float t = Time.unscaledTime;
             if (punch > 0f)
             {
                 eye.fieldOfView -= punch;
                 punch = Mathf.MoveTowards(punch, 0f, Time.unscaledDeltaTime * 14f);
             }
-            eye.transform.position += new Vector3(Mathf.Sin(t * 0.31f) * 0.06f, Mathf.Sin(t * 0.23f) * 0.03f, 0f);
             if (shake > 0f)
             {
                 eye.transform.position += (Vector3)(Random.insideUnitCircle * shake);
                 shake = Mathf.MoveTowards(shake, 0f, Time.unscaledDeltaTime * 0.9f);
             }
+            FitCells();
+            SnapEye();
         }
 
         private void ApplyShot(StageShot s)

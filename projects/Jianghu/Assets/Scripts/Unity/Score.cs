@@ -17,7 +17,7 @@ namespace Jianghu.Unity
 
         private AudioSource now, before;
         private string place = "", playing = "", wanted = "";
-        private int battles;
+        private readonly Dictionary<string, int> fought = new Dictionary<string, int>();
 
         /// <summary>그 마을이나 무대의 곡으로 바꾼다.</summary>
         public static void At(string name)
@@ -29,9 +29,12 @@ namespace Jianghu.Unity
         /// <summary>싸움이 붙었다. 이름난 적이 하나라도 있으면 그 곡을 튼다.</summary>
         public static void Fight(IEnumerable<string> foes)
         {
+            string song = BattleSong;
             foreach (string foe in foes)
-                if (Songs.TryGetValue(foe, out string song)) { Player.Turn(song); return; }
-            Player.Turn(Player.battles++ % 2 == 1 && Clip(BattleSong + "_2") != null ? BattleSong + "_2" : BattleSong);
+                if (Songs.TryGetValue(foe, out string named)) { song = named; break; }
+            Player.fought.TryGetValue(song, out int times);
+            Player.fought[song] = times + 1;
+            Player.Turn(times % 2 == 1 && Clip(song + "_2") != null ? song + "_2" : song);
         }
 
         /// <summary>따로 곡이 정해진 이야기면 그 곡을 튼다.</summary>

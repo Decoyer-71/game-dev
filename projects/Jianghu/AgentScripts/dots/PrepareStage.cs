@@ -31,23 +31,25 @@ public static class PrepareStage
             if (Directory.GetFiles("Assets/__Tmp3D").Length == 0) AssetDatabase.DeleteAsset("Assets/__Tmp3D");
         }
         Set("Assets/Settings/Renderer3D.asset", "m_RenderingMode", 2);          // Forward+ — 큰 메시 하나가 등불을 넷 넘게 받는다
+        Set("Assets/Settings/Renderer3D.asset", "m_CopyDepthMode", 0);          // 불투명까지만 — 비치는 문과 지붕의 깊이가 끼면 초점 흐림이 그 너머 사람까지 뭉갠다
         Set("Assets/Settings/UniversalRP.asset", "m_SoftShadowsSupported", 1);
 
-        Material dot = Mat("Dot", "Universal Render Pipeline/Lit");
+        Material dot = Mat("Dot", "Jianghu/Dot");
         dot.SetFloat("_AlphaClip", 1f); dot.SetFloat("_Cutoff", 0.5f); dot.EnableKeyword("_ALPHATEST_ON"); dot.SetOverrideTag("RenderType", "TransparentCutout");
         dot.renderQueue = (int)RenderQueue.AlphaTest;
         dot.SetFloat("_Cull", 0f); dot.SetFloat("_Smoothness", 0f); dot.SetFloat("_SpecularHighlights", 0f); dot.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");
         dot.SetFloat("_EnvironmentReflections", 0f); dot.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
         dot.EnableKeyword("_EMISSION"); dot.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive; dot.SetColor("_EmissionColor", Color.white * 0.4f);
         dot.SetTexture("_EmissionMap", Texture2D.whiteTexture);
+        dot.SetFloat("_Snap", 1f); dot.EnableKeyword("_SNAP_ON");          // 선 것은 화면 칸에 맞춘다(JianghuDot.shader)
 
         // 인물 — 같은 도트에 굴곡을 얹는다. 굴곡을 쓰는 셰이더가 빌드에서 빠지지 않게 재질로 남겨 둔다.
-        Material body = Mat("DotBody", "Universal Render Pipeline/Lit");
+        Material body = Mat("DotBody", "Jianghu/Dot");
         body.CopyPropertiesFromMaterial(dot);
         body.EnableKeyword("_NORMALMAP"); body.SetFloat("_BumpScale", 1f); body.SetTexture("_BumpMap", Texture2D.normalTexture);
 
         // 주인공을 가린 지붕과 나무가 비칠 때만 갈아 끼우는 투명한 도트. 자르는 문턱을 낮춰 _BaseColor.a 를 낮춰도 사라지지 않게 한다.
-        Material clear = Mat("DotClear", "Universal Render Pipeline/Lit");
+        Material clear = Mat("DotClear", "Jianghu/Dot");
         clear.CopyPropertiesFromMaterial(dot);
         clear.DisableKeyword("_ALPHATEST_ON"); clear.SetFloat("_AlphaClip", 0f);
         clear.SetFloat("_Surface", 1f); clear.SetFloat("_Blend", 0f); clear.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
@@ -55,7 +57,7 @@ public static class PrepareStage
        
         clear.SetOverrideTag("RenderType", "Transparent"); clear.renderQueue = (int)RenderQueue.Transparent;
 
-        Material voxel = Mat("Ground", "Universal Render Pipeline/Lit");
+        Material voxel = Mat("Ground", "Jianghu/Dot");
         voxel.SetFloat("_Smoothness", 0.04f); voxel.SetFloat("_Metallic", 0f);
         voxel.SetFloat("_EnvironmentReflections", 0f); voxel.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
 

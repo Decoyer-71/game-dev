@@ -91,6 +91,7 @@ namespace Jianghu.Unity.Game
             curtain = InkUi.Fill(root, "Curtain", Color.black, true);
             InkUi.Place(curtain.gameObject, 0, 0, 1, 1);
 
+            GameWindow.Open();
             Library = LoadLibrary();
             Stage = WorldStage.Create();
             StartCoroutine(Flow());

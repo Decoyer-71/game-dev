@@ -47,6 +47,13 @@ namespace Jianghu.Unity.Game
                 sound.GetComponentInChildren<Text>().text = Sound.Off ? "소리 꺼짐" : "소리 켜짐";
             });
             InkUi.Pin(sound.gameObject, 1f, 1f, -262, -44, 170, 50);
+            Button window = null;
+            window = InkUi.Button(Root, "WindowSwitch", GameWindow.Full ? "전체 화면" : "창 화면", 22, () =>
+            {
+                window.GetComponentInChildren<Text>().text = GameWindow.Full ? "창 화면" : "전체 화면";     // 바뀌는 것은 다음 장면부터라 미리 적는다
+                GameWindow.Switch();
+            });
+            InkUi.Pin(window.gameObject, 1f, 1f, -440, -44, 170, 50);
             Button quit = InkUi.Button(Root, "Quit", "종료", 22, Application.Quit);
             InkUi.Pin(quit.gameObject, 1f, 1f, -96, -44, 150, 50);
         }

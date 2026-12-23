@@ -1,0 +1,184 @@
+// 도트 무대의 빛 — URP Lit 의 재질 값을 그대로 받되, 빛을 부드럽게 번지게 하지 않고 단으로 나눈다.
+// 등불의 웅덩이 · 그늘의 가장자리 · 몸의 굴곡이 모두 계단처럼 끊긴다.
+// _SNAP_ON 이면 물건의 밑자리를 화면 칸에 맞춘다. 카메라가 움직여도 도트가 자글거리지 않는다.
+Shader "Jianghu/Dot"
+{
+    Properties
+    {
+        [MainTexture] _BaseMap("Albedo", 2D) = "white" {}
+        [MainColor] _BaseColor("Color", Color) = (1,1,1,1)
+        _Cutoff("Alpha Cutoff", Range(0.0, 1.0)) = 0.5
+        _BumpScale("Scale", Float) = 1.0
+        _BumpMap("Normal Map", 2D) = "bump" {}
+        [HDR] _EmissionColor("Emission", Color) = (0,0,0)
+        _EmissionMap("Emission Map", 2D) = "white" {}
+        [Toggle(_SNAP_ON)] _Snap("Snap", Float) = 0.0
+        [HideInInspector] _Smoothness("Smoothness", Float) = 0.0
+        [HideInInspector] _Metallic("Metallic", Float) = 0.0
+        [HideInInspector] _Surface("__surface", Float) = 0.0
+        [HideInInspector] _Blend("__blend", Float) = 0.0
+        [HideInInspector] _Cull("__cull", Float) = 2.0
+        [HideInInspector] _AlphaClip("__clip", Float) = 0.0
+        [HideInInspector] _SrcBlend("__src", Float) = 1.0
+        [HideInInspector] _DstBlend("__dst", Float) = 0.0
+        [HideInInspector] _ZWrite("__zw", Float) = 1.0
+    }
+
+    HLSLINCLUDE
+    // 물건의 밑자리가 떨어지는 화면 칸으로 몸 전체를 옮긴다. 옮기는 거리는 반 칸을 넘지 않는다.
+    #define SNAP_TO_CELL(clip) \
+        { \
+            float4 root = mul(UNITY_MATRIX_VP, float4(UNITY_MATRIX_M._m03, UNITY_MATRIX_M._m13, UNITY_MATRIX_M._m23, 1.0)); \
+            if (root.w > 0.0) \
+            { \
+                float2 cells = (root.xy / root.w * 0.5 + 0.5) * _ScaledScreenParams.xy; \
+                clip.xy += (round(cells) - cells) / _ScaledScreenParams.xy * 2.0 * clip.w; \
+            } \
+        }
+    ENDHLSL
+
+    SubShader
+    {
+        Tags { "RenderType" = "Opaque" "RenderPipeline" = "UniversalPipeline" "UniversalMaterialType" = "Lit" "IgnoreProjector" = "True" }
+
+        Pass
+        {
+            Name "ForwardLit"
+            Tags { "LightMode" = "UniversalForward" }
+            Blend [_SrcBlend][_DstBlend]
+            ZWrite [_ZWrite]
+            Cull [_Cull]
+
+            HLSLPROGRAM
+            #pragma target 3.0
+            #pragma vertex DotVertex
+            #pragma fragment DotFragment
+            #pragma shader_feature_local _NORMALMAP
+            #pragma shader_feature_local_vertex _SNAP_ON
+            #pragma shader_feature_local_fragment _ALPHATEST_ON
+            #pragma shader_feature_local_fragment _SURFACE_TYPE_TRANSPARENT
+            #pragma shader_feature_local_fragment _EMISSION
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
+            #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
+            #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
+            #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
+            #pragma multi_compile _ _FORWARD_PLUS
+            #pragma multi_compile_fog
+
+            #include "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/Shaders/LitForwardPass.hlsl"
+
+            #define SHADE_STEPS 6.0
+            #define SHADOW_STEPS 3.0
+            #define LAMP_STEPS 6.0
+
+            Varyings DotVertex(Attributes input)
+            {
+                Varyings output = LitPassVertex(input);
+                #if defined(_SNAP_ON)
+                SNAP_TO_CELL(output.positionCS)
+                #endif
+                return output;
+            }
+
+            half Stair(half value, half steps) { return round(value * steps) / steps; }
+
+            half4 DotFragment(Varyings input) : SV_Target
+            {
+                UNITY_SETUP_INSTANCE_ID(input);
+                SurfaceData surface;
+                InitializeStandardLitSurfaceData(input.uv, surface);
+                InputData at;
+                InitializeInputData(input, surface.normalTS, at);
+
+                // 해 — 평평한 면의 밝기는 그대로 두고, 굴곡이 더하고 빼는 몫과 그늘만 단으로 나눈다. 고을의 밝기가 바뀌지 않는다.
+                Light sun = GetMainLight(at.shadowCoord, at.positionWS, half4(1, 1, 1, 1));
+                half flatLit = saturate(dot(normalize(input.normalWS), sun.direction));
+                half lit = saturate(flatLit + Stair(saturate(dot(at.normalWS, sun.direction)) - flatLit, SHADE_STEPS));
+                half3 light = sun.color * (lit * sun.distanceAttenuation * Stair(sun.shadowAttenuation, SHADOW_STEPS));
+
+                // 등불 — 다 더한 뒤에 나눈다. 따로 나누면 겹친 자리에 금이 여럿 간다.
+                half3 lamps = 0;
+                #if defined(_ADDITIONAL_LIGHTS)
+                uint pixelLightCount = GetAdditionalLightsCount();
+                InputData inputData = at;       // LIGHT_LOOP_BEGIN 이 이 이름을 찾는다
+                #if USE_FORWARD_PLUS
+                for (uint i = 0; i < min(URP_FP_DIRECTIONAL_LIGHTS_COUNT, MAX_VISIBLE_LIGHTS); i++)
+                {
+                    Light other = GetAdditionalLight(i, at.positionWS, half4(1, 1, 1, 1));
+                    light += other.color * (other.distanceAttenuation * saturate(dot(at.normalWS, other.direction)));
+                }
+                #endif
+                LIGHT_LOOP_BEGIN(pixelLightCount)
+                    Light lamp = GetAdditionalLight(lightIndex, at.positionWS, half4(1, 1, 1, 1));
+                    lamps += lamp.color * (lamp.distanceAttenuation * lamp.shadowAttenuation * saturate(dot(at.normalWS, lamp.direction)));
+                LIGHT_LOOP_END
+                #endif
+                half peak = max(lamps.r, max(lamps.g, lamps.b));
+                if (peak > 0.0001h)
+                {
+                    half stair = Stair(sqrt(peak), LAMP_STEPS);     // 어두운 쪽을 촘촘히 나눈다. 눈이 그쪽에 밝다
+                    lamps *= stair * stair / peak;
+                }
+
+                half3 color = surface.albedo * (light + lamps + SampleSH(at.normalWS)) + surface.emission;
+                color = MixFog(color, at.fogCoord);
+                #if defined(_SURFACE_TYPE_TRANSPARENT)
+                return half4(color, surface.alpha);
+                #else
+                return half4(color, 1);
+                #endif
+            }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "ShadowCaster"
+            Tags { "LightMode" = "ShadowCaster" }
+            ZWrite On
+            ZTest LEqual
+            ColorMask 0
+            Cull [_Cull]
+
+            HLSLPROGRAM
+            #pragma target 3.0
+            #pragma vertex ShadowPassVertex
+            #pragma fragment ShadowPassFragment
+            #pragma shader_feature_local _ALPHATEST_ON
+            #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
+            #include "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/Shaders/ShadowCasterPass.hlsl"
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "DepthOnly"
+            Tags { "LightMode" = "DepthOnly" }
+            ZWrite On
+            ColorMask R
+            Cull [_Cull]
+
+            HLSLPROGRAM
+            #pragma target 3.0
+            #pragma vertex DotDepthVertex
+            #pragma fragment DepthOnlyFragment
+            #pragma shader_feature_local _ALPHATEST_ON
+            #pragma shader_feature_local_vertex _SNAP_ON
+            #include "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/Shaders/DepthOnlyPass.hlsl"
+
+            Varyings DotDepthVertex(Attributes input)
+            {
+                Varyings output = DepthOnlyVertex(input);
+                #if defined(_SNAP_ON)
+                SNAP_TO_CELL(output.positionCS)
+                #endif
+                return output;
+            }
+            ENDHLSL
+        }
+    }
+    FallBack Off
+}

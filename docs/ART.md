@@ -102,6 +102,10 @@ GPT 는 **동작마다 그림 한 장**을 낸다. Claude 가 `AgentScripts/dots
 
 마을에 세우는 그림은 `AgentScripts/fields/give_depth.py` 가 접고 부풀려 `Resources/Stage/Shapes/<그림>.bytes` 로 만든다. 모양이 없는 그림은 판으로 선다. **새 건물을 그렸으면 그 파일의 표(`HOUSES` 처마와 벽의 높이 · `SLABS` 겹 · `DOMES` 둥근 것)에 한 줄을 넣고 다시 돌린다.** 정면에서 보면 그림과 똑같아야 한다.
 
+⚠ 비치는 것(주인공을 가린 문과 지붕)은 깊이 그림에 넣지 않는다(`Renderer3D.asset` 의 Copy Depth = After Opaques). 넣으면 초점 흐림이 그 너머 사람까지 뭉갠다.
+
+도트 칸과 빛은 `WorldStage.cs` 의 `CellLines`(540)와 `Assets/Art/Shaders/JianghuDot.shader` 의 `SHADE_STEPS` · `SHADOW_STEPS` · `LAMP_STEPS` 가 정한다. 무대에 세우는 새 재질은 이 셰이더를 쓴다.
+
 ### 3-3. 마을 사람과 짐승의 움직임
 
 | | 원본 | 굽기 | 놓이는 곳 |

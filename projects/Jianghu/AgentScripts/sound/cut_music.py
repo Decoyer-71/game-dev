@@ -15,7 +15,7 @@ NAMES = {
     'Blade Breakthrough_v1': '전투',
     'Blade Breakthrough_v2': '전투_2',
     'Sword of the Broken Moon_v1': '강적',
-    'Sword of the Broken Moon_v2': '긴장',
+    'Sword of the Broken Moon_v2': '강적_2',
 }
 TAIL = 'areverse,silenceremove=start_periods=1:start_threshold=-48dB:start_silence=0.3,areverse'
 
