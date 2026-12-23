@@ -162,7 +162,7 @@ BALANCE_PATHS = (
     "core/martial/alignmentcurve.cs",
     "core/martial/disciplinecurve.cs",
     "core/martial/martialartcatalog.cs",
-    "core/combat/combatresolver.cs",
+    "core/combat/combatresolver",      # 책임별로 나뉜 파일(.Rules·.Damage·…)까지 전부 잡는다
     "core/combat/combatant.cs",
     "core/characters/characterstats.cs",
     "tools/sandbox/program.cs",          # ⚠ 측정기도 넣는다 — 지표를 바꾸면 기준선이 바뀐다

@@ -304,7 +304,9 @@ namespace Jianghu.Core.Martial.Morphemes
                        && MaxQi == 0 && QiRegen == 0 && QiCostPercent == 0
                        && StatusApplyBonus == 0 && StatusResist == 0
                        && PoisonChance == 0 && BleedChance == 0 && BurnChance == 0 && FrostbiteChance == 0
-                       && QiDrainChance == 0 && StaggerChance == 0 && ParalysisStack == 0;
+                       && QiDrainChance == 0 && StaggerChance == 0 && ParalysisStack == 0
+                       // ⚠ 2026-12-23 — 2026-08-13 에 축을 더할 때 여기만 빠져 있었다. `ArtStatDeltaAxisTests` 가 지킨다.
+                       && AttackPercent == 0;
             }
         }
     }
