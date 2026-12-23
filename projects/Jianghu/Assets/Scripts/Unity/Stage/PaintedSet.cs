@@ -17,6 +17,8 @@ namespace Jianghu.Unity.Stage
         public Color Tint = Color.white;
         /// <summary>젖은 바닥에 비치는가. 바닥보다 앞에 있거나 아주 먼 것은 끈다.</summary>
         public bool Mirrored = true;
+        /// <summary>양옆으로 뒤집은 그림을 이어 붙이는가. 넓은 화면에서 그림의 끝이 드러나지 않게 한다.</summary>
+        public bool Spread;
     }
 
     public struct StageLamp
@@ -39,7 +41,7 @@ namespace Jianghu.Unity.Stage
 
         /// <summary>바닥 그림 한 장이 덮는 너비(m).</summary>
         public float FloorTile = 4f;
-        public float FloorNear = -7f, FloorFar = 9f, FloorWidth = 44f;
+        public float FloorNear = -12f, FloorFar = 9f, FloorWidth = 44f;
 
         /// <summary>바닥이 젖은 정도. 0 이면 마른 땅, 1 이면 거울.</summary>
         public float Wet;
@@ -49,7 +51,7 @@ namespace Jianghu.Unity.Stage
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
         private static readonly int EmissionColor = Shader.PropertyToID("_EmissionColor");
 
-        /// <summary>그 이름의 폴더에 배치가 있으면 읽는다. 없으면 null — 칸으로 쌓은 무대를 쓴다.</summary>
+        /// <summary>그 이름의 폴더에 배치가 있으면 읽는다. 없으면 null.</summary>
         public static StageSet Load(string stage)
         {
             string folder = "Stage/Sets/" + stage;
@@ -84,7 +86,7 @@ namespace Jianghu.Unity.Stage
                 case "하늘빛": set.Mood.Sky = Hex(w[1]); set.Mood.Ground = Hex(w[2]); break;
                 case "바닥": FloorTile = Number(w[1]); if (w.Length > 3 && w[2] == "젖음") Wet = Number(w[3]); break;
                 case "등불":
-                    Lamps.Add(new StageLamp { At = Point(w, 1), Power = Number(w[4]), Range = Number(w[5]), Color = w.Length > 7 ? Hex(w[7]) : VoxelProps.Lamp });
+                    Lamps.Add(new StageLamp { At = Point(w, 1), Power = Number(w[4]), Range = Number(w[5]), Color = w.Length > 6 ? Hex(w[6]) : new Color(1f, 0.70f, 0.36f) });
                     break;
                 case "그림":
                     Vector3 at = Point(w, 2);
@@ -94,6 +96,7 @@ namespace Jianghu.Unity.Stage
                         if (w[i] == "밝기") layer.SelfLight = Number(w[++i]);
                         else if (w[i] == "색") layer.Tint = Hex(w[++i]);
                         else if (w[i] == "뒤집기") layer.Flip = true;
+                        else if (w[i] == "이어짐") layer.Spread = true;
                         else if (w[i] == "비침없음") layer.Mirrored = false;
                         else throw new FormatException("모르는 말 " + w[i]);
                     }
@@ -142,14 +145,15 @@ namespace Jianghu.Unity.Stage
 
         private static void Stand(Transform root, PaintedLayer layer, Texture2D picture, bool mirror)
         {
-            float width = layer.Height * picture.width / picture.height * 0.5f;
+            float width = layer.Height * picture.width / picture.height * (layer.Spread ? 1.5f : 0.5f);
             float low = mirror ? -layer.Y : layer.Y, high = mirror ? low - layer.Height : low + layer.Height;
             // 거울 쪽은 위아래를 바꾼 판이다. 법선은 조금 위를 보게 해 위에서 오는 빛도 받는다.
             Vector3 normal = new Vector3(0f, 0.35f, -0.94f);
             var mesh = new Mesh { name = layer.Picture };
             mesh.vertices = new[] { new Vector3(-width, low), new Vector3(-width, high), new Vector3(width, high), new Vector3(width, low) };
-            float left = layer.Flip ? 1f : 0f;
-            mesh.uv = new[] { new Vector2(left, 0), new Vector2(left, 1), new Vector2(1 - left, 1), new Vector2(1 - left, 0) };
+            float left = layer.Flip ? 1f : 0f, right = 1f - left;
+            if (layer.Spread) { picture.wrapModeU = TextureWrapMode.Mirror; left = -1f; right = 2f; }
+            mesh.uv = new[] { new Vector2(left, 0), new Vector2(left, 1), new Vector2(right, 1), new Vector2(right, 0) };
             mesh.normals = new[] { normal, normal, normal, normal };
             mesh.triangles = new[] { 0, 1, 2, 0, 2, 3 };
             mesh.RecalculateBounds();
@@ -178,7 +182,7 @@ namespace Jianghu.Unity.Stage
             mesh.triangles = new[] { 0, 1, 2, 0, 2, 3 };
             mesh.RecalculateBounds();
 
-            var material = new Material(Resources.Load<Material>(Wet > 0f ? "Stage/WetFloor" : "Stage/Voxel"));
+            var material = new Material(Resources.Load<Material>(Wet > 0f ? "Stage/WetFloor" : "Stage/Ground"));
             material.SetTexture(BaseMap, picture);
             material.SetColor(BaseColor, new Color(1f, 1f, 1f, 1f - Wet * 0.45f));   // 젖은 만큼 비쳐서 아래의 거울상이 드러난다
             Piece(root, "Floor", mesh, material);

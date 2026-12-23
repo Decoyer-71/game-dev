@@ -1,7 +1,7 @@
 // 입체 무대가 쓰는 자산을 만든다 — 재질 넷 · 이펙트 묶음 · 3D 렌더러 설정.
 //
 // 실행:  unity command script run --file AgentScripts/dots/PrepareStage.cs --entry PrepareStage.Run
-// 결과:  Assets/Resources/Stage/{Dot,Voxel,WetFloor,Glow,Mote}.mat · SpellBook.asset
+// 결과:  Assets/Resources/Stage/{Dot,Ground,WetFloor,Mote}.mat · SpellBook.asset
 //        Assets/Settings/Renderer3D.asset (예전 __Tmp3D 에서 옮긴다. GUID 는 그대로다)
 //
 // 다시 돌려도 결과가 같다.
@@ -42,7 +42,7 @@ public static class PrepareStage
         dot.EnableKeyword("_EMISSION"); dot.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive; dot.SetColor("_EmissionColor", Color.white * 0.4f);
         dot.SetTexture("_EmissionMap", Texture2D.whiteTexture);
 
-        Material voxel = Mat("Voxel", "Universal Render Pipeline/Lit");
+        Material voxel = Mat("Ground", "Universal Render Pipeline/Lit");
         voxel.SetFloat("_Smoothness", 0.04f); voxel.SetFloat("_Metallic", 0f);
         voxel.SetFloat("_EnvironmentReflections", 0f); voxel.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
 
@@ -54,7 +54,6 @@ public static class PrepareStage
         wet.SetFloat("_Smoothness", 0.55f); wet.SetFloat("_Metallic", 0f);
         wet.SetFloat("_EnvironmentReflections", 0f); wet.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
 
-        Mat("Glow", "Universal Render Pipeline/Unlit");
 
         Material mote = Mat("Mote", "Universal Render Pipeline/Particles/Unlit");
         mote.SetFloat("_Surface", 1f); mote.SetFloat("_Blend", 0f); mote.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha); mote.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);

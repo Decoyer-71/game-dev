@@ -123,44 +123,15 @@ namespace Jianghu.Unity.Stage
 
         private Built Construct(string stageName)
         {
-            StageSet set = StageRecipes.Build(stageName);
+            StageSet set = PaintedSet.Load(stageName);
+            if (set == null)
+            {
+                Debug.LogWarning("[Stage] '" + stageName + "' 무대가 없다. 산길로 대신한다.");
+                set = PaintedSet.Load("산길");
+            }
             var root = new GameObject("Set " + stageName);
             root.transform.SetParent(transform, false);
-
-            if (set.Painted != null)
-            {
-                set.Painted.Raise(root.transform);
-                return new Built { Root = root, Set = set };
-            }
-
-            Mesh mesh = set.Canvas.BuildMesh(out Texture2D colors, out Color[] glows);
-            var materials = new Material[1 + glows.Length];
-            materials[0] = new Material(Resources.Load<Material>("Stage/Voxel"));
-            materials[0].SetTexture("_BaseMap", colors);
-            for (int i = 0; i < glows.Length; i++)
-            {
-                materials[i + 1] = new Material(Resources.Load<Material>("Stage/Glow"));
-                materials[i + 1].SetVector("_BaseColor", glows[i]);   // SetColor 는 1 을 넘는 색을 거듭제곱해 누렇게 만든다
-            }
-
-            var body = new GameObject("Voxels", typeof(MeshFilter), typeof(MeshRenderer));
-            body.transform.SetParent(root.transform, false);
-            body.transform.position = set.Canvas.World(0, 0, 0);
-            body.GetComponent<MeshFilter>().sharedMesh = mesh;
-            body.GetComponent<MeshRenderer>().sharedMaterials = materials;
-
-            foreach ((Vector3 at, Color color, float intensity, float range) in set.Canvas.Lights)
-            {
-                var lampGo = new GameObject("Lamp");
-                lampGo.transform.SetParent(root.transform, false);
-                lampGo.transform.position = at;
-                var lamp = lampGo.AddComponent<Light>();
-                lamp.type = LightType.Point;
-                lamp.color = color;
-                lamp.intensity = intensity;
-                lamp.range = range;
-                lampGo.AddComponent<LampFlicker>();
-            }
+            set.Painted.Raise(root.transform);
             return new Built { Root = root, Set = set };
         }
 
@@ -183,24 +154,13 @@ namespace Jianghu.Unity.Stage
             weather = StageWeatherMaker.Make(mood.Weather, transform);
         }
 
-        /// <summary>그 자리의 땅 높이. 나루의 마루처럼 바닥이 높은 곳에서도 발이 묻히지 않는다.</summary>
-        private float GroundAt(float x, float z)
-        {
-            VoxelCanvas c = current.Set.Canvas;
-            if (c == null) return 0f;
-            int vx = Mathf.RoundToInt(x / VoxelCanvas.Voxel + c.Width * 0.5f), vz = Mathf.RoundToInt((z - VoxelCanvas.FrontZ) / VoxelCanvas.Voxel);
-            int y = 0;
-            while (y < 6 && c.Get(vx, y, vz) != 0) y++;
-            return y * VoxelCanvas.Voxel;
-        }
-
         // ─────────────── 인물 ───────────────
 
         public DotActor Enter(string look, float x, bool facingRight, float depth = 0f, float scale = 1f)
         {
             float z = ActorZ + depth;
-            DotActor actor = DotActor.Create(transform, look, new Vector3(x, GroundAt(x, z), z), facingRight, scale);
-            actor.Mirrored = current.Set.Painted != null && current.Set.Painted.Wet > 0f;
+            DotActor actor = DotActor.Create(transform, look, new Vector3(x, 0f, z), facingRight, scale);
+            actor.Mirrored = current.Set.Painted.Wet > 0f;
             actors.Add(actor);
             return actor;
         }
