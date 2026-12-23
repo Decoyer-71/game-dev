@@ -16,21 +16,22 @@ namespace Jianghu.Unity.Game
         private readonly CombatResolver.LiveBattle battle;
         private readonly GameObject controls;
         private readonly Gauge qi, momentum;
-        private readonly Text healthText, qiText, momentumText, calloutText;
+        private readonly Text name, healthText, qiText, momentumText, calloutText;
         private readonly Image callout;
         private readonly List<(ArtKind kind, Button button)> finishers = new List<(ArtKind, Button)>();
 
         public Gauge Health { get; }
         public bool Fast { get; private set; }
+        private bool wasFull;
 
-        public BattleHud(Transform parent, CombatResolver.LiveBattle battle, Action<ArtKind> onFinisher, (ArtKind kind, string label, KeyCode key)[] kinds)
+        public BattleHud(Transform parent, CombatResolver.LiveBattle battle, Action<ArtKind> onFinisher, (ArtKind kind, string label, string effect, KeyCode key)[] kinds)
         {
             this.battle = battle;
             controls = InkUi.Group(parent, "Hud");
 
             Image panel = InkUi.Panel(controls.transform, "Hero", InkUi.InkSoft, "Jade");
             InkUi.Pin(panel.gameObject, 0f, 0f, 28, 24, 432, 156, 0f, 0f);
-            Text name = InkUi.Label(panel.transform, "Name", battle.Hero.Name, 27, InkUi.Gold, TextAnchor.MiddleLeft, true);
+            name = InkUi.Label(panel.transform, "Name", battle.Hero.Name, 27, InkUi.Gold, TextAnchor.MiddleLeft, true);
             InkUi.Pin(name.gameObject, 0f, 1f, 26, -8, 300, 34, 0f, 1f);
             (Health, healthText) = Line(panel.transform, "체력", InkUi.Blood, -47);
             (qi, qiText) = Line(panel.transform, "기력", InkUi.Sky, -78);
@@ -40,17 +41,17 @@ namespace Jianghu.Unity.Game
             {
                 ArtKind kind = kinds[i].kind;
                 LearnedArt art = battle.Hero.Loadout.SlotOf(kind);
-                string label = kinds[i].label + "  [" + kinds[i].key + "]\n" + (art == null ? "비어 있다" : art.Art.Name);
+                string label = kinds[i].label + " [" + kinds[i].key + "]  " + (art == null ? "비어 있음" : art.Art.Name) + "\n" + kinds[i].effect;
                 Button button = InkUi.Button(controls.transform, "Finisher" + kind, label, 24, () => onFinisher(kind), true);
                 PlaceAction(button, i, 98);
                 finishers.Add((kind, button));
             }
 
             Text speedLabel = null;
-            Button speed = InkUi.Button(controls.transform, "Speed", "보통 빠르기", 24, () =>
+            Button speed = InkUi.Button(controls.transform, "Speed", "보통 속도", 24, () =>
             {
                 Fast = !Fast;
-                speedLabel.text = Fast ? "두 배 빠르기" : "보통 빠르기";
+                speedLabel.text = Fast ? "두 배 속도" : "보통 속도";
             });
             speedLabel = speed.GetComponentInChildren<Text>();
             InkUi.Pin(speed.gameObject, 1f, 1f, -30, -26, 204, 54, 1f, 1f);
@@ -97,16 +98,20 @@ namespace Jianghu.Unity.Game
             qi.Set(battle.HeroQi / (float)Mathf.Max(1, maxQi), now);
             momentum.Set(battle.Momentum / (float)CombatResolver.LiveBattle.MaxMomentum, now);
             bool full = battle.Momentum >= CombatResolver.LiveBattle.MaxMomentum;
-            momentumText.text = full ? "절초!" : battle.Momentum.ToString();
+            momentumText.text = full ? "절초!" : battle.Momentum + " / " + CombatResolver.LiveBattle.MaxMomentum;
+            if (full && !wasFull) Sound.Play("notice", 0.6f);
+            wasFull = full;
+            name.text = battle.Hero.Name + (battle.HasAfterimage ? "  · 잔영" : "");
             foreach (var finisher in finishers) finisher.button.interactable = battle.CanUseFinisher(finisher.kind);
         }
 
-        public void Callout(string art, bool mine)
+        /// <summary>누가 무엇을 쓰는지 알린다. 이름이 없으면 적의 초식을 내 것으로 잘못 읽는다.</summary>
+        public void Callout(string who, string art, bool mine)
         {
             callout.gameObject.SetActive(true);
-            calloutText.text = art;
+            calloutText.text = who + " · " + art;
             calloutText.color = mine ? InkUi.Gold : new Color(1f, 0.62f, 0.52f);
-            InkUi.Pin(callout.gameObject, mine ? 0f : 1f, 1f, mine ? 60 : -60, -110, 330, 62, mine ? 0f : 1f, 1f);
+            InkUi.Pin(callout.gameObject, mine ? 0f : 1f, 1f, mine ? 40 : -40, -110, 440, 62, mine ? 0f : 1f, 1f);
         }
 
         /// <summary>살초에 답하는 동안 절초 단추를 치운다 — 두 판이 겹쳐 비치지 않게.</summary>
@@ -125,16 +130,16 @@ namespace Jianghu.Unity.Game
         private GameApp app;
         private DotActor actor;
         private RectTransform rect;
-        private float lift;
+        private int order;
 
-        /// <param name="index">몇 번째 적인가. 나란히 선 이름이 겹치지 않게 하나 걸러 높이 단다.</param>
+        /// <param name="index">몇 번째 적인가. 앞 번호의 이름표와 겹치면 그 위로 올라간다.</param>
         public static (GameObject, Gauge) Build(Transform parent, GameApp app, DotActor actor, string name, int index)
         {
             GameObject go = InkUi.Group(parent, "Tag " + name);
             var tag = go.AddComponent<FoeTag>();
             tag.app = app;
             tag.actor = actor;
-            tag.lift = 12f + index % 2 * 46f;
+            tag.order = index;
             tag.rect = InkUi.Pin(go, 0.5f, 0.5f, 0, 0, 170, 40, 0.5f, 0f);
             Text label = InkUi.Label(go.transform, "Name", name, 22, InkUi.Paper, TextAnchor.LowerCenter, true).Outlined();
             InkUi.Place(label.gameObject, 0, 0, 1, 1, -60, 18, -60, 0);
@@ -146,7 +151,14 @@ namespace Jianghu.Unity.Game
         private void LateUpdate()
         {
             // 뛰어드는 동안에도 이름표는 제자리를 지킨다 — 숫자를 읽을 수 있어야 한다.
-            rect.anchoredPosition = app.ToScreen(actor.Home + (actor.OverHead - actor.transform.position)) + Vector2.up * lift;
+            Vector2 at = app.ToScreen(actor.Home + (actor.OverHead - actor.transform.position)) + Vector2.up * 12f;
+            foreach (FoeTag other in transform.parent.GetComponentsInChildren<FoeTag>())
+            {
+                if (other.order >= order) continue;
+                Vector2 taken = other.rect.anchoredPosition;
+                if (Mathf.Abs(taken.x - at.x) < 176f && Mathf.Abs(taken.y - at.y) < 44f) at.y = taken.y + 44f;
+            }
+            rect.anchoredPosition = at;
         }
     }
 
@@ -169,7 +181,7 @@ namespace Jianghu.Unity.Game
             Image panel = InkUi.Panel(root.transform, "Panel", InkUi.Ink);
             // 적의 전신이 보이도록 단서와 답 사이를 비운다.
             InkUi.Place(panel.gameObject, 0, 1, 1, 1, 28, -204, 268, 24);
-            Text title = InkUi.Label(panel.transform, "Title", battle.FoeAt(battle.CrisisFoeIndex).Name + "의 살초", 29, InkUi.Gold, TextAnchor.MiddleCenter, true);
+            Text title = InkUi.Label(panel.transform, "Title", battle.FoeAt(battle.CrisisFoeIndex).Name + "의 살초 「" + art.Name + "」", 29, InkUi.Gold, TextAnchor.MiddleCenter, true);
             InkUi.Place(title.gameObject, 0, 1, 0.55f, 1, 32, -73, 32, 27);
             Text tell = InkUi.Label(panel.transform, "Tell", CrisisRule.TellOf(art), 26, InkUi.Paper, TextAnchor.MiddleCenter);
             InkUi.Place(tell.gameObject, 0, 1, 0.55f, 1, 32, -155, 32, 69);
@@ -192,7 +204,8 @@ namespace Jianghu.Unity.Game
             {
                 int index = i;
                 LearnedArt support = battle.Hero.Loadout.SlotOf(answers[i].needs);
-                string label = (i + 1) + ".  " + answers[i].label + "\n" + (support == null ? answers[i].missing : support.Art.Name);
+                string label = (i + 1) + ".  " + answers[i].label + (support == null ? "" : "  (" + support.Art.Name + ")") + "\n"
+                    + (support == null ? answers[i].missing : CrisisRule.StrongAgainst(answers[i].answer) + "에 강함");
                 Button button = InkUi.Button(root.transform, "Answer" + answers[i].answer, label, 26, () => Choose(index), support != null);
                 BattleHud.PlaceAction(button, i, 116);
             }

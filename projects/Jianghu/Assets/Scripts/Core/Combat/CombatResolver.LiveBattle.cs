@@ -68,6 +68,9 @@ namespace Jianghu.Core.Combat
             /// <summary>절초(공격)의 위력(%).</summary>
             private const int FinisherPowerPercent = 320;
 
+            /// <summary>절초(경공)의 위력(%) — 살아 있는 적 모두에게 한 번씩.</summary>
+            private const int SweepPowerPercent = 130;
+
             /// <summary>절초(내공)가 되돌리는 체력(최대 체력의 %).</summary>
             private const int FinisherHealPercent = 30;
 
@@ -88,8 +91,10 @@ namespace Jianghu.Core.Combat
             private Fighter crisisFoe;
             private LearnedArt crisisArt;
 
-            public LiveBattle(Combatant hero, IReadOnlyList<LiveFoe> foes, IRandomSource rng)
+            /// <param name="momentum">싸움을 시작하는 기세.</param>
+            public LiveBattle(Combatant hero, IReadOnlyList<LiveFoe> foes, IRandomSource rng, int momentum = 0)
             {
+                Momentum = Clamp(momentum, 0, MaxMomentum);
                 if (hero == null) throw new ArgumentNullException(nameof(hero));
                 if (foes == null || foes.Count == 0) throw new ArgumentException("적이 한 명은 있어야 한다.", nameof(foes));
 
@@ -115,6 +120,9 @@ namespace Jianghu.Core.Combat
 
             /// <summary>기세. 다 차면 절초를 쓸 수 있다.</summary>
             public int Momentum { get; private set; }
+
+            /// <summary>잔영 — 다음 살초 하나를 저절로 흘린다. 경공 절초가 남긴다.</summary>
+            public bool HasAfterimage { get; private set; }
 
             public int HeroHealth => hero.Health;
             public int HeroQi => hero.Qi;
@@ -157,7 +165,13 @@ namespace Jianghu.Core.Combat
                 {
                     // 지속 피해는 살초보다 먼저 돈다. 여기서 쓰러지면 살초도 없다.
                     TickStatuses(Round, actor, log);
-                    if (!actor.IsDown)
+                    if (!actor.IsDown && HasAfterimage)
+                    {
+                        HasAfterimage = false;
+                        turnsSinceCrisis[Array.IndexOf(foes, actor)] = 0;
+                        log.Add(Missed(actor, PickCrisisArt(actor), "[살초] 잔영"));
+                    }
+                    else if (!actor.IsDown)
                     {
                         crisisFoe = actor;
                         crisisArt = PickCrisisArt(actor);
@@ -245,15 +259,17 @@ namespace Jianghu.Core.Combat
                 turnsSinceCrisis[Array.IndexOf(foes, foe)] = 0;
                 Phase = LiveBattlePhase.Fighting;
 
-                Strike(foe, hero, art, CrisisPowerPercent * TakenPercent(answer, grade) / 100, "[살초]", log);
+                LearnedArt mine = hero.Def.Loadout.Attack ?? BasicStrike;
+                bool broke = answer == CrisisAnswer.Clash && grade == CrisisGrade.Good;
+                if (broke) Strike(hero, foe, mine, 260, "[파훼]", log);        // 제대로 읽은 반격은 먼저 닿는다. 살초는 나오지 못한다
+                else if (TakenPercent(answer, grade) == 0) log.Add(Missed(foe, art, "[살초] 회피"));
+                else Strike(foe, hero, art, CrisisPowerPercent * TakenPercent(answer, grade) / 100, "[살초]", log);
 
                 if (!hero.IsDown)
                 {
                     if (answer == CrisisAnswer.Clash)
                     {
-                        LearnedArt mine = hero.Def.Loadout.Attack ?? BasicStrike;
-                        int power = grade == CrisisGrade.Good ? 260 : grade == CrisisGrade.Fair ? 110 : 30;
-                        Strike(hero, foe, mine, power, "[맞받아치기]", log);
+                        if (!broke) Strike(hero, foe, mine, grade == CrisisGrade.Fair ? 110 : 30, "[반격]", log);
                     }
                     else if (answer == CrisisAnswer.Block && grade == CrisisGrade.Good && !foe.IsDown)
                     {
@@ -277,9 +293,8 @@ namespace Jianghu.Core.Combat
                 if (grade == CrisisGrade.Fair) return answer == CrisisAnswer.Clash ? 75 : 60;
                 switch (answer)
                 {
-                    case CrisisAnswer.Dodge: return 0;
                     case CrisisAnswer.Block: return 15;
-                    default: return 25;
+                    default: return 0;
                 }
             }
 
@@ -294,7 +309,8 @@ namespace Jianghu.Core.Combat
             /// <summary>
             /// 절초를 쓴다. 차례를 쓰지 않고 그 자리에서 터진다.
             ///   공격 — 반드시 맞는 큰 한 방 · 내공 — 체력·기력 회복과 상태이상 해소 ·
-            ///   경공 — 두 번 연달아 치고 적의 살초 준비를 끊는다
+            ///   경공 — 적 모두를 스치며 베고 잔영을 남긴다(<see cref="HasAfterimage"/>).
+            ///   셋의 쓸 때가 다르다: 끝낼 때 · 버틸 때 · 여럿이거나 살초를 모를 때
             /// </summary>
             public IReadOnlyList<CombatLogEntry> UseFinisher(ArtKind kind)
             {
@@ -321,11 +337,10 @@ namespace Jianghu.Core.Combat
                 }
                 else
                 {
-                    for (int i = 0; i < turnsSinceCrisis.Length; i++) turnsSinceCrisis[i] = 0;
-                    for (int i = 0; i < 2 && AnyAlive(foes) && !hero.IsDown; i++)
-                    {
-                        PerformAction(Round, hero, foes, rng, targets, log, extra: true, free: true);
-                    }
+                    LearnedArt mine = hero.Def.Loadout.Attack ?? BasicStrike;
+                    for (int i = 0; i < foes.Length; i++)
+                        if (!foes[i].IsDown) Strike(hero, foes[i], mine, SweepPowerPercent, "[절초]", log);
+                    HasAfterimage = true;
                 }
 
                 Settle();
@@ -333,6 +348,9 @@ namespace Jianghu.Core.Combat
             }
 
             // ─────────────── 공용 ───────────────
+
+            private CombatLogEntry Missed(Fighter from, LearnedArt art, string note) =>
+                CombatLogEntry.Action(Round, from.Def.Name, hero.Def.Name, art.Art.Name, 1, 0, 0, 0, hero.Health, note);
 
             /// <summary>빗나가지 않는 큰 한 방. 살초·맞받아치기·절초가 함께 쓴다.</summary>
             private void Strike(Fighter from, Fighter to, LearnedArt art, int powerPercent, string note, List<CombatLogEntry> log)

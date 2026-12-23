@@ -134,6 +134,7 @@ namespace Jianghu.Unity.Game
             cursor.sprite = Frame("Cursor");
             Pin(cursor.gameObject, 0, 0.5f, 5, 0, 32, 16);
             button.Style(cursor, strong);
+            button.onClick.AddListener(() => Sound.Play(strong ? "confirm" : "page", strong ? 0.5f : 0.8f));
             button.onClick.AddListener(onClick);
 
             Text text = Label(back.transform, "Text", label, size, strong ? Gold : Paper, TextAnchor.MiddleCenter);
@@ -215,6 +216,7 @@ namespace Jianghu.Unity.Game
         {
             if (cursor == null || image == null) return;
             bool active = state != SelectionState.Normal && state != SelectionState.Disabled;
+            if (active && !cursor.gameObject.activeSelf && !instant) Sound.Play("cursor", 0.6f);
             cursor.gameObject.SetActive(active);
             image.sprite = InkUi.Frame(active || (strong && state != SelectionState.Disabled) ? "Light" : "Quiet");
             image.color = state == SelectionState.Pressed ? InkUi.Gold :

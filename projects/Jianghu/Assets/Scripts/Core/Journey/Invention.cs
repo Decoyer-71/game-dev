@@ -80,6 +80,58 @@ namespace Jianghu.Core.Journey
             return problem == null ? Rebuild(name, kind, weapon) : null;
         }
 
+        // ─────────────── 길잡이 ───────────────
+
+        /// <summary>이 종류의 무공에 꼭 있어야 하는 글자의 갈래.</summary>
+        public static IReadOnlyList<MorphemeCategory> Required(ArtKind kind) =>
+            kind == ArtKind.Attack ? new[] { MorphemeCategory.AttackMethod, MorphemeCategory.Form }
+            : kind == ArtKind.Internal ? new[] { MorphemeCategory.Internal } : new[] { MorphemeCategory.Defense };
+
+        /// <summary>고른 글자들 뒤에 이 글자를 이을 수 있는가. 이을 수 없으면 까닭을, 있으면 null 을 준다.</summary>
+        public static string WhyNot(IReadOnlyList<Morpheme> chosen, Morpheme letter, ArtKind kind, int limit)
+        {
+            if (chosen.Count >= limit) return "지금의 깨달음으로는 " + limit + "자까지다.";
+            bool counter = letter.Category == MorphemeCategory.Tag;
+            foreach (Morpheme each in chosen)
+            {
+                if (each.Category == letter.Category) return "같은 갈래의 글자가 이미 있다.";
+                counter |= each.Category == MorphemeCategory.Tag;
+            }
+            if (letter.Category == MorphemeCategory.Pinnacle || letter.Category == MorphemeCategory.AbsoluteRule) return Explain(ArtRule.PinnacleRestricted, kind);
+            if (letter.Category == MorphemeCategory.Scope && kind != ArtKind.Attack) return Explain(ArtRule.ScopeRestricted, kind);
+            if (letter.Category == MorphemeCategory.Tag && (chosen.Count == 0 || !chosen[chosen.Count - 1].IsNegation)) return Explain(ArtRule.TagRequiresNegation, kind);
+
+            // 남은 칸에 꼭 있어야 할 글자가 들어갈 자리가 있는가. 상성을 노리는 초식은 형(形)이 없어도 된다.
+            int missing = 0;
+            foreach (MorphemeCategory need in Required(kind))
+            {
+                bool has = letter.Category == need || (counter && need == MorphemeCategory.Form);
+                foreach (Morpheme each in chosen) has |= each.Category == need;
+                if (!has) missing++;
+            }
+            return chosen.Count + 1 + missing > limit ? Explain(ArtRule.RequiredMissing, kind) : null;
+        }
+
+        /// <summary>깨친 글자만으로 되살릴 수 있는 옛 무공들. 무엇을 지을지 모를 때의 길잡이다.</summary>
+        public static List<MartialArt> Revivable(JourneyState state, ArtKind kind)
+        {
+            List<Morpheme> known = KnownLetters(state);
+            List<Discipline> weapons = Weapons(state);
+            int limit = LetterLimit(state.Realm);
+            var found = new List<MartialArt>();
+            foreach (MartialArt art in MartialArtCatalog.All)
+            {
+                if (art.Kind != kind || !art.IsMorphemeDerived || state.Find(art.Name) != null) continue;
+                IReadOnlyList<Morpheme> body = LettersOf(art);
+                if (body.Count < MinLetters || body.Count > limit || NameOf(body, kind) != art.Name) continue;
+                if (kind == ArtKind.Attack && !weapons.Contains(art.Discipline)) continue;
+                bool all = true;
+                foreach (Morpheme letter in body) all &= known.Contains(letter);
+                if (all) found.Add(art);
+            }
+            return found;
+        }
+
         /// <summary>짓는다. 날이 흐르고 그 무공을 1성부터 익힌다.</summary>
         public static LearnedArt Create(JourneyState state, IReadOnlyList<Morpheme> letters, ArtKind kind, Discipline weapon)
         {

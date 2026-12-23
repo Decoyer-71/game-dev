@@ -16,14 +16,18 @@ namespace Jianghu.Core.Journey
         /// <summary>깨달음의 끝. 시작 능력치에서 최대 능력치까지 이만큼 나눠 오른다.</summary>
         public const int MaxRealm = 20;
 
-        /// <summary>하루 수련이 주는 수련 횟수.</summary>
-        public const int SessionsPerDay = 5;
+        /// <summary>수련 한 번에 드는 날. 심득은 <see cref="TrainCost"/> 만큼 따로 든다.</summary>
+        public const int TrainDays = 1;
 
         /// <summary>내상의 상한(최대 체력의 %). 다쳐도 싸울 수는 있어야 한다.</summary>
         public const int MaxInjury = 50;
 
-        /// <summary>하루 쉬면 낫는 내상.</summary>
+        /// <summary>하루 쉬면 낫는 내상 — 한뎃잠과 객잔.</summary>
         public const int InjuryHealedPerDay = 10;
+        public const int InjuryHealedAtInn = 25;
+
+        /// <summary>객잔에서 푹 잔 뒤 첫 싸움을 시작하는 기세.</summary>
+        public const int FreshMomentum = 40;
 
         /// <summary>패배의 대가.</summary>
         public const int DefeatInjury = 20;
@@ -32,6 +36,7 @@ namespace Jianghu.Core.Journey
         private readonly Dictionary<string, int> marks = new Dictionary<string, int>();
         private readonly List<LearnedArt> arts = new List<LearnedArt>();
         private readonly List<LearnedArt> insights = new List<LearnedArt>();
+        private readonly List<Weapon> weapons = new List<Weapon>();
         private readonly Dictionary<ArtKind, LearnedArt> equipped = new Dictionary<ArtKind, LearnedArt>();
         private readonly Dictionary<Discipline, DisciplineMastery> masteries = new Dictionary<Discipline, DisciplineMastery>();
 
@@ -57,6 +62,15 @@ namespace Jianghu.Core.Journey
 
         /// <summary>내상(최대 체력에서 깎이는 %).</summary>
         public int Injury { get; private set; }
+
+        /// <summary>은전 — 싸움과 사례로 벌고, 병기와 잠자리에 쓴다.</summary>
+        public int Silver { get; private set; }
+
+        /// <summary>심득(心得) — 싸워서 몸으로 깨친 것. 무공을 올리는 데 쓴다.</summary>
+        public int Lore { get; private set; }
+
+        /// <summary>푹 잤는가. 다음 싸움 한 번에 쓰인다.</summary>
+        public bool Fresh { get; private set; }
 
         /// <summary>치른 싸움 수. 싸움마다 다른 난수를 쓰기 위한 번호이기도 하다.</summary>
         public int Battles { get; private set; }
@@ -84,11 +98,25 @@ namespace Jianghu.Core.Journey
             Day += days;
         }
 
+        /// <summary>한뎃잠. 돈이 들지 않지만 더디게 낫는다.</summary>
         public void Rest(int days)
         {
             PassDays(days);
             Heal(days * InjuryHealedPerDay);
         }
+
+        /// <summary>객잔에서 하루 묵는다. 빨리 낫고, 다음 싸움을 기세를 품고 시작한다.</summary>
+        public void Lodge(int price)
+        {
+            if (Silver < price) throw new InvalidOperationException("은전이 모자란다.");
+            Silver -= price;
+            PassDays(1);
+            Heal(InjuryHealedAtInn);
+            Fresh = true;
+        }
+
+        public void EarnSilver(int amount) => Silver = Math.Max(0, Silver + amount);
+        public void EarnLore(int amount) => Lore = Math.Max(0, Lore + amount);
 
         public void Heal(int amount) => Injury = Clamp(Injury - amount, 0, MaxInjury);
         public void Hurt(int amount) => Injury = Clamp(Injury + amount, 0, MaxInjury);
@@ -125,7 +153,7 @@ namespace Jianghu.Core.Journey
             return null;
         }
 
-        /// <summary>무공을 얻는다. 빈 자리가 있으면 바로 찬다. 이미 아는 무공이면 null.</summary>
+        /// <summary>무공을 얻는다. 빈 자리가 있고 병기가 맞으면 바로 찬다. 이미 아는 무공이면 null.</summary>
         public LearnedArt Learn(MartialArt art, int trainingSessions = 0)
         {
             if (art == null) throw new ArgumentNullException(nameof(art));
@@ -133,24 +161,65 @@ namespace Jianghu.Core.Journey
 
             var learned = new LearnedArt(art, trainingSessions, Alignment);
             arts.Add(learned);
-            if (!equipped.ContainsKey(art.Kind)) equipped[art.Kind] = learned;
+            if (!equipped.ContainsKey(art.Kind) && CanWield(art)) equipped[art.Kind] = learned;
             return learned;
         }
 
         public void Equip(LearnedArt art)
         {
             if (!arts.Contains(art)) throw new ArgumentException("익히지 않은 무공은 찰 수 없다.", nameof(art));
+            if (!CanWield(art.Art)) throw new InvalidOperationException("맞는 병기가 없다: " + art.Art.Name);
             equipped[art.Art.Kind] = art;
         }
 
         public LearnedArt EquippedIn(ArtKind kind) => equipped.TryGetValue(kind, out LearnedArt art) ? art : null;
 
-        /// <summary>한 무공을 며칠 동안 갈고닦는다. 무기 무공이면 그 병기의 숙달도 함께 오른다.</summary>
-        public void Train(LearnedArt art, int days)
+        // ─────────────── 병기 ───────────────
+
+        public IReadOnlyList<Weapon> Weapons => weapons;
+
+        /// <summary>병기를 얻는다. 이미 있으면 false.</summary>
+        public bool Take(Weapon weapon)
         {
-            if (!arts.Contains(art)) throw new ArgumentException("익히지 않은 무공이다.", nameof(art));
-            PassDays(days);
-            Practice(art, days * SessionsPerDay);
+            if (weapon == null) throw new ArgumentNullException(nameof(weapon));
+            if (weapons.Contains(weapon)) return false;
+            weapons.Add(weapon);
+            foreach (LearnedArt art in arts)            // 병기가 없어 못 차던 무공이 빈 자리에 들어간다
+                if (!equipped.ContainsKey(art.Art.Kind) && CanWield(art.Art)) equipped[art.Art.Kind] = art;
+            return true;
+        }
+
+        public void Buy(Weapon weapon)
+        {
+            if (Silver < weapon.Price) throw new InvalidOperationException("은전이 모자란다.");
+            if (Take(weapon)) Silver -= weapon.Price;
+        }
+
+        /// <summary>그 종류의 병기 가운데 가장 좋은 것. 없으면 null.</summary>
+        public Weapon WeaponOf(Discipline kind)
+        {
+            Weapon best = null;
+            foreach (Weapon weapon in weapons) if (weapon.Kind == kind && (best == null || weapon.Attack > best.Attack)) best = weapon;
+            return best;
+        }
+
+        public bool CanWield(MartialArt art) => !Weapon.Needed(art) || WeaponOf(art.Discipline) != null;
+
+        // ─────────────── 수련 ───────────────
+
+        /// <summary>한 성 올리는 데 드는 심득. 높이 오를수록 비싸다.</summary>
+        public static int TrainCost(LearnedArt art) => art.Stage;
+
+        public bool CanTrain(LearnedArt art) => arts.Contains(art) && !art.IsMastered && Lore >= TrainCost(art);
+
+        /// <summary>심득을 써서 무공을 **한 성 올린다**. 쓴 만큼 반드시 는다.</summary>
+        public void Train(LearnedArt art)
+        {
+            if (!CanTrain(art)) throw new InvalidOperationException("지금은 수련할 수 없다.");
+            Lore -= TrainCost(art);
+            PassDays(TrainDays);
+            int goal = Math.Min(MartialStage.ProficiencyForStage(Math.Min(MartialStage.MaxStage, art.Stage + 1)), AlignmentCurve.MaxProficiency(art.EffectiveAlignment));
+            Practice(art, Math.Max(1, AlignmentCurve.SessionsToReach(art.EffectiveAlignment, goal) - art.TrainingSessions));
         }
 
         /// <summary>실전도 수련이다 — 찬 무공이 모두 조금씩 는다.</summary>
@@ -200,8 +269,22 @@ namespace Jianghu.Core.Journey
         {
             var worn = new LearnedArt[equipped.Count];
             equipped.Values.CopyTo(worn, 0);
-            return new Combatant(HeroName, Stats, new Loadout(worn), new List<DisciplineMastery>(masteries.Values));
+            CharacterStats body = Stats;
+            Weapon held = EquippedIn(ArtKind.Attack) == null ? null : WeaponOf(EquippedIn(ArtKind.Attack).Art.Discipline);
+            if (held != null) body = new CharacterStats(body.MaxHealth, body.MaxQi, body.Attack + held.Attack, body.Defense, body.Agility);
+            return new Combatant(HeroName, body, new Loadout(worn), new List<DisciplineMastery>(masteries.Values));
         }
+
+        /// <summary>이번 싸움을 시작하는 기세. 푹 잔 덕은 한 번 쓰면 사라진다.</summary>
+        public int SpendFreshness()
+        {
+            bool fresh = Fresh;
+            Fresh = false;
+            return fresh ? FreshMomentum : 0;
+        }
+
+        /// <summary>이긴 싸움도 몸에 남는다 — 잃은 체력의 십분의 일이 내상이 된다.</summary>
+        public void BearWounds(int healthLeft, int maxHealth) => Hurt((maxHealth - healthLeft) * 10 / maxHealth);
 
         // ─────────────── 저장에서 되살리기 ───────────────
 
@@ -211,6 +294,13 @@ namespace Jianghu.Core.Journey
             Realm = Clamp(realm, 0, MaxRealm);
             Injury = Clamp(injury, 0, MaxInjury);
             Battles = battles;
+        }
+
+        internal void RestorePurse(int silver, int lore, bool fresh)
+        {
+            Silver = silver;
+            Lore = lore;
+            Fresh = fresh;
         }
 
         internal void RestoreMastery(Discipline discipline, int sessions) => MasteryIn(discipline).Train(sessions);

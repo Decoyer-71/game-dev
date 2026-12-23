@@ -10,7 +10,7 @@ namespace Jianghu.Core.Journey
     /// </summary>
     internal sealed class StoryCommand
     {
-        private enum Arg { Scene, Art, Foes, Place, Number, Mark, Ending, Words }
+        private enum Arg { Scene, Art, Foes, Place, Number, Mark, Ending, Words, Person, Pose, Weapon }
 
         private string name;
         private Arg[] args;
@@ -24,12 +24,22 @@ namespace Jianghu.Core.Journey
             Make("깃발", (r, a) => r.State.SetMark(a[1], 1), Arg.Mark),
             Make("기록", (r, a) => Record(r, a[1], int.Parse(a[2])), Arg.Mark, Arg.Number),
             Make("깨달음", (r, a) => Awaken(r, int.Parse(a[1])), Arg.Number),
+            Make("자세", (r, a) => r.Pose(a[1], Poses[a[2]]), Arg.Person, Arg.Pose),
+            Make("퇴장", (r, a) => r.Pose(a[1], StoryPose.Gone), Arg.Person),
+            Make("물건", (r, a) => r.Give(a[1]), Arg.Weapon),
+            Make("은전", (r, a) => Pay(r, int.Parse(a[1])), Arg.Number),
+            Make("심득", (r, a) => Ponder(r, int.Parse(a[1])), Arg.Number),
             Make("시간", (r, a) => PassDays(r, int.Parse(a[1])), Arg.Number),
             Make("치료", (r, a) => Heal(r, int.Parse(a[1])), Arg.Number),
             Make("내상", (r, a) => Hurt(r, int.Parse(a[1])), Arg.Number),
             Make("이동", (r, a) => r.State.Place = a[1], Arg.Place),
             Make("장막", (r, a) => r.DropCurtain(a[1], a[2]), Arg.Words, Arg.Words),
             Make("결말", (r, a) => r.Finish(a[1]), Arg.Ending));
+
+        private static readonly Dictionary<string, StoryPose> Poses = new Dictionary<string, StoryPose>
+        {
+            { "서기", StoryPose.Stand }, { "무릎", StoryPose.Kneel }, { "쓰러짐", StoryPose.Down },
+        };
 
         public static StoryCommand Find(string name) => All.TryGetValue(name, out StoryCommand command) ? command : null;
 
@@ -55,6 +65,18 @@ namespace Jianghu.Core.Journey
         {
             r.State.Awaken(steps);
             r.Notify("깨달음을 얻었다. 몸이 한 겹 단단해진다.");
+        }
+
+        private static void Pay(StoryRunner r, int amount)
+        {
+            r.State.EarnSilver(amount);
+            r.Notify("은전 " + (amount >= 0 ? "+" : "") + amount);
+        }
+
+        private static void Ponder(StoryRunner r, int amount)
+        {
+            r.State.EarnLore(amount);
+            r.Notify("심득 " + (amount >= 0 ? "+" : "") + amount);
         }
 
         private static void PassDays(StoryRunner r, int days)
@@ -109,6 +131,15 @@ namespace Jianghu.Core.Journey
                         break;
                     case Arg.Number:
                         if (!int.TryParse(value, out _)) report("수가 아니다 — " + value);
+                        break;
+                    case Arg.Person:
+                        if (!library.People.ContainsKey(value)) report("인물에 없는 사람 — " + value);
+                        break;
+                    case Arg.Pose:
+                        if (!Poses.ContainsKey(value)) report("모르는 자세 — " + value);
+                        break;
+                    case Arg.Weapon:
+                        if (!library.Weapons.ContainsKey(value)) report("없는 병기 — " + value);
                         break;
                     case Arg.Mark:
                         written.Add(value);

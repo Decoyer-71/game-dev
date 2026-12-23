@@ -39,7 +39,8 @@ namespace Jianghu.Unity.Game
                 rect.localRotation = Quaternion.Euler(0, 0, 45);
 
                 string name = place.Name;
-                string label = place.Name + (current ? "\n지금 여기" : near ? "\n" + days + "일 길" : "\n길이 이어지지 않는다");
+                string label = place.Name + (current ? "\n현재 위치" : near ? "\n" + days + "일 거리" : "\n길 없음");
+                if (app.Library.HasStory(state, name)) label = "◆ " + label;
                 Button button = InkUi.Button(sheet, "Go " + name, label, 24, () => { target = name; done = true; }, near);
                 InkUi.Pin(button.gameObject, (float)place.X, (float)place.Y, 0, -64, 258, 88);
                 button.interactable = near;
@@ -47,7 +48,9 @@ namespace Jianghu.Unity.Game
 
             Text title = InkUi.Label(sheet, "Title", "강호", 50, MapInk, TextAnchor.UpperLeft, true);
             InkUi.Pin(title.gameObject, 0f, 1f, 72, -56, 300, 70, 0f, 1f);
-            Button close = InkUi.Button(Root, "Close", "접는다", 24, () => done = true);
+            Text legend = InkUi.Label(sheet, "Legend", "◆ 새로운 사건", 24, MapInk, TextAnchor.UpperLeft, true);
+            InkUi.Pin(legend.gameObject, 0f, 1f, 76, -126, 300, 40, 0f, 1f);
+            Button close = InkUi.Button(Root, "Close", "닫기", 24, () => done = true);
             InkUi.Pin(close.gameObject, 1f, 0f, -44, 26, 218, 62, 1f, 0f);
         }
 
@@ -69,12 +72,13 @@ namespace Jianghu.Unity.Game
 
         public IEnumerator Run()
         {
-            while (!done) yield return null;
+            yield return null;
+            while (!done && !Input.GetKeyDown(KeyCode.Escape)) yield return null;
             if (target == null) yield break;
 
             int days = App.Library.Travel(App.State, target);
             Travelled = true;
-            App.Announce(new[] { target + " — " + days + "일을 걸었다." });
+            App.Announce(new[] { target + " — " + days + "일 만에 도착" });
         }
     }
 

@@ -27,9 +27,9 @@ namespace Jianghu.Unity.Game
             foreach (var art in state.Arts) arts.Append(arts.Length > 0 ? " · " : "").Append(art.Art.Name).Append(' ').Append(art.Stage).Append("성");
             Put("Arts", arts.ToString(), 24, InkUi.Faint, 10);
             Put("Marks", "의협 " + state.MarkOf("의협") + "   악명 " + state.MarkOf("악명") + "   싸움 " + state.Battles, 24, InkUi.Jade, -78);
-            Put("Next", "다른 길을 걸으면 다른 이름으로 남는다", 24, InkUi.Paper, -164);
+            Put("Next", "다른 선택, 다른 결말", 24, InkUi.Paper, -164);
 
-            Button leave = InkUi.Button(Root, "Leave", "표지로", 26, () => done = true, true);
+            Button leave = InkUi.Button(Root, "Leave", "표지", 26, () => done = true, true);
             InkUi.Pin(leave.gameObject, 0.5f, 0.5f, 0, -302, 280, 68);
         }
 

@@ -1,0 +1,120 @@
+"""이야기 파일(Resources/Story/ch*.txt)을 사람이 읽는 글로 옮긴다 → docs/story/N장.md
+
+python AgentScripts/story/write_story.py   (projects/Jianghu 에서)
+이야기를 고치면 다시 돌린다. 이 글을 직접 고치지 않는다.
+"""
+import glob
+import io
+import os
+import re
+
+SOURCE = 'Assets/Resources/Story'
+TARGET = '../../docs/story'
+HEADERS = ('장소', '시작', '자리', '사람', '제목', '배경', '조건', '반복')
+
+
+def told(condition):
+    parts = []
+    for part in condition.split(','):
+        part = part.strip()
+        if part.startswith('본장면:'):
+            parts.append('「' + part[4:] + '」 뒤')
+        elif part.startswith('!'):
+            parts.append(part[1:].replace('_', ' ') + ' 아님')
+        else:
+            match = re.match(r'(.+?)(>=|<=|>|<|=)(.+)', part)
+            word = {'>=': ' 이상', '<=': ' 이하', '>': ' 초과', '<': ' 미만', '=': ''}
+            parts.append(match.group(1) + ' ' + match.group(3) + word[match.group(2)] if match else part.replace('_', ' '))
+    return ' · '.join(parts)
+
+
+def link(scene):
+    return '[' + scene + '](#' + re.sub(r'[^\w가-힣\- ]', '', scene).strip().replace(' ', '-') + ')'
+
+
+def order(line):
+    condition = ''
+    match = re.match(r'\[(.+?)\]\s*(.+)', line)
+    if match:
+        condition, line = '**' + told(match.group(1)) + '**이면 ', match.group(2)
+    verb, _, rest = line.partition(' ')
+    if verb in ('자세', '퇴장', '이동'):
+        return None
+    if verb == '장면':
+        return '➜ ' + condition + link(rest)
+    if verb == '전투':
+        foes, won, lost = [p.strip() for p in rest.split('/')][:3]
+        return '⚔ ' + condition + '**' + foes + '** — 이기면 ' + link(won) + ' / 지면 ' + link(lost)
+    if verb == '장막':
+        return '\n**〔 ' + rest.replace(' / ', ' — ') + ' 〕**\n'
+    if verb == '결말':
+        return '\n**★ 결말 — ' + rest.replace(' / ', ' — ') + '**\n'
+    words = {'시간': '%s일이 지난다', '은전': '은전 %s', '치료': '내상 %s 회복', '무공': '무공 — %s', '물건': '얻은 물건 — %s',
+             '깨달음': '깨달음 +%s', '기록': '%s', '깃발': '기록 — %s'}
+    if verb == '무공':
+        rest = rest.replace(' / ', ' ') + '성'
+    text = words.get(verb, verb + ' %s') % rest.replace(' / ', ' +').replace('_', ' ')
+    return '`' + (condition.replace('**', '') + text) + '`'
+
+
+def chapter(path):
+    number = str(int(re.search(r'ch(\d+)', path).group(1)))
+    out, head, body = [], [], False
+
+    def close_head():
+        if not head:
+            return
+        out.append('> ' + ' · '.join(head) + '\n')
+        head.clear()
+
+    for raw in io.open(path, encoding='utf-8').read().splitlines():
+        line = raw.strip()
+        if line.startswith('//'):
+            note = line.strip('/ ─').strip()
+            if not out and note.startswith(number + '장'):
+                out.append('# ' + note + '\n\n갈림길은 ▸, 다음 장면은 ➜, 싸움은 ⚔ 로 적었다. 장면 이름을 누르면 그 자리로 간다.\n')
+            elif '─' in line and note:
+                out.append('\n---\n\n# ' + note + '\n')
+            continue
+        if line.startswith('=== '):
+            close_head()
+            out.append('\n## ' + line[4:] + '\n')
+            body = False
+            continue
+        key, _, value = line.partition(':')
+        if not body and key in HEADERS:
+            value = value.strip()
+            if key in ('장소', '사람', '제목'):
+                head.append((key + ' ' if key != '제목' else '') + value)
+            elif key == '조건':
+                head.append('나타나는 때 — ' + told(value))
+            elif key == '시작' and value == '바로':
+                head.append('저절로 시작')
+            continue
+        if not line:
+            continue
+        body = True
+        close_head()
+        if line.startswith('> '):
+            text = order(line[2:])
+            if text:
+                out.append(text + '\n')
+        elif line.startswith('* '):
+            text, _, target = line[2:].rpartition(' -> ')
+            match = re.match(r'\[(.+?)\]\s*(.+)', text)
+            if match:
+                text = match.group(2) + ' *(' + told(match.group(1)) + '일 때만)*'
+            out.append('▸ ' + text + ' ➜ ' + link(target) + '\n')
+        else:
+            match = re.match(r'([^:"“.]{1,12}): (.+)', line)
+            text = '**' + match.group(1) + '** — ' + match.group(2) if match else line
+            out.append(text.replace('{이름}아', '운아').replace('{이름}', '강운') + '\n')
+    close_head()
+    os.makedirs(TARGET, exist_ok=True)
+    target = TARGET + '/' + number + '장.md'
+    io.open(target, 'w', encoding='utf-8', newline='\n').write(re.sub(r'\n{3,}', '\n\n', '\n'.join(out)))
+    return target
+
+
+for source in sorted(glob.glob(SOURCE + '/ch*.txt')):
+    print(chapter(source).encode('ascii', 'replace').decode())

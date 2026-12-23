@@ -37,10 +37,17 @@ namespace Jianghu.Unity.Game
 
             Button fresh = InkUi.Button(Root, "NewGame", "새 여정", 28, () => Finish(false), true);
             InkUi.Pin(fresh.gameObject, 0.5f, 0.17f, 40, 0, 240, 70);
-            Button resume = InkUi.Button(Root, "Continue", "이어 가기", 28, () => Finish(true));
+            Button resume = InkUi.Button(Root, "Continue", "이어하기", 28, () => Finish(true));
             InkUi.Pin(resume.gameObject, 0.5f, 0.17f, 300, 0, 240, 70);
             resume.interactable = GameApp.HasSave;
-            Button quit = InkUi.Button(Root, "Quit", "그만둔다", 22, Application.Quit);
+            Button sound = null;
+            sound = InkUi.Button(Root, "SoundSwitch", Sound.Off ? "소리 꺼짐" : "소리 켜짐", 22, () =>
+            {
+                Sound.Off = !Sound.Off;
+                sound.GetComponentInChildren<Text>().text = Sound.Off ? "소리 꺼짐" : "소리 켜짐";
+            });
+            InkUi.Pin(sound.gameObject, 1f, 1f, -262, -44, 170, 50);
+            Button quit = InkUi.Button(Root, "Quit", "종료", 22, Application.Quit);
             InkUi.Pin(quit.gameObject, 1f, 1f, -96, -44, 150, 50);
         }
 

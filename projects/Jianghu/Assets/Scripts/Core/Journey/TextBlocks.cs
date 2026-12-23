@@ -16,14 +16,16 @@ namespace Jianghu.Core.Journey
     public sealed class TextBlock
     {
         private readonly Dictionary<string, string> headers;
+        private readonly List<KeyValuePair<string, string>> all;
 
         public string Name { get; }
         public int LineNumber { get; }
         public IReadOnlyList<string> Body { get; }
         public IEnumerable<string> HeaderKeys => headers.Keys;
 
-        private TextBlock(string name, int lineNumber, Dictionary<string, string> headers, List<string> body)
+        private TextBlock(string name, int lineNumber, Dictionary<string, string> headers, List<KeyValuePair<string, string>> all, List<string> body)
         {
+            this.all = all;
             Name = name;
             LineNumber = lineNumber;
             this.headers = headers;
@@ -46,6 +48,14 @@ namespace Jianghu.Core.Journey
         /// <summary>쉼표로 나눈 목록. 비어 있으면 빈 배열.</summary>
         public string[] GetList(string key) => SplitList(Get(key));
 
+        /// <summary>같은 열쇠를 여러 번 적은 것을 차례대로 모은다.</summary>
+        public List<string> GetAll(string key)
+        {
+            var values = new List<string>();
+            foreach (KeyValuePair<string, string> each in all) if (each.Key == key) values.Add(each.Value);
+            return values;
+        }
+
         public static string[] SplitList(string text)
         {
             var items = new List<string>();
@@ -64,6 +74,7 @@ namespace Jianghu.Core.Journey
             int start = 0;
             bool inHeader = false;
             Dictionary<string, string> headers = null;
+            List<KeyValuePair<string, string>> all = null;
             List<string> body = null;
 
             string[] lines = text.Replace("\r\n", "\n").TrimStart('\uFEFF').Split('\n');
@@ -74,12 +85,13 @@ namespace Jianghu.Core.Journey
 
                 if (line.StartsWith("===", StringComparison.Ordinal))
                 {
-                    if (name != null) blocks.Add(new TextBlock(name, start, headers, body));
+                    if (name != null) blocks.Add(new TextBlock(name, start, headers, all, body));
                     name = line.Substring(3).Trim();
                     if (name.Length == 0) throw new FormatException((i + 1) + "번째 줄: 이름 없는 덩어리다.");
                     start = i + 1;
                     inHeader = true;
                     headers = new Dictionary<string, string>();
+                    all = new List<KeyValuePair<string, string>>();
                     body = new List<string>();
                     continue;
                 }
@@ -95,9 +107,11 @@ namespace Jianghu.Core.Journey
 
                 int colon = line.IndexOf(':');
                 if (colon <= 0) throw new FormatException("'" + name + "' " + (i + 1) + "번째 줄: '열쇠: 값' 이어야 한다 — " + line);
-                headers[line.Substring(0, colon).Trim()] = line.Substring(colon + 1).Trim();
+                string key = line.Substring(0, colon).Trim(), value = line.Substring(colon + 1).Trim();
+                headers[key] = value;
+                all.Add(new KeyValuePair<string, string>(key, value));
             }
-            if (name != null) blocks.Add(new TextBlock(name, start, headers, body));
+            if (name != null) blocks.Add(new TextBlock(name, start, headers, all, body));
             return blocks;
         }
     }

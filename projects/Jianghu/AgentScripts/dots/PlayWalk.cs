@@ -93,23 +93,53 @@ public static class PlayWalk
                 go = Starts("Go "); if (go != null) go.onClick.Invoke();
                 continue;
             }
-            if (Named("Train") != null || GameObject.Find("Arts") != null && Named("Equip") != null)
+            if (Named("Close") != null)
             {
-                await Shot("무공", 300); if (Named("Train") != null) Named("Train").onClick.Invoke(); await Task.Delay(200); GameObject.Find("Close").GetComponent<Button>().onClick.Invoke();
+                await Shot("무공", 300); if (Named("Train") != null) { Named("Train").onClick.Invoke(); await Shot("수련", 500); } GameObject.Find("Close").GetComponent<Button>().onClick.Invoke();
+                continue;
+            }
+            if (Named("CloseRest") != null)
+            {
+                if (seen.Add("rest")) await Shot("휴식", 300);
+                go = Named("Lodge") ?? Named("Camp") ?? Named("CloseRest");
+                go.onClick.Invoke(); await Task.Delay(500); Named2("CloseRest")?.onClick.Invoke();
+                continue;
+            }
+            if (Named("CloseShop") != null)
+            {
+                await Shot("병기 가게", 300);
+                go = Starts("Buy "); if (go != null) { go.onClick.Invoke(); await Shot("병기를 샀다", 400); }
+                Named2("CloseShop").onClick.Invoke(); await Task.Delay(300);
                 continue;
             }
             if (GameObject.Find("Place") != null)
             {
-                if (seen.Add("place" + Stage())) await Shot("머무는 곳 " + Stage(), 500);
+                if (seen.Add("place" + Stage()))
+                {
+                    await Shot("머무는 곳 " + Stage(), 500);
+                    // 거리를 걸어 사람에게 말을 건다.
+                    foreach (string who in Object.FindObjectsByType<Button>(FindObjectsInactive.Include, FindObjectsSortMode.None).Where(b => b.name.StartsWith("Folk ") || b.name == "Shop").Select(b => b.name).ToList())
+                    {
+                        Button near = Object.FindObjectsByType<Button>(FindObjectsInactive.Include, FindObjectsSortMode.None).FirstOrDefault(b => b.name == who);
+                        if (near == null) continue;
+                        near.onClick.Invoke();
+                        await Shot("걷는다 → " + who, 700);
+                        for (int i = 0; i < 25 && GameObject.Find("Place") != null; i++) await Task.Delay(100);
+                        if (who == "Shop") for (int i = 0; i < 50 && GameObject.Find("Place") != null; i++) await Task.Delay(100);
+                        await Shot("닿았다 " + who, 200);
+                        if (GameObject.Find("Place") == null) break;
+                    }
+                    continue;
+                }
                 // 한 번 본 사건은 다시 고르지 않는다 — 되풀이되는 사건에서 맴돌지 않게.
                 List<Button> fresh = buttons.Where(b => b.name.StartsWith("Scene ") && !seen.Contains("did" + b.name)).ToList();
                 go = fresh.Count == 0 ? null : fresh[rng.Next(fresh.Count)];
-                if (go != null) log.AppendLine("   → " + go.name);
                 if (go == null || seen.Add("artsOnce")) go = seen.Contains("arts") ? go : Named("Arts");
                 if (go != null && go.name == "Arts") seen.Add("arts");
                 if (go == null) go = GameObject.Find("Injury").GetComponent<Text>().text.Contains("%") ? Named("Rest") : Named("Road");
-                if (go.name.StartsWith("Scene ")) seen.Add("did" + go.name);
+                if (go.name.StartsWith("Scene ")) { seen.Add("did" + go.name); log.AppendLine("   → " + go.name); }
                 go.onClick.Invoke();
+                for (int i = 0; i < 80 && GameObject.Find("Place") != null; i++) await Task.Delay(100);     // 걸어가는 동안 기다린다
             }
         }
         Application.logMessageReceived -= listen;
@@ -117,6 +147,8 @@ public static class PlayWalk
         foreach (string e in errors.Take(3)) log.AppendLine("!! " + e);
         return log.ToString();
     }
+
+    static Button Named2(string name) => Object.FindObjectsByType<Button>(FindObjectsSortMode.None).FirstOrDefault(b => b.isActiveAndEnabled && b.interactable && b.name == name);
 
     static string Stage()
     {

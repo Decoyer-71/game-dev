@@ -143,7 +143,15 @@ namespace Jianghu.Unity.Stage
             }
         }
 
-        private static void Stand(Transform root, PaintedLayer layer, Texture2D picture, bool mirror)
+        /// <summary>눈앞을 가리는 그림은 화면 구석에 붙어 다닌다 — 걸을 때 사람을 덮거나 잘린 끝이 지나가지 않게.</summary>
+        public void KeepNear(float eyeX)
+        {
+            foreach ((Transform piece, float x) in near) if (piece != null) piece.localPosition = new Vector3(x + eyeX, 0f, piece.localPosition.z);
+        }
+
+        private readonly List<(Transform piece, float x)> near = new List<(Transform, float)>();
+
+        private void Stand(Transform root, PaintedLayer layer, Texture2D picture, bool mirror)
         {
             float width = layer.Height * picture.width / picture.height * (layer.Spread ? 1.5f : 0.5f);
             float low = mirror ? -layer.Y : layer.Y, high = mirror ? low - layer.Height : low + layer.Height;
@@ -167,6 +175,7 @@ namespace Jianghu.Unity.Stage
             material.SetVector(EmissionColor, layer.Tint * layer.SelfLight);
             GameObject go = Piece(root, (mirror ? "Mirror " : "") + layer.Picture, mesh, material);
             go.transform.localPosition = new Vector3(layer.X, 0f, layer.Z);
+            if (layer.Z < -3f) near.Add((go.transform, layer.X));
             if (mirror) go.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         }
 

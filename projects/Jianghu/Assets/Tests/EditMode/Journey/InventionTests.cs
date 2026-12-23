@@ -15,6 +15,7 @@ namespace Jianghu.Tests
         {
             var state = new JourneyState("무명", "청하진", 7u);
             state.Awaken(realm);
+            state.Take(TestWeapons.Sword);
             foreach (string name in mastered) state.Learn(StoryLibrary.FindArt(name), Mastery);
             return state;
         }
@@ -33,10 +34,12 @@ namespace Jianghu.Tests
             LearnedArt art = state.Learn(StoryLibrary.FindArt("절정검법"));
             Assert.IsEmpty(Invention.KnownLetters(state));
 
-            while (art.Stage < Invention.InsightStage) state.Train(art, 1);
+            state.EarnLore(50);
+            while (art.Stage < Invention.InsightStage) state.Train(art);
             CollectionAssert.AreEquivalent(Letters("절정"), Invention.KnownLetters(state));
             Assert.AreEqual(1, state.TakeInsights().Count);
-            state.Train(art, 1);
+            state.EarnLore(50);
+            state.Train(art);
             Assert.IsEmpty(state.TakeInsights(), "같은 깨침을 두 번 알리면 안 된다.");
         }
 
@@ -96,7 +99,7 @@ namespace Jianghu.Tests
             Invention.Create(state, Letters("화피"), ArtKind.Movement, Discipline.Sword);
 
             string text = JourneySave.Write(state);
-            JourneyState back = JourneySave.Read(text, StoryLibrary.FindArt);
+            JourneyState back = JourneySave.Read(text, StoryLibrary.FindArt, TestWeapons.All);
             Assert.AreEqual(text, JourneySave.Write(back));
             Assert.AreEqual("화정절", back.EquippedIn(ArtKind.Attack).Art.Name);
             Assert.AreEqual("화양공", back.Arts[4].Art.Name);

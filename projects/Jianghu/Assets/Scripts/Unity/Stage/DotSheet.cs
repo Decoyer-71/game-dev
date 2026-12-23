@@ -3,25 +3,25 @@ using UnityEngine;
 
 namespace Jianghu.Unity.Stage
 {
-    /// <summary>도트 인물의 동작. 값이 곧 시트의 줄 번호다(위에서부터).</summary>
-    public enum DotMotion { Guard = 0, Slash = 1, Thrust = 2, Hurt = 3, Leap = 4, Stand = 5 }
+    /// <summary>도트 인물의 동작. 앞의 일곱은 값이 곧 시트의 줄 번호다(위에서부터). 무릎과 쓰러짐은 여덟째 줄의 두 칸이다.</summary>
+    public enum DotMotion { Guard = 0, Slash = 1, Thrust = 2, Hurt = 3, Leap = 4, Stand = 5, Walk = 6, Kneel = 7, Down = 8 }
 
     /// <summary>
-    /// 도트 시트의 규격. **굽는 쪽**(<c>AgentScripts/dots/BakeDots.cs</c>)과 **그리는 쪽**(<see cref="DotActor"/>)이
-    /// 같은 값을 봐야 하므로 여기 한 벌만 둔다.
+    /// 도트 시트의 규격. **굽는 쪽**(<c>AgentScripts/dots/pack_dots.py</c>)과 **그리는 쪽**(<see cref="DotActor"/>)이
+    /// 같은 값을 봐야 하므로 여기 한 벌만 둔다. 걷기와 자세 줄은 없어도 된다 — 줄 수는 그림의 높이가 말해 준다.
     /// </summary>
     public static class DotSheet
     {
         public const int CellWidth = 128;
         public const int CellHeight = 88;
         public const int Columns = 12;
-        public const int Rows = 6;
         public const float PixelsPerMeter = 28f;
 
         /// <summary>발밑에 남긴 칸(px).</summary>
         public const float FootMargin = 6f;
 
-        private static readonly int[] FrameCounts = { 10, 12, 12, 8, 8, 6 };
+        private const int PoseRow = 7;
+        private static readonly int[] FrameCounts = { 10, 12, 12, 8, 8, 6, 8, 1, 1 };
 
         public static int FramesOf(DotMotion motion) => FrameCounts[(int)motion];
 
@@ -33,8 +33,10 @@ namespace Jianghu.Unity.Stage
             sheet = Resources.Load<Texture2D>("Dots/" + look);
             if (sheet == null)
             {
-                Debug.LogWarning("[Dots] '" + look + "' 의 시트가 없다. 주인공 시트로 대신한다.");
-                sheet = Resources.Load<Texture2D>("Dots/주인공");
+                int variant = look.IndexOf('_');         // 주인공_창 → 주인공
+                string instead = variant > 0 ? look.Substring(0, variant) : "주인공";
+                Debug.LogWarning("[Dots] '" + look + "' 의 시트가 없다. " + instead + " 시트로 대신한다.");
+                sheet = Resources.Load<Texture2D>("Dots/" + instead);
             }
             Cache[look] = sheet;
             return sheet;
@@ -46,10 +48,17 @@ namespace Jianghu.Unity.Stage
         /// <summary>대화용 큰 일러스트. 아직 그리지 않은 인물은 null — 그때는 도트 얼굴을 쓴다.</summary>
         public static Texture2D LoadPortrait(string look) => Resources.Load<Texture2D>("Portraits/" + look);
 
+        private static int RowsOf(Texture sheet) => Mathf.RoundToInt(sheet.height / (sheet.width / (float)Columns * CellHeight / CellWidth));
+
+        /// <summary>이 시트에 그 동작이 그려져 있는가.</summary>
+        public static bool Has(Texture sheet, DotMotion motion) => Mathf.Min((int)motion, PoseRow) < RowsOf(sheet);
+
         /// <summary>한 칸의 UV 사각형.</summary>
-        public static Rect CellUv(DotMotion motion, int frame)
+        public static Rect CellUv(Texture sheet, DotMotion motion, int frame)
         {
-            return new Rect(frame / (float)Columns, (Rows - 1 - (int)motion) / (float)Rows, 1f / Columns, 1f / Rows);
+            int rows = RowsOf(sheet), row = Mathf.Min((int)motion, PoseRow);
+            if (motion == DotMotion.Down) frame = 1;
+            return new Rect(frame / (float)Columns, (rows - 1 - row) / (float)rows, 1f / Columns, 1f / rows);
         }
     }
 }

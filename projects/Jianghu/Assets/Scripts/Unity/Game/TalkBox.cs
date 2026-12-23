@@ -35,6 +35,8 @@ namespace Jianghu.Unity.Game
             box = panel.gameObject;
             InkUi.Place(box, 0, 0, 1, 0, Edge, 26, Edge, -244);
             face = InkUi.Picture(Root, "Face", null);
+            face.gameObject.SetActive(false);        // 그림 없는 RawImage 는 하얀 네모로 보인다
+            box.SetActive(false);
             body = InkUi.Label(box.transform, "Body", "", 34, InkUi.Paper, TextAnchor.UpperLeft);
             body.lineSpacing = 1f;
             more = InkUi.Label(box.transform, "More", "◆", 22, InkUi.Gold, TextAnchor.MiddleCenter);
@@ -51,6 +53,13 @@ namespace Jianghu.Unity.Game
 
         public void Show(bool visible) => Root.gameObject.SetActive(visible);
 
+        /// <summary>장면이 바뀌었다. 다음 말이 나올 때까지 글상자와 얼굴을 치운다.</summary>
+        public void Hush()
+        {
+            face.gameObject.SetActive(false);
+            box.SetActive(false);
+        }
+
         // ─────────────── 말 ───────────────
 
         /// <param name="look">말하는 이의 모습. 서술이면 null.</param>
@@ -61,8 +70,9 @@ namespace Jianghu.Unity.Game
             Texture2D bust = portrait != null || narration || look == null ? portrait : DotSheet.LoadFace(look);
             float height = portrait != null ? PortraitHeight : FaceSize;
             float width = portrait != null ? height * portrait.width / portrait.height : FaceSize;
-            face.gameObject.SetActive(bust != null);
             face.texture = bust;
+            face.gameObject.SetActive(bust != null);
+            box.SetActive(true);
             // 주인공은 왼쪽, 남은 오른쪽. 서로 마주 본다(그림은 오른쪽을 본다).
             face.uvRect = isHero ? new Rect(0, 0, 1, 1) : new Rect(1, 0, -1, 1);
             InkUi.Pin(face.gameObject, isHero ? 0f : 1f, 0f, 0f, 0f, width, height, isHero ? 0f : 1f, 0f);
@@ -101,6 +111,7 @@ namespace Jianghu.Unity.Game
         {
             if (!clicked && !Input.GetKeyDown(KeyCode.Space) && !Input.GetKeyDown(KeyCode.Return)) return false;
             clicked = false;
+            Sound.Play("cursor", 0.5f, 0.8f);
             return true;
         }
 
@@ -111,6 +122,7 @@ namespace Jianghu.Unity.Game
         public IEnumerator Choose(IReadOnlyList<StoryOption> options)
         {
             chosen = -1;
+            box.SetActive(true);
             // 선택 중에는 직전 말을 왼쪽에 남겨 두고 아래 띠 안에 답을 모은다.
             face.gameObject.SetActive(false);
             InkUi.Place(box, 0, 0, 1, 0, Edge, 22, Edge, -288);

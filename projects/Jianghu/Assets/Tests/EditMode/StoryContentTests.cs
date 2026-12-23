@@ -28,10 +28,7 @@ namespace Jianghu.Tests
             string[] files = Directory.GetFiles(folder, "ch*.txt");
             Array.Sort(files, StringComparer.Ordinal);
             foreach (string file in files) scenes.Add(File.ReadAllText(file));
-            return StoryLibrary.Load(
-                File.ReadAllText(Path.Combine(folder, "places.txt")),
-                File.ReadAllText(Path.Combine(folder, "people.txt")),
-                File.ReadAllText(Path.Combine(folder, "foes.txt")), scenes);
+            return StoryLibrary.Load(name => File.ReadAllText(Path.Combine(folder, name + ".txt")), scenes);
         }
 
         [Test]
@@ -84,9 +81,11 @@ namespace Jianghu.Tests
                 {
                     List<StoryScene> open = library.OpenScenes(state);
                     // 다쳤으면 쉬고, 가끔 수련하고, 고를 장면이 있으면 고르고, 아니면 길을 떠난다.
-                    if (state.Injury >= 20) { state.Rest(2); continue; }
+                    int inn = library.Places[state.Place].InnPrice;
+                    if (state.Injury >= 20) { if (inn > 0 && state.Silver >= inn) state.Lodge(inn); else state.Rest(2); continue; }
                     uint roll = rng.NextUInt() % 10;
-                    if (roll < 2 && state.Arts.Count > 0) { state.Train(state.Arts[(int)(rng.NextUInt() % (uint)state.Arts.Count)], 1); continue; }
+                    LearnedArt art = state.Arts.Count == 0 ? null : state.Arts[(int)(rng.NextUInt() % (uint)state.Arts.Count)];
+                    if (roll < 5 && art != null && state.CanTrain(art)) { state.Train(art); continue; }
                     if (open.Count > 0 && roll < 8) next = open[(int)(rng.NextUInt() % (uint)open.Count)];
                     else { run.Wander(library, rng); continue; }
                 }

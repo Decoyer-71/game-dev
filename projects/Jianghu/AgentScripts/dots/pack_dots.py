@@ -1,6 +1,6 @@
 """그림 생성기가 낸 도트풍 그림을 게임이 읽는 진짜 도트로 바꾼다.
 
-  python pack_dots.py sheet <원본 폴더> <시트.png>        동작 줄 여섯을 시트 한 장으로
+  python pack_dots.py sheet <원본 폴더> <시트.png> [빌릴 폴더]      동작 줄(여섯 + 걷기 + 자세)을 시트 한 장으로
   python pack_dots.py bust  <원본.png> <결과.png> [칸수]    대화용 흉상 (칸수 = 세로 도트 수)
   python pack_dots.py props <원본.png> <폴더> <배율> 이름…  한 줄로 그린 소품을 낱장으로
   python pack_dots.py fx    <원본 폴더> <폴더>           이펙트 (4×2 격자, 1536×1024 → 256×170)
@@ -8,7 +8,8 @@
 
 원본의 도트는 칸 크기가 고르지 않다. 색을 줄인 뒤 칸마다 가장 많은 색을 골라 격자를 새로 맞춘다.
 시트 규격은 DotSheet.cs 와 같다(칸 비율 128:88). 두 배로 촘촘하게 굽는다 — UV 로 읽으므로 코드는 그대로다.
-폴더에 pack.json 이 있으면 프레임별 옮김(px)과 줄별 배율을 덧댄다: {"slash": {"scale": 1.0, "shift": [0, 0, 4, 6, 6, 0]}}
+폴더에 pack.json 이 있으면 프레임별 옮김(px)과 줄별 크기를 덧댄다: {"slash": {"scale": 1.0, "shift": [0, 0, 4, 6, 6, 0]}, "pose": {"tall": 60}}
+scale 은 서기에 견준 배율, tall 은 그 줄 첫 사람의 키(도트)다
 """
 import json
 import os
@@ -27,7 +28,9 @@ ROWS = [
     ("thrust", 6, [0, 1, 1, 1, 2, 3, 3, 4, 4, 4, 5, 5]),
     ("hurt", 3, [0, 0, 1, 1, 1, 1, 2, 2]),
     ("leap", 4, [0, 0, 1, 1, 2, 2, 3, 3]),
-    ("stand", 4, [0, 0, 1, 2, 2, 3]),
+    ("stand", 0, [0, 0, 1, 2, 2, 3]),      # 숨은 코드가 쉰다(DotActor). 여러 장을 그려도 첫 장만 쓰인다
+    ("walk", 8, [0, 1, 2, 3, 4, 5, 6, 7]),
+    ("pose", 2, [0, 1]),                   # 무릎 꿇음 · 쓰러짐
 ]
 
 
@@ -84,33 +87,65 @@ def split(a, count):
     return frames
 
 
+def bodies_in(a):
+    """몇 사람이 그려져 있나."""
+    marks, _ = ndimage.label(a[..., 3] > 127, structure=np.ones((3, 3)))
+    sizes = np.bincount(marks.ravel())[1:]
+    return int((sizes > sizes.max() * 0.4).sum())
+
+
 def rows_of(a):
     ys = np.where((a[..., 3] > 127).sum(1) > 2)[0]
     return ys[0], ys[-1] + 1
 
 
-def sheet(folder, target):
+def sheet(folder, target, lend=None):
+    """lend: 이 폴더에 없는 줄을 빌려 올 폴더. 병기만 바꾼 주인공은 싸우는 줄만 새로 그린다."""
+    if lend:
+        import shutil
+        import tempfile
+        both = tempfile.mkdtemp()
+        for source in (lend, folder):
+            for f in os.listdir(source):
+                if f != "pack.json":
+                    shutil.copy(os.path.join(source, f), both)
+        merged = {}
+        for source in (lend, folder):
+            if os.path.exists(source + "/pack.json"):
+                own = json.load(open(source + "/pack.json", encoding="utf-8"))
+                merged.update(own)
+        json.dump(merged, open(both + "/pack.json", "w", encoding="utf-8"))
+        folder = both
     notes = {}
     if os.path.exists(folder + "/pack.json"):
         notes = json.load(open(folder + "/pack.json", encoding="utf-8"))
-    out = np.zeros((CELL_H * len(ROWS), CELL_W * COLUMNS, 4), "uint8")
+    # 걷기와 자세는 있는 인물만 굽는다. 자세만 있으면 걷기 줄은 서기로 메운다
+    has = [os.path.exists("%s/%s.png" % (folder, n)) for n in ("walk", "pose")]
+    rows = ROWS[:8 if has[1] else 7 if has[0] else 6]
+    out = np.zeros((CELL_H * len(rows), CELL_W * COLUMNS, 4), "uint8")
     stand = load(folder + "/stand.png")
     top, bottom = rows_of(stand)
     base = TALL / float(bottom - top)
-    for row, (name, count, timeline) in enumerate(ROWS):
+    for row, (name, count, timeline) in enumerate(rows):
         path = "%s/%s.png" % (folder, name)
         if not os.path.exists(path):        # 싸우지 않는 사람은 서기 한 줄이면 된다
-            path, count, note = folder + "/stand.png", 4, notes.get("stand", {})
+            path, count, note = folder + "/stand.png", 0, notes.get("stand", {})
             timeline = [0] * len(timeline)
         else:
             note = notes.get(name, {})
         a = load(path)
-        scale = base * note.get("scale", 1.0)
+        count = count or bodies_in(a)
+        timeline = [min(f, count - 1) for f in timeline]
+        cuts = split(a, count)
+        first = rows_of(cuts[0])
+        # 그림마다 사람의 크기가 다르다. 걷기와 자세는 첫 사람의 키(도트)로 맞추고, 나머지는 서기에 견준 배율로 맞춘다
+        tall = note.get("tall", {"walk": 99, "pose": 62}.get(name) if path.endswith(name + ".png") else None)
+        scale = tall / float(first[1] - first[0]) if tall else base * note.get("scale", 1.0)
         floor = rows_of(a)[1]
         shift = note.get("shift", [0] * count)
         frames = []
-        for i, cut in enumerate(split(a, count)):
-            piece = regrid(cut[:floor], scale, 40)
+        for i, cut in enumerate(cuts):
+            piece = regrid(trim(cut) if name == "pose" else cut[:floor], scale, 40)
             ys = np.where(piece[..., 3].any(1))[0]
             # 몸무게가 실린 곳(아래 1/3)의 가운데를 칸 가운데에 둔다 — 뻗은 검이 몸을 밀어내지 않게
             low = piece[ys[0] + (ys[-1] - ys[0]) * 2 // 3:, :, 3] > 0
@@ -148,7 +183,7 @@ def single(source, target, dots, colors, enlarge, by_width):
 if __name__ == "__main__":
     kind, source, target = sys.argv[1:4]
     if kind == "sheet":
-        sheet(source, target)
+        sheet(source, target, sys.argv[4] if len(sys.argv) > 4 else None)
     elif kind == "bust":
         single(source, target, int(sys.argv[4]) if len(sys.argv) > 4 else 190, 64, 6, False)
     elif kind == "fx":              # 격자를 지키려고 빈 테두리를 자르지 않고 칸마다 따로 줄인다

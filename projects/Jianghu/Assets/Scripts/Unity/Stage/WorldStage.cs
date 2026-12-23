@@ -14,6 +14,9 @@ namespace Jianghu.Unity.Stage
         /// <summary>인물이 서는 깊이. 카메라 초점도 여기에 맞는다.</summary>
         public const float ActorZ = -0.5f;
 
+        /// <summary>카메라가 좌우로 갈 수 있는 끝. 더 가면 그림의 끝이 드러난다.</summary>
+        private const float WalkLimit = 9.5f;
+
         /// <summary><see cref="UniversalRenderPipelineAsset"/> 의 렌더러 목록에서 3D 렌더러의 자리.</summary>
         private const int Renderer3DIndex = 1;
 
@@ -32,10 +35,11 @@ namespace Jianghu.Unity.Stage
         private DepthOfField focus;
         private Built current;
         private GameObject weather;
+        private Vector3 weatherHome;
 
         private StageShot shot = StageShot.Wide, from = StageShot.Wide;
         private float shotClock = 1f, shotSeconds = 1f;
-        private float shake;
+        private float shake, punch;
 
         public string StageName { get; private set; }
         public Camera Eye => eye;
@@ -62,6 +66,8 @@ namespace Jianghu.Unity.Stage
             eye.nearClipPlane = 0.3f;
             eye.farClipPlane = 120f;
             eye.clearFlags = CameraClearFlags.SolidColor;
+            foreach (AudioListener other in FindObjectsByType<AudioListener>(FindObjectsSortMode.None)) other.enabled = false;
+            eyeGo.AddComponent<AudioListener>();
             UniversalAdditionalCameraData data = eye.GetUniversalAdditionalCameraData();
             data.SetRenderer(Renderer3DIndex);
             data.renderPostProcessing = true;
@@ -150,8 +156,10 @@ namespace Jianghu.Unity.Stage
             RenderSettings.fogEndDistance = mood.HazeEnd;
             eye.backgroundColor = mood.Haze;
             grade.postExposure.Override(mood.Exposure);
+            Sound.Ambience(mood.Weather == StageWeather.Rain ? "rain" : mood.Dark ? "night" : "wind");
             if (weather != null) Destroy(weather);
             weather = StageWeatherMaker.Make(mood.Weather, transform);
+            if (weather != null) weatherHome = weather.transform.position;
         }
 
         // ─────────────── 인물 ───────────────
@@ -182,7 +190,19 @@ namespace Jianghu.Unity.Stage
             if (seconds <= 0f) { shotClock = shotSeconds; ApplyShot(to); }
         }
 
+        /// <summary>거리를 걷는 사람을 따라간다. 매 프레임 부른다.</summary>
+        public void Follow(float x)
+        {
+            StageShot s = StageShot.Wide;
+            s.X = Mathf.Clamp(x, -WalkLimit, WalkLimit);
+            float ease = 1f - Mathf.Exp(-5f * Time.deltaTime);
+            shot = from = StageShot.Lerp(Current(), s, ease);
+        }
+
         public void Shake(float amount) => shake = Mathf.Max(shake, amount);
+
+        /// <summary>맞는 순간 화면이 확 다가섰다 물러난다(도).</summary>
+        public void Punch(float degrees) => punch = Mathf.Max(punch, degrees);
 
         /// <summary>색을 빼고 어둡게 — 시간이 멈춘 순간에 쓴다. 0 이면 평소.</summary>
         public IEnumerator Mute(float amount, float seconds)
@@ -208,6 +228,11 @@ namespace Jianghu.Unity.Stage
 
             // 가만히 있어도 살아 있도록 아주 조금 흔들린다.
             float t = Time.unscaledTime;
+            if (punch > 0f)
+            {
+                eye.fieldOfView -= punch;
+                punch = Mathf.MoveTowards(punch, 0f, Time.unscaledDeltaTime * 14f);
+            }
             eye.transform.position += new Vector3(Mathf.Sin(t * 0.31f) * 0.06f, Mathf.Sin(t * 0.23f) * 0.03f, 0f);
             if (shake > 0f)
             {
@@ -222,7 +247,9 @@ namespace Jianghu.Unity.Stage
             s.Height += s.Distance * (pull - 1f) * Mathf.Tan(s.Pitch * Mathf.Deg2Rad);   // 물러난 만큼 올라가 같은 곳을 본다
             s.Distance *= pull;
             eye.transform.position = new Vector3(s.X, s.Height, -s.Distance);
+            current?.Set.Painted.KeepNear(s.X);
             eye.transform.rotation = Quaternion.Euler(s.Pitch, 0f, 0f);
+            if (weather != null) weather.transform.position = new Vector3(weatherHome.x + s.X, weatherHome.y, weatherHome.z);
             eye.fieldOfView = s.Fov;
             focus.focusDistance.Override(s.Distance + ActorZ);
         }

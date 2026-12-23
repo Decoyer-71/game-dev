@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
 using Jianghu.Core.Journey;
+using Jianghu.Core.Martial;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -26,13 +27,15 @@ public static class InventWalk
         var state = (JourneyState)app.GetType().GetProperty("State", BindingFlags.Instance | BindingFlags.Public).GetValue(app);
         foreach (string name in new[] { "절정검법", "양화신공", "피신보", "환혈참", "벌중도법" })
         {
-            state.Learn(StoryLibrary.FindArt(name));
-            state.Train(state.Find(name), 13);
+            LearnedArt art = state.Learn(StoryLibrary.FindArt(name)) ?? state.Find(name);
+            state.EarnLore(100);
+            while (state.CanTrain(art) && art.Stage < 5) state.Train(art);
         }
         state.TakeInsights();
         state.Awaken(6);
         await Press("Arts"); await Shot(folder, "a_arts");
         await Press("Invent"); await Shot(folder, "b_empty");
+        await Press("Example0"); await Shot(folder, "b_example"); await Press("Wipe");
         await Press("Letter 화"); await Press("Letter 절"); await Shot(folder, "c_problem");
         await Press("Letter 환"); await Press("Letter 혈"); await Shot(folder, "d_made");
         await Press("Make"); await Shot(folder, "e_done");

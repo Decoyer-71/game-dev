@@ -12,9 +12,15 @@ namespace Jianghu.Unity.Stage
 
         /// <summary>빛이 약한 무대에서도 인물이 읽히도록 스스로 내는 밝기.</summary>
         private const float SelfLight = 0.42f;
-        private const float GuardSeconds = 1.3f;
 
-        private static Mesh quad;
+        /// <summary>숨 쉴 때 윗몸이 내려앉는 도트 수. 들숨에 0, 날숨에 2 — 어깨가 들썩인다.</summary>
+        private static readonly int[] Breath = { 0, 0, 0, 1, 2, 2, 2, 1 };
+        private const float Dot = 0.5f / DotSheet.PixelsPerMeter;      // 시트는 규격보다 두 배 촘촘하다
+
+        private Mesh mesh;
+        private Texture2D sheet;
+        private int sunk = -1;
+        private float waist, breathSeconds;
 
         private MeshRenderer body, mirror;
         private MaterialPropertyBlock block;
@@ -43,6 +49,9 @@ namespace Jianghu.Unity.Stage
             }
         }
 
+        /// <summary>걸음 한 바퀴(두 발)에 드는 시간.</summary>
+        private const float WalkSeconds = 0.72f;
+
         /// <summary>쉬는 동작. 싸울 때는 겨눔, 이야기할 때는 서기.</summary>
         public DotMotion Rest { get; set; } = DotMotion.Guard;
 
@@ -64,36 +73,60 @@ namespace Jianghu.Unity.Stage
             actor.Look = look;
             actor.Home = at;
             actor.facingRight = facingRight;
-            actor.clock = Random.value * GuardSeconds;
+            // 사람마다 숨의 길이가 다르다. 여럿이 서도 한꺼번에 들썩이지 않는다.
+            actor.breathSeconds = 2.2f + Mathf.Abs(look.GetHashCode() % 100) * 0.008f;
+            actor.clock = Random.value * actor.breathSeconds;
 
             var bodyGo = new GameObject("Body", typeof(MeshFilter), typeof(MeshRenderer));
             bodyGo.transform.SetParent(go.transform, false);
-            bodyGo.GetComponent<MeshFilter>().sharedMesh = Quad();
+            bodyGo.GetComponent<MeshFilter>().sharedMesh = actor.mesh = NewMesh();
             actor.body = bodyGo.GetComponent<MeshRenderer>();
             var material = new Material(Resources.Load<Material>("Stage/Dot"));
-            Texture2D sheet = DotSheet.Load(look);
-            material.SetTexture("_BaseMap", sheet);
-            material.SetTexture("_EmissionMap", sheet);
+            actor.sheet = DotSheet.Load(look);
+            material.SetTexture("_BaseMap", actor.sheet);
+            material.SetTexture("_EmissionMap", actor.sheet);
             actor.body.material = material;
             actor.block = new MaterialPropertyBlock();
             actor.Draw();
             return actor;
         }
 
-        private static Mesh Quad()
+        private static Mesh NewMesh()
         {
-            if (quad != null) return quad;
-            float w = DotSheet.CellWidth / DotSheet.PixelsPerMeter * 0.5f;
-            float low = -DotSheet.FootMargin / DotSheet.PixelsPerMeter;
-            float high = low + DotSheet.CellHeight / DotSheet.PixelsPerMeter;
-            quad = new Mesh { name = "DotQuad" };
-            quad.vertices = new[] { new Vector3(-w, low), new Vector3(-w, high), new Vector3(w, high), new Vector3(w, low) };
-            quad.uv = new[] { new Vector2(0, 0), new Vector2(0, 1), new Vector2(1, 1), new Vector2(1, 0) };
+            var made = new Mesh { name = "DotBody" };
+            made.vertices = new Vector3[8];
             // 위쪽을 조금 섞은 법선 — 판때기가 아니라 둥근 몸처럼 해를 받는다.
-            Vector3 n = new Vector3(0, 0.6f, -0.8f);
-            quad.normals = new[] { n, n, n, n };
-            quad.triangles = new[] { 0, 1, 2, 0, 2, 3 };
-            return quad;
+            var normals = new Vector3[8];
+            for (int i = 0; i < 8; i++) normals[i] = new Vector3(0, 0.6f, -0.8f);
+            made.normals = normals;
+            made.triangles = new[] { 0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7 };
+            made.bounds = new Bounds(new Vector3(0f, 1.5f, 0f), new Vector3(5f, 4f, 1f));
+            return made;
+        }
+
+        /// <summary>
+        /// 허리에서 나눈 두 장의 판으로 몸을 그린다. 윗장만 몇 도트 내리면 숨 쉬는 것처럼 보인다 —
+        /// 프레임을 따로 그리면 장마다 팔이 달라져 몸이 아니라 팔이 들썩인다.
+        /// </summary>
+        private void Shape(float at, int sink)
+        {
+            if (sunk == sink && Mathf.Approximately(waist, at)) return;
+            waist = at;
+            sunk = sink;
+            float w = DotSheet.CellWidth / DotSheet.PixelsPerMeter * 0.5f;
+            float low = -DotSheet.FootMargin / DotSheet.PixelsPerMeter, tall = DotSheet.CellHeight / DotSheet.PixelsPerMeter;
+            float cut = low + tall * at, high = low + tall, down = sink * Dot;
+            const float front = -0.002f;
+            mesh.vertices = new[]
+            {
+                new Vector3(-w, low), new Vector3(-w, cut), new Vector3(w, cut), new Vector3(w, low),
+                new Vector3(-w, cut - down, front), new Vector3(-w, high - down, front), new Vector3(w, high - down, front), new Vector3(w, cut - down, front),
+            };
+            mesh.uv = new[]
+            {
+                new Vector2(0, 0), new Vector2(0, at), new Vector2(1, at), new Vector2(1, 0),
+                new Vector2(0, at), new Vector2(0, 1), new Vector2(1, 1), new Vector2(1, at),
+            };
         }
 
         public void Face(bool right) => facingRight = right;
@@ -134,11 +167,19 @@ namespace Jianghu.Unity.Stage
             yield return MoveTo(Home, 0.22f);
         }
 
-        /// <summary>쓰러진다. 도트를 눕히고 어둡게 한다.</summary>
+        /// <summary>맞고 날아가 쓰러진다. 쓰러진 그림이 없는 인물은 도트를 눕힌다.</summary>
         public IEnumerator Fall()
         {
             Play(DotMotion.Hurt, 0.5f);
             float side = facingRight ? 1f : -1f;
+            if (DotSheet.Has(sheet, DotMotion.Down))
+            {
+                yield return MoveTo(transform.position + Vector3.left * side * 0.7f, 0.30f, 0.35f);
+                Settle(DotMotion.Down);
+                Home = transform.position;
+                for (float t = 0f; t < 0.4f; t += Time.deltaTime) { dim = Mathf.Lerp(1f, 0.62f, t / 0.4f); yield return null; }
+                yield break;
+            }
             for (float t = 0f; t < 0.55f; t += Time.deltaTime)
             {
                 float p = t / 0.55f;
@@ -149,6 +190,22 @@ namespace Jianghu.Unity.Stage
             body.transform.localRotation = Quaternion.Euler(0f, 0f, side * 84f);
             enabled = false;
             Draw();
+        }
+
+        /// <summary>자세를 바꿔 그대로 머문다. 그 자세의 그림이 없으면 가까운 것으로 대신한다.</summary>
+        public void Settle(DotMotion pose)
+        {
+            bool drawn = DotSheet.Has(sheet, pose);
+            playing = false;
+            Rest = drawn ? pose : pose == DotMotion.Kneel ? DotMotion.Hurt : pose == DotMotion.Down ? DotMotion.Hurt : DotMotion.Stand;
+            bool lay = pose == DotMotion.Down && !drawn;
+            body.transform.localRotation = Quaternion.Euler(0f, 0f, lay ? (facingRight ? 84f : -84f) : 0f);
+            Draw();
+        }
+
+        private void OnDestroy()
+        {
+            if (mesh != null) Destroy(mesh);
         }
 
         private void Update()
@@ -162,13 +219,20 @@ namespace Jianghu.Unity.Stage
         private void Draw()
         {
             DotMotion shown = playing ? motion : Rest;
-            int frames = DotSheet.FramesOf(shown);
-            float seconds = playing ? motionLength : shown == DotMotion.Stand ? GuardSeconds * 1.6f : GuardSeconds;
-            int frame = playing
-                ? Mathf.Min(frames - 1, (int)(clock / Mathf.Max(0.01f, seconds) * frames))
-                : (int)(clock / seconds * frames) % frames;
+            if (!DotSheet.Has(sheet, shown)) shown = DotMotion.Stand;
+            int frames = DotSheet.FramesOf(shown), frame = 0, sink = 0;
+            if (playing) frame = Mathf.Min(frames - 1, (int)(clock / Mathf.Max(0.01f, motionLength) * frames));
+            else if (shown == DotMotion.Walk) frame = (int)(clock / WalkSeconds * frames) % frames;
+            else if (shown == DotMotion.Hurt) frame = frames - 1;
+            else if (shown != DotMotion.Down)
+            {
+                // 겨눌 때는 숨이 짧고, 무릎 꿇은 사람은 헐떡인다.
+                float length = breathSeconds * (shown == DotMotion.Guard ? 0.6f : shown == DotMotion.Kneel ? 0.5f : 1f);
+                sink = Breath[(int)(clock / length * Breath.Length) % Breath.Length];
+            }
+            Shape(shown == DotMotion.Kneel ? 0.27f : 0.37f, sink);
 
-            Rect uv = DotSheet.CellUv(shown, frame);
+            Rect uv = DotSheet.CellUv(sheet, shown, frame);
             block.SetVector(BaseMapSt, facingRight
                 ? new Vector4(uv.width, uv.height, uv.x, uv.y)
                 : new Vector4(-uv.width, uv.height, uv.x + uv.width, uv.y));

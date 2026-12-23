@@ -27,6 +27,22 @@ namespace Jianghu.Core.Journey
         Curtain = 5,
     }
 
+    /// <summary>무대에 선 사람의 자세.</summary>
+    public enum StoryPose { Stand = 0, Kneel = 1, Down = 2, Gone = 3 }
+
+    /// <summary>누가 어떤 자세를 취했는가. 화면이 다음 말을 보이기 전에 그대로 옮긴다.</summary>
+    public readonly struct StoryCue
+    {
+        public readonly string Who;
+        public readonly StoryPose Pose;
+
+        internal StoryCue(string who, StoryPose pose)
+        {
+            Who = who;
+            Pose = pose;
+        }
+    }
+
     public readonly struct StoryOption
     {
         public readonly string Text;
@@ -49,6 +65,8 @@ namespace Jianghu.Core.Journey
         private readonly List<StoryOption> options = new List<StoryOption>();
         private readonly List<string> notices = new List<string>();
         private readonly List<string> foeLooks = new List<string>();
+        private readonly List<StoryCue> cues = new List<StoryCue>();
+        private readonly List<FoeTemplate> foeTemplates = new List<FoeTemplate>();
         private StoryScene scene;
         private int line;
         private bool stop;
@@ -90,6 +108,14 @@ namespace Jianghu.Core.Journey
             return taken;
         }
 
+        /// <summary>쌓인 자세 변화를 꺼내고 비운다.</summary>
+        public List<StoryCue> TakeCues()
+        {
+            var taken = new List<StoryCue>(cues);
+            cues.Clear();
+            return taken;
+        }
+
         // ─────────────── 진행 ───────────────
 
         public void Next()
@@ -112,9 +138,16 @@ namespace Jianghu.Core.Journey
             if (!Battle.IsOver) throw new InvalidOperationException("싸움이 아직 끝나지 않았다.");
 
             bool won = Battle.Phase == LiveBattlePhase.Won;
+            int left = Battle.HeroHealth, max = Battle.Hero.Stats.MaxHealth;
             Battle = null;
             if (won)
             {
+                State.BearWounds(left, max);
+                int silver = 0, lore = 0;
+                foreach (FoeTemplate foe in foeTemplates) { silver += foe.Silver; lore += foe.Lore; }
+                State.EarnSilver(silver);
+                State.EarnLore(lore);
+                Notify("심득 +" + lore + (silver > 0 ? "   은전 +" + silver : ""));
                 State.LearnFromBattle(SessionsPerVictory);
                 foreach (LearnedArt art in State.TakeInsights()) Notify(Invention.InsightLine(art));
             }
@@ -190,6 +223,13 @@ namespace Jianghu.Core.Journey
             stop = true;
         }
 
+        internal void Pose(string who, StoryPose pose) => cues.Add(new StoryCue(who, pose));
+
+        internal void Give(string weapon)
+        {
+            if (State.Take(library.Weapons[weapon])) Notify("병기를 얻었다 — " + weapon);
+        }
+
         internal void Finish(string ending)
         {
             State.SetMark(EndingMark(ending), 1);
@@ -203,6 +243,7 @@ namespace Jianghu.Core.Journey
             winScene = win;
             loseScene = lose;
             foeLooks.Clear();
+            foeTemplates.Clear();
 
             var total = new Dictionary<string, int>();
             foreach (string name in foeNames) total[name] = total.TryGetValue(name, out int n) ? n + 1 : 1;
@@ -214,9 +255,10 @@ namespace Jianghu.Core.Journey
                 used[name] = used.TryGetValue(name, out int n) ? n + 1 : 1;
                 foes.Add(template.Create(total[name] > 1 ? name + " " + "갑을병정무기"[used[name] - 1] : name));
                 foeLooks.Add(template.Look);
+                foeTemplates.Add(template);
             }
 
-            Battle = new CombatResolver.LiveBattle(State.ToCombatant(), foes, new XorShiftRandom(State.NextBattleSeed()));
+            Battle = new CombatResolver.LiveBattle(State.ToCombatant(), foes, new XorShiftRandom(State.NextBattleSeed()), State.SpendFreshness());
             Beat = StoryBeat.Battle;
             stop = true;
         }

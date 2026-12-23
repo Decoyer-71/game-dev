@@ -24,6 +24,8 @@ namespace Jianghu.Core.Journey
             Line("판", Version);
             Line("무인", state.HeroName, state.Place, state.Seed, (int)state.Alignment);
             Line("몸", state.Day, state.Realm, state.Injury, state.Battles);
+            Line("주머니", state.Silver, state.Lore, state.Fresh ? 1 : 0);
+            foreach (Weapon weapon in state.Weapons) Line("병기", weapon.Name);
             foreach (LearnedArt art in state.Arts)
             {
                 if (Invention.IsOwn(art.Art)) Line("창안", art.Art.Name, (int)art.Art.Kind, (int)art.Art.Discipline);
@@ -36,10 +38,12 @@ namespace Jianghu.Core.Journey
         }
 
         /// <param name="findArt">이름으로 옛 무공을 찾는 법. 스스로 지은 무공은 저장에 따로 적혀 있다.</param>
-        public static JourneyState Read(string text, Func<string, MartialArt> findArt)
+        /// <param name="weapons">이야기에 있는 병기들. 병기가 생기기 전의 저장이면 익힌 무공에 맞는 병기를 쥐여 준다.</param>
+        public static JourneyState Read(string text, Func<string, MartialArt> findArt, IReadOnlyDictionary<string, Weapon> weapons)
         {
             JourneyState state = null;
             var own = new Dictionary<string, MartialArt>();
+            bool armed = false;
             foreach (string raw in text.Replace("\r\n", "\n").Split('\n'))
             {
                 if (raw.Length == 0) continue;
@@ -55,6 +59,13 @@ namespace Jianghu.Core.Journey
                     case "몸":
                         state.Restore(int.Parse(f[1]), int.Parse(f[2]), int.Parse(f[3]), int.Parse(f[4]));
                         break;
+                    case "주머니":
+                        armed = true;
+                        state.RestorePurse(int.Parse(f[1]), int.Parse(f[2]), f[3] == "1");
+                        break;
+                    case "병기":
+                        if (weapons.TryGetValue(f[1], out Weapon weapon)) state.Take(weapon);
+                        break;
                     case "창안":
                         own[f[1]] = Invention.Rebuild(f[1], (ArtKind)int.Parse(f[2]), (Discipline)int.Parse(f[3]));
                         break;
@@ -65,7 +76,8 @@ namespace Jianghu.Core.Journey
                         state.Alignment = (Alignment)int.Parse(f[3]);   // 배울 때의 성향으로 되살린다
                         LearnedArt learned = state.Learn(art, int.Parse(f[2]));
                         state.Alignment = now;
-                        if (f[4] == "1") state.Equip(learned);
+                        if (!armed) Arm(state, art, weapons);
+                        if (f[4] == "1" && state.CanWield(art)) state.Equip(learned);
                         break;
                     }
                     case "숙달":
@@ -79,6 +91,12 @@ namespace Jianghu.Core.Journey
                 }
             }
             return state ?? throw new FormatException("저장에 무인이 없다.");
+        }
+
+        private static void Arm(JourneyState state, MartialArt art, IReadOnlyDictionary<string, Weapon> weapons)
+        {
+            if (state.CanWield(art)) return;
+            foreach (Weapon weapon in weapons.Values) if (weapon.Kind == art.Discipline) { state.Take(weapon); return; }
         }
     }
 }

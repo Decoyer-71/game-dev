@@ -18,6 +18,7 @@ namespace Jianghu.Unity.Stage
         public float HazeStart = 11f, HazeEnd = 34f;
         public float Exposure = 0.35f;
         public StageWeather Weather = StageWeather.Clear;
+        public bool Dark;
 
         public static StageMood Day() => new StageMood();
 
@@ -34,7 +35,7 @@ namespace Jianghu.Unity.Stage
             Sun = new Color(0.70f, 0.78f, 1f), SunPower = 0.95f, SunAngle = new Vector3(48f, -30f, 0f),
             Fill = new Color(0.52f, 0.56f, 0.80f), FillPower = 0.5f,
             Sky = new Color(0.33f, 0.36f, 0.48f), Ground = new Color(0.17f, 0.16f, 0.20f),
-            Haze = new Color(0.13f, 0.16f, 0.26f), Exposure = 0.65f,
+            Haze = new Color(0.13f, 0.16f, 0.26f), Exposure = 0.65f, Dark = true,
         };
     }
 

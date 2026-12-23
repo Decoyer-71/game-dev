@@ -87,6 +87,7 @@
     -->
     <Reference Include="Unity.RenderPipelines.Core.Runtime"><HintPath>$(ScriptsRoot)\..\..\Library\ScriptAssemblies\Unity.RenderPipelines.Core.Runtime.dll</HintPath></Reference>
     <Reference Include="Unity.RenderPipelines.Universal.Runtime"><HintPath>$(ScriptsRoot)\..\..\Library\ScriptAssemblies\Unity.RenderPipelines.Universal.Runtime.dll</HintPath></Reference>
+    <Reference Include="UnityEngine.AudioModule"><HintPath>$(UnityManaged)\UnityEngine.AudioModule.dll</HintPath></Reference>
     <Reference Include="UnityEngine.TilemapModule"><HintPath>$(UnityManaged)\UnityEngine.TilemapModule.dll</HintPath></Reference>
   </ItemGroup>
 

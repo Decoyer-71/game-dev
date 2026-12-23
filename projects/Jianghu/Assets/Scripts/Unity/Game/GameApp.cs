@@ -2,6 +2,8 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using Jianghu.Core.Journey;
+using Jianghu.Core.Martial;
+using Jianghu.Core.Martial.Morphemes;
 using Jianghu.Unity.Stage;
 using UnityEngine;
 using UnityEngine.UI;
@@ -20,6 +22,28 @@ namespace Jianghu.Unity.Game
 
         /// <summary>화면들이 붙는 자리.</summary>
         public RectTransform Screen { get; private set; }
+
+        /// <summary>거리에서 주인공이 선 자리와 보는 쪽. 이야기를 보고 돌아와도 그 자리다.</summary>
+        public float StreetX { get; set; }
+        public bool StreetRight { get; set; } = true;
+        private string street;
+
+        /// <summary>든 병기에 맞는 주인공의 모습.</summary>
+        public string HeroLook
+        {
+            get
+            {
+                LearnedArt art = State?.EquippedIn(ArtKind.Attack);
+                switch (art?.Art.Discipline)
+                {
+                    case Discipline.Blade: return "주인공_도";
+                    case Discipline.Spear: return "주인공_창";
+                    case Discipline.Fist: return "주인공_권";
+                    case Discipline.Dagger: return "주인공_단검";
+                    default: return "주인공";
+                }
+            }
+        }
 
         private Image curtain;
         private ToastLine toast;
@@ -55,9 +79,7 @@ namespace Jianghu.Unity.Game
             var files = new List<TextAsset>(Resources.LoadAll<TextAsset>("Story"));
             files.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
             foreach (TextAsset file in files) if (file.name.StartsWith("ch")) chapters.Add(file.text);
-            return StoryLibrary.Load(Text("places"), Text("people"), Text("foes"), chapters);
-
-            string Text(string name) => Resources.Load<TextAsset>("Story/" + name).text;
+            return StoryLibrary.Load(name => Resources.Load<TextAsset>("Story/" + name).text, chapters);
         }
 
         // ─────────────── 흐름 ───────────────
@@ -73,7 +95,7 @@ namespace Jianghu.Unity.Game
                 var title = new TitleScreen(this);
                 yield return Uncover();
                 yield return title.Run();
-                State = title.Continued ? JourneySave.Read(File.ReadAllText(SavePath), StoryLibrary.FindArt)
+                State = title.Continued ? JourneySave.Read(File.ReadAllText(SavePath), StoryLibrary.FindArt, Library.Weapons)
                                         : new JourneyState(title.HeroName, FirstPlace(), (uint)System.Environment.TickCount | 1u);
                 yield return Cover();
                 title.Close();
@@ -95,6 +117,7 @@ namespace Jianghu.Unity.Game
                 StoryScene scene = Library.AutomaticScene(State);
                 if (scene == null)
                 {
+                    if (street != State.Place) { street = State.Place; StreetX = 0.5f; StreetRight = true; }
                     var place = new PlaceScreen(this);
                     yield return Uncover();
                     yield return place.Run();
@@ -143,7 +166,16 @@ namespace Jianghu.Unity.Game
 
         public void Announce(IEnumerable<string> lines)
         {
-            foreach (string line in lines) toast.Add(line);
+            bool any = false, paid = false;
+            foreach (string line in lines) { toast.Add(line); any = true; paid |= line.Contains("은전 +"); }
+            if (any) Sound.Play(paid ? "coin" : "notice", 0.7f);
+        }
+
+        /// <summary>화면의 한 점이 거리의 어디인가.</summary>
+        public float ToStreet(Vector3 pixel)
+        {
+            Ray ray = Stage.Eye.ScreenPointToRay(pixel);
+            return ray.origin.x + ray.direction.x * ((WorldStage.ActorZ - ray.origin.z) / ray.direction.z);
         }
 
         /// <summary>세계의 한 점이 화면 어디인가 — 머리 위 이름표와 피해 숫자의 자리.</summary>
