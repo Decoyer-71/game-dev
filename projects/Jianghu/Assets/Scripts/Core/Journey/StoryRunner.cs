@@ -1,0 +1,211 @@
+using System;
+using System.Collections.Generic;
+using Jianghu.Core.Combat;
+using Jianghu.Core.Rng;
+
+namespace Jianghu.Core.Journey
+{
+    public enum StoryBeat
+    {
+        /// <summary>말이나 서술. <c>Next</c> 로 넘긴다.</summary>
+        Say = 0,
+
+        /// <summary>선택. <c>Choose</c> 를 기다린다.</summary>
+        Choice = 1,
+
+        /// <summary>싸움. 화면이 <see cref="StoryRunner.Battle"/> 을 진행하고 <c>FinishBattle</c> 을 부른다.</summary>
+        Battle = 2,
+
+        /// <summary>장면이 끝났다. 지도로 돌아간다.</summary>
+        Done = 3,
+
+        /// <summary>이야기의 결말에 닿았다.</summary>
+        Ending = 4,
+    }
+
+    public readonly struct StoryOption
+    {
+        public readonly string Text;
+        internal readonly string Target;
+
+        internal StoryOption(string text, string target)
+        {
+            Text = text;
+            Target = target;
+        }
+    }
+
+    /// <summary>장면을 한 박자씩 재생한다. 화면은 <see cref="Beat"/> 만 보고 그리면 된다.</summary>
+    public sealed class StoryRunner
+    {
+        /// <summary>이긴 싸움이 주는 실전 수련.</summary>
+        private const int SessionsPerVictory = 6;
+
+        private readonly StoryLibrary library;
+        private readonly List<StoryOption> options = new List<StoryOption>();
+        private readonly List<string> notices = new List<string>();
+        private readonly List<string> foeLooks = new List<string>();
+        private StoryScene scene;
+        private int line;
+        private bool stop;
+        private string winScene;
+        private string loseScene;
+
+        public StoryRunner(StoryLibrary library, JourneyState state, StoryScene start)
+        {
+            this.library = library ?? throw new ArgumentNullException(nameof(library));
+            State = state ?? throw new ArgumentNullException(nameof(state));
+            Enter(start ?? throw new ArgumentNullException(nameof(start)));
+            Advance();
+        }
+
+        public static string SeenMark(string sceneName) => "본장면:" + sceneName;
+        public static string EndingMark(string ending) => "결말:" + ending;
+
+        public JourneyState State { get; }
+        public StoryBeat Beat { get; private set; }
+        public string SceneTitle => scene.Title;
+
+        /// <summary>이 장면의 입체 배경. 장면이 정하지 않았으면 있는 곳의 배경이다.</summary>
+        public string Stage { get; private set; }
+
+        public string Speaker { get; private set; }
+        public string Text { get; private set; }
+        public IReadOnlyList<StoryOption> Options => options;
+        public CombatResolver.LiveBattle Battle { get; private set; }
+
+        /// <summary>싸움에 나온 적들의 겉모습. <see cref="Battle"/> 의 적 순서와 같다.</summary>
+        public IReadOnlyList<string> FoeLooks => foeLooks;
+        public string EndingName { get; private set; }
+
+        /// <summary>쌓인 알림(무공 획득 등)을 꺼내고 비운다.</summary>
+        public List<string> TakeNotices()
+        {
+            var taken = new List<string>(notices);
+            notices.Clear();
+            return taken;
+        }
+
+        // ─────────────── 진행 ───────────────
+
+        public void Next()
+        {
+            Require(StoryBeat.Say);
+            Advance();
+        }
+
+        public void Choose(int index)
+        {
+            Require(StoryBeat.Choice);
+            Enter(library.SceneOf(options[index].Target));
+            Advance();
+        }
+
+        /// <summary>끝난 싸움의 결과를 이야기로 돌려준다. 지면 대가를 치르고 이야기가 이어진다.</summary>
+        public void FinishBattle()
+        {
+            Require(StoryBeat.Battle);
+            if (!Battle.IsOver) throw new InvalidOperationException("싸움이 아직 끝나지 않았다.");
+
+            bool won = Battle.Phase == LiveBattlePhase.Won;
+            Battle = null;
+            if (won)
+            {
+                State.LearnFromBattle(SessionsPerVictory);
+            }
+            else
+            {
+                State.SufferDefeat();
+                Notify("쓰러졌다. " + JourneyState.DefeatDays + "일이 지나고, 내상이 남았다.");
+            }
+            Enter(library.SceneOf(won ? winScene : loseScene));
+            Advance();
+        }
+
+        private void Advance()
+        {
+            stop = false;
+            while (line < scene.Lines.Count)
+            {
+                StoryLine now = scene.Lines[line];
+                if (now.Kind == StoryLineKind.Option) { OfferOptions(); return; }
+
+                line++;
+                if (!now.Condition.IsMet(State)) continue;
+                if (now.Kind == StoryLineKind.Say)
+                {
+                    Beat = StoryBeat.Say;
+                    Speaker = now.Speaker;
+                    Text = now.Text.Replace("{이름}", State.HeroName);
+                    return;
+                }
+
+                StoryCommand.Find(now.Args[0]).Run(this, now.Args);
+                if (stop) return;
+            }
+            Beat = StoryBeat.Done;
+        }
+
+        private void OfferOptions()
+        {
+            options.Clear();
+            for (; line < scene.Lines.Count; line++)
+            {
+                StoryLine option = scene.Lines[line];
+                if (option.Condition.IsMet(State)) options.Add(new StoryOption(option.Text, option.Args[0]));
+            }
+            Beat = options.Count > 0 ? StoryBeat.Choice : StoryBeat.Done;
+        }
+
+        private void Enter(StoryScene next)
+        {
+            scene = next;
+            line = 0;
+            State.SetMark(SeenMark(next.Name), 1);
+            if (next.Stage.Length > 0) Stage = next.Stage;
+            else if (Stage == null || next.PlaceName.Length > 0) Stage = library.Places[State.Place].Stage;
+        }
+
+        private void Require(StoryBeat wanted)
+        {
+            if (Beat != wanted) throw new InvalidOperationException("지금은 " + wanted + " 이(가) 아니라 " + Beat + " 이다.");
+        }
+
+        // ─────────────── 명령이 부르는 것 ───────────────
+
+        internal void Notify(string text) => notices.Add(text);
+
+        internal void GoTo(string sceneName) => Enter(library.SceneOf(sceneName));
+
+        internal void Finish(string ending)
+        {
+            State.SetMark(EndingMark(ending), 1);
+            EndingName = ending;
+            Beat = StoryBeat.Ending;
+            stop = true;
+        }
+
+        internal void StartBattle(string[] foeNames, string win, string lose)
+        {
+            winScene = win;
+            loseScene = lose;
+            foeLooks.Clear();
+
+            var total = new Dictionary<string, int>();
+            foreach (string name in foeNames) total[name] = total.TryGetValue(name, out int n) ? n + 1 : 1;
+            var used = new Dictionary<string, int>();
+            var foes = new List<LiveFoe>();
+            foreach (string name in foeNames)
+            {
+                FoeTemplate template = library.Foes[name];
+                used[name] = used.TryGetValue(name, out int n) ? n + 1 : 1;
+                foes.Add(template.Create(total[name] > 1 ? name + " " + "갑을병정무기"[used[name] - 1] : name));
+                foeLooks.Add(template.Look);
+            }
+
+            Battle = new CombatResolver.LiveBattle(State.ToCombatant(), foes, new XorShiftRandom(State.NextBattleSeed()));
+            Beat = StoryBeat.Battle;
+            stop = true;
+        }
+    }
+}

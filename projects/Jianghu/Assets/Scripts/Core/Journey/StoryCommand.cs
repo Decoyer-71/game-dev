@@ -1,0 +1,144 @@
+using System;
+using System.Collections.Generic;
+using Jianghu.Core.Martial;
+
+namespace Jianghu.Core.Journey
+{
+    /// <summary>
+    /// 장면 파일의 <c>> 명령</c> 하나. **명령을 더하려면 <see cref="All"/> 에 한 항목만 넣는다** —
+    /// 읽기·검사·실행이 모두 이 표를 본다.
+    /// </summary>
+    internal sealed class StoryCommand
+    {
+        private enum Arg { Scene, Art, Foes, Place, Number, Mark, Ending }
+
+        private string name;
+        private Arg[] args;
+        private int optional;
+        private Action<StoryRunner, string[]> run;
+
+        private static readonly Dictionary<string, StoryCommand> All = Table(
+            Make("전투", (r, a) => r.StartBattle(TextBlock.SplitList(a[1]), a[2], a[3]), Arg.Foes, Arg.Scene, Arg.Scene),
+            Make("장면", (r, a) => r.GoTo(a[1]), Arg.Scene),
+            Make("무공", (r, a) => Learn(r, a[1], a.Length > 2 ? int.Parse(a[2]) : 1), 1, Arg.Art, Arg.Number),
+            Make("깃발", (r, a) => r.State.SetMark(a[1], 1), Arg.Mark),
+            Make("기록", (r, a) => Record(r, a[1], int.Parse(a[2])), Arg.Mark, Arg.Number),
+            Make("깨달음", (r, a) => Awaken(r, int.Parse(a[1])), Arg.Number),
+            Make("시간", (r, a) => PassDays(r, int.Parse(a[1])), Arg.Number),
+            Make("치료", (r, a) => Heal(r, int.Parse(a[1])), Arg.Number),
+            Make("내상", (r, a) => Hurt(r, int.Parse(a[1])), Arg.Number),
+            Make("이동", (r, a) => r.State.Place = a[1], Arg.Place),
+            Make("결말", (r, a) => r.Finish(a[1]), Arg.Ending));
+
+        public static StoryCommand Find(string name) => All.TryGetValue(name, out StoryCommand command) ? command : null;
+
+        public void Run(StoryRunner runner, string[] values) => run(runner, values);
+
+        // ─────────────── 실행 ───────────────
+
+        private static void Learn(StoryRunner r, string artName, int stage)
+        {
+            MartialArt art = StoryLibrary.FindArt(artName);
+            Alignment alignment = art.Alignment ?? r.State.Alignment;
+            int sessions = AlignmentCurve.SessionsToReach(alignment, MartialStage.ProficiencyForStage(stage));
+            if (r.State.Learn(art, sessions) != null) r.Notify("무공을 얻었다 — " + artName);
+        }
+
+        private static void Record(StoryRunner r, string mark, int amount)
+        {
+            r.State.AddMark(mark, amount);
+            r.Notify(mark + (amount >= 0 ? " +" : " ") + amount);
+        }
+
+        private static void Awaken(StoryRunner r, int steps)
+        {
+            r.State.Awaken(steps);
+            r.Notify("깨달음을 얻었다. 몸이 한 겹 단단해진다.");
+        }
+
+        private static void PassDays(StoryRunner r, int days)
+        {
+            r.State.PassDays(days);
+            r.Notify(days + "일이 지났다.");
+        }
+
+        private static void Heal(StoryRunner r, int amount)
+        {
+            r.State.Heal(amount);
+            r.Notify("내상이 가라앉는다.");
+        }
+
+        private static void Hurt(StoryRunner r, int amount)
+        {
+            r.State.Hurt(amount);
+            r.Notify("내상을 입었다.");
+        }
+
+        // ─────────────── 검사 ───────────────
+
+        /// <param name="written">이 명령이 남기는 기억을 모은다.</param>
+        /// <param name="reached">이 명령이 이어 주는 장면을 모은다.</param>
+        public void Check(StoryLibrary library, string[] values, Action<string> report, ISet<string> written, ISet<string> reached)
+        {
+            int given = values.Length - 1;
+            if (given > args.Length || given < args.Length - optional)
+            {
+                report("'" + name + "' 의 값 수가 틀리다 — " + string.Join(" / ", values));
+                return;
+            }
+
+            for (int i = 0; i < given; i++)
+            {
+                string value = values[i + 1];
+                switch (args[i])
+                {
+                    case Arg.Scene:
+                        reached.Add(value);
+                        if (!SceneExists(library, value)) report("없는 장면으로 간다 — " + value);
+                        break;
+                    case Arg.Art:
+                        if (StoryLibrary.FindArt(value) == null) report("없는 무공 — " + value);
+                        break;
+                    case Arg.Foes:
+                        foreach (string foe in TextBlock.SplitList(value))
+                            if (!library.Foes.ContainsKey(foe)) report("없는 적 — " + foe);
+                        break;
+                    case Arg.Place:
+                        if (!library.Places.ContainsKey(value)) report("없는 장소 — " + value);
+                        break;
+                    case Arg.Number:
+                        if (!int.TryParse(value, out _)) report("수가 아니다 — " + value);
+                        break;
+                    case Arg.Mark:
+                        written.Add(value);
+                        break;
+                    case Arg.Ending:
+                        written.Add(StoryRunner.EndingMark(value));
+                        break;
+                }
+            }
+        }
+
+        private static bool SceneExists(StoryLibrary library, string scene)
+        {
+            foreach (StoryScene each in library.Scenes) if (each.Name == scene) return true;
+            return false;
+        }
+
+        // ─────────────── 표 만들기 ───────────────
+
+        private static StoryCommand Make(string name, Action<StoryRunner, string[]> run, params Arg[] args) => Make(name, run, 0, args);
+
+        private static StoryCommand Make(string name, Action<StoryRunner, string[]> run, int optional, params Arg[] args)
+        {
+            return new StoryCommand { name = name, run = run, optional = optional, args = args };
+        }
+
+        private static Dictionary<string, StoryCommand> Table(params StoryCommand[] commands)
+        {
+            var table = new Dictionary<string, StoryCommand>();
+            foreach (StoryCommand command in commands) table.Add(command.name, command);
+            return table;
+        }
+    }
+}

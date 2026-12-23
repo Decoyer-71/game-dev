@@ -1,0 +1,123 @@
+using System.Collections.Generic;
+using Jianghu.Core.Characters;
+using Jianghu.Core.Combat;
+using Jianghu.Core.Martial;
+using Jianghu.Core.Martial.Morphemes;
+using Jianghu.Core.Rng;
+using NUnit.Framework;
+
+namespace Jianghu.Tests.Combat
+{
+    /// <summary>개입 전투 — 끼어드는 두 자리(절초·살초)가 약속대로 움직이는가.</summary>
+    public class LiveBattleTests
+    {
+        private static LearnedArt Art(string name, int stage = 3)
+        {
+            return new LearnedArt(MartialArtCatalog.ByName(name),
+                AlignmentCurve.SessionsToReach(Alignment.Orthodox, MartialStage.ProficiencyForStage(stage)), Alignment.Orthodox);
+        }
+
+        private static CombatResolver.LiveBattle Start(uint seed, string crisisArt, int crisisEvery = 1, int foes = 1, params string[] heroArts)
+        {
+            var worn = new List<LearnedArt>();
+            foreach (string name in heroArts) worn.Add(Art(name));
+            var enemies = new List<LiveFoe>();
+            for (int i = 0; i < foes; i++)
+            {
+                enemies.Add(new LiveFoe(
+                    new Combatant("적" + i, CharacterStats.Starting(), new Loadout(Art("벌중도법"))),
+                    BattleRow.Front, crisisEvery, new[] { Art(crisisArt) }));
+            }
+            return new CombatResolver.LiveBattle(
+                new Combatant("나", CharacterStats.Starting(), new Loadout(worn.ToArray())), enemies, new XorShiftRandom(seed));
+        }
+
+        private static void RunToCrisis(CombatResolver.LiveBattle battle)
+        {
+            while (battle.Phase == LiveBattlePhase.Fighting) battle.Step();
+            Assert.AreEqual(LiveBattlePhase.Crisis, battle.Phase);
+        }
+
+        private static readonly string[] FullSet = { "절정검법", "양화신공", "피신보" };
+
+        [Test]
+        public void 형마다_좋은_답과_나쁜_답이_하나씩_있다()
+        {
+            foreach (string name in new[] { "벌중도법", "자쾌창법", "타환권법", "절정검법", "투유표법" })
+            {
+                var counts = new int[3];
+                foreach (CrisisAnswer answer in new[] { CrisisAnswer.Block, CrisisAnswer.Dodge, CrisisAnswer.Clash })
+                    counts[(int)CrisisRule.Grade(MartialArtCatalog.ByName(name), answer)]++;
+                Assert.AreEqual(new[] { 1, 1, 1 }, counts, name);
+            }
+        }
+
+        [Test]
+        public void 살초_앞에서_멈추고_답하면_다시_흐른다()
+        {
+            CombatResolver.LiveBattle battle = Start(3, "벌중도법", heroArts: FullSet);
+            RunToCrisis(battle);
+            Assert.AreEqual(0, battle.CrisisFoeIndex);
+            Assert.AreEqual("벌중도법", battle.CrisisArt.Name);
+            Assert.Throws<System.InvalidOperationException>(() => battle.Step());
+
+            int before = battle.HeroHealth;
+            battle.Answer(CrisisAnswer.Dodge);
+            Assert.AreEqual(before, battle.HeroHealth, "무거운 살초는 피하면 닿지 않는다.");
+            Assert.AreEqual(LiveBattlePhase.Fighting, battle.Phase);
+        }
+
+        [Test]
+        public void 틀린_답은_맞는_답보다_훨씬_아프다()
+        {
+            int Lost(CrisisAnswer answer)
+            {
+                CombatResolver.LiveBattle battle = Start(3, "벌중도법", heroArts: FullSet);
+                RunToCrisis(battle);
+                int before = battle.HeroHealth;
+                battle.Answer(answer);
+                return before - battle.HeroHealth;
+            }
+            Assert.Greater(Lost(CrisisAnswer.Block), Lost(CrisisAnswer.Clash));
+            Assert.Greater(Lost(CrisisAnswer.Clash), Lost(CrisisAnswer.Dodge));
+        }
+
+        [Test]
+        public void 받쳐_줄_무공이_없으면_최선이_나오지_않는다()
+        {
+            CombatResolver.LiveBattle battle = Start(3, "벌중도법", heroArts: new[] { "절정검법" });
+            RunToCrisis(battle);
+            Assert.AreEqual(CrisisGrade.Fair, battle.GradeOf(CrisisAnswer.Dodge));
+        }
+
+        [Test]
+        public void 기세가_차야_절초를_쓰고_쓰면_비워진다()
+        {
+            CombatResolver.LiveBattle battle = Start(5, "벌중도법", crisisEvery: 0, foes: 3, heroArts: FullSet);
+            Assert.IsFalse(battle.CanUseFinisher(ArtKind.Attack));
+            while (!battle.IsOver && battle.Momentum < CombatResolver.LiveBattle.MaxMomentum) battle.Step();
+            Assert.IsTrue(battle.CanUseFinisher(ArtKind.Attack));
+
+            battle.UseFinisher(ArtKind.Internal);
+            Assert.AreEqual(0, battle.Momentum);
+            Assert.IsFalse(battle.CanUseFinisher(ArtKind.Attack));
+        }
+
+        [Test]
+        public void 같은_시드에_같은_손이면_같은_싸움이다()
+        {
+            string Play()
+            {
+                CombatResolver.LiveBattle battle = Start(11, "환혈참", crisisEvery: 2, heroArts: FullSet);
+                var log = new System.Text.StringBuilder();
+                while (!battle.IsOver)
+                {
+                    foreach (CombatLogEntry e in battle.Phase == LiveBattlePhase.Crisis ? battle.Answer(CrisisAnswer.Clash) : battle.Step())
+                        log.AppendLine(e.ToString());
+                }
+                return log.ToString();
+            }
+            Assert.AreEqual(Play(), Play());
+        }
+    }
+}
