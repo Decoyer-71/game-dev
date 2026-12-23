@@ -3,7 +3,10 @@
     "rootNamespace": "Jianghu.Unity",
     "references": [
         "Jianghu.Core",
-        "UnityEngine.UI"
+        "UnityEngine.UI",
+        "PaintedSpells",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],
