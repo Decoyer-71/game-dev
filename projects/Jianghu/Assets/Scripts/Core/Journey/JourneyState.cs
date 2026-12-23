@@ -245,10 +245,13 @@ namespace Jianghu.Core.Journey
 
         // ─────────────── 수련 ───────────────
 
-        /// <summary>한 성 올리는 데 드는 심득. 높이 오를수록 비싸다.</summary>
-        public static int TrainCost(LearnedArt art) => art.Stage;
+        /// <summary>한 성 올리는 데 드는 심득. 높이 오를수록 비싸고, 몸에 맞지 않는 무공은 더 비싸다(<see cref="Affinity"/>).</summary>
+        public int TrainCost(LearnedArt art) => Affinity.Cost(Affinity.Of(Alignment, art.Art), art.Stage);
 
-        public bool CanTrain(LearnedArt art) => arts.Contains(art) && !art.IsMastered && Lore >= TrainCost(art);
+        /// <summary>더 오를 데가 없는가. 상극인 무공은 완숙하기 전에 막힌다.</summary>
+        public bool IsAtPeak(LearnedArt art) => art.IsMastered || art.Stage >= Affinity.MaxStage(Affinity.Of(Alignment, art.Art));
+
+        public bool CanTrain(LearnedArt art) => arts.Contains(art) && !IsAtPeak(art) && Lore >= TrainCost(art);
 
         /// <summary>심득을 써서 무공을 **한 성 올린다**. 쓴 만큼 반드시 는다.</summary>
         public void Train(LearnedArt art)
@@ -269,7 +272,7 @@ namespace Jianghu.Core.Journey
         private void Practice(LearnedArt art, int sessions)
         {
             bool before = art.Stage >= Invention.InsightStage;
-            art.Train(sessions);
+            if (!IsAtPeak(art)) art.Train(sessions);
             if (!before && art.Stage >= Invention.InsightStage) insights.Add(art);
             if (!art.Art.Discipline.IsSupport()) MasteryIn(art.Art.Discipline).Train(sessions);
         }

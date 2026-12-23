@@ -13,6 +13,10 @@ TARGET = '../../docs/story'
 HEADERS = ('장소', '시작', '자리', '사람', '제목', '배경', '조건', '반복', '갈래', '무대', '다시', '숨음', '그림', '말동무', '길에서', '키')
 
 
+# 파일 번호 → (글 이름, 주인공의 본래 이름)
+BOOKS = {'1': ('1장', '강운'), '2': ('2장', '강운'), '11': ('사파 1장', '도경'), '21': ('마교 1장', '위지헌'), '50': ('곁가지', '강운'), '51': ('문파', '강운'), '52': ('붉은 글', '강운')}
+
+
 def told(condition):
     parts = []
     for part in condition.split(','):
@@ -47,8 +51,8 @@ def order(line):
         return '⚔ ' + condition + '**' + foes + '** — 이기면 ' + link(won) + ' / 지면 ' + link(lost)
     if verb == '장막':
         return '\n**〔 ' + rest.replace(' / ', ' — ') + ' 〕**\n'
-    if verb == '결말':
-        return '\n**★ 결말 — ' + rest.replace(' / ', ' — ') + '**\n'
+    if verb == '매듭':
+        return '\n**★ 매듭 — ' + rest.replace(' / ', ' — ') + '**\n'
     if verb == '비무':
         return '⚔ ' + condition + '**비무 — ' + rest.split(' / ')[0] + '**'
     if verb in ('얻음', '건넴'):
@@ -64,7 +68,8 @@ def order(line):
 
 def chapter(path):
     number = str(int(re.search(r'ch(\d+)', path).group(1)))
-    out, head, body = [], [], False
+    out, head, body, skipping = [], [], False, False
+    name, hero = BOOKS.get(number, (number + '장', '강운'))
 
     def close_head():
         if not head:
@@ -78,15 +83,22 @@ def chapter(path):
             note = line.strip('/ ─').strip()
             if not out and number == '50' and note.startswith('곁가지'):
                 out.append('# ' + note + '\n\n본줄기와 상관없이 열린다. 순서도 없다.\n')
-            elif not out and note.startswith(number + '장'):
+            elif not out and re.match(r'(사파 |마교 )?\d장', note):
                 out.append('# ' + note + '\n\n갈림길은 ▸, 다음 장면은 ➜, 싸움은 ⚔ 로 적었다. 장면 이름을 누르면 그 자리로 간다.\n')
             elif '─' in line and note:
                 out.append('\n---\n\n# ' + note + '\n')
             continue
+        if line == '=== (장)':       # 장 전체에 걸리는 조건 — 글에는 옮기지 않는다
+            close_head()
+            body, skipping = False, True
+            continue
         if line.startswith('=== '):
+            skipping = False
             close_head()
             out.append('\n## ' + line[4:] + '\n')
             body = False
+            continue
+        if skipping:
             continue
         key, _, value = line.partition(':')
         if not body and key in HEADERS:
@@ -119,10 +131,10 @@ def chapter(path):
         else:
             match = re.match(r'([^:"“.]{1,12}): (.+)', line)
             text = '**' + match.group(1) + '** — ' + match.group(2) if match else line
-            out.append(text.replace('{이름}아', '운아').replace('{이름}', '강운') + '\n')
+            out.append(text.replace('{이름}아', '운아').replace('{이름}', hero) + '\n')
     close_head()
     os.makedirs(TARGET, exist_ok=True)
-    target = TARGET + '/' + ('곁가지' if number == '50' else number + '장') + '.md'
+    target = TARGET + '/' + name + '.md'
     io.open(target, 'w', encoding='utf-8', newline='\n').write(re.sub(r'\n{3,}', '\n\n', '\n'.join(out)))
     return target
 

@@ -22,11 +22,14 @@ namespace Jianghu.Core.Journey
         public string Name { get; internal set; }
         public string Kind { get; internal set; }
         public string About { get; internal set; }
-        internal StoryCondition Shown, Ended;
+        internal StoryCondition Shown, Ended, Whose;
         internal IReadOnlyList<Step> Steps;
 
+        /// <summary>이 주인공이 할 수 있는 일인가. 의뢰와 소문은 배경에 따라 갈린다.</summary>
+        public bool IsFor(JourneyState state) => Whose.IsMet(state);
+
         public QuestStatus StatusOf(JourneyState state) =>
-            Ended.IsMet(state) ? QuestStatus.Done : Shown.IsMet(state) ? QuestStatus.Open : QuestStatus.Hidden;
+            !IsFor(state) ? QuestStatus.Hidden : Ended.IsMet(state) ? QuestStatus.Done : Shown.IsMet(state) ? QuestStatus.Open : QuestStatus.Hidden;
 
         /// <summary>지금 할 일 — 조건이 맞는 마지막 걸음.</summary>
         public Step Now(JourneyState state)
@@ -41,20 +44,16 @@ namespace Jianghu.Core.Journey
             var steps = new List<Step>();
             foreach (string line in b.GetAll("걸음"))
             {
-                string rest = line, when = "", place = "";
-                if (rest.StartsWith("[", StringComparison.Ordinal))
-                {
-                    int close = rest.IndexOf(']');
-                    when = rest.Substring(1, close - 1);
-                    rest = rest.Substring(close + 1).Trim();
-                }
+                (StoryCondition when, string rest) = StoryCondition.Split(line);
+                string place = "";
                 int at = rest.LastIndexOf('@');
                 if (at >= 0) { place = rest.Substring(at + 1).Trim(); rest = rest.Substring(0, at).Trim(); }
-                steps.Add(new Step { When = StoryCondition.Parse(when), Text = rest, PlaceName = place });
+                steps.Add(new Step { When = when, Text = rest, PlaceName = place });
             }
             return new Quest
             {
                 Name = b.Name, Kind = b.Get("갈래", "의뢰"), About = string.Join("\n", b.Body), Steps = steps,
+                Whose = b.Get("배경").Length > 0 ? StoryCondition.Parse("배경=" + b.Get("배경")) : StoryCondition.Always,
                 Shown = StoryCondition.Parse(b.Get("조건")), Ended = StoryCondition.Parse(b.Get("끝")),
             };
         }

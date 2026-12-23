@@ -51,6 +51,11 @@ namespace Jianghu.Unity.Stage
         /// <summary>마을에서 사는 모습(<c>pack_dots.py life</c>) — 여섯 칸 두 줄, 위가 일하기 · 아래가 거닐기. 없는 인물은 null.</summary>
         public static Texture2D Life(string look) => Resources.Load<Texture2D>("Dots/Life/" + look);
 
+        /// <summary>싸움터에서도 마을의 걸음을 쓰는 적. 나머지 적은 싸움 시트에 걷기 줄이 따로 있다(<c>pack_dots.py stride</c>).</summary>
+        private static readonly HashSet<string> Strollers = new HashSet<string> { "노인", "맹무사", "무승", "산적", "화산여협" };
+
+        public static Texture2D Stroll(string look) => Strollers.Contains(look) ? Life(look) : null;
+
         public const int LifeFrames = 6;
 
         public static Rect LifeUv(bool walking, int frame) => new Rect(frame / (float)LifeFrames, walking ? 0f : 0.5f, 1f / LifeFrames, 0.5f);

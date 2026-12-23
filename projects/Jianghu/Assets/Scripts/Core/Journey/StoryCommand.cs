@@ -10,7 +10,7 @@ namespace Jianghu.Core.Journey
     /// </summary>
     internal sealed class StoryCommand
     {
-        private enum Arg { Scene, Art, Foes, Place, Number, Mark, Ending, Words, Person, Pose, Weapon, Goods, Bond }
+        private enum Arg { Scene, Art, Foes, Place, Number, Mark, Ending, Words, Person, Pose, Weapon, Goods, Bond, Sect, Water }
 
         private string name;
         private Arg[] args;
@@ -20,6 +20,9 @@ namespace Jianghu.Core.Journey
         private static readonly Dictionary<string, StoryCommand> All = Table(
             Make("전투", (r, a) => r.StartBattle(TextBlock.SplitList(a[1]), a[2], a[3]), Arg.Foes, Arg.Scene, Arg.Scene),
             Make("비무", (r, a) => r.StartBattle(TextBlock.SplitList(a[1]), a[2], a[3], true), Arg.Foes, Arg.Scene, Arg.Scene),
+            Make("낚시", (r, a) => r.StartFishing(a[1], a[2], a[3]), Arg.Water, Arg.Scene, Arg.Scene),
+            Make("공적", (r, a) => Serve(r, a[1], int.Parse(a[2])), Arg.Sect, Arg.Number),
+            Make("비급", (r, a) => Plunder(r, a[1]), Arg.Sect),
             Make("장면", (r, a) => r.GoTo(a[1]), Arg.Scene),
             Make("무공", (r, a) => Learn(r, a[1], a.Length > 2 ? int.Parse(a[2]) : 1), 1, Arg.Art, Arg.Number),
             Make("깃발", (r, a) => r.State.SetMark(a[1], 1), Arg.Mark),
@@ -38,7 +41,7 @@ namespace Jianghu.Core.Journey
             Make("내상", (r, a) => Hurt(r, int.Parse(a[1])), Arg.Number),
             Make("이동", (r, a) => r.State.Place = a[1], Arg.Place),
             Make("장막", (r, a) => r.DropCurtain(a[1], a[2]), Arg.Words, Arg.Words),
-            Make("결말", (r, a) => r.Finish(a[1]), Arg.Ending));
+            Make("매듭", (r, a) => r.Finish(a[1]), Arg.Ending));
 
         private static readonly Dictionary<string, StoryPose> Poses = new Dictionary<string, StoryPose>
         {
@@ -62,7 +65,23 @@ namespace Jianghu.Core.Journey
         private static void Record(StoryRunner r, string mark, int amount)
         {
             r.State.AddMark(mark, amount);
-            r.Notify(mark + (amount >= 0 ? " +" : " ") + amount);
+            int total = r.State.MarkOf(mark);
+            // 의협과 악명은 오르내린 만큼, 헤아리는 일(찾은_닭)은 지금까지 몇인지를 말한다.
+            r.Notify(mark == "의협" || mark == "악명" ? mark + (amount >= 0 ? " +" : " ") + amount : mark.Replace('_', ' ') + " — " + total + "번째");
+        }
+
+        private static void Serve(StoryRunner r, string sect, int amount)
+        {
+            r.State.AddMark(Sect.MeritMark(sect), amount);
+            r.Notify(sect + " 공적 +" + amount);
+        }
+
+        /// <summary>산문을 꺾고 비급을 빼앗는다. 그 문파는 잊지 않는다.</summary>
+        private static void Plunder(StoryRunner r, string sect)
+        {
+            r.State.AddMark(Sect.BookMark(sect), 1);
+            r.State.SetMark(Sect.GrudgeMark(sect), 1);
+            r.Notify(sect + "의 비급 한 권 — 연무장에서 선택");
         }
 
         private static void Gain(StoryRunner r, string name, int count)
@@ -75,7 +94,7 @@ namespace Jianghu.Core.Journey
         private static void Befriend(StoryRunner r, string who, int amount)
         {
             r.State.AddMark(Bond.MarkOf(who), amount);
-            r.Notify(who + "와(과)의 인연 +" + amount);
+            r.Notify(who + " 인연 " + (amount >= 0 ? "+" : "") + amount);
         }
 
         private static void Awaken(StoryRunner r, int steps)
@@ -161,6 +180,18 @@ namespace Jianghu.Core.Journey
                     case Arg.Goods:
                         written.Add(Goods.MarkOf(value));
                         if (!library.Goods.ContainsKey(value)) report("없는 물건 — " + value);
+                        break;
+                    case Arg.Water:
+                        if (!library.Waters.TryGetValue(value, out FishingWater water)) { report("없는 물 — " + value); break; }
+                        foreach (Bite bite in water.Bites) written.Add(Goods.MarkOf(bite.Goods.Name));
+                        break;
+                    case Arg.Sect:
+                        written.Add(Sect.MeritMark(value));
+                        written.Add(Sect.BookMark(value));
+                        written.Add(Sect.GrudgeMark(value));
+                        bool known = false;
+                        foreach (Sect sect in library.Sects) known |= sect.Name == value;
+                        if (!known) report("없는 문파 — " + value);
                         break;
                     case Arg.Bond:
                         if (!library.HasBond(value)) report("인연이 없는 사람 — " + value);

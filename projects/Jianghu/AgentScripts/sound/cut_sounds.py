@@ -83,6 +83,12 @@ def cut(source, start, length, gain=0, at=0.0, speed=1.0, low=0, high=0, fade=0.
 
 # ── 짧은 소리 ─────────────────────────────────────────── 이름 → (최고 dBFS, 앞을 자르는 문턱 dB, 조각들)
 SHOTS = {
+    # 절초. 사람 목소리는 쓰지 않는다 — 칼이 울고, 숨이 멎고, 우레가 떨어진다
+    "blade_song":    (-4, -34, [cut("sword", 4.335, 0.60, gain=-6, speed=1.25, hard=4, low=700, fade=0.3), cut("scrape", 0.52, 1.75, at=0.02, speed=0.95, low=1100, fade=1.1, rise=0.02),
+                                cut("low_ring", 0.0, 1.8, gain=-9, speed=1.2, low=70, fade=1.0)]),
+    "thunder":       (-1, -26, [cut("blast", 0.02, 1.2, speed=0.7, low=50, fade=0.6), cut("boom", 0.262, 2.6, gain=-1, low=40, fade=1.5),
+                                cut("swing_hit", 30.186, 0.55, gain=-2, speed=0.7, low=50, fade=0.3), cut("low_ring", 0.0, 2.4, gain=-7, low=50, fade=1.4),
+                                cut("rush", 0.60, 0.42, gain=-9, at=0.05, speed=0.45, low=100, fade=0.6, rise=0.02)]),
     # 휘두름. 때리는 소리가 붙은 녹음에서 맞기 직전까지만 쓴다
     "swish":         (-6, -30, [cut("metal_hit", 0.04, 0.312, speed=1.1, low=120, fade=0.07)]),
     "swish_2":       (-6, -30, [cut("whip", 0.13, 0.31, speed=0.95, low=120, fade=0.08)]),
@@ -134,8 +140,6 @@ SHOTS = {
     "step_3":        (-9, -24, [cut("gravel", 27.700, 0.17, low=100, high=5000, hard=12, fade=0.08), cut("pat", 0.105, 0.12, gain=-6, speed=0.92, low=70, high=900, fade=0.06)]),
     # 기운과 알림
     "heal":          (-7, -30, [cut("bells", 7.10, 1.7, gain=-7, high=9000, fade=0.9), cut("energy", 3.0, 1.9, low=250, fade=1.0, rise=0.25)]),
-    "win":           (-4, -26, [cut("tower", 11.700, 2.7, speed=0.95, fade=1.5), cut("wood_heavy", 2.265, 0.6, gain=-7, low=60, fade=0.4)]),
-    "lose":          (-5, -26, [cut("tower", 11.700, 1.75, speed=0.60, high=1600, fade=1.1), cut("low_ring", 0.0, 2.6, gain=-6, low=60, fade=1.4)]),
     "notice":        (-9, -26, [cut("kalimba", 0.0, 0.54, fade=0.15), cut("bells", 10.44, 1.1, gain=-13, at=0.12, high=11000, fade=0.7)]),
     "coin":          (-8, -26, [cut("coin", 0.05, 0.42, low=300, hard=5, fade=0.12), cut("coin", 0.17, 0.30, gain=-4, at=0.09, speed=1.18, low=300, hard=5, fade=0.12)]),
     "coin_2":        (-8, -26, [cut("keys", 0.0, 0.35, low=400, hard=6, fade=0.10), cut("coin", 0.15, 0.32, gain=-3, at=0.06, low=300, hard=5, fade=0.12)]),

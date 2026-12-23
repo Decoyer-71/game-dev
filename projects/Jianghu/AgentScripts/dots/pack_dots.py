@@ -3,6 +3,9 @@
   python pack_dots.py sheet <원본 폴더> <시트.png> [빌릴 폴더]      동작 줄(여섯 + 걷기 + 자세)을 시트 한 장으로
   python pack_dots.py life  <원본 폴더> <시트.png>       마을에서 사는 모습 두 줄 (work 일하기 · walk 거닐기, 여섯 장씩)
   python pack_dots.py beast <원본 폴더> <시트.png> <키>  짐승 세 줄 (rest · walk · fly, 정사각 칸, 키 = 서 있는 몸의 도트 수 = 칸의 절반)
+  python pack_dots.py strip <원본.png> <결과.png> <장 수> <키> <재는 장>   한 줄짜리 동작(낚시). 재는 장의 키로 크기를 맞춘다
+  python pack_dots.py acts  <원본 폴더> <시트.png> <싸움 시트.png>   절초 몸짓 여덟 줄(DotActs.cs). 줄마다 다섯 사람 — 첫 사람(겨눔)은 크기를 재는 자다
+  python pack_dots.py cells <원본.png> <결과.png> <가로 칸> <세로 칸> <칸 크기>   격자로 늘어놓은 아이콘을 정사각 칸에 고르게 다시 놓는다
   python pack_dots.py bust  <원본.png> <결과.png> [칸수]    대화용 흉상 (칸수 = 세로 도트 수)
   python pack_dots.py props <원본.png> <폴더> <배율> 이름…  한 줄로 그린 소품을 낱장으로
   python pack_dots.py fx    <원본 폴더> <폴더>           이펙트 (4×2 격자, 1536×1024 → 256×170)
@@ -217,6 +220,74 @@ def beast(folder, target, tall):
     Image.fromarray(out).save(target)
 
 
+def strip(source, target, count, tall, measure):
+    a = load(source)
+    cuts = split(a, count, 0.1)
+    head = rows_of(cuts[measure])
+    out = np.zeros((CELL_H, CELL_W * count, 4), "uint8")
+    for i, cut in enumerate(cuts):
+        place(out[:, i * CELL_W:(i + 1) * CELL_W], regrid(cut[:rows_of(a)[1]], tall / float(head[1] - head[0]), 40), FOOT)
+    Image.fromarray(out).save(target)
+
+
+def stride(source, target):
+    """이미 구운 시트의 걷기 줄만 갈아 끼운다. 줄이 모자라면 늘린다. 첫 장(보폭이 넓어 조금 낮다)을 서 있는 키의 0.97 로 맞춘다."""
+    old = np.array(Image.open(target).convert("RGBA"))
+    top, bottom = rows_of(old[5 * CELL_H:6 * CELL_H, :CELL_W])
+    a = load(source)
+    cuts, floor = split(a, 8, 0.1), rows_of(a)[1]
+    head = rows_of(cuts[0])
+    out = np.zeros((max(old.shape[0], CELL_H * 7), old.shape[1], 4), "uint8")
+    out[:old.shape[0]] = old
+    out[6 * CELL_H:7 * CELL_H] = 0
+    for i, cut in enumerate(cuts):
+        place(out[6 * CELL_H:7 * CELL_H, i * CELL_W:(i + 1) * CELL_W], regrid(cut[:floor], (bottom - top) * 0.97 / float(head[1] - head[0]), 40), FOOT)
+    Image.fromarray(out).save(target)
+
+
+ACTS = ("rise", "air", "dive", "dash", "spin", "land", "gather", "final")
+
+
+def acts(folder, target, fighting):
+    """첫 사람의 키를 싸움 시트의 겨눔과 맞추고 버린다. pack.json: {"dash": {"scale": 1.0, "shift": [0, 6, 0, 0], "lift": [0, 0, 0, 0]}}"""
+    notes = json.load(open(folder + "/pack.json", encoding="utf-8")) if os.path.exists(folder + "/pack.json") else {}
+    guard = rows_of(load(fighting)[:CELL_H, :CELL_W])
+    out = np.zeros((CELL_H * len(ACTS), CELL_W * 4, 4), "uint8")
+    for row, name in enumerate(ACTS):
+        a, note = load("%s/%s.png" % (folder, name)), notes.get(name, {})
+        cuts = split(a, 5, 0.1)
+        head, floor = rows_of(cuts[0]), rows_of(cuts[0])[1]
+        scale = (guard[1] - guard[0]) / float(head[1] - head[0]) * note.get("scale", 1.0)
+        for i, cut in enumerate(cuts[1:]):
+            low = rows_of(cut)[1]
+            piece = regrid(cut[:max(low, floor)], scale, 40)
+            cell = np.zeros((CELL_H, CELL_W, 4), "uint8")
+            lift = note.get("lift", [0] * 4)[i] - (int(round((low - floor) * scale)) if low > floor else 0)
+            place(cell, piece, FOOT + lift)
+            cell = np.roll(cell, note.get("shift", [0] * 4)[i], 1)
+            out[row * CELL_H:(row + 1) * CELL_H, i * CELL_W:(i + 1) * CELL_W] = cell
+            print(name, i + 1, "size", piece.shape[1], piece.shape[0], "gap", int(round((floor - low) * scale)))
+    Image.fromarray(out).save(target)
+
+
+def cells(source, target, across, down, side):
+    """가장 큰 그림이 칸을 거의 채우는 한 배율로 모두 줄이고, 칸 가운데에 놓는다."""
+    a = load(source)
+    h, w = a.shape[0] / float(down), a.shape[1] / float(across)
+    cuts = []
+    for r in range(down):
+        band = a[int(r * h):int((r + 1) * h)]
+        cuts += [trim(cut) for cut in (split(band, across, 0.02) if down == 1 else [band[:, int(c * w):int((c + 1) * w)] for c in range(across)])]
+    scale = (side - 2) / float(max(max(cut.shape[:2]) for cut in cuts))
+    out = np.zeros((side * down, side * across, 4), "uint8")
+    for i, cut in enumerate(cuts):
+        small = regrid(cut, scale, 48)
+        ph, pw = small.shape[:2]
+        y, x = i // across * side + (side - ph) // 2, i % across * side + (side - pw) // 2
+        out[y:y + ph, x:x + pw] = small
+    Image.fromarray(out).save(target)
+
+
 def trim(a):
     ys, xs = np.where(a[..., 3] > 127)
     return a[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
@@ -240,6 +311,14 @@ if __name__ == "__main__":
         single(source, target, int(sys.argv[4]) if len(sys.argv) > 4 else 190, 64, 6, False)
     elif kind == "life":
         life(source, target)
+    elif kind == "stride":
+        stride(source, target)
+    elif kind == "acts":
+        acts(source, target, sys.argv[4])
+    elif kind == "strip":
+        strip(source, target, int(sys.argv[4]), int(sys.argv[5]), int(sys.argv[6]))
+    elif kind == "cells":
+        cells(source, target, int(sys.argv[4]), int(sys.argv[5]), int(sys.argv[6]))
     elif kind == "beast":
         beast(source, target, int(sys.argv[4]))
     elif kind == "fx":              # 격자를 지키려고 빈 테두리를 자르지 않고 칸마다 따로 줄인다

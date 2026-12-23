@@ -38,6 +38,38 @@ namespace Jianghu.Unity
             voice.Play();
         }
 
+        /// <summary>사람의 목소리. 그 사람에게 없는 소리면 조용히 넘어간다. 높낮이를 흔들지 않는다 — 사람이 바뀐 것처럼 들린다.</summary>
+        public static void Voice(string who, string what, float volume = 1f)
+        {
+            if (Resources.Load<AudioClip>("Sound/Voice/" + who + "_" + what) == null) return;
+            Ready();
+            speaker = voices[next % Voices];
+            Play("Voice/" + who + "_" + what, volume, 1f, 0f);
+        }
+
+        /// <summary>목소리를 미리 올려 둔다. 처음 부를 때 읽으면 입보다 늦게 나온다.</summary>
+        public static void Rehearse(string who)
+        {
+            foreach (string what in new[] { "breath", "laugh", "short", "shout", "after" })
+                if (Resources.Load<AudioClip>("Sound/Voice/" + who + "_" + what) != null) Clip("Voice/" + who + "_" + what).LoadAudioData();
+        }
+
+        /// <summary>입이 화면에서 사라지면 목소리도 그친다.</summary>
+        public static System.Collections.IEnumerator Hush(float seconds)
+        {
+            AudioSource speaking = speaker;
+            AudioClip said = speaking != null ? speaking.clip : null;
+            float from = speaking != null ? speaking.volume : 0f;
+            for (float t = 0f; t < seconds && speaking != null && speaking.clip == said; t += Time.unscaledDeltaTime)
+            {
+                speaking.volume = from * (1f - t / seconds);
+                yield return null;
+            }
+            if (speaking != null && speaking.clip == said) speaking.Stop();
+        }
+
+        private static AudioSource speaker;
+
         /// <summary>무대의 바탕 소리를 바꾼다.</summary>
         public static void Ambience(string name)
         {

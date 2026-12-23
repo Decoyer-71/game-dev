@@ -95,11 +95,22 @@ namespace Jianghu.Unity.Game
                         yield return app.Uncover();
                         break;
 
+                    case StoryBeat.Fishing:
+                        talk.Hush();
+                        var fishing = new FishingScreen(app, runner.Bite, cast[Me]);
+                        yield return fishing.Run();
+                        fishing.Close();
+                        runner.FinishFishing(fishing.Landed);
+                        break;
+
                     case StoryBeat.Battle:
-                        yield return app.Cover();
+                        // 이야기하던 자리에서 그대로 붙는 싸움은 막을 내리지 않는다. 아무도 없던 길에서 맞닥뜨린 싸움만 양쪽이 들어선다.
+                        Dictionary<string, Vector3> present = Present();
+                        bool here = present != null && !inField && app.Stage.StageName == runner.Stage;
+                        if (!here) yield return app.Cover();
                         talk.Show(false);
-                        app.Stage.Show(runner.Stage);
-                        var battle = new BattleScreen(app, runner.Battle, runner.FoeLooks);
+                        if (!here) app.Stage.Show(runner.Stage);
+                        var battle = new BattleScreen(app, runner.Battle, runner.FoeLooks, runner.Spoils, present, here);
                         yield return battle.Run();
                         yield return app.Cover();
                         battle.Close();
@@ -128,6 +139,16 @@ namespace Jianghu.Unity.Game
             if (view == null || Ending != null) yield break;
             view.Raise();                       // 무대로 옮겨 갔던 이야기가 마을로 돌아온다
             yield return app.Uncover();
+        }
+
+        /// <summary>지금 얼굴을 맞대고 선 사람들의 모습과 자리. 주인공뿐이면 null.</summary>
+        private Dictionary<string, Vector3> Present()
+        {
+            if (cast.Count < 2) return null;
+            var present = new Dictionary<string, Vector3>();
+            foreach (KeyValuePair<string, DotActor> one in cast)
+                if (one.Value != null) present[one.Key == Me ? app.HeroLook : one.Value.Look] = one.Value.transform.position;
+            return present;
         }
 
         private static List<string> Labels(IReadOnlyList<StoryOption> options)
@@ -181,7 +202,7 @@ namespace Jianghu.Unity.Game
             string look = null;
             if (!string.IsNullOrEmpty(speaker) && app.Library.People.TryGetValue(speaker, out Person person))
             {
-                look = person.Look;
+                look = speaker == Me ? app.HeroFace : person.Look;
                 if (!gone.Contains(speaker)) Join(speaker, look);      // 떠난 사람의 목소리는 무대에 서지 않는다
             }
             string shown = speaker == Me ? app.State.HeroName : speaker;

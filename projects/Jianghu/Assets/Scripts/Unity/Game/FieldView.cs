@@ -59,6 +59,8 @@ namespace Jianghu.Unity.Game
                 for (int i = 0; i < scene.Waiting.Count; i++) bodies[scene.Name + "/" + scene.Waiting[i]] = Person(app.Library.People[scene.Waiting[i]].Look, new FieldPoint(at.X + i * 0.95, at.Z + (i % 2) * 0.3));
                 if (scene.Prop.Length > 0 && !scene.Hidden) Thing(scene.Prop, at, (float)scene.PropHeight);
             }
+            Sect sect = app.Library.SectAt(Place.Name);
+            if (sect != null && sect.Prop.Length > 0 && sect.IsOpen(app.State)) Thing(sect.Prop, sect.At, (float)sect.PropHeight);
             Look(true);
         }
 

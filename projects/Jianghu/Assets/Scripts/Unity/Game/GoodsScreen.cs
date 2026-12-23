@@ -17,15 +17,13 @@ namespace Jianghu.Unity.Game
         public GoodsScreen(GameApp app, Passerby friend = null) : base(app, "Pack")
         {
             this.friend = friend;
-            Image dim = InkUi.Fill(Root, "Dim", new Color(0.025f, 0.04f, 0.09f, 0.62f), true);
-            InkUi.Place(dim.gameObject, 0, 0, 1, 1);
-            Text title = InkUi.Label(Root, "Title", friend == null ? "소지품" : friend.BondName + "에게 줄 선물", 46, InkUi.Gold, TextAnchor.MiddleLeft, true).Outlined();
-            InkUi.Pin(title.gameObject, 0f, 1f, 278, -22, 700, 64, 0f, 1f);
-            state = InkUi.Label(Root, "State", "", 26, InkUi.Paper, TextAnchor.MiddleRight).Outlined();
+            InkUi.Page(Root);
+            InkUi.Heading(Root, friend == null ? "소지품" : friend.BondName + "에게 줄 선물", 234f, friend == null ? 430f : 620f);
+            state = InkUi.Label(Root, "State", "", 26, InkUi.Black, TextAnchor.MiddleRight);
             InkUi.Pin(state.gameObject, 1f, 1f, -478, -34, 400, 56, 1f, 1f);
             Button close = InkUi.Button(Root, "ClosePack", "닫기", 24, () => done = true);
             InkUi.Pin(close.gameObject, 1f, 1f, -260, -34, 180, 56, 1f, 1f);
-            Image back = InkUi.Panel(Root, "List", InkUi.InkSoft, "Jade");
+            Image back = InkUi.Panel(Root, "List", Color.white, "Sheet");
             InkUi.Place(back.gameObject, 0, 0, 1, 1, 260, 40, 260, 116);
             panel = back.transform;
             Refresh();
@@ -57,7 +55,7 @@ namespace Jianghu.Unity.Game
             }
             if (y > -20f)
             {
-                Text none = InkUi.Label(rows, "None", "지닌 물건 없음", 26, InkUi.Faint, TextAnchor.UpperCenter);
+                Text none = InkUi.Label(rows, "None", "지닌 물건 없음", 26, InkUi.Ash, TextAnchor.UpperCenter);
                 InkUi.Place(none.gameObject, 0, 1, 1, 1, 0, -100, 0, 40);
             }
             rows.sizeDelta = new Vector2(0f, -y + 12f);
@@ -65,9 +63,9 @@ namespace Jianghu.Unity.Game
 
         internal static void Line(Transform rows, Goods goods, int count, float y)
         {
-            Text name = InkUi.Label(rows, "Name", goods.Name + (count > 0 ? "  ×" + count : "") + (goods.Heals > 0 ? "   내상 -" + goods.Heals + "%" : ""), 27, InkUi.Paper, TextAnchor.MiddleLeft, true);
+            Text name = InkUi.Label(rows, "Name", goods.Name + (count > 0 ? "  ×" + count : "") + (goods.Heals > 0 ? "   내상 -" + goods.Heals + "%" : ""), 27, InkUi.Black, TextAnchor.MiddleLeft, true);
             InkUi.Pin(name.gameObject, 0f, 1f, 36, y - 6, 640, 38, 0f, 1f);
-            Text about = InkUi.Label(rows, "About", goods.About, 21, InkUi.Faint, TextAnchor.UpperLeft);
+            Text about = InkUi.Label(rows, "About", goods.About, 21, InkUi.Ash, TextAnchor.UpperLeft);
             InkUi.Pin(about.gameObject, 0f, 1f, 36, y - 48, 760, 44, 0f, 1f);
         }
 
@@ -97,7 +95,7 @@ namespace Jianghu.Unity.Game
         public IEnumerator Run()
         {
             yield return null;
-            while (!done && !Input.GetKeyDown(KeyCode.Escape) && !(friend == null && Input.GetKeyDown(KeyCode.I))) yield return null;
+            while (!done && !Dismissed(friend == null ? KeyCode.I : KeyCode.None)) yield return null;
         }
     }
 }

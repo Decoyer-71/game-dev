@@ -6,7 +6,7 @@ namespace Jianghu.Core.Journey
 {
     /// <summary>
     /// 이야기의 조건 — 쉼표로 이은 것을 **모두** 만족해야 한다.
-    ///   <c>소소_구함</c> 있다 · <c>!소소_구함</c> 없다 · <c>의협>=3</c> 견준다 · <c>무공=쾌풍절탈</c> 익혔다
+    ///   <c>소소_구함</c> 있다 · <c>!소소_구함</c> 없다 · <c>의협>=3</c> 견준다 · <c>무공=쾌풍절탈</c> 익혔다 · <c>배경=사파</c> 그 주인공이다(<c>배경=사파|마교</c> 는 둘 중 하나)
     /// 견줄 수 있는 특별한 이름은 <c>날</c> · <c>깨달음</c> · <c>내상</c> 이고, 나머지는 강호의 기억이다.
     /// </summary>
     public sealed class StoryCondition
@@ -32,6 +32,25 @@ namespace Jianghu.Core.Journey
             return true;
         }
 
+        /// <summary>둘 다 만족해야 하는 조건.</summary>
+        public StoryCondition And(StoryCondition other)
+        {
+            var both = new List<Func<JourneyState, bool>>(tests);
+            both.AddRange(other.tests);
+            var marks = new List<string>(MarksRead);
+            marks.AddRange(other.MarksRead);
+            return new StoryCondition(both, marks);
+        }
+
+        /// <summary><c>[조건] 글</c> 을 나눈다. 대괄호가 없으면 언제나다.</summary>
+        internal static (StoryCondition when, string rest) Split(string line)
+        {
+            if (!line.StartsWith("[", StringComparison.Ordinal)) return (Always, line);
+            int close = line.IndexOf(']');
+            if (close < 0) throw new FormatException("조건이 닫히지 않았다 — " + line);
+            return (Parse(line.Substring(1, close - 1)), line.Substring(close + 1).Trim());
+        }
+
         public static StoryCondition Parse(string text)
         {
             string[] parts = TextBlock.SplitList(text ?? "");
@@ -55,6 +74,14 @@ namespace Jianghu.Core.Journey
                 if (left == "무공")
                 {
                     tests.Add(s => s.Find(right) != null);
+                    continue;
+                }
+
+                if (left == "배경")
+                {
+                    var wanted = new List<Martial.Alignment>();
+                    foreach (string one in right.Split('|')) wanted.Add(Protagonist.ParseBackground(one));
+                    tests.Add(s => wanted.Contains(s.Alignment));
                     continue;
                 }
 

@@ -13,7 +13,7 @@ namespace Jianghu.Unity.Game
     /// </summary>
     internal sealed class PlaceScreen : GameScreen
     {
-        private const float Speed = 5.0f, RunSpeed = 8.0f, Reach = 1.8f, StandOff = 1.15f, NameWithin = 7.5f, GlintWithin = 6f;
+        private const float IconSize = 52f, Speed = 5.0f, RunSpeed = 8.0f, Reach = 1.8f, StandOff = 1.15f, NameWithin = 7.5f, GlintWithin = 6f;
 
         private enum Kind { Story, Side, Folk, House, Gate, Hidden }
 
@@ -27,6 +27,9 @@ namespace Jianghu.Unity.Game
             public RectTransform Rect;
             public string Title;
             public Text Label;
+            public GameObject Plate, Cap;
+            public RawImage Icon;
+            public Glyph Glyph;
 
             /// <summary>할 이야기가 있는 사람 · 사건. 이름 앞에 표시가 붙는다.</summary>
             public bool News;
@@ -38,8 +41,12 @@ namespace Jianghu.Unity.Game
             public Image Glint;
         }
 
-        private readonly Text day, silver, lore, injury, trackHead, trackLine;
+        private readonly Text day, silver, lore, injury, trackLine;
+        private readonly RawImage injuryIcon, trackIcon;
         private readonly GameObject track;
+        private readonly CanvasGroup banner, hint;
+        private float shownFor;
+        private static bool taught;
         private readonly Transform street, hud;
         private readonly RectTransform bubble;
         private readonly Text bubbleText;
@@ -76,33 +83,70 @@ namespace Jianghu.Unity.Game
             street = InkUi.Group(Root, "Street").transform;
             hud = InkUi.Group(Root, "Hud").transform;
 
-            Image sign = InkUi.Panel(hud, "Sign", InkUi.Ink);
-            InkUi.Pin(sign.gameObject, 0f, 1f, 28, -24, 440, 128, 0f, 1f);
-            Text name = InkUi.Label(sign.transform, "Name", Here.Name, 36, InkUi.Gold, TextAnchor.UpperLeft, true);
-            InkUi.Place(name.gameObject, 0, 0, 1, 1, 30, 0, 24, 12);
-            Text about = InkUi.Label(sign.transform, "About", Here.Description, 20, InkUi.Paper, TextAnchor.UpperLeft);
-            InkUi.Place(about.gameObject, 0, 0, 1, 1, 30, 8, 24, 62);
-
-            Image status = InkUi.Panel(hud, "Status", InkUi.Ink, "Jade");
-            InkUi.Pin(status.gameObject, 1f, 1f, -28, -24, 530, 60, 1f, 1f);
-            day = Figure(0f, 0.27f, "Day", InkUi.Paper);
-            silver = Figure(0.27f, 0.50f, "Silver", InkUi.Gold);
-            lore = Figure(0.50f, 0.71f, "Lore", InkUi.Sky);
-            injury = Figure(0.71f, 1f, "Injury", InkUi.Jade);
-            Text Figure(float from, float to, string key, Color color)
+            // 왼쪽 위에는 지닌 것을 아이콘과 수로만, 그 아래로 단추를 세로로 모은다.
+            day = Figure(0, "Day", Glyph.Day, InkUi.Paper, out _);
+            silver = Figure(1, "Silver", Glyph.Silver, InkUi.Gold, out _);
+            lore = Figure(2, "Lore", Glyph.Lore, InkUi.Sky, out _);
+            injury = Figure(3, "Injury", Glyph.Fresh, InkUi.Jade, out injuryIcon);
+            Text Figure(int index, string key, Glyph glyph, Color color, out RawImage icon)
             {
-                Text text = InkUi.Label(status.transform, key, "", 23, color, TextAnchor.MiddleCenter);
-                InkUi.Place(text.gameObject, from, 0, to, 1, 4, 0, 4, 0);
+                icon = InkUi.Icon(hud, glyph);
+                InkUi.Pin(icon.gameObject, 0f, 1f, 26 + index * 122, -20, 42, 42, 0f, 1f);
+                Text text = InkUi.Label(hud, key, "", 25, color, TextAnchor.MiddleLeft, true).Outlined();
+                text.horizontalOverflow = HorizontalWrapMode.Overflow;
+                InkUi.Pin(text.gameObject, 0f, 1f, 74 + index * 122, -21, 74, 40, 0f, 1f);
                 return text;
             }
 
-            Image tracker = InkUi.Panel(hud, "Track", InkUi.Ink);
-            track = tracker.gameObject;
-            InkUi.Pin(track, 1f, 1f, -28, -92, 530, 104, 1f, 1f);
-            trackHead = InkUi.Label(tracker.transform, "Head", "", 22, InkUi.Gold, TextAnchor.UpperLeft, true);
-            InkUi.Place(trackHead.gameObject, 0, 0, 1, 1, 28, 0, 20, 12);
-            trackLine = InkUi.Label(tracker.transform, "Line", "", 20, InkUi.Paper, TextAnchor.UpperLeft);
-            InkUi.Place(trackLine.gameObject, 0, 0, 1, 1, 28, 8, 20, 44);
+            var menu = new (string name, Glyph glyph, string key, string label, System.Func<IEnumerator> act)[]
+            {
+                ("Goods", Glyph.Goods, "I", "소지품", OpenGoods), ("Arts", Glyph.Arts, "C", "무공", OpenArts), ("Journal", Glyph.Journal, "J", "일지", OpenJournal),
+                ("Road", Glyph.Map, "M", "지도", OpenMap), ("Rest", Glyph.Rest, "R", "휴식", OpenRest), ("Quit", Glyph.Leave, "", "표지로", Quit),
+            };
+            for (int i = 0; i < menu.Length; i++)
+            {
+                System.Func<IEnumerator> act = menu[i].act;
+                Button button = InkUi.IconButton(hud, menu[i].name, menu[i].glyph, menu[i].key, menu[i].label, 60f, () => Do(act));
+                InkUi.Pin(button.gameObject, 0f, 1f, 58, -114 - i * 70, 60, 60);
+            }
+
+            // 좇는 일은 오른쪽 위에 한 줄. 자세한 것은 일지에 있다.
+            track = InkUi.Group(hud, "Track");
+            InkUi.Pin(track, 1f, 1f, -24, -20, 620, 44, 1f, 1f);
+            trackLine = InkUi.Label(track.transform, "Line", "", 23, InkUi.Paper, TextAnchor.MiddleRight).Outlined();
+            InkUi.Place(trackLine.gameObject, 0, 0, 1, 1, 0, 0, 52, 0);
+            trackIcon = InkUi.Icon(track.transform, Glyph.Story);
+            InkUi.Pin(trackIcon.gameObject, 1f, 0.5f, 0, 0, 42, 42, 1f, 0.5f);
+
+            // 고을 이름은 들어설 때 한 번 크게 떴다 사라진다.
+            banner = InkUi.Group(hud, "Sign").AddComponent<CanvasGroup>();
+            banner.blocksRaycasts = false;
+            InkUi.Pin(banner.gameObject, 0.5f, 1f, 0, -96, 1200, 150, 0.5f, 1f);
+            Image brush = InkUi.Panel(banner.transform, "Brush", Color.white, "Plate");
+            brush.raycastTarget = false;
+            InkUi.Pin(brush.gameObject, 0.5f, 1f, 0, 0, 560, 104, 0.5f, 1f);
+            Text name = InkUi.Label(banner.transform, "Name", Here.Name, 54, InkUi.Paper, TextAnchor.MiddleCenter, true);
+            InkUi.Pin(name.gameObject, 0.5f, 1f, 0, -6, 520, 88, 0.5f, 1f);
+            Image strip = InkUi.Panel(banner.transform, "Strip", new Color(1f, 1f, 1f, 0.86f));
+            strip.raycastTarget = false;
+            Text about = InkUi.Label(strip.transform, "About", Here.Description, 23, InkUi.Paper, TextAnchor.MiddleCenter);
+            InkUi.Place(about.gameObject, 0, 0, 1, 1, 10, 0, 10, 0);
+            InkUi.Pin(strip.gameObject, 0.5f, 1f, 0, -110, about.preferredWidth + 72f, 48, 0.5f, 1f);
+
+            hint = InkUi.Group(hud, "Hint").AddComponent<CanvasGroup>();
+            hint.blocksRaycasts = false;
+            InkUi.Pin(hint.gameObject, 0.5f, 0f, 0, 34, 660, 40, 0.5f, 0f);
+            float along = 0f;
+            foreach ((string key, string what) in new[] { ("↑↓←→", "걷기"), ("Shift", "달리기"), ("Space", "말 걸기") })
+            {
+                GameObject cap = InkUi.Key(hint.transform, key, 30f);
+                float wide = cap.GetComponent<RectTransform>().sizeDelta.x;
+                InkUi.Pin(cap, 0f, 0.5f, along, 0, wide, 30, 0f, 0.5f);
+                Text word = InkUi.Label(hint.transform, what, what, 23, InkUi.Paper, TextAnchor.MiddleLeft).Outlined();
+                InkUi.Pin(word.gameObject, 0f, 0.5f, along + wide + 10, 0, 110, 40, 0f, 0.5f);
+                along += wide + 128f;
+            }
+            hint.alpha = 0f;
 
             Image talk = InkUi.Panel(Root, "Bubble", InkUi.Ink);
             talk.raycastTarget = false;
@@ -111,22 +155,6 @@ namespace Jianghu.Unity.Game
             InkUi.Place(bubbleText.gameObject, 0, 0, 1, 1, 22, 8, 22, 8);
             talk.gameObject.SetActive(false);
 
-            var menu = new (string name, string label, System.Func<IEnumerator> act)[]
-            {
-                ("Arts", "무공 [C]", OpenArts), ("Goods", "소지품 [I]", OpenGoods), ("Journal", "일지 [J]", OpenJournal), ("Rest", "휴식 [R]", OpenRest),
-                ("Road", "지도 [M]", OpenMap), ("Quit", "표지", Quit),
-            };
-            for (int i = 0; i < menu.Length; i++)
-            {
-                System.Func<IEnumerator> act = menu[i].act;
-                Button button = InkUi.Button(hud, menu[i].name, menu[i].label, 22, () => Do(act));
-                button.navigation = new Navigation { mode = Navigation.Mode.None };
-                InkUi.Pin(button.gameObject, 1f, 0f, -28 - (menu.Length - 1 - i) * 156, 26, 148, 56, 1f, 0f);
-            }
-            Image plate = InkUi.Panel(hud, "HintPlate", InkUi.Ink);
-            InkUi.Pin(plate.gameObject, 0f, 0f, 28, 26, 560, 56, 0f, 0f);
-            Text hint = InkUi.Label(plate.transform, "Hint", "이동 [방향키 · 클릭]  ·  달리기 [Shift]  ·  대화 [Space]", 21, InkUi.Paper, TextAnchor.MiddleCenter);
-            InkUi.Place(hint.gameObject, 0, 0, 1, 1);
             Refresh();
         }
 
@@ -135,18 +163,21 @@ namespace Jianghu.Unity.Game
         private void Refresh()
         {
             JourneyState state = App.State;
-            day.text = state.Day + "일째";
-            silver.text = "은전 " + state.Silver;
-            lore.text = "심득 " + state.Lore;
-            injury.text = state.Injury > 0 ? "내상 " + state.Injury + "%" : state.Fresh ? "기운 충만" : "내상 없음";
-            injury.color = state.Injury > 0 ? new Color(1f, 0.55f, 0.46f) : InkUi.Jade;
+            day.text = state.Day + "일";
+            silver.text = state.Silver.ToString();
+            lore.text = state.Lore.ToString();
+            bool hurt = state.Injury > 0;
+            injury.text = hurt ? state.Injury + "%" : "";
+            injury.color = new Color(1f, 0.55f, 0.46f);
+            InkUi.Draw(injuryIcon, hurt ? Glyph.Injury : Glyph.Fresh);
+            injuryIcon.enabled &= hurt || state.Fresh;              // 멀쩡할 때는 아무것도 띄우지 않는다
             Quest quest = JournalScreen.Tracked(App);
             track.SetActive(quest != null);
             if (quest != null)
             {
                 Quest.Step step = quest.Now(state);
-                trackHead.text = quest.Kind + " — " + quest.Name;
-                trackLine.text = step == null ? quest.About : step.Text + (step.PlaceName.Length > 0 && step.PlaceName != state.Place ? "  (" + step.PlaceName + ")" : "");
+                InkUi.Draw(trackIcon, quest.Kind == "본줄기" ? Glyph.Story : Glyph.Quest);
+                trackLine.text = step == null ? quest.Name : step.Text + (step.PlaceName.Length > 0 && step.PlaceName != state.Place ? "  (" + step.PlaceName + ")" : "");
             }
 
             UiFactory.Clear(street);
@@ -177,6 +208,8 @@ namespace Jianghu.Unity.Game
             }
             if (Here.InnPrice > 0) Add(Kind.House, "Inn", "객잔", Here.InnAt, OpenRest).Lift = 3.1f;
             if (Here.HasShop) Add(Kind.House, "Shop", Here.ShopName, Here.ShopAt, OpenShop).Lift = 3.1f;
+            Sect sect = App.Library.SectAt(state.Place);
+            if (sect != null && sect.IsOpen(state)) Add(Kind.House, "Sect", sect.Name + " 연무장", sect.At, () => Train(sect)).Lift = Mathf.Max(1.4f, (float)sect.PropHeight * FieldStage.Stretch + 0.3f);
             foreach (FieldGate gate in view.Field.Gates)
             {
                 string to = gate.To;
@@ -186,12 +219,24 @@ namespace Jianghu.Unity.Game
 
         private Spot Add(Kind kind, string name, string title, FieldPoint at, System.Func<IEnumerator> act)
         {
-            var spot = new Spot { Kind = kind, At = at, Act = act, Title = title };
-            bool story = kind == Kind.Story;
-            spot.Tag = InkUi.Button(street, name, title, story ? 24 : 21, () => WalkTo(spot.At, spot), story);
+            var spot = new Spot { Kind = kind, At = at, Act = act, Title = title, Glyph = GlyphOf(kind, name, title) };
+            Image back = InkUi.Fill(street, name, Color.clear, true);
+            spot.Tag = back.gameObject.AddComponent<Button>();
+            spot.Tag.transition = Selectable.Transition.None;
             spot.Tag.navigation = new Navigation { mode = Navigation.Mode.None };
-            spot.Label = spot.Tag.GetComponentInChildren<Text>();
-            spot.Rect = InkUi.Pin(spot.Tag.gameObject, 0.5f, 0.5f, 0, 0, 110, story ? 50 : 42, 0.5f, 0f);
+            spot.Tag.onClick.AddListener(() => WalkTo(spot.At, spot));
+            spot.Rect = InkUi.Pin(back.gameObject, 0.5f, 0.5f, 0, 0, IconSize, IconSize, 0.5f, 0f);
+            Image plate = InkUi.Panel(back.transform, "Plate", InkUi.Ink, "Quiet");
+            plate.raycastTarget = false;
+            InkUi.Place(plate.gameObject, 0, 0, 1, 1, IconSize * 0.5f, 3, 0, 3);
+            spot.Plate = plate.gameObject;
+            spot.Label = InkUi.Label(plate.transform, "Text", title, 24, InkUi.Gold, TextAnchor.MiddleLeft, true);
+            spot.Label.horizontalOverflow = HorizontalWrapMode.Overflow;
+            InkUi.Place(spot.Label.gameObject, 0, 0, 1, 1, IconSize * 0.5f + 10f, 2, 0, 2);
+            spot.Cap = InkUi.Key(plate.transform, "Space", 25f);
+            InkUi.Pin(spot.Cap, 1f, 0.5f, -14, 0, spot.Cap.GetComponent<RectTransform>().sizeDelta.x, 25, 1f, 0.5f);
+            spot.Icon = InkUi.Icon(back.transform, spot.Glyph);
+            InkUi.Pin(spot.Icon.gameObject, 0f, 0.5f, 0, 0, IconSize, IconSize, 0f, 0.5f);
             if (kind == Kind.Hidden)
             {
                 spot.Glint = InkUi.Fill(street, "Glint", new Color(1f, 0.95f, 0.7f));
@@ -199,6 +244,26 @@ namespace Jianghu.Unity.Game
             }
             spots.Add(spot);
             return spot;
+        }
+
+        private static Glyph GlyphOf(Kind kind, string name, string title)
+        {
+            switch (kind)
+            {
+                case Kind.Story: return Glyph.Story;
+                case Kind.Gate: return Glyph.Gate;
+                case Kind.Hidden: return Glyph.Look;
+                case Kind.House: return name == "Inn" ? Glyph.Inn : name == "Sect" ? Glyph.Duel : title == "대장간" ? Glyph.Smith : Glyph.Shop;
+                default: return title.Contains("낚시") ? Glyph.Fish : Glyph.Quest;
+            }
+        }
+
+        /// <summary>고을 이름과 첫 안내가 떴다 스러진다.</summary>
+        private void DrawBanner()
+        {
+            shownFor += Time.deltaTime;
+            banner.alpha = Mathf.Clamp01(Mathf.Min(shownFor / 0.6f, (4.2f - shownFor) / 0.9f));
+            hint.alpha = taught ? Mathf.MoveTowards(hint.alpha, 0f, Time.deltaTime) : Mathf.Clamp01((shownFor - 1f) / 0.6f);
         }
 
         // ─────────────── 걷는다 ───────────────
@@ -308,25 +373,25 @@ namespace Jianghu.Unity.Game
                     spot.Glint.rectTransform.anchoredPosition = App.ToScreen(new Vector3((float)where.X, 0.25f, (float)where.Z));
                     spot.Glint.rectTransform.localScale = Vector3.one * (0.35f + pulse * 0.8f);
                 }
+                bool underHud = at.x < -half.x + 130f && at.y > half.y - 520f || at.x < -half.x + 540f && at.y > half.y - 80f;       // 왼쪽 위 단추 자리에는 아이콘을 띄우지 않는다
+                off |= underHud;
                 bool show = spot == near || pointing || !off && (spot.News || spot.Kind == Kind.House || spot.Kind == Kind.Gate || spot.Kind != Kind.Hidden && far < NameWithin);
                 if (spot.Tag.gameObject.activeSelf != show) spot.Tag.gameObject.SetActive(show);
                 if (!show) continue;
 
-                bool brief = spot.News && !pointing && spot != near && far >= NameWithin;       // 멀리서는 할 말이 있다는 표시만
-                string title = (spot.News && !pointing ? "◆ " : "") + spot.Title;
-                spot.Label.text = brief ? "◆" : spot == near ? title + "  [Space]" : title;
-                spot.Label.color = spot == near || spot.News || pointing ? InkUi.Gold : InkUi.Paper;
-                spot.Rect.sizeDelta = new Vector2(brief ? 58f : Mathf.Max(100, spot.Label.text.Length * 21 + 56), spot.Rect.sizeDelta.y);
-                if (pointing && off)
-                {
-                    // 화면 밖의 큰 이야기는 가장자리에서 그쪽을 가리킨다
-                    spot.Label.text = (at.x < -half.x + 40f ? "◀ " : at.y > half.y - 40f ? "▲ " : at.y < -half.y + 40f ? "▼ " : "") + spot.Title + (at.x > half.x - 40f ? " ▶" : "");
-                    spot.Rect.sizeDelta = new Vector2(spot.Label.text.Length * 22 + 60, spot.Rect.sizeDelta.y);
-                }
+                // 멀리서는 아이콘만, 다가가면 이름과 누를 자판이 함께 뜬다. 길목은 어디로 가는 길인지 조금 먼저 보인다.
+                bool close = spot == near && banner.alpha < 0.3f, named = close || spot.Kind == Kind.Gate && far < NameWithin || pointing && off;
+                if (spot.Plate.activeSelf != named) spot.Plate.SetActive(named);
+                if (spot.Cap.activeSelf != close) spot.Cap.SetActive(close);
+                InkUi.Draw(spot.Icon, spot.Kind == Kind.Folk && !spot.News ? Glyph.Talk : spot.Glyph);
+                string arrow = !(pointing && off) ? "" : underHud || at.x < -half.x + 40f ? "◀ " : at.x > half.x - 40f ? "▶ " : at.y > half.y - 40f ? "▲ " : "▼ ";
+                spot.Label.text = arrow + spot.Title;           // 화면 밖의 큰 이야기는 가장자리에서 그쪽을 가리킨다
+                spot.Rect.sizeDelta = new Vector2(named ? IconSize + spot.Label.preferredWidth + (close ? 112f : 34f) : IconSize, IconSize);
+                float bob = spot.News && !close ? Mathf.Sin(Time.time * 3f + spot.Rect.GetSiblingIndex()) * 4f : 0f;
                 float width = spot.Rect.sizeDelta.x * 0.5f + 16f;
-                if (pointing) at = new Vector2(Mathf.Clamp(at.x, -half.x + width, half.x - width), Mathf.Clamp(at.y, -half.y + 100f, half.y - 260f));
+                if (pointing) at = new Vector2(Mathf.Clamp(at.x, -half.x + width + 116f, half.x - width), Mathf.Clamp(at.y, -half.y + 100f, half.y - 260f));
                 else if (Mathf.Abs(at.x - head.x) < width + 20f && at.y > head.y - 130f && at.y < head.y) at.y = head.y;       // 주인공의 얼굴을 덮지 않는다
-                spot.Rect.anchoredPosition = at;
+                spot.Rect.anchoredPosition = at + new Vector2(0f, bob);
                 if (spot == near) spot.Rect.SetAsLastSibling();
             }
             Untangle();
@@ -383,6 +448,14 @@ namespace Jianghu.Unity.Game
             else if (talk.Gifting) yield return Visit(new GoodsScreen(App, person));
         }
 
+        /// <summary>연무장 — 전수를 받거나, 대련과 도장깨기로 이어진다.</summary>
+        private IEnumerator Train(Sect sect)
+        {
+            var hall = new SectScreen(App, sect);
+            yield return Visit(hall);
+            if (hall.Chosen != null) yield return Begin(hall.Chosen);
+        }
+
         private void Speak(Spot spot, string line)
         {
             bubbleText.text = line;
@@ -430,6 +503,7 @@ namespace Jianghu.Unity.Game
             busy = false;
             if (done) yield break;
             Shown(true);
+            shownFor = Mathf.Max(shownFor, 10f);
             if (speaking != null) yield break;          // 말풍선만 띄웠다. 바뀐 것이 없다
             App.Save();
             if (App.Library.AutomaticScene(App.State) != null) done = true;
@@ -478,8 +552,9 @@ namespace Jianghu.Unity.Game
                     Walk();
                     Spot near = Nearest();
                     if (!busy) DrawTags(near);
-                    foreach ((KeyCode key, string button) in Keys) if (Input.GetKeyDown(key)) hud.Find(button).GetComponent<Button>().onClick.Invoke();
-                    if (near != null && (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return))) Do(() => Meet(near));
+                    DrawBanner();
+                    foreach ((KeyCode key, string button) in Keys) if (Press.Down(key)) hud.Find(button).GetComponent<Button>().onClick.Invoke();
+                    if (near != null && Press.Go()) { taught = true; Do(() => Meet(near)); }
                 }
                 view.Look();
                 yield return null;

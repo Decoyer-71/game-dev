@@ -11,7 +11,7 @@ namespace Jianghu.Unity.Game
 
         public ActCard(GameApp app, string title, string line) : base(app, "Act")
         {
-            Image night = InkUi.Fill(Root, "Night", new Color(0.02f, 0.025f, 0.05f, 1f), true);
+            Image night = InkUi.Fill(Root, "Night", new Color(0.025f, 0.023f, 0.022f, 1f), true);
             InkUi.Place(night.gameObject, 0, 0, 1, 1);
             var button = night.gameObject.AddComponent<Button>();
             button.transition = Selectable.Transition.None;
@@ -29,7 +29,7 @@ namespace Jianghu.Unity.Game
         {
             yield return App.Uncover(0.9f);
             clicked = false;
-            for (float t = 0f; t < 3.2f && !clicked && !Input.GetKeyDown(KeyCode.Space) && !Input.GetKeyDown(KeyCode.Return); t += Time.unscaledDeltaTime) yield return null;
+            for (float t = 0f; t < 3.2f && !clicked && !Press.Go(); t += Time.unscaledDeltaTime) yield return null;
             yield return App.Cover(0.7f);
         }
     }

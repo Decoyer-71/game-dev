@@ -299,6 +299,17 @@ namespace Jianghu.Unity.Stage
 
         public void Shake(float amount) => shake = Mathf.Max(shake, amount);
 
+        /// <summary>초점 흐림을 끈다 — 배경에 선 큰 얼굴이 흐려지지 않게.</summary>
+        private void Sharp(bool on) => focus.active = !on;
+
+        /// <summary>인물과 카메라만 남기고 무대를 걷는다(<see cref="Otherworld"/>).</summary>
+        public void Vanish(bool on)
+        {
+            current.Root.SetActive(!on);
+            if (weather != null) weather.SetActive(!on);
+            Sharp(on);
+        }
+
         /// <summary>맞는 순간 화면이 확 다가섰다 물러난다(도).</summary>
         public void Punch(float degrees) => punch = Mathf.Max(punch, degrees);
 
@@ -345,7 +356,7 @@ namespace Jianghu.Unity.Stage
             s.Distance *= pull;
             eye.transform.position = new Vector3(s.X, s.Height, s.Z - s.Distance);
             current?.Set?.Painted.KeepNear(s.X);
-            eye.transform.rotation = Quaternion.Euler(s.Pitch, 0f, 0f);
+            eye.transform.rotation = Quaternion.Euler(s.Pitch, 0f, s.Roll);
             if (weather != null) weather.transform.position = new Vector3(weatherHome.x + s.X, weatherHome.y, weatherHome.z + s.Z);
             eye.fieldOfView = s.Fov;
             bool land = current?.Land != null;
@@ -359,18 +370,27 @@ namespace Jianghu.Unity.Stage
     {
         public float X, Z, Height, Distance, Pitch, Fov;
 
+        /// <summary>화면이 기운 정도(도).</summary>
+        public float Roll;
+
         public static readonly StageShot Wide = new StageShot { X = 0f, Height = 3.7f, Distance = 11.2f, Pitch = 10f, Fov = 34f };
 
         /// <summary>대화 — 아래에 글상자가 깔리므로 인물을 화면 위쪽에 둔다.</summary>
         public static readonly StageShot Talk = new StageShot { X = 0f, Height = 2.3f, Distance = 8.0f, Pitch = 11.5f, Fov = 32f };
         public static readonly StageShot Battle = new StageShot { X = 0f, Height = 3.3f, Distance = 10.0f, Pitch = 11f, Fov = 33f };
 
+        /// <summary>강한 절초 — 낮게 내려가 작은 인물과 그 뒤의 큰 얼굴을 한 화면에 담는다.</summary>
+        public static readonly StageShot Gather = new StageShot { X = -0.9f, Height = 1.5f, Distance = 8.6f, Pitch = 3f, Fov = 33f };
+
+        /// <summary>강한 절초의 칼이 떨어지는 자리.</summary>
+        public static StageShot Strike(float x, float roll) => new StageShot { X = x * 0.85f, Height = 1.7f, Distance = 7.6f, Pitch = 4f, Fov = 34f, Roll = roll };
+
         public static StageShot CloseOn(float x) => new StageShot { X = x * 0.75f, Height = 1.9f, Distance = 6.0f, Pitch = 8f, Fov = 32f };
 
         public static StageShot Lerp(StageShot a, StageShot b, float t) => new StageShot
         {
             X = Mathf.Lerp(a.X, b.X, t), Z = Mathf.Lerp(a.Z, b.Z, t), Height = Mathf.Lerp(a.Height, b.Height, t), Distance = Mathf.Lerp(a.Distance, b.Distance, t),
-            Pitch = Mathf.Lerp(a.Pitch, b.Pitch, t), Fov = Mathf.Lerp(a.Fov, b.Fov, t),
+            Pitch = Mathf.Lerp(a.Pitch, b.Pitch, t), Fov = Mathf.Lerp(a.Fov, b.Fov, t), Roll = Mathf.Lerp(a.Roll, b.Roll, t),
         };
     }
 }

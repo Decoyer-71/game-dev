@@ -1,0 +1,143 @@
+using System.Collections;
+using System.Collections.Generic;
+using Jianghu.Core.Journey;
+using Jianghu.Core.Martial.Morphemes;
+using Jianghu.Core.Martial;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace Jianghu.Unity.Game
+{
+    /// <summary>
+    /// 문파의 연무장 — 왼쪽은 나와 문파의 사이와 대련 · 도장깨기, 오른쪽은 그 문파만의 무공.
+    /// 무엇이 모자란지는 <see cref="Sect.BlockOf"/> 가 안다.
+    /// </summary>
+    internal sealed class SectScreen : GameScreen, IVisit
+    {
+        private readonly Sect sect;
+        private readonly Transform about, arts;
+        private bool done;
+
+        /// <summary>고른 대련이나 도장깨기. 없으면 null.</summary>
+        public StoryScene Chosen { get; private set; }
+
+        public SectScreen(GameApp app, Sect sect) : base(app, "SectHall")
+        {
+            this.sect = sect;
+            InkUi.Page(Root);
+            InkUi.Heading(Root, sect.Name);
+            Image left = InkUi.Panel(Root, "Standing", Color.white, "Sheet");
+            InkUi.Place(left.gameObject, 0, 0, 0.36f, 1, 60, 40, 10, 116);
+            about = InkUi.Group(left.transform, "Body").transform;
+            Image right = InkUi.Panel(Root, "Arts", Color.white, "Sheet");
+            InkUi.Place(right.gameObject, 0.36f, 0, 1, 1, 10, 40, 60, 116);
+            arts = InkUi.Group(right.transform, "Body").transform;
+            Button close = InkUi.Button(Root, "CloseSect", "닫기", 24, () => done = true);
+            InkUi.Pin(close.gameObject, 1f, 1f, -60, -34, 180, 56, 1f, 1f);
+            Refresh();
+        }
+
+        private void Refresh()
+        {
+            UiFactory.Clear(about);
+            UiFactory.Clear(arts);
+            ShowStanding();
+            ShowArts();
+        }
+
+        // ─────────────── 문파와 나 ───────────────
+
+        private void ShowStanding()
+        {
+            JourneyState state = App.State;
+            bool grudge = sect.HoldsGrudge(state), member = sect.IsMember(state);
+            int books = sect.Books(state);
+            Text words = InkUi.Label(about, "About", sect.About, 24, InkUi.Black, TextAnchor.UpperLeft);
+            InkUi.Place(words.gameObject, 0, 1, 1, 1, 34, -150, 30, 28);
+
+            Fact("사이", grudge ? "원한" : member ? "문하생" : "손님", grudge ? InkUi.Crimson : member ? InkUi.Moss : InkUi.Black, 0);
+            Fact("공적", sect.MeritOf(state).ToString(), InkUi.Bronze, 1);
+            Fact("심득", state.Lore.ToString(), InkUi.Slate, 2);
+            List<string> friends = sect.FriendsOf(state);
+            Fact("벗", friends.Count > 0 ? string.Join(" · ", friends) : "없음", friends.Count > 0 ? InkUi.Moss : InkUi.Ash, 3);
+
+            string note = books > 0 ? "빼앗은 비급 " + books + "권. 익힐 무공 하나를 고른다."
+                : grudge ? "이 문파는 다시는 가르치지 않는다."
+                : member ? "문하생은 공적이 절반만 든다."
+                : sect.Friends.Count > 0 ? "공적은 부탁과 대련으로 쌓인다. 벗이 있으면 덜 든다." : "공적은 부탁과 대련으로 쌓인다.";
+            Text line = InkUi.Label(about, "Note", note, 21, InkUi.Ash, TextAnchor.UpperLeft);
+            InkUi.Place(line.gameObject, 0, 1, 1, 1, 34, -450, 30, 384);
+
+            Challenge("Spar", "대련 · 하루 한 번", sect.SparScene, 104f, false, grudge);
+            if (!member) Challenge("Storm", "도장깨기 · 연속 전투", sect.StormScene, 32f, true, grudge);
+        }
+
+        private void Fact(string label, string value, Color color, int index)
+        {
+            float y = -176f - index * 48f;
+            Text name = InkUi.Label(about, label, label, 23, InkUi.Ash);
+            InkUi.Pin(name.gameObject, 0f, 1f, 34, y, 90, 40, 0f, 1f);
+            Text worth = InkUi.Label(about, label + "값", value, 27, color, TextAnchor.MiddleLeft, true);
+            InkUi.Pin(worth.gameObject, 0f, 1f, 124, y, 340, 40, 0f, 1f);
+            Image rule = InkUi.Fill(about, "Rule", new Color(0f, 0f, 0f, 0.22f));
+            InkUi.Place(rule.gameObject, 0, 1, 1, 1, 34, y - 43f, 30, -y + 42f);
+        }
+
+        private void Challenge(string name, string label, string sceneName, float y, bool strong, bool grudge)
+        {
+            if (sceneName.Length == 0) return;
+            StoryScene scene = App.Library.SceneOf(sceneName);
+            Button button = InkUi.Button(about, name, label, 25, () => { Chosen = scene; done = true; }, strong);
+            InkUi.Place(button.gameObject, 0, 0, 1, 0, 34, y, 30, -y - 60f);
+            button.interactable = !grudge && App.Library.IsReady(scene, App.State);
+        }
+
+        // ─────────────── 문파의 무공 ───────────────
+
+        private void ShowArts()
+        {
+            JourneyState state = App.State;
+            RectTransform rows = InkUi.Scroll(arts, "Lessons");
+            float y = -10f;
+            foreach (SectArt each in sect.Arts)
+            {
+                SectArt lesson = each;
+                MartialArt art = lesson.Art;
+                LessonBlock block = sect.BlockOf(state, lesson);
+                bool open = block == LessonBlock.None, book = sect.Books(state) > 0;
+                Text name = InkUi.Label(rows, "Name", art.Name, 29, open || block == LessonBlock.Known ? InkUi.Black : InkUi.Ash, TextAnchor.MiddleLeft, true);
+                InkUi.Pin(name.gameObject, 0f, 1f, 34, y - 4, 190, 42, 0f, 1f);
+                AffinityGrade fit = Affinity.Of(state.Alignment, art);
+                Text kind = InkUi.Label(rows, "Kind", (lesson.Secret ? "비전 · " : "") + Describe.Weapon(art.Discipline) + (art.Kind == ArtKind.Attack ? "법" : "") + " · " + Affinity.NameOf(fit), 21,
+                    fit == AffinityGrade.Fit ? InkUi.Moss : fit == AffinityGrade.Strange ? InkUi.Ash : InkUi.Crimson);
+                InkUi.Pin(kind.gameObject, 0f, 1f, 226, y - 4, 300, 42, 0f, 1f);
+                Text cost = InkUi.Label(rows, "Cost", block == LessonBlock.Known ? "이미 익힌 무공"
+                    : book ? "비급으로 혼자 익힘" : "공적 " + sect.NeedOf(state, lesson) + "   ·   심득 " + sect.LoreOf(state, lesson) + "   ·   " + Sect.LessonDays + "일", 21, InkUi.Ash);
+                InkUi.Pin(cost.gameObject, 0f, 1f, 34, y - 42, 520, 34, 0f, 1f);
+                Button learn = InkUi.Button(rows, "Learn " + art.Name, open ? (book ? "비급 선택" : "전수") : Reason(block), 23, () => Learn(lesson), open);
+                InkUi.Pin(learn.gameObject, 1f, 1f, -40, y - 12, 190, 56, 1f, 1f);
+                learn.interactable = open;
+                Image rule = InkUi.Fill(rows, "Rule", new Color(0f, 0f, 0f, 0.16f));
+                InkUi.Place(rule.gameObject, 0, 1, 1, 1, 34, y - 84f, 40, -y + 83f);
+                y -= 90f;
+            }
+            rows.sizeDelta = new Vector2(0f, -y + 12f);
+        }
+
+        private static string Reason(LessonBlock block) => block == LessonBlock.Known ? "익힘" : block == LessonBlock.Grudge ? "원한" : block == LessonBlock.MembersOnly ? "문하생 전용" : block == LessonBlock.Merit ? "공적 부족" : "심득 부족";
+
+        private void Learn(SectArt lesson)
+        {
+            LearnedArt art = sect.Teach(App.State, lesson);
+            Sound.Play("finisher", 0.5f, 1.2f);
+            App.Announce(new[] { "무공을 배웠다 — " + art.Art.Name });
+            Refresh();
+        }
+
+        public IEnumerator Run()
+        {
+            yield return null;
+            while (!done && !Dismissed()) yield return null;
+        }
+    }
+}

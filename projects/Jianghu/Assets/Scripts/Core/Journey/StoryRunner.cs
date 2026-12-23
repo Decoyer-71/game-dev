@@ -20,11 +20,14 @@ namespace Jianghu.Core.Journey
         /// <summary>장면이 끝났다. 지도로 돌아간다.</summary>
         Done = 3,
 
-        /// <summary>이야기의 결말에 닿았다.</summary>
+        /// <summary>한 장이 매듭지어졌다. 여정은 끝나지 않는다.</summary>
         Ending = 4,
 
         /// <summary>장이 바뀌는 막. <see cref="StoryRunner.Text"/> 가 큰 글, <see cref="StoryRunner.Speaker"/> 가 작은 글이다. <c>Next</c> 로 넘긴다.</summary>
         Curtain = 5,
+
+        /// <summary>낚시. 화면이 <see cref="StoryRunner.Bite"/> 를 채고 당긴 뒤 <c>FinishFishing</c> 을 부른다.</summary>
+        Fishing = 6,
     }
 
     /// <summary>무대에 선 사람의 자세.</summary>
@@ -83,7 +86,7 @@ namespace Jianghu.Core.Journey
         }
 
         public static string SeenMark(string sceneName) => "본장면:" + sceneName;
-        public static string EndingMark(string ending) => "결말:" + ending;
+        public static string EndingMark(string ending) => "매듭:" + ending;
 
         public JourneyState State { get; }
         internal StoryLibrary Library => library;
@@ -101,6 +104,20 @@ namespace Jianghu.Core.Journey
         /// <summary>싸움에 나온 적들의 겉모습. <see cref="Battle"/> 의 적 순서와 같다.</summary>
         public IReadOnlyList<string> FoeLooks => foeLooks;
         public string EndingName { get; private set; }
+
+        /// <summary>찌를 문 것.</summary>
+        public Bite Bite { get; private set; }
+
+        /// <summary>이 싸움에 걸린 은전과 심득. 이긴 화면이 보여 준다.</summary>
+        public (int silver, int lore) Spoils
+        {
+            get
+            {
+                int silver = 0, lore = 0;
+                foreach (FoeTemplate foe in foeTemplates) { silver += foe.Silver; lore += foe.Lore; }
+                return (silver, lore);
+            }
+        }
 
         /// <summary>쌓인 알림(무공 획득 등)을 꺼내고 비운다.</summary>
         public List<string> TakeNotices()
@@ -145,11 +162,8 @@ namespace Jianghu.Core.Journey
             if (won)
             {
                 State.BearWounds(left, max);
-                int silver = 0, lore = 0;
-                foreach (FoeTemplate foe in foeTemplates) { silver += foe.Silver; lore += foe.Lore; }
-                State.EarnSilver(silver);
-                State.EarnLore(lore);
-                Notify("심득 +" + lore + (silver > 0 ? "   은전 +" + silver : ""));
+                State.EarnSilver(Spoils.silver);
+                State.EarnLore(Spoils.lore);
                 State.LearnFromBattle(SessionsPerVictory);
                 foreach (LearnedArt art in State.TakeInsights()) Notify(Invention.InsightLine(art));
             }
@@ -167,6 +181,19 @@ namespace Jianghu.Core.Journey
             Advance();
         }
 
+        /// <summary>낚싯대를 거뒀다. 낚았으면 물건이 손에 들어온다.</summary>
+        public void FinishFishing(bool landed)
+        {
+            Require(StoryBeat.Fishing);
+            if (landed)
+            {
+                State.Gain(Bite.Goods, 1);
+                Notify(Bite.Goods.Name + " +1");
+            }
+            Enter(library.SceneOf(landed ? winScene : loseScene));
+            Advance();
+        }
+
         private void Advance()
         {
             stop = false;
@@ -181,7 +208,7 @@ namespace Jianghu.Core.Journey
                 {
                     Beat = StoryBeat.Say;
                     Speaker = now.Speaker;
-                    Text = now.Text.Replace("{이름}", State.HeroName);
+                    Text = now.Text.Replace("{이름}", State.HeroName).Replace("{낚은것}", Bite == null ? "" : Bite.Goods.Name);
                     return;
                 }
 
@@ -197,7 +224,7 @@ namespace Jianghu.Core.Journey
             for (; line < scene.Lines.Count; line++)
             {
                 StoryLine option = scene.Lines[line];
-                if (option.Condition.IsMet(State)) options.Add(new StoryOption(option.Text, option.Args[0]));
+                if (option.Condition.IsMet(State)) options.Add(new StoryOption(option.Text.Replace("{이름}", State.HeroName), option.Args[0]));
             }
             Beat = options.Count > 0 ? StoryBeat.Choice : StoryBeat.Done;
         }
@@ -242,6 +269,15 @@ namespace Jianghu.Core.Journey
             State.SetMark(EndingMark(ending), 1);
             EndingName = ending;
             Beat = StoryBeat.Ending;
+            stop = true;
+        }
+
+        internal void StartFishing(string water, string caught, string missed)
+        {
+            winScene = caught;
+            loseScene = missed;
+            Bite = library.Waters[water].Cast(State);
+            Beat = StoryBeat.Fishing;
             stop = true;
         }
 

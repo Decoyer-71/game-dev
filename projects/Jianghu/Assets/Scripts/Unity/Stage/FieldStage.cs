@@ -100,7 +100,8 @@ namespace Jianghu.Unity.Stage
         private Material Of(string picture, Dictionary<string, Material> made, string kind)
         {
             if (made.TryGetValue(picture, out Material material)) return material;
-            Texture2D texture = Resources.Load<Texture2D>("Stage/Fields/" + picture);
+            Texture2D texture = Resources.Load<Texture2D>("Stage/Models/" + picture);       // 블렌더로 지은 건물은 제 물감판을 쓴다
+            if (texture == null) texture = Resources.Load<Texture2D>("Stage/Fields/" + picture);
             if (texture == null) Debug.LogWarning("[Stage] 마을 그림이 없다: " + picture);
             else
             {
@@ -119,8 +120,8 @@ namespace Jianghu.Unity.Stage
             Material material = Of(picture, solid, "Stage/Dot");
             if (material == null) return null;
             Texture texture = material.GetTexture(BaseMap);
-            float half = height * texture.width / texture.height * 0.5f;
             Mesh shape = FieldShape.Load(picture);
+            float half = height * (shape != null ? shape.bounds.extents.x : texture.width / (float)texture.height * 0.5f);
             GameObject go = PaintedSet.Piece(root, picture, shape != null ? shape : Upright(new[] { new Vector3(0f, 0f, 0f) }, half, height * Stretch, new[] { flip }), material);
             go.transform.localPosition = new Vector3(x, 0f, z);
             if (shape != null) go.transform.localScale = FieldShape.Scale(height, flip);

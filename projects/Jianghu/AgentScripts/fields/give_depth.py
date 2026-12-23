@@ -273,7 +273,7 @@ def main(only):
     total = 0
     for picture in sorted(glob.glob(ROOT + 'Fields/*.png')):
         name = os.path.basename(picture)[:-4]
-        if name in FLAT or (only and name not in only):
+        if name in FLAT or (only and name not in only) or os.path.exists(ROOT + 'Models/' + name + '.png'):      # 블렌더로 지은 것은 건드리지 않는다
             continue
         shape = Shape(picture)
         if name in HOUSES:

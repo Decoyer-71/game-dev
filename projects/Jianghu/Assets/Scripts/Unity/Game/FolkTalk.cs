@@ -51,7 +51,7 @@ namespace Jianghu.Unity.Game
             {
                 labels.Add("작별");
                 acts.Add(() => { });
-                yield return talk.Choose(labels);
+                yield return talk.Choose(labels, labels.Count - 1);
                 acts[talk.Chosen]();
             }
             talk.Close();
@@ -61,7 +61,7 @@ namespace Jianghu.Unity.Game
         public static string BondLine(JourneyState state, Passerby person)
         {
             int left = Bond.ToNext(state, person.BondName);
-            return "인연 — " + person.BondName + " · " + Bond.Names[Bond.Level(state, person.BondName)] + (left > 0 ? " (다음까지 " + left + ")" : "");
+            return "인연 — " + person.BondName + " · " + Bond.NameOf(state, person.BondName) + (left > 0 ? " (다음까지 " + left + ")" : "");
         }
     }
 }

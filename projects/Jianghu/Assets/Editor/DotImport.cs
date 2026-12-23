@@ -14,8 +14,12 @@ internal sealed class DotImport : AssetPostprocessor
 
     private static readonly string[] Folders =
     {
-        "Assets/Resources/Dots/", "Assets/Resources/Stage/Sets/", "Assets/Resources/Stage/Fx/", "Assets/Resources/Stage/Fields/", Tiles, Relief, "Assets/Resources/Map/", "Assets/Resources/Ui/",
+        "Assets/Resources/Dots/", "Assets/Resources/Stage/Sets/", "Assets/Resources/Stage/Fx/", "Assets/Resources/Stage/Fields/", "Assets/Resources/Stage/Models/", Tiles, Relief, "Assets/Resources/Map/", "Assets/Resources/Ui/", "Assets/Resources/Fishing/", "Assets/Resources/Cutin/",
     };
+
+    /// <summary>도트가 아니라 붓으로 그린 것 — 지도와 화면 틀. 매끈하게 줄인다. 승패의 인장만 도트다.</summary>
+    private static bool Brushed(string path) =>
+        path.StartsWith("Assets/Resources/Map/") || path.EndsWith("/ring.png") || path.EndsWith("/rays.png") || path.StartsWith("Assets/Resources/Ui/") && !path.EndsWith("/win.png") && !path.EndsWith("/lose.png");
 
     private void OnPreprocessTexture()
     {
@@ -25,11 +29,11 @@ internal sealed class DotImport : AssetPostprocessor
         importer.npotScale = TextureImporterNPOTScale.None;
         importer.sRGBTexture = !assetPath.StartsWith(Relief);
         importer.alphaIsTransparency = !assetPath.StartsWith(Relief);
-        importer.filterMode = FilterMode.Point;
+        importer.filterMode = Brushed(assetPath) ? FilterMode.Trilinear : FilterMode.Point;
         importer.textureCompression = TextureImporterCompression.Uncompressed;
         importer.maxTextureSize = 4096;
         importer.isReadable = assetPath.StartsWith(Tiles);
-        importer.wrapMode = assetPath.EndsWith("/floor.png") ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
-        importer.mipmapEnabled = assetPath.EndsWith("/floor.png");   // 비스듬히 멀어지는 바닥만 자글거린다
+        importer.wrapMode = assetPath.EndsWith("/floor.png") || assetPath.EndsWith("/rays.png") ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
+        importer.mipmapEnabled = assetPath.EndsWith("/floor.png") || Brushed(assetPath);   // 비스듬히 멀어지는 바닥과 줄여 쓰는 붓그림만 자글거린다
     }
 }

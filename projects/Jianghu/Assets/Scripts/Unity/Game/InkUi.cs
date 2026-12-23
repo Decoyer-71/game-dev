@@ -7,21 +7,30 @@ namespace Jianghu.Unity.Game
     /// <summary>게임 화면의 붓과 먹 — 색·글꼴·틀·단추. 화면들은 이것만 조합한다.</summary>
     internal static class InkUi
     {
-        public static readonly Color Ink = new Color(0.045f, 0.054f, 0.105f, 0.94f);
-        public static readonly Color InkSoft = new Color(0.045f, 0.054f, 0.105f, 0.88f);
-        public static readonly Color Paper = new Color(0.95f, 0.91f, 0.82f);
-        public static readonly Color Faint = new Color(0.79f, 0.77f, 0.73f);
-        public static readonly Color Gold = new Color(1f, 0.83f, 0.52f);
-        public static readonly Color Blood = new Color(0.84f, 0.25f, 0.20f);
-        public static readonly Color Jade = new Color(0.53f, 0.85f, 0.75f);
-        public static readonly Color Sky = new Color(0.38f, 0.60f, 0.86f);
+        // 어두운 바탕(먹) 위에서 쓰는 색
+        public static readonly Color Ink = new Color(0.040f, 0.037f, 0.036f, 0.94f);
+        public static readonly Color InkSoft = new Color(0.040f, 0.037f, 0.036f, 0.88f);
+        public static readonly Color Paper = new Color(0.96f, 0.95f, 0.92f);
+        public static readonly Color Faint = new Color(0.74f, 0.73f, 0.70f);
+        public static readonly Color Gold = new Color(0.93f, 0.77f, 0.44f);
+        public static readonly Color Blood = new Color(0.80f, 0.22f, 0.17f);
+        public static readonly Color Jade = new Color(0.58f, 0.82f, 0.68f);
+        public static readonly Color Sky = new Color(0.45f, 0.65f, 0.88f);
 
-        private static Font serif;
+        // 밝은 바탕(수묵 종이, <see cref="Page"/>) 위에서 쓰는 색
+        public static readonly Color Black = new Color(0.07f, 0.06f, 0.06f);
+        public static readonly Color Ash = new Color(0.37f, 0.35f, 0.33f);
+        public static readonly Color Bronze = new Color(0.52f, 0.37f, 0.08f);
+        public static readonly Color Moss = new Color(0.10f, 0.40f, 0.20f);
+        public static readonly Color Slate = new Color(0.13f, 0.29f, 0.50f);
+        public static readonly Color Crimson = new Color(0.62f, 0.12f, 0.09f);
+
+        private static Font plain, heavy;
         private static readonly System.Collections.Generic.Dictionary<string, Sprite> frames = new();
 
-        /// <summary>본명조가 있으면 그것을, 없으면 바탕체를 쓴다. 뒤의 것은 없는 글자를 메운다.</summary>
-        public static Font Serif => serif != null ? serif
-            : serif = Font.CreateDynamicFontFromOSFont(new[] { "Noto Serif KR", "Batang", "바탕", "Malgun Gothic" }, 32);
+        /// <summary>반듯한 고딕(본고딕). 게임 안에 들어 있어 어느 컴퓨터에서나 같은 글씨로 보인다.</summary>
+        public static Font Plain => plain != null ? plain : plain = Resources.Load<Font>("Fonts/NotoSansKR-Medium");
+        public static Font Heavy => heavy != null ? heavy : heavy = Resources.Load<Font>("Fonts/NotoSansKR-Bold");
 
         // ─────────────── 자리 ───────────────
 
@@ -73,16 +82,16 @@ namespace Jianghu.Unity.Game
             if (frames.TryGetValue(key, out Sprite cached) && cached != null) return cached;
             Texture2D tex = Resources.Load<Texture2D>("Ui/" + key);
             if (tex == null) return null;
-            tex.filterMode = FilterMode.Point;
+            tex.filterMode = FilterMode.Trilinear;
             tex.wrapMode = TextureWrapMode.Clamp;
             (int x, int y) = key switch
             {
-                "Plate" => (46, 30),
-                "Glyph" => (18, 18),
-                "Meter" => (8, 6),
-                "Quiet" or "Light" => (12, 13),
-                "Cursor" => (0, 0),
-                _ => (22, 20)
+                "Panel" => (40, 40),
+                "Plate" => (150, 20),
+                "Meter" => (6, 5),
+                "Quiet" or "Light" => (14, 14),
+                "Cursor" or "Wash" or "WashLine" => (0, 0),
+                _ => (12, 12)
             };
             return frames[key] = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height),
                 new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(x, y, x, y));
@@ -93,24 +102,43 @@ namespace Jianghu.Unity.Game
             Image back = Fill(parent, name, fill, true);
             back.sprite = Frame(key);
             if (back.sprite != null) back.color = new Color(1, 1, 1, fill.a);
-            back.type = Image.Type.Sliced;
+            back.type = key == "Panel" ? Image.Type.Tiled : Image.Type.Sliced;       // 붓자국 가장자리는 늘이지 않고 잇는다
             return back;
         }
 
-        public static Text Label(Transform parent, string name, string value, int size, Color color, TextAnchor anchor = TextAnchor.MiddleLeft, bool bold = false)
+        /// <summary>수묵 종이 한 장. 목록 화면의 바탕이고, 이 위에서는 검은 글씨를 쓴다.</summary>
+        public static RawImage Page(Transform parent)
         {
-            var go = new GameObject(name, typeof(Text));
+            RawImage page = Picture(parent, "Page", Resources.Load<Texture2D>("Ui/page"));
+            page.raycastTarget = true;
+            Place(page.gameObject, 0, 0, 1, 1);
+            return page;
+        }
+
+        /// <summary>붓 한 획 위에 흰 글씨로 쓴 화면 제목.</summary>
+        public static Text Heading(Transform parent, string title, float x = 34f, float width = 430f)
+        {
+            Image stroke = Panel(parent, "Heading", Color.white, "Plate");
+            stroke.raycastTarget = false;
+            Pin(stroke.gameObject, 0f, 1f, x, -12, width, 92, 0f, 1f);
+            Text text = Label(stroke.transform, "Title", title, 38, Paper, TextAnchor.MiddleCenter);
+            Place(text.gameObject, 0, 0, 1, 1, 60, 6, 60, 0);
+            return text;
+        }
+
+        public static InkText Label(Transform parent, string name, string value, int size, Color color, TextAnchor anchor = TextAnchor.MiddleLeft, bool bold = false)
+        {
+            var go = new GameObject(name, typeof(InkText));
             go.transform.SetParent(parent, false);
-            var text = go.GetComponent<Text>();
-            text.font = Serif;
+            var text = go.GetComponent<InkText>();
+            text.font = bold ? Heavy : Plain;
             text.fontSize = size;
-            text.fontStyle = bold ? FontStyle.Bold : FontStyle.Normal;
             text.color = color;
             text.alignment = anchor;
             text.verticalOverflow = VerticalWrapMode.Overflow;
             text.supportRichText = false;
             text.raycastTarget = false;
-            text.lineSpacing = 1.12f;
+            text.lineSpacing = 1f;
             text.text = value;
             return text;
         }
@@ -138,7 +166,7 @@ namespace Jianghu.Unity.Game
             button.onClick.AddListener(onClick);
 
             Text text = Label(back.transform, "Text", label, size, strong ? Gold : Paper, TextAnchor.MiddleCenter);
-            Place(text.gameObject, 0, 0, 1, 1, 14, 4, 14, 4);
+            Place(text.gameObject, 0, 0, 1, 1, 14, 5, 14, 3);
             return button;
         }
 
@@ -152,9 +180,9 @@ namespace Jianghu.Unity.Game
             RectTransform rows = Place(Group(view.transform, "Rows"), 0, 1, 1, 1);
             rows.pivot = new Vector2(0.5f, 1f);
 
-            Image track = Fill(view.transform, "Track", new Color(1f, 1f, 1f, 0.07f), true);
+            Image track = Fill(view.transform, "Track", new Color(0.2f, 0.19f, 0.18f, 0.22f), true);
             Place(track.gameObject, 1, 0, 1, 1, -13, 12, 7, 12);
-            Image grip = Fill(track.transform, "Grip", new Color(Gold.r, Gold.g, Gold.b, 0.6f), true);
+            Image grip = Fill(track.transform, "Grip", new Color(0.16f, 0.14f, 0.13f, 0.85f), true);
             Place(grip.gameObject, 0, 0, 1, 1);
             var bar = track.gameObject.AddComponent<Scrollbar>();
             bar.direction = Scrollbar.Direction.BottomToTop;
@@ -170,6 +198,67 @@ namespace Jianghu.Unity.Game
             scroll.verticalScrollbar = bar;
             scroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
             return rows;
+        }
+
+        /// <summary>아이콘 하나. 그림은 <c>Resources/Ui/icons.png</c> 한 장(8×4)이다.</summary>
+        public static RawImage Icon(Transform parent, Glyph glyph)
+        {
+            RawImage icon = Picture(parent, "Icon", null);
+            Draw(icon, glyph);
+            return icon;
+        }
+
+        public static void Draw(RawImage icon, Glyph glyph)
+        {
+            Texture2D sheet = Resources.Load<Texture2D>("Ui/icons");
+            icon.texture = sheet;
+            icon.enabled = sheet != null;
+            icon.uvRect = new Rect((int)glyph % 8 / 8f, (3 - (int)glyph / 8) / 4f, 1f / 8f, 1f / 4f);
+        }
+
+        /// <summary>아이콘만 있는 단추. 이름은 마우스를 올렸을 때만 옆에 뜬다.</summary>
+        public static GlyphButton IconButton(Transform parent, string name, Glyph glyph, string key, string title, float size, UnityAction onClick)
+        {
+            Image back = Fill(parent, name, Color.clear, true);
+            var button = back.gameObject.AddComponent<GlyphButton>();
+            button.targetGraphic = back;
+            button.transition = Selectable.Transition.None;
+            button.navigation = new Navigation { mode = Navigation.Mode.None };
+            RawImage icon = Icon(back.transform, glyph);
+            Place(icon.gameObject, 0, 0, 1, 1, -size * 0.1f, -size * 0.1f, -size * 0.1f, -size * 0.1f);
+            if (key.Length > 0) Pin(Key(back.transform, key, 22f), 1f, 0f, 4, -4, Mathf.Max(22f, 10f + key.Length * 11f), 22, 1f, 0f);
+            Text tip = Label(back.transform, "Tip", title, 23, Gold, TextAnchor.MiddleLeft, true).Outlined();
+            tip.horizontalOverflow = HorizontalWrapMode.Overflow;
+            Pin(tip.gameObject, 1f, 0.5f, 14, 0, 240, 40, 0f, 0.5f);
+            button.Bind(icon, tip.gameObject);
+            button.onClick.AddListener(() => Sound.Play("page", 0.8f));
+            button.onClick.AddListener(onClick);
+            return button;
+        }
+
+        /// <summary>한 낱말을 담은 작은 패. 글로 이어 쓰지 않고 늘어놓을 때 쓴다. 왼쪽 아래가 기준이고, 다음 패가 설 x 를 돌려준다.</summary>
+        public static float Chip(Transform parent, string word, float x, float y, Color color, float height = 30f)
+        {
+            Image back = Fill(parent, "Chip " + word, new Color(color.r, color.g, color.b, 0.16f));
+            Image edge = Fill(back.transform, "Edge", new Color(color.r, color.g, color.b, 0.9f));
+            Place(edge.gameObject, 0, 0, 0, 1, 0, 0, -3, 0);
+            Text text = Label(back.transform, "Word", word, Mathf.RoundToInt(height * 0.7f), color, TextAnchor.MiddleCenter, true);
+            text.horizontalOverflow = HorizontalWrapMode.Overflow;
+            Place(text.gameObject, 0, 0, 1, 1, 3);
+            float width = text.preferredWidth + 25f;
+            Pin(back.gameObject, 0f, 0f, x, y, width, height, 0f, 0f);
+            return x + width + 8f;
+        }
+
+        /// <summary>자판 글쇠 하나. 아이콘 귀퉁이에 붙인다.</summary>
+        public static GameObject Key(Transform parent, string key, float size = 26f)
+        {
+            Image cap = Fill(parent, "Key", new Color(0.94f, 0.94f, 0.92f, 0.95f));
+            Text letter = Label(cap.transform, "Letter", key, Mathf.RoundToInt(size * 0.66f), new Color(0.10f, 0.09f, 0.14f), TextAnchor.MiddleCenter, true);
+            letter.horizontalOverflow = HorizontalWrapMode.Overflow;
+            Place(letter.gameObject, 0, 0, 1, 1);
+            cap.rectTransform.sizeDelta = new Vector2(Mathf.Max(size, 14f + letter.preferredWidth), size);
+            return cap.gameObject;
         }
 
         public static RawImage Picture(Transform parent, string name, Texture texture)
@@ -199,11 +288,46 @@ namespace Jianghu.Unity.Game
         }
     }
 
+    /// <summary>아이콘 단추. 올리면 커지고 이름이 뜬다. 못 쓰면 흐려진다.</summary>
+    internal sealed class GlyphButton : Button
+    {
+        private RawImage icon;
+        private GameObject tip;
+
+        public void Bind(RawImage picture, GameObject title)
+        {
+            icon = picture;
+            tip = title;
+            DoStateTransition(currentSelectionState, true);
+        }
+
+        protected override void DoStateTransition(SelectionState state, bool instant)
+        {
+            if (icon == null) return;
+            bool over = state == SelectionState.Highlighted || state == SelectionState.Pressed;
+            if (tip != null) tip.SetActive(over);
+            icon.color = state == SelectionState.Disabled ? new Color(0.55f, 0.58f, 0.66f, 0.55f) : Color.white;
+            transform.localScale = Vector3.one * (state == SelectionState.Pressed ? 0.95f : over ? 1.1f : 1f);
+        }
+    }
+
     // uGUI가 정한 선택 상태만 따라가므로 키보드와 마우스의 표식이 같다.
     internal sealed class InkButton : Button
     {
         private Image cursor;
-        private bool strong;
+        private bool strong, washed;
+
+        /// <summary>네모 틀을 걷고 먹 번짐 위에 얹는다. 고르면 밑에 금빛 붓금이 그어진다.</summary>
+        public void Wash()
+        {
+            washed = true;
+            image.type = Image.Type.Simple;
+            image.sprite = InkUi.Frame("Wash");
+            cursor.sprite = InkUi.Frame("WashLine");
+            cursor.transform.SetAsFirstSibling();
+            InkUi.Place(cursor.gameObject, 0, 0, 1, 0, 0, 2, 0, -20);
+            DoStateTransition(currentSelectionState, true);
+        }
 
         public void Style(Image mark, bool emphasis)
         {
@@ -218,10 +342,10 @@ namespace Jianghu.Unity.Game
             bool active = state != SelectionState.Normal && state != SelectionState.Disabled;
             if (active && !cursor.gameObject.activeSelf && !instant) Sound.Play("cursor", 0.6f);
             cursor.gameObject.SetActive(active);
-            image.sprite = InkUi.Frame(active || (strong && state != SelectionState.Disabled) ? "Light" : "Quiet");
-            image.color = state == SelectionState.Pressed ? InkUi.Gold :
-                state == SelectionState.Disabled ? new Color(0.70f, 0.74f, 0.81f, 0.84f) :
-                new Color(1, 1, 1, active ? 1f : 0.94f);
+            if (!washed) image.sprite = InkUi.Frame(active || (strong && state != SelectionState.Disabled) ? "Light" : "Quiet");
+            image.color = state == SelectionState.Pressed && !washed ? InkUi.Gold :
+                state == SelectionState.Disabled ? new Color(1f, 1f, 1f, 0.55f) :
+                Color.white;
         }
     }
 

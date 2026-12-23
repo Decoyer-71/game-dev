@@ -13,12 +13,12 @@ namespace Jianghu.Unity.Game
     /// 개입 전투 화면. 싸움은 저절로 흐르고, 사람은 두 순간에 끼어든다 — 살초가 올 때와 기세가 찼을 때.
     /// 판정은 전부 <see cref="CombatResolver.LiveBattle"/> 이 하고 여기는 그 기록을 연기한다.
     /// </summary>
-    internal sealed class BattleScreen : GameScreen
+    internal sealed partial class BattleScreen : GameScreen
     {
         private const float HeroX = -2.1f;
 
         /// <summary>이펙트 한 칸의 높이(m) — 평소 · 살초 · 절초.</summary>
-        private const float PlainSize = 3.6f, CrisisSize = 4.8f, FinisherSize = 6.4f;
+        private const float PlainSize = 3.6f, CrisisSize = 4.8f, FinisherSize = 6.4f, GrandSize = 8.2f;
 
         /// <summary>한 초식을 몇 번까지 나눠 베는가. 더 많이 맞히는 초식은 묶어서 보인다.</summary>
         private const int MaxCuts = 4;
@@ -33,16 +33,16 @@ namespace Jianghu.Unity.Game
 
         private static readonly (CrisisAnswer answer, string label, ArtKind needs, string missing)[] Answers =
         {
-            (CrisisAnswer.Block, "방어", ArtKind.Internal, "내공 없음 — 효과 반감"),
-            (CrisisAnswer.Dodge, "회피", ArtKind.Movement, "경공 없음 — 효과 반감"),
-            (CrisisAnswer.Clash, "반격", ArtKind.Attack, "초식 없음 — 효과 반감"),
+            (CrisisAnswer.Block, "방어", ArtKind.Internal, "내공 없음"),
+            (CrisisAnswer.Dodge, "회피", ArtKind.Movement, "경공 없음"),
+            (CrisisAnswer.Clash, "반격", ArtKind.Attack, "초식 없음"),
         };
 
-        private static readonly (ArtKind kind, string label, string effect, KeyCode key)[] Finishers =
+        private static readonly (ArtKind kind, Glyph glyph, string label, string effect, KeyCode key)[] Finishers =
         {
-            (ArtKind.Attack, "강공", "반드시 명중", KeyCode.Q),
-            (ArtKind.Internal, "운기", "회복 · 해독", KeyCode.W),
-            (ArtKind.Movement, "잔영", "전체 공격 · 살초 1회 무효", KeyCode.E),
+            (ArtKind.Attack, Glyph.Strike, "강공", "반드시 명중", KeyCode.Q),
+            (ArtKind.Internal, Glyph.Breathe, "운기", "회복 · 해독", KeyCode.W),
+            (ArtKind.Movement, Glyph.Afterimage, "잔영", "전체 공격 · 살초 1회 무효", KeyCode.E),
         };
 
         private sealed class Side
@@ -51,43 +51,61 @@ namespace Jianghu.Unity.Game
             public Gauge Health;
             public GameObject Tag;
             public int MaxHealth;
+            public string Name;
+
+            /// <summary>잇달아 쌓이는 피해 숫자.</summary>
+            public HitNumbers Numbers;
+            public bool Standing = true;
 
             /// <summary>이때까지는 물러나는 중이라 움직일 수 없다.</summary>
             public float FreeAt;
 
             /// <summary>든 무공. 이름으로 못 찾는 평타는 이것의 병기로 그린다.</summary>
             public MartialArt Weapon;
+
+            /// <summary>바로 앞의 두 몸짓. 같은 것을 되풀이하지 않는다.</summary>
+            public Move Last = Move.Pass, Before = Move.Chop;
         }
 
         private readonly CombatResolver.LiveBattle battle;
         private readonly Dictionary<string, Side> sides = new Dictionary<string, Side>();
         private readonly BattleHud hud;
+        private readonly BattleTally tally;
         private readonly Side hero;
         private ArtKind? wanted;
-        private int swings;
         private bool blocking;
 
-        public BattleScreen(GameApp app, CombatResolver.LiveBattle battle, IReadOnlyList<string> foeLooks) : base(app, "Battle")
+        private readonly (int silver, int lore) spoils;
+
+        /// <param name="spoils">이기면 얻는 것.</param>
+        /// <param name="present">싸우기 전에 얼굴을 맞대고 있던 사람들의 모습과 자리. 길에서 맞닥뜨렸으면 null.</param>
+        /// <param name="here">이야기하던 무대에서 화면을 끊지 않고 이어 싸운다.</param>
+        public BattleScreen(GameApp app, CombatResolver.LiveBattle battle, IReadOnlyList<string> foeLooks, (int silver, int lore) spoils,
+            IReadOnlyDictionary<string, Vector3> present = null, bool here = false) : base(app, "Battle")
         {
+            this.spoils = spoils;
             this.battle = battle;
             WorldStage stage = app.Stage;
             stage.ClearActors();
-            stage.Aim(StageShot.Wide, 0f);
+            if (!here) stage.Aim(StageShot.Wide, 0f);
 
-            hero = new Side { Actor = stage.Enter(app.HeroLook, HeroX, true), MaxHealth = battle.Hero.Stats.MaxHealth, Weapon = WeaponOf(battle.Hero) };
+            hero = new Side { Name = battle.Hero.Name, Actor = stage.Enter(app.HeroLook, HeroX, true), MaxHealth = battle.Hero.Stats.MaxHealth, Weapon = WeaponOf(battle.Hero) };
             sides[battle.Hero.Name] = hero;
             Vector2[] spots = FoeSpots[Mathf.Min(battle.FoeCount, FoeSpots.Length) - 1];
             for (int i = 0; i < battle.FoeCount; i++)
             {
                 Vector2 spot = spots[i % spots.Length] + new Vector2(0.9f, 0f) * (i / spots.Length);
-                var side = new Side { Actor = stage.Enter(foeLooks[i], spot.x, false, spot.y), MaxHealth = battle.FoeAt(i).Stats.MaxHealth, Weapon = WeaponOf(battle.FoeAt(i)) };
+                var side = new Side { Name = battle.FoeAt(i).Name, Actor = stage.Enter(foeLooks[i], spot.x, false, spot.y), MaxHealth = battle.FoeAt(i).Stats.MaxHealth, Weapon = WeaponOf(battle.FoeAt(i)) };
                 (side.Tag, side.Health) = FoeTag.Build(Root, app, side.Actor, battle.FoeAt(i).Name, i);
-                sides[battle.FoeAt(i).Name] = side;
+                sides[side.Name] = side;
             }
 
+            foreach (Side side in sides.Values) side.Numbers = HitNumbers.Build(Root, app);
+            tally = BattleTally.Build(Root);
             Score.Fight(sides.Keys);
             hud = new BattleHud(Root, battle, kind => wanted = kind, Finishers);
             Sync(true);
+            Withdraw(present, here);
         }
 
         private static MartialArt WeaponOf(Combatant who) => who.Loadout.SlotOf(ArtKind.Attack)?.Art;
@@ -105,29 +123,124 @@ namespace Jianghu.Unity.Game
         public IEnumerator Run()
         {
             App.Stage.Aim(StageShot.Battle, 1.1f);
-            yield return App.Uncover(0.35f);
-            yield return Wait(0.45f);
+            App.StartCoroutine(Arrive());
+            yield return App.Uncover(0.3f);
+            while (arriving > 0) yield return null;
+            yield return Wait(0.2f);
+            App.StartCoroutine(Listen());
 
             while (!battle.IsOver)
             {
                 Time.timeScale = Pace;
-                foreach (var finisher in Finishers) if (Input.GetKeyDown(finisher.key)) wanted = finisher.kind;
+                if (Press.Down(KeyCode.F)) Root.Find("Hud/Speed").GetComponent<Button>().onClick.Invoke();
 
                 if (battle.Phase == LiveBattlePhase.Crisis) yield return Crisis();
-                else if (wanted.HasValue && battle.CanUseFinisher(wanted.Value)) yield return Finisher(wanted.Value);
+                else if (wanted.HasValue && battle.CanUseFinisher(wanted.Value)) { ArtKind kind = wanted.Value; wanted = null; yield return Finisher(kind); }
                 else yield return Play(battle.Step(), PlainSize);
-                wanted = null;
                 Sync(false);
             }
             yield return Wait(0.5f);
 
             Time.timeScale = 1f;
             bool won = battle.Phase == LiveBattlePhase.Won;
-            hud.HideControls();
-            if (won) App.Stage.Aim(StageShot.CloseOn(HeroX), 1.2f);
+            hud.ShowControls(false);
+            tally.Show(false);
+            foreach (Side side in sides.Values) if (side.Tag != null) side.Tag.SetActive(false);
             Score.Hush();
-            Sound.Play(won ? "win" : "lose", 0.8f, 1f, 0f);
-            yield return Banner(won ? "승리" : "패배", won ? InkUi.Gold : InkUi.Blood, 1.9f, null, won ? 0.3f : 0f);
+            yield return won ? Triumph() : Ruin();
+        }
+
+        /// <summary>절초 글쇠는 언제 눌러도 받는다. 누가 움직이는 중이면 그 동작이 끝나자마자 나간다.</summary>
+        private IEnumerator Listen()
+        {
+            while (Root != null && !battle.IsOver)
+            {
+                foreach (var finisher in Finishers) if (Press.Down(finisher.key) && battle.CanUseFinisher(finisher.kind)) wanted = finisher.kind;
+                yield return null;
+            }
+        }
+
+        /// <summary>
+        /// 이겼다. 칼을 거두고 숨을 고르는 사이 북이 세 번 울리고, 마지막 북에 큰 글자가 찍힌다. 얻은 것은 그 아래에 하나씩 뜬다.
+        /// </summary>
+        private IEnumerator Triumph()
+        {
+            hero.Actor.Rest = DotMotion.Stand;
+            App.Stage.Aim(StageShot.CloseOn(HeroX), 0.9f);
+            Sound.Play("win", 0.95f, 1f, 0f);
+            yield return Wait(StampAt);
+            (Transform seal, CanvasGroup group) = Seal("win", 0.66f, 1f);
+            App.Stage.Shake(0.09f);
+            hero.Actor.Flash(InkUi.Gold, 0.9f);
+            DotSpell.Cast("finisher_qi", hero.Actor.Chest + Vector3.back * 0.3f, 4.2f, true, ArtLook.Glow, 1.4f);
+            var gains = new List<(Glyph glyph, string text, Color color)>();
+            if (spoils.lore > 0) gains.Add((Glyph.Lore, "심득  +" + spoils.lore, InkUi.Sky));
+            if (spoils.silver > 0) gains.Add((Glyph.Silver, "은전  +" + spoils.silver, InkUi.Gold));
+            yield return Stamp(seal);
+            for (int i = 0; i < gains.Count; i++)
+            {
+                RawImage icon = InkUi.Icon(group.transform, gains[i].glyph);
+                float x = (i - (gains.Count - 1) * 0.5f) * 230f;
+                InkUi.Pin(icon.gameObject, 0.5f, 0.5f, x - 74, -196, 50, 50);
+                Text line = InkUi.Label(group.transform, "Gain", gains[i].text, 31, gains[i].color, TextAnchor.MiddleLeft, true).Outlined();
+                InkUi.Pin(line.gameObject, 0.5f, 0.5f, x - 38, -196, 240, 50, 0f, 0.5f);
+                Sound.Play("coin", 0.5f, 1f + i * 0.12f);
+                yield return Wait(0.16f);
+            }
+            yield return Linger(group, 1.7f);
+        }
+
+        /// <summary>졌다. 색이 빠지고 소리가 가라앉은 뒤에야 글자가 번져 나온다.</summary>
+        private IEnumerator Ruin()
+        {
+            App.Stage.Aim(StageShot.CloseOn(HeroX), 2.6f);
+            Sound.Play("lose", 0.95f, 1f, 0f);
+            yield return App.Stage.Mute(1f, 1.0f);
+            (Transform seal, CanvasGroup group) = Seal("lose", 0.5f, 0f);
+            Text word = InkUi.Label(group.transform, "Word", "눈앞이 어두워진다…", 28, InkUi.Faint, TextAnchor.MiddleCenter).Outlined();
+            InkUi.Pin(word.gameObject, 0.5f, 0.5f, 0, -190, 700, 44);
+            for (float t = 0f; t < 1.3f; t += Time.unscaledDeltaTime)
+            {
+                float p = t / 1.3f;
+                group.alpha = p;
+                seal.localScale = Vector3.one * Mathf.Lerp(1.14f, 1f, p);
+                yield return null;
+            }
+            yield return Linger(group, 1.5f);
+            App.StartCoroutine(App.Stage.Mute(0f, 0.6f));
+        }
+
+        /// <summary>소리 파일 안에서 마지막 북이 울리는 때(초). <c>AgentScripts/sound/make_results.py</c> 의 STAMP 와 같다.</summary>
+        private const float StampAt = 0.72f;
+
+        private (Transform, CanvasGroup) Seal(string picture, float across, float alpha)
+        {
+            GameObject go = InkUi.Group(Root, "Result");
+            InkUi.Pin(go, across, 0.56f, 0, 0, 900, 460);
+            var group = go.AddComponent<CanvasGroup>();
+            group.alpha = alpha;
+            RawImage art = InkUi.Picture(go.transform, "Seal", Resources.Load<Texture2D>("Ui/" + picture));
+            InkUi.Pin(art.gameObject, 0.5f, 0.5f, 0, 30, 380, 380);
+            return (art.transform, group);
+        }
+
+        /// <summary>크게 내려앉아 한 번 눌린다.</summary>
+        private static IEnumerator Stamp(Transform seal)
+        {
+            for (float t = 0f; t < 0.3f; t += Time.unscaledDeltaTime)
+            {
+                seal.localScale = Vector3.one * (t < 0.11f ? Mathf.Lerp(2.1f, 0.94f, t / 0.11f) : Mathf.Lerp(0.94f, 1f, (t - 0.11f) / 0.19f));
+                yield return null;
+            }
+            seal.localScale = Vector3.one;
+        }
+
+        /// <summary>누르면 바로, 아니면 잠시 뒤에 스러진다.</summary>
+        private static IEnumerator Linger(CanvasGroup group, float seconds)
+        {
+            for (float t = 0f; t < seconds && !Press.Go() && !Press.Down(KeyCode.Mouse0); t += Time.unscaledDeltaTime) yield return null;
+            for (float t = 0f; t < 0.3f; t += Time.unscaledDeltaTime) { group.alpha = 1f - t / 0.3f; yield return null; }
+            group.alpha = 0f;
         }
 
         /// <summary>체력·기력·기세를 규칙이 아는 값으로 맞춘다.</summary>
@@ -144,10 +257,10 @@ namespace Jianghu.Unity.Game
         private void ShowHealth(Side who, int health)
         {
             if (who == hero) hud.ShowHealth(health);
-            else who.Health.Set(health / (float)who.MaxHealth);
+            else { who.Health.Set(health / (float)who.MaxHealth); tally.Foe(who.Name, who.Actor.Look, health, who.MaxHealth); }
         }
 
-        private float Pace => hud.Fast ? 2f : 1f;
+        private float Pace => BattleHud.Fast ? 2f : 1f;
 
         /// <summary>시간을 붙든다 — 맞는 순간이 눈에 박히게.</summary>
         private IEnumerator Hold(float seconds, float scale = 0.02f)
@@ -200,6 +313,23 @@ namespace Jianghu.Unity.Game
         }
 
         /// <summary>
+        /// 앞의 <paramref name="done"/> 번까지 들어간 피해의 합. 벨 때마다 조금씩 다르게 나누되 다 더하면 규칙이 낸 피해 그대로다.
+        /// </summary>
+        private static int SplitDamage(int damage, int done, int cuts, int lastShare)
+        {
+            if (done >= cuts) return damage;
+            float whole = 0f, sum = 0f;
+            int shared = lastShare > 0 && cuts > 1 ? cuts - 1 : cuts;
+            for (int i = 0; i < shared; i++)
+            {
+                float weight = 1f + 0.4f * Mathf.Sin(i * 2.4f + damage);
+                whole += weight;
+                if (i < done) sum += weight;
+            }
+            return Mathf.RoundToInt(damage * (shared < cuts ? (100 - lastShare) / 100f : 1f) * sum / whole);
+        }
+
+        /// <summary>
         /// 한 번의 공방. 달려들고, 여러 번 맞히는 초식은 그만큼 잇달아 베고, 맞는 순간 멎는다.
         /// 물러나는 동안 상대는 이미 움직인다 — 주고받는 틈이 초식마다 다르다.
         /// </summary>
@@ -213,21 +343,25 @@ namespace Jianghu.Unity.Game
             Tempo tempo = size > PlainSize ? Tempo.Grand : Tempo.Of(art);
             hud.Callout(strikes[0].ActorName, strikes[0].ArtName, right);
 
-            Vector3 reach = target.Actor.Home + (right ? Vector3.left : Vector3.right) * 1.25f + Vector3.back * 0.4f;
+            int cuts = 1;
+            foreach (CombatLogEntry strike in strikes) cuts = Mathf.Max(cuts, Mathf.Min(MaxCuts, strike.LandedHits));
+            ArtLook look = ArtLook.Of(art);
+            Move move = Pick(from, art, true, strikes.Count == 1 && cuts == 1 && strikes[0].LandedHits > 0);
+
+            Vector3 back = right ? Vector3.left : Vector3.right, reach = target.Actor.Home + back * 1.25f + Vector3.back * 0.4f;
+            Vector3 set = move == Move.Chop ? reach + back * 0.5f + Vector3.up * ChopHeight : reach;      // 내려찍으려면 머리 위까지 솟는다
             from.Actor.Play(DotMotion.Leap, tempo.Dash + 0.04f);
             DotSpell.Cast("dust", from.Actor.Chest, 2.6f, right, new Color(0.9f, 0.86f, 0.8f), 0.45f);
             Sound.Play("dash", 0.7f);
-            yield return from.Actor.MoveTo(reach, tempo.Dash, 0.35f + tempo.Dash);
+            yield return from.Actor.MoveTo(set, tempo.Dash, move == Move.Chop ? 0.3f : 0.35f + tempo.Dash);
 
-            int cuts = 1;
-            foreach (CombatLogEntry strike in strikes) cuts = Mathf.Max(cuts, Mathf.Min(MaxCuts, strike.LandedHits));
             for (int cut = 0; cut < cuts; cut++)
             {
-                ArtLook look = ArtLook.Of(art, swings++);
+                if (cut > 0) move = Pick(from, art, false, false);
                 bool last = cut == cuts - 1;
                 // 이어지는 베기는 짧게, 마지막 한 번은 제 박자로.
                 float swing = last ? tempo.Swing : Mathf.Min(0.34f, tempo.Swing), meet = swing * 5f / 12f, spell = Mathf.Min(0.66f, swing * 1.1f);
-                from.Actor.Play(look.Motion, swing);
+                Swing(from, move, reach, right, swing, meet, look.Tint);
                 if (tempo.Swing > 0.7f && last) from.Actor.Flash(right ? InkUi.Gold : InkUi.Blood, 0.7f);
                 float lead = spell * DotSpell.HitAt;
                 yield return Wait(meet - lead);
@@ -237,9 +371,10 @@ namespace Jianghu.Unity.Game
                     Vector3 chest = sides[strike.TargetName].Actor.Chest;
                     if (finisher != null && last) DotSpell.Cast(finisher, chest + Vector3.back * 0.5f, size, right, ArtLook.Glow, 1.1f);
                     if (look.Energy != null && last) DotSpell.Cast(look.Energy, chest + Vector3.back * 0.3f, size, right, ArtLook.Glow, spell * 1.3f);
-                    DotSpell.Cast(look.Mark, chest + Vector3.back * 0.4f, Mathf.Min(size, CrisisSize) * (last ? 1f : 0.8f), right, look.Tint, spell);
+                    Mark(look, move, chest, Mathf.Min(size, CrisisSize) * (last ? 1f : 0.8f), right, spell);
                 }
                 yield return Wait(lead);
+                if (move == Move.Chop) { App.Stage.Shake(0.05f); DotSpell.Cast("dust", reach + Vector3.up * 0.8f, 2.4f, right, new Color(0.9f, 0.86f, 0.8f), 0.4f); }
 
                 bool landed = false, killed = false;
                 foreach (CombatLogEntry strike in strikes)
@@ -259,13 +394,15 @@ namespace Jianghu.Unity.Game
             }
 
             from.FreeAt = Time.time + 0.36f;
+            from.Actor.Trail(look.Tint, 0f);
             from.Actor.Play(DotMotion.Leap, 0.32f);
             App.StartCoroutine(from.Actor.MoveTo(from.Actor.Home, 0.30f, 0.45f));
             yield return Wait(tempo.Gap + 0.10f);
         }
 
+        /// <param name="lastShare">마지막 한 번이 가져갈 몫(%). 0 이면 고르게 나눈다.</param>
         /// <param name="cut">여러 번 베는 초식의 몇 번째인가. 피해를 그만큼 나눠 보인다.</param>
-        private void Land(Side target, CombatLogEntry strike, int cut, int cuts, Tempo tempo, bool right)
+        private void Land(Side target, CombatLogEntry strike, int cut, int cuts, Tempo tempo, bool right, int lastShare = 0)
         {
             bool last = cut == cuts - 1;
             if (strike.LandedHits == 0)
@@ -280,17 +417,22 @@ namespace Jianghu.Unity.Game
                 return;
             }
 
-            // 피해를 벤 수만큼 나눈다. 나머지는 마지막에 몰아 합이 그대로 맞는다.
-            int share = strike.Damage / cuts, dealt = last ? strike.Damage - share * (cuts - 1) : share;
-            int healthLeft = strike.TargetHealthAfter + (last ? 0 : strike.Damage - share * (cut + 1));
+            int before = SplitDamage(strike.Damage, cut, cuts, lastShare), after = SplitDamage(strike.Damage, cut + 1, cuts, lastShare), dealt = after - before;
+            int healthLeft = strike.TargetHealthAfter + strike.Damage - after;
             bool heavy = strike.Damage * 5 >= target.MaxHealth, guarded = blocking && target == hero;
-            Color ink = target == hero ? new Color(1f, 0.45f, 0.36f) : heavy && last ? InkUi.Gold : InkUi.Paper;
-            Vector3 aside = Vector3.right * ((cut % 3 - 1) * 0.35f * (cuts > 1 ? 1f : 0f));
-            Pop(target.Actor.OverHead + Vector3.up * 0.55f + aside, dealt.ToString(), ink, heavy && last ? 58 : last ? 40 : 30);
+            bool crit = strike.Note != null && strike.Note.Contains("치명");
+            if (dealt > 0)
+                target.Numbers.Add(target.Actor.OverHead + Vector3.up * 0.35f, dealt,
+                    target == hero ? HitNumbers.Ink.Taken : (heavy || crit) && (last || lastShare == 0) ? HitNumbers.Ink.Heavy : HitNumbers.Ink.Plain,
+                    last && lastShare > 0 ? 112f : (heavy || crit) && last ? 84f : last ? 62f : 50f);
+            if (target == hero) tally.Break(); else tally.Hit(last ? Remark(strike.Note) : null);
             if (guarded) Pop(target.Actor.Chest, "방어", InkUi.Jade, 28);
             string note = PlainNote(strike.Note);
             if (note.Length > 0 && last) Pop(target.Actor.Chest, note, InkUi.Jade, 24);
             ShowHealth(target, healthLeft);
+            if (lastShare == 0 && !guarded)
+                Slash.Spray(target.Actor.Chest + Vector3.back * 0.65f, last ? heavy ? 5 : 3 : 1, heavy && last ? 7f : 4.2f, heavy && last ? 0.075f : 0.045f,
+                    target == hero ? new Color(1.1f, 0.24f, 0.2f) : AuraOf(App.State.Alignment), last ? 0.32f : 0.2f);
             Sound.Play(guarded ? "clang" : strike.Note != null && strike.Note.StartsWith("[파훼]") ? "parry" : heavy && last ? "hit_heavy" : last ? tempo.Hit : "hit", last ? 1f : 0.65f);
             App.Stage.Shake(last ? tempo.Shake + (heavy ? 0.05f : 0f) : 0.025f);
             if (last) App.Stage.Punch(tempo.Punch);
@@ -300,6 +442,7 @@ namespace Jianghu.Unity.Game
             if (last && strike.TargetHealthAfter <= 0)
             {
                 Sound.Play("down");
+                target.Standing = false;
                 App.StartCoroutine(target.Actor.Fall());
                 if (target.Tag != null) target.Tag.SetActive(false);
                 return;
@@ -308,6 +451,16 @@ namespace Jianghu.Unity.Game
             if (!last) return;
             target.FreeAt = Time.time + 0.32f;
             App.StartCoroutine(target.Actor.Recoil(guarded ? 0.4f : tempo.Knock));
+        }
+
+        /// <summary>연격 옆에 뜨는 한마디.</summary>
+        private static string Remark(string note)
+        {
+            if (string.IsNullOrEmpty(note)) return null;
+            if (note.StartsWith("[파훼]")) return "파훼!";
+            if (note.Contains("치명")) return "급소!";
+            if (note.Contains("속공")) return "속공";
+            return note.StartsWith("[절초]") ? "절초" : null;
         }
 
         private void ShowTick(Side who, CombatLogEntry entry)
@@ -319,6 +472,7 @@ namespace Jianghu.Unity.Game
                 ShowHealth(who, entry.TargetHealthAfter);
                 if (entry.TargetHealthAfter > 0) return;
                 App.StartCoroutine(who.Actor.Fall());
+                who.Standing = false;
                 if (who.Tag != null) who.Tag.SetActive(false);
             }
             else
@@ -346,6 +500,7 @@ namespace Jianghu.Unity.Game
             MartialArt art = battle.CrisisArt;
             hud.HideCallout();
             hud.ShowFinishers(false);
+            tally.Show(false);
             Time.timeScale = 0.06f;
             App.Stage.Aim(StageShot.CloseOn(foe.Actor.Home.x), 0.5f);
             foe.Actor.Flash(InkUi.Blood, 1.2f);
@@ -355,13 +510,14 @@ namespace Jianghu.Unity.Game
             var panel = new CrisisPanel(Root, App.State, battle, foe.Actor.Look, Answers);
             while (panel.Chosen < 0)
             {
-                for (int i = 0; i < Answers.Length; i++) if (Input.GetKeyDown(KeyCode.Alpha1 + i)) panel.Choose(i);
+                for (int i = 0; i < Answers.Length; i++) if (Press.Down(KeyCode.Alpha1 + i)) panel.Choose(i);
                 yield return null;
             }
             CrisisAnswer answer = Answers[panel.Chosen].answer;
             panel.Close();
             if (menace != null) Object.Destroy(menace.gameObject);
             hud.ShowFinishers(true);
+            tally.Show(true);
             CrisisGrade grade = battle.GradeOf(answer);
             IReadOnlyList<CombatLogEntry> log = battle.Answer(answer);
 
@@ -391,11 +547,11 @@ namespace Jianghu.Unity.Game
         {
             Morpheme form = CrisisRule.FormOf(art);
             CrisisAnswer? best = CrisisRule.BestAnswer(art);
-            if (form == null || best == null) return "형(形)이 없는 초식 — 어떤 대응도 절반만 통한다.";
+            if (form == null || best == null) return "형이 없는 초식이다. 무엇으로 답해도 절반만 통한다.";
             App.State.SetMark(CrisisPanel.LetterMark(form), 1);
             string right = "", needs = "";
             foreach (var entry in Answers) if (entry.answer == best.Value) { right = entry.label; needs = Describe.Weapon(entry.needs == ArtKind.Internal ? Discipline.InnerArt : Discipline.Movement); }
-            string read = form.Hanja + "(" + form.Korean + ") " + form.Meaning + " → " + right + ".  ";
+            string read = form.Hanja + " · " + form.Meaning + ".   " + right + (right == "반격" ? "으로" : "로") + " 답한다.  ";
             if (answer == best.Value && grade != CrisisGrade.Good) return read + (answer == CrisisAnswer.Clash ? "초식" : needs) + "을 장착해야 온전히 통한다.";
             return read + CrisisRule.WhyOf(art);
         }
@@ -404,8 +560,14 @@ namespace Jianghu.Unity.Game
 
         private IEnumerator Finisher(ArtKind kind)
         {
-            string name = battle.Hero.Loadout.SlotOf(kind).Art.Name;
+            LearnedArt used = battle.Hero.Loadout.SlotOf(kind);
+            string name = used.Art.Name;
             yield return Until(hero);
+            if (IsSplendid(used))
+            {
+                yield return Splendor(used, kind, AuraOf(App.State.Alignment));
+                yield break;
+            }
             Time.timeScale = 0.15f;
             App.Stage.Aim(StageShot.CloseOn(HeroX), 0.35f);
             hero.Actor.Flash(InkUi.Gold, 1.2f);
@@ -458,7 +620,7 @@ namespace Jianghu.Unity.Game
         /// <param name="from">글씨가 시작하는 가로 자리(0~1). 가까이 잡은 인물을 가리지 않게 비킨다.</param>
         private IEnumerator Banner(string text, Color color, float seconds, string under = null, float from = 0f)
         {
-            Image strip = InkUi.Panel(Root, "Banner", InkUi.InkSoft, "Jade");
+            Image strip = InkUi.Panel(Root, "Banner", InkUi.InkSoft);
             strip.raycastTarget = false;
             InkUi.Place(strip.gameObject, 0, 0.5f, 1, 0.5f, 48, -20, 48, -170);
             Text big = InkUi.Label(strip.transform, "Big", text, 84, color, TextAnchor.MiddleCenter, true);

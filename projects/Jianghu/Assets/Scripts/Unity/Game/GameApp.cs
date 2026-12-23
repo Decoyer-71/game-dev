@@ -27,6 +27,7 @@ namespace Jianghu.Unity.Game
         public FieldPoint At { get; set; }
         public Vector2 Way { get; set; } = Vector2.down;
         private string standing;
+        private bool resting;
 
         private readonly Dictionary<string, int> spoken = new Dictionary<string, int>();
 
@@ -35,7 +36,7 @@ namespace Jianghu.Unity.Game
         {
             int turn = spoken.TryGetValue(person.Name, out int before) ? before : 0;
             spoken[person.Name] = turn + 1;
-            return person.Words[turn % person.Words.Count];
+            return person.Say(State, turn);
         }
 
         /// <summary>다른 곳에서 왔으면 그쪽 길목에, 저장을 이었으면 객잔 앞이나 첫 길목에 선다.</summary>
@@ -51,7 +52,10 @@ namespace Jianghu.Unity.Game
             standing = State.Place;
         }
 
-        /// <summary>든 병기에 맞는 주인공의 모습.</summary>
+        /// <summary>주인공의 본래 모습 — 대화 그림과 지도의 얼굴.</summary>
+        public string HeroFace => Library.HeroOf(State.Alignment).Look;
+
+        /// <summary>든 병기에 맞는 주인공의 모습. 그려 두지 않은 병기는 본래 모습으로 선다.</summary>
         public string HeroLook
         {
             get
@@ -59,11 +63,11 @@ namespace Jianghu.Unity.Game
                 LearnedArt art = State?.EquippedIn(ArtKind.Attack);
                 switch (art?.Art.Discipline)
                 {
-                    case Discipline.Blade: return "주인공_도";
-                    case Discipline.Spear: return "주인공_창";
-                    case Discipline.Fist: return "주인공_권";
-                    case Discipline.Dagger: return "주인공_단검";
-                    default: return "주인공";
+                    case Discipline.Blade: return HeroFace + "_도";
+                    case Discipline.Spear: return HeroFace + "_창";
+                    case Discipline.Fist: return HeroFace + "_권";
+                    case Discipline.Dagger: return HeroFace + "_단검";
+                    default: return HeroFace;
                 }
             }
         }
@@ -115,28 +119,29 @@ namespace Jianghu.Unity.Game
                 Stage.ClearActors();
                 Stage.Show("나루");
                 Score.At("표지");
-                Stage.Enter("주인공", -1.9f, true).Rest = DotMotion.Stand;
+                Stage.Enter(Library.Heroes[0].Look, -1.9f, true).Rest = DotMotion.Stand;
                 Stage.Aim(StageShot.Wide, 0f);
                 var title = new TitleScreen(this);
                 yield return Uncover();
                 yield return title.Run();
-                State = title.Continued ? JourneySave.Read(File.ReadAllText(SavePath), StoryLibrary.FindArt, Library.Weapons)
-                                        : new JourneyState(title.HeroName, FirstPlace(), (uint)System.Environment.TickCount | 1u);
-                yield return Cover();
                 title.Close();
+                if (title.Continued) State = JourneySave.Read(File.ReadAllText(SavePath), StoryLibrary.FindArt, Library.Weapons);
+                else
+                {
+                    var heroes = new HeroScreen(this);
+                    yield return heroes.Run();
+                    heroes.Close();
+                    if (heroes.Chosen == null) continue;
+                    State = Library.Begin(heroes.Chosen, heroes.HeroName, (uint)System.Environment.TickCount | 1u);
+                }
+                yield return Cover();
                 standing = null;
                 spoken.Clear();
                 yield return Journey();
             }
         }
 
-        private string FirstPlace()
-        {
-            foreach (string name in Library.Places.Keys) return name;
-            return null;
-        }
-
-        /// <summary>한 사람의 여정. 결말에 닿거나 표지로 돌아가면 끝난다.</summary>
+        /// <summary>한 사람의 여정. 표지로 돌아가면 멈춘다. 장이 매듭지어져도 여정은 이어진다.</summary>
         private IEnumerator Journey()
         {
             while (true)
@@ -151,7 +156,12 @@ namespace Jianghu.Unity.Game
                     yield return Cover();
                     place.Close();
                     if (place.Leaving) { Save(); yield break; }
-                    if (place.Ending != null) { yield return Finish(place.Ending); yield break; }
+                    if (place.Ending != null)
+                    {
+                        yield return Tie(place.Ending);
+                        if (resting) yield break;
+                        continue;
+                    }
                     scene = place.Travelled ? Library.RoadScene(State) : place.Chosen;
                 }
 
@@ -161,20 +171,23 @@ namespace Jianghu.Unity.Game
                     yield return story.Run();
                     if (story.Ending != null)
                     {
-                        yield return Finish(story.Ending);
-                        yield break;
+                        yield return Tie(story.Ending);
+                        if (resting) yield break;
+                        continue;
                     }
                 }
                 Save();
             }
         }
 
-        private IEnumerator Finish(string name)
+        /// <summary>장의 매듭을 보여 준다. 표지로 가겠다고 하면 <see cref="resting"/>.</summary>
+        private IEnumerator Tie(string name)
         {
+            Save();
             var ending = new EndingScreen(this, name);
             yield return ending.Run();
+            resting = ending.Leaving;
             ending.Close();
-            File.Delete(SavePath);      // 끝난 여정이다. 다음은 새 여정으로 시작한다
         }
 
         public void Save() => File.WriteAllText(SavePath, JourneySave.Write(State));
@@ -272,6 +285,32 @@ namespace Jianghu.Unity.Game
         public void Close()
         {
             if (Root != null) Object.Destroy(Root.gameObject);
+        }
+
+        private string held;
+
+        /// <summary>
+        /// 목록 화면이 매 순간 묻는다 — 닫는 자판(<paramref name="same"/> 는 연 자판)을 눌렀는가.
+        /// 방향키를 누르면 첫 단추가 잡히고, 줄이 새로 그려져도 잡고 있던 단추를 다시 잡는다.
+        /// </summary>
+        protected bool Dismissed(KeyCode same = KeyCode.None)
+        {
+            if (Press.Back() || same != KeyCode.None && Press.Down(same)) return true;
+            UnityEngine.EventSystems.EventSystem events = UnityEngine.EventSystems.EventSystem.current;
+            if (events == null) return false;
+            GameObject now = events.currentSelectedGameObject;
+            if (now != null && now.transform.IsChildOf(Root)) { held = now.name; return false; }
+            bool arrow = Input.GetAxisRaw("Vertical") != 0f || Input.GetAxisRaw("Horizontal") != 0f;
+            if (held == null && !arrow) return false;
+            Button first = null;
+            foreach (Button button in Root.GetComponentsInChildren<Button>())
+            {
+                if (!button.interactable || button.navigation.mode == Navigation.Mode.None) continue;
+                first ??= button;
+                if (button.name == held) { first = button; break; }
+            }
+            if (first != null) events.SetSelectedGameObject(first.gameObject);
+            return false;
         }
     }
 }

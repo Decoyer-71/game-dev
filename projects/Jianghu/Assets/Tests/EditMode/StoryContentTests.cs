@@ -38,15 +38,19 @@ namespace Jianghu.Tests
             Assert.IsEmpty(problems, string.Join("\n", problems));
         }
 
-        /// <summary>의뢰와 소문은 큰 이야기를 하나도 진행하지 않아도 받아서 끝낼 수 있어야 한다 — 이 게임은 외길이 아니다.</summary>
+        /// <summary>
+        /// 의뢰와 소문은 첫 장면 말고 큰 이야기를 하나도 진행하지 않아도 받아서 끝낼 수 있어야 한다 — 이 게임은 외길이 아니다.
+        /// 배경마다 꺼리는 사람이 다르므로, 경계를 풀고 전부 끝낼 수 있는지도 함께 본다.
+        /// </summary>
         [Test]
-        public void 본줄기를_덮어_두어도_의뢰를_전부_끝낼_수_있다()
+        public void 본줄기를_덮어_두어도_의뢰를_전부_끝낼_수_있다([Values("정파", "사파", "마교")] string background)
         {
             StoryLibrary library = Load();
             var rng = new Jianghu.Core.Rng.XorShiftRandom(77u);
-            var state = new JourneyState("무명", "청하진", 77u);
+            JourneyState state = Playthrough.Begin(library, background, 77u);
             state.EarnSilver(500);
             var run = Playthrough.For(state);
+            run.Tell(library, library.AutomaticScene(state), rng);
 
             for (int day = 0; day < 260; day++)
             {
@@ -65,7 +69,7 @@ namespace Jianghu.Tests
 
             var left = new List<string>();
             foreach (Quest quest in library.Quests)
-                if (quest.Kind != "본줄기" && quest.StatusOf(state) != QuestStatus.Done) left.Add(quest.Name + " — " + quest.StatusOf(state) + " " + quest.Now(state)?.Text);
+                if (quest.Kind != "본줄기" && quest.IsFor(state) && quest.StatusOf(state) != QuestStatus.Done) left.Add(quest.Name + " — " + quest.StatusOf(state) + " " + quest.Now(state)?.Text);
             Assert.IsEmpty(left, string.Join("\n", left));
         }
 
@@ -84,26 +88,54 @@ namespace Jianghu.Tests
             }
         }
 
+        [Test]
+        public void 세_주인공은_저마다_다른_곳에서_다른_이야기로_시작한다()
+        {
+            StoryLibrary library = Load();
+            var openings = new HashSet<string>();
+            foreach (string background in new[] { "정파", "사파", "마교" })
+            {
+                JourneyState state = Playthrough.Begin(library, background, 1u);
+                Assert.AreEqual(library.HeroOf(state.Alignment).PlaceName, state.Place);
+                openings.Add(library.AutomaticScene(state).Name);
+            }
+            Assert.AreEqual(3, openings.Count);
+        }
+
+        [Test]
+        public void 배경에_따라_첫_인연이_다르고_꺼리는_사람은_부탁하지_않는다()
+        {
+            StoryLibrary library = Load();
+            Passerby guard = null;
+            foreach (Passerby p in library.Folk) if (p.BondName == "조렴") guard = p;
+            JourneyState ally = Playthrough.Begin(library, "정파", 1u), foe = Playthrough.Begin(library, "마교", 1u);
+            Assert.AreEqual("경계", Bond.NameOf(foe, "조렴"));
+            Assert.IsEmpty(library.TopicsOf(guard, foe));
+            Assert.IsNotEmpty(library.TopicsOf(guard, ally));
+            Assert.AreNotEqual(guard.Say(ally, 0), guard.Say(foe, 0));
+        }
+
         /// <summary>어떻게 고르든 막다른 길이 없어야 한다. 여러 난수로 끝까지 걸어 본다.</summary>
         [Test]
-        public void 아무렇게나_골라도_결말에_닿는다()
+        public void 아무렇게나_골라도_장의_매듭에_닿는다([Values("정파", "사파", "마교")] string background)
         {
             StoryLibrary library = Load();
             var endings = new HashSet<string>();
             for (int seed = 1; seed <= 150; seed++)
             {
-                Playthrough run = Playthrough.Random(library, seed);
+                Playthrough run = Playthrough.Random(library, seed, 0.6, background);
                 Assert.IsNotNull(run.Ending, "시드 " + seed + " 은 " + run.Steps + "걸음 안에 끝나지 않았다. 마지막: " + run.LastScene);
                 endings.Add(run.Ending);
             }
-            Assert.GreaterOrEqual(endings.Count, 3, "나온 결말: " + string.Join(", ", endings));
+            Assert.GreaterOrEqual(endings.Count, 3, "나온 매듭: " + string.Join(", ", endings));
         }
     }
 
     /// <summary>사람 대신 여정을 걷는 손. 선택은 무작위, 싸움은 <see cref="Skill"/> 만큼 잘 읽는다.</summary>
     public sealed class Playthrough
     {
-        private const int MaxSteps = 4000;
+        /// <summary>대사 한 줄도 한 걸음이다. 곁가지가 늘어 4000 으로는 헤매기만 하다 끝난 난수가 나왔다(2026-12-24).</summary>
+        private const int MaxSteps = 8000;
 
         public string Ending { get; private set; }
         public int Steps { get; private set; }
@@ -118,10 +150,16 @@ namespace Jianghu.Tests
         /// <summary>장면 하나를 끝까지 겪는다.</summary>
         public void Tell(StoryLibrary library, StoryScene scene, Jianghu.Core.Rng.IRandomSource rng) => Play(library, scene, rng, 0.9);
 
-        public static Playthrough Random(StoryLibrary library, int seed, double skill = 0.6)
+        public static JourneyState Begin(StoryLibrary library, string background, uint seed)
+        {
+            Protagonist hero = library.HeroOf(Protagonist.ParseBackground(background));
+            return library.Begin(hero, hero.Name, seed);
+        }
+
+        public static Playthrough Random(StoryLibrary library, int seed, double skill = 0.6, string background = "정파")
         {
             var rng = new Jianghu.Core.Rng.XorShiftRandom((uint)seed * 7919u + 13u);
-            var run = new Playthrough { State = new JourneyState("무명", "청하진", (uint)seed) };
+            var run = new Playthrough { State = Begin(library, background, (uint)seed) };
             JourneyState state = run.State;
 
             while (run.Steps < MaxSteps && run.Ending == null)
@@ -176,6 +214,7 @@ namespace Jianghu.Tests
                             runner.Battle.HeroHealth * 100 / runner.Battle.Hero.Stats.MaxHealth));
                         runner.FinishBattle();
                         break;
+                    case StoryBeat.Fishing: runner.FinishFishing(rng.NextUInt() % 3 != 0); break;
                     case StoryBeat.Ending: Ending = runner.EndingName; return;
                 }
             }

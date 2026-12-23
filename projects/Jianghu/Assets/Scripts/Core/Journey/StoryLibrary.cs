@@ -28,8 +28,6 @@ namespace Jianghu.Core.Journey
         /// <summary>이웃과 걸리는 날수.</summary>
         public IReadOnlyDictionary<string, int> Roads { get; internal set; }
 
-        /// <summary>큰 이야기가 이곳에 닿았는가. 닿기 전에도 갈 수 있지만 본줄기 사건은 아직 없다.</summary>
-        public StoryCondition StoryReached { get; internal set; }
 
         /// <summary>객잔이 있으면 하룻밤 값, 없으면 0.</summary>
         public int InnPrice { get; internal set; }
@@ -58,7 +56,34 @@ namespace Jianghu.Core.Journey
         public StoryCondition Shown { get; internal set; }
 
         /// <summary>말을 걸 때마다 다음 줄이 나온다.</summary>
-        public IReadOnlyList<string> Words { get; internal set; }
+        internal IReadOnlyList<Word> Words;
+
+        /// <summary>처음 보는 사람에게 하는 말. 경계하는 동안에는 이 말만 한다. 주인공의 배경에 따라 다르다.</summary>
+        internal IReadOnlyList<Word> FirstWords;
+
+        /// <summary>배경마다 처음부터 얼마나 반기거나 꺼리는가.</summary>
+        internal IReadOnlyList<(StoryCondition who, int points)> FirstBonds;
+
+        private string MetMark => "첫인사:" + BondName;
+
+        /// <param name="turn">이번에 몇 번째로 말을 거는가(0부터).</param>
+        public string Say(JourneyState state, int turn)
+        {
+            if (HasBond && (state.MarkOf(MetMark) == 0 || Bond.IsWary(state, BondName)))
+            {
+                string first = Pick(FirstWords, state, turn);
+                state.SetMark(MetMark, 1);
+                if (first != null) return first;
+            }
+            return Pick(Words, state, turn) ?? "";
+        }
+
+        private static string Pick(IReadOnlyList<Word> words, JourneyState state, int turn)
+        {
+            var fit = new List<string>();
+            foreach (Word word in words) if (word.When.IsMet(state)) fit.Add(word.Text);
+            return fit.Count == 0 ? null : fit[turn % fit.Count];
+        }
 
         /// <summary>사이를 쌓는 이름. 비어 있으면 지나가는 사람이다. 때에 따라 다른 덩어리로 나와도 이 이름이 같으면 같은 사람이다.</summary>
         public string BondName { get; internal set; }
@@ -71,6 +96,58 @@ namespace Jianghu.Core.Journey
 
         /// <summary>사람이 아니라 짐승이다. 말은 걸 수 있다.</summary>
         public double Height { get; internal set; }
+    }
+
+    internal readonly struct Word
+    {
+        public readonly StoryCondition When;
+        public readonly string Text;
+
+        private Word(StoryCondition when, string text)
+        {
+            When = when;
+            Text = text;
+        }
+
+        public static List<Word> ReadAll(TextBlock b, string key)
+        {
+            var words = new List<Word>();
+            foreach (string line in b.GetAll(key))
+            {
+                (StoryCondition when, string text) = StoryCondition.Split(line);
+                words.Add(new Word(when, text));
+            }
+            return words;
+        }
+    }
+
+    /// <summary>
+    /// 장(章) 파일 맨 앞의 <c>=== (장)</c> 덩어리 — 그 파일의 본줄기 장면 모두에 걸리는 조건.
+    /// <c>배경: 사파</c> 그 주인공의 이야기다 · <c>닿는때: 흑풍산 / 흑풍채_소문</c> 그 전에는 거기서 본줄기가 열리지 않는다.
+    /// </summary>
+    internal sealed class ChapterRule
+    {
+        public const string BlockName = "(장)";
+        private StoryCondition whose = StoryCondition.Always;
+        private readonly Dictionary<string, StoryCondition> reached = new Dictionary<string, StoryCondition>();
+
+        public static ChapterRule Read(TextBlock b)
+        {
+            var rule = new ChapterRule { whose = b.Get("배경").Length > 0 ? StoryCondition.Parse("배경=" + b.Get("배경")) : StoryCondition.Always };
+            foreach (string line in b.GetAll("닿는때"))
+            {
+                int cut = line.IndexOf('/');
+                rule.reached.Add(line.Substring(0, cut).Trim(), StoryCondition.Parse(line.Substring(cut + 1)));
+            }
+            return rule;
+        }
+
+        public StoryCondition For(StoryScene scene)
+        {
+            if (scene.PlaceName.Length == 0) return scene.Condition;
+            StoryCondition all = whose.And(scene.Condition);
+            return !scene.Side && reached.TryGetValue(scene.PlaceName, out StoryCondition open) ? open.And(all) : all;
+        }
     }
 
     /// <summary>이야기에 나오는 사람. 말하는 이는 모두 여기 있어야 한다 — 이름 오타를 검사가 잡는다.</summary>
@@ -188,6 +265,9 @@ namespace Jianghu.Core.Journey
         private readonly Dictionary<string, Goods> goods = new Dictionary<string, Goods>();
         private readonly List<Passerby> folk = new List<Passerby>();
         private readonly List<Quest> quests = new List<Quest>();
+        private readonly List<Sect> sects = new List<Sect>();
+        private readonly Dictionary<string, FishingWater> waters = new Dictionary<string, FishingWater>();
+        private readonly List<Protagonist> heroes = new List<Protagonist>();
         private readonly List<Landmark> landmarks = new List<Landmark>();
         private readonly Dictionary<string, StoryScene> scenes = new Dictionary<string, StoryScene>();
         private readonly List<StoryScene> sceneOrder = new List<StoryScene>();
@@ -202,6 +282,25 @@ namespace Jianghu.Core.Journey
         public IReadOnlyDictionary<string, Goods> Goods => goods;
         public IReadOnlyList<Passerby> Folk => folk;
         public IReadOnlyList<Quest> Quests => quests;
+        public IReadOnlyList<Protagonist> Heroes => heroes;
+        public IReadOnlyList<Sect> Sects => sects;
+        public IReadOnlyDictionary<string, FishingWater> Waters => waters;
+
+        /// <summary>그곳의 문파. 없으면 null.</summary>
+        public Sect SectAt(string placeName) => sects.Find(s => s.PlaceName == placeName);
+
+        public Protagonist HeroOf(Alignment background) => heroes.Find(h => h.Alignment == background) ?? heroes[0];
+
+        /// <summary>새 여정. 사람들은 주인공의 배경을 보고 처음부터 반기거나 꺼린다.</summary>
+        public JourneyState Begin(Protagonist hero, string name, uint seed)
+        {
+            var state = new JourneyState(name, hero.PlaceName, seed, hero.Alignment);
+            foreach (Passerby each in folk)
+                if (each.HasBond)
+                    foreach ((StoryCondition who, int points) in each.FirstBonds)
+                        if (who.IsMet(state)) state.SetMark(Bond.MarkOf(each.BondName), points);
+            return state;
+        }
         public IReadOnlyList<Landmark> Landmarks => landmarks;
         public IReadOnlyList<StoryScene> Scenes => sceneOrder;
 
@@ -219,7 +318,7 @@ namespace Jianghu.Core.Journey
 
         // ─────────────── 읽기 ───────────────
 
-        /// <param name="read">places · people · foes · items · goods · folk · quests · atlas · field/장소 를 이름으로 읽는 법. 없는 것은 빈 글이다.</param>
+        /// <param name="read">heroes · sects · waters · places · people · foes · items · goods · folk · quests · atlas · field/장소 를 이름으로 읽는 법. 없는 것은 빈 글이다.</param>
         /// <param name="sceneTexts">장(章) 파일들. 앞 장이 먼저다.</param>
         public static StoryLibrary Load(Func<string, string> read, IEnumerable<string> sceneTexts)
         {
@@ -227,6 +326,9 @@ namespace Jianghu.Core.Journey
             foreach (TextBlock b in TextBlock.Parse(read("items"))) library.weapons.Add(b.Name, ReadWeapon(b));
             foreach (TextBlock b in TextBlock.Parse(read("goods")))
                 library.goods.Add(b.Name, new Goods { Name = b.Name, About = string.Join("\n", b.Body), Price = b.GetInt("값", 0), Heals = b.GetInt("내상", 0) });
+            foreach (TextBlock b in TextBlock.Parse(read("waters"))) library.waters.Add(b.Name, FishingWater.Read(b, library.goods));
+            foreach (TextBlock b in TextBlock.Parse(read("sects"))) library.sects.Add(Sect.Read(b));
+            foreach (TextBlock b in TextBlock.Parse(read("heroes"))) library.heroes.Add(Protagonist.Read(b));
             foreach (TextBlock b in TextBlock.Parse(read("quests"))) library.quests.Add(Quest.Read(b));
             foreach (TextBlock b in TextBlock.Parse(read("atlas"))) library.landmarks.Add(ReadLandmark(b));
             foreach (TextBlock b in TextBlock.Parse(read("places"))) library.places.Add(b.Name, library.ReadPlace(b, read("field/" + b.Name)));
@@ -238,9 +340,13 @@ namespace Jianghu.Core.Journey
             foreach (TextBlock b in TextBlock.Parse(read("foes"))) library.foes.Add(b.Name, ReadFoe(b));
             foreach (string text in sceneTexts)
             {
+                var rule = new ChapterRule();
                 foreach (TextBlock b in TextBlock.Parse(text))
                 {
-                    library.Add(library.ReadScene(b));
+                    if (b.Name == ChapterRule.BlockName) { rule = ChapterRule.Read(b); continue; }
+                    StoryScene scene = library.ReadScene(b);
+                    scene.Condition = rule.For(scene);
+                    library.Add(scene);
                 }
             }
             return library;
@@ -270,11 +376,24 @@ namespace Jianghu.Core.Journey
             var person = new Passerby
             {
                 Name = b.Name, PlaceName = b.Get("장소"), Look = b.Get("모습", b.Name), Title = b.Get("이름표", b.Get("모습")), At = FieldPoint.Parse(b.Get("자리", "0 0")),
-                Roams = FieldPoint.Number(b.Get("거닐기", "0")), Shown = StoryCondition.Parse(b.Get("조건")), Words = b.GetAll("말"),
+                Roams = FieldPoint.Number(b.Get("거닐기", "0")), Shown = StoryCondition.Parse(b.Get("조건")), Words = Word.ReadAll(b, "말"), FirstWords = Word.ReadAll(b, "첫말"), FirstBonds = ReadFirstBonds(b),
                 BondName = b.Get("인연"), Likes = b.GetList("좋아함"), Secrets = Bond.ReadSecrets(b), Height = FieldPoint.Number(b.Get("키", "0")),
             };
             if (b.Get("비무").Length > 0) person.Duel = MakeDuel(b, person);
             return person;
+        }
+
+        /// <summary><c>첫인연: 정파 2, 마교 -3</c></summary>
+        private static List<(StoryCondition, int)> ReadFirstBonds(TextBlock b)
+        {
+            var bonds = new List<(StoryCondition, int)>();
+            foreach (string each in b.GetList("첫인연"))
+            {
+                int cut = each.LastIndexOf(' ');
+                if (cut < 0) throw new FormatException(b.Name + ": 첫인연은 '배경 수' 다 — " + each);
+                bonds.Add((StoryCondition.Parse("배경=" + each.Substring(0, cut)), int.Parse(each.Substring(cut + 1))));
+            }
+            return bonds;
         }
 
         /// <summary>비무는 어디서나 같은 꼴이라 장면을 손으로 쓰지 않고 여기서 짓는다. 이기면 사이가 깊어진다.</summary>
@@ -325,7 +444,6 @@ namespace Jianghu.Core.Journey
                 Longitude = at.X, Latitude = at.Z, Field = field,
                 Stage = b.Get("배경", "들"),
                 Roads = roads,
-                StoryReached = StoryCondition.Parse(b.Get("이야기")),
                 InnPrice = b.GetInt("객잔", 0),
                 InnAt = FieldPoint.Parse(b.Get("객잔자리", "0 0")),
                 Wares = wares,
@@ -460,7 +578,6 @@ namespace Jianghu.Core.Journey
 
             foreach (Place place in places.Values)
             {
-                foreach (string mark in place.StoryReached.MarksRead) read.Add((place.Name, mark));
                 foreach (Goods thing in place.Sundries) written.Add(Journey.Goods.MarkOf(thing.Name));
                 if (place.Field == null) found.Add(place.Name + ": 마을 지도(field)가 없다.");
                 else CheckField(place, found);
@@ -472,8 +589,26 @@ namespace Jianghu.Core.Journey
                 }
             }
 
+            foreach (Sect sect in sects)
+            {
+                if (!places.ContainsKey(sect.PlaceName)) found.Add(sect.Name + ": 없는 곳에 있다 — " + sect.PlaceName);
+                foreach (string who in sect.Friends) if (!HasBond(who)) found.Add(sect.Name + ": 인연이 없는 벗 — " + who);
+                if (sect.JoinMark.Length > 0) read.Add((sect.Name, sect.JoinMark));
+                foreach (StoryCondition when in sect.Shown) foreach (string mark in when.MarksRead) read.Add((sect.Name, mark));
+                foreach (string scene in new[] { sect.SparScene, sect.StormScene })
+                {
+                    if (scene.Length == 0) continue;
+                    reached.Add(scene);
+                    if (!scenes.ContainsKey(scene)) found.Add(sect.Name + ": 없는 장면 — " + scene);
+                }
+            }
+
+            foreach (Protagonist hero in heroes) if (!places.ContainsKey(hero.PlaceName)) found.Add(hero.Name + ": 없는 곳에서 시작한다 — " + hero.PlaceName);
+
             foreach (Passerby each in folk)
             {
+                foreach (Word word in each.Words) foreach (string mark in word.When.MarksRead) read.Add((each.Name, mark));
+                foreach (Secret secret in each.Secrets) foreach (string mark in secret.When.MarksRead) read.Add((each.Name, mark));
                 if (!places.ContainsKey(each.PlaceName)) found.Add(each.Name + ": 없는 장소에 산다 — " + each.PlaceName);
                 if (each.Words.Count == 0) found.Add(each.Name + ": 할 말이 없다.");
                 foreach (string mark in each.Shown.MarksRead) read.Add((each.Name, mark));
@@ -565,6 +700,7 @@ namespace Jianghu.Core.Journey
             foreach (FieldGate gate in field.Gates) Reach("길목 " + gate.To, gate.At);
             if (place.InnPrice > 0) Reach("객잔", place.InnAt);
             if (place.HasShop) Reach(place.ShopName, place.ShopAt);
+            foreach (Sect sect in sects) if (sect.PlaceName == place.Name) Reach(sect.Name + " 연무장", sect.At);
             foreach (Passerby each in folk) if (each.PlaceName == place.Name) Reach(each.Name, each.At);
             foreach (StoryScene scene in sceneOrder) if (scene.PlaceName == place.Name && scene.At != null) Reach(scene.Name, scene.At.Value);
         }
@@ -588,18 +724,18 @@ namespace Jianghu.Core.Journey
             return false;
         }
 
-        private bool IsReady(StoryScene scene, JourneyState state)
+        public bool IsReady(StoryScene scene, JourneyState state)
         {
             int seen = state.MarkOf(StoryRunner.SeenMark(scene.Name));
             bool fresh = scene.Repeatable || seen == 0 || (scene.Again > 0 && state.Day - seen >= scene.Again);
-            if (!fresh || !scene.Condition.IsMet(state)) return false;
-            return scene.Side || scene.PlaceName.Length == 0 || places[scene.PlaceName].StoryReached.IsMet(state);
+            return fresh && scene.Condition.IsMet(state);
         }
 
-        /// <summary>이 사람이 지금 꺼낼 이야기들.</summary>
+        /// <summary>이 사람이 지금 꺼낼 이야기들. 경계하는 사람은 아무 부탁도 하지 않는다.</summary>
         public List<StoryScene> TopicsOf(Passerby person, JourneyState state)
         {
             var topics = new List<StoryScene>();
+            if (person.HasBond && Bond.IsWary(state, person.BondName)) return topics;
             foreach (StoryScene scene in sceneOrder)
                 if (scene.Companion == person.Name && scene.PlaceName.Length > 0 && IsReady(scene, state)) topics.Add(scene);
             return topics;

@@ -10,17 +10,16 @@ namespace Jianghu.Unity.Stage
     /// </summary>
     public readonly struct ArtLook
     {
-        /// <summary>병기의 자국. 희게 그려져 있어 기운의 색으로 물든다.</summary>
-        public readonly string Mark;
+        /// <summary>벤 자국과 찌른 자국. 희게 그려져 있어 기운의 색으로 물든다.</summary>
+        public readonly string Slash, Thrust;
 
         /// <summary>기운의 이펙트. 이름에 기운의 글자가 없으면 null.</summary>
         public readonly string Energy;
         public readonly Color Tint;
-        public readonly DotMotion Motion;
 
-        private ArtLook(string mark, DotMotion motion, string energy, Color tint)
+        private ArtLook((string slash, string thrust) mark, string energy, Color tint)
         {
-            Mark = mark; Motion = motion; Energy = energy; Tint = tint;
+            Slash = mark.slash; Thrust = mark.thrust; Energy = energy; Tint = tint;
         }
 
         private static readonly Dictionary<Discipline, (string slash, string thrust)> Marks = new Dictionary<Discipline, (string, string)>
@@ -42,18 +41,16 @@ namespace Jianghu.Unity.Stage
 
         private static readonly Color Plain = new Color(1.35f, 1.3f, 1.15f);
 
-        /// <param name="swing">몇 번째 휘두름인가. 검은 베기와 찌르기를 번갈아 한다.</param>
-        public static ArtLook Of(MartialArt art, int swing)
+        public static ArtLook Of(MartialArt art)
         {
             if (!Marks.TryGetValue(art.Discipline, out (string slash, string thrust) mark)) mark = Marks[Discipline.Fist];
-            bool thrust = art.Discipline == Discipline.Spear || (swing % 2 == 1 && art.Discipline != Discipline.Blade);
 
             // 뒤에 오는 글자일수록 기운을 뜻하는 일이 많다.
             for (int i = art.Name.Length - 1; i >= 0; i--)
                 foreach (KeyValuePair<string, (string letters, Color tint)> energy in Energies)
                     if (energy.Value.letters.IndexOf(art.Name[i]) >= 0)
-                        return new ArtLook(thrust ? mark.thrust : mark.slash, thrust ? DotMotion.Thrust : DotMotion.Slash, energy.Key, energy.Value.tint);
-            return new ArtLook(thrust ? mark.thrust : mark.slash, thrust ? DotMotion.Thrust : DotMotion.Slash, null, Plain);
+                        return new ArtLook(mark, energy.Key, energy.Value.tint);
+            return new ArtLook(mark, null, Plain);
         }
     }
 }

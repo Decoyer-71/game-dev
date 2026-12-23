@@ -10,16 +10,22 @@ namespace Jianghu.Core.Journey
         public int Level { get; internal set; }
         public string Text { get; internal set; }
         public string Mark { get; internal set; }
+
+        /// <summary>누구에게나 하는 말이 아니다 — 배경에 따라 들려주지 않는 것도 있다.</summary>
+        internal StoryCondition When = StoryCondition.Always;
     }
 
     /// <summary>
     /// 인연 — 거리의 사람과 쌓는 사이. 하루 한 번의 인사, 하루 한 번의 선물, 비무와 부탁으로 깊어진다.
+    /// 주인공의 배경에 따라 처음부터 반기거나 꺼린다. 0 아래면 <b>경계</b> — 말은 섞지만 부탁은 하지 않는다.
     /// 수치는 강호의 기억에 적힌다. 이야기의 조건이 <c>인연:철우>=7</c> 로 읽는다.
     /// </summary>
     public static class Bond
     {
         public static readonly string[] Names = { "초면", "안면", "벗", "지기" };
         private static readonly int[] Needs = { 0, 3, 7, 12 };
+
+        public const string WaryName = "경계";
 
         public const int GreetGain = 1, GiftGain = 1, FavoriteGain = 3, DuelGain = 1;
 
@@ -33,9 +39,14 @@ namespace Jianghu.Core.Journey
         public static int Level(JourneyState state, string who)
         {
             int points = Points(state, who), level = 0;
+            if (points < 0) return -1;
             while (level + 1 < Needs.Length && points >= Needs[level + 1]) level++;
             return level;
         }
+
+        public static bool IsWary(JourneyState state, string who) => Points(state, who) < 0;
+
+        public static string NameOf(JourneyState state, string who) => IsWary(state, who) ? WaryName : Names[Level(state, who)];
 
         /// <summary>다음 단계까지 남은 만큼. 끝이면 0.</summary>
         public static int ToNext(JourneyState state, string who)
@@ -79,7 +90,7 @@ namespace Jianghu.Core.Journey
             for (int i = 0; i < person.Secrets.Count; i++)
             {
                 Secret secret = person.Secrets[i];
-                if (secret.Level > level || state.MarkOf(Told(person.BondName, i)) != 0) continue;
+                if (secret.Level > level || !secret.When.IsMet(state) || state.MarkOf(Told(person.BondName, i)) != 0) continue;
                 state.SetMark(Told(person.BondName, i), 1);
                 if (secret.Mark.Length > 0) state.SetMark(secret.Mark, 1);
                 return secret;
@@ -92,10 +103,11 @@ namespace Jianghu.Core.Journey
             var secrets = new List<Secret>();
             foreach (string line in b.GetAll("속말"))
             {
-                string[] parts = line.Split('/');
+                (StoryCondition when, string rest) = StoryCondition.Split(line);
+                string[] parts = rest.Split('/');
                 int level = Array.IndexOf(Names, parts[0].Trim());
-                if (level < 0 || parts.Length < 2) throw new FormatException(b.Name + ": 속말은 '안면|벗|지기 / 말 / 깃발' 이다 — " + line);
-                secrets.Add(new Secret { Level = level, Text = parts[1].Trim(), Mark = parts.Length > 2 ? parts[2].Trim() : "" });
+                if (level < 0 || parts.Length < 2) throw new FormatException(b.Name + ": 속말은 '[조건] 안면|벗|지기 / 말 / 깃발' 이다 — " + line);
+                secrets.Add(new Secret { When = when, Level = level, Text = parts[1].Trim(), Mark = parts.Length > 2 ? parts[2].Trim() : "" });
             }
             return secrets;
         }

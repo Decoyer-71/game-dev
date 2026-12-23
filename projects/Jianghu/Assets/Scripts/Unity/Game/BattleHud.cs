@@ -18,18 +18,20 @@ namespace Jianghu.Unity.Game
         private readonly Gauge qi, momentum;
         private readonly Text name, healthText, qiText, momentumText, calloutText;
         private readonly Image callout;
+        private readonly List<GameObject> words = new List<GameObject>();
         private readonly List<(ArtKind kind, Button button)> finishers = new List<(ArtKind, Button)>();
 
         public Gauge Health { get; }
-        public bool Fast { get; private set; }
+        /// <summary>두 배 속도. 한 번 고르면 다음 싸움에서도 그대로다.</summary>
+        public static bool Fast { get; private set; }
         private bool wasFull;
 
-        public BattleHud(Transform parent, CombatResolver.LiveBattle battle, Action<ArtKind> onFinisher, (ArtKind kind, string label, string effect, KeyCode key)[] kinds)
+        public BattleHud(Transform parent, CombatResolver.LiveBattle battle, Action<ArtKind> onFinisher, (ArtKind kind, Glyph glyph, string label, string effect, KeyCode key)[] kinds)
         {
             this.battle = battle;
             controls = InkUi.Group(parent, "Hud");
 
-            Image panel = InkUi.Panel(controls.transform, "Hero", InkUi.InkSoft, "Jade");
+            Image panel = InkUi.Panel(controls.transform, "Hero", InkUi.InkSoft);
             InkUi.Pin(panel.gameObject, 0f, 0f, 28, 24, 432, 156, 0f, 0f);
             name = InkUi.Label(panel.transform, "Name", battle.Hero.Name, 27, InkUi.Gold, TextAnchor.MiddleLeft, true);
             InkUi.Pin(name.gameObject, 0f, 1f, 26, -8, 300, 34, 0f, 1f);
@@ -41,20 +43,25 @@ namespace Jianghu.Unity.Game
             {
                 ArtKind kind = kinds[i].kind;
                 LearnedArt art = battle.Hero.Loadout.SlotOf(kind);
-                string label = kinds[i].label + " [" + kinds[i].key + "]  " + (art == null ? "비어 있음" : art.Art.Name) + "\n" + kinds[i].effect;
-                Button button = InkUi.Button(controls.transform, "Finisher" + kind, label, 24, () => onFinisher(kind), true);
-                PlaceAction(button, i, 98);
+                Button button = InkUi.IconButton(controls.transform, "Finisher" + kind, kinds[i].glyph, kinds[i].key.ToString(), "", 96f, () => onFinisher(kind));
+                float x = -110f - (kinds.Length - 1 - i) * 178f;
+                InkUi.Pin(button.gameObject, 1f, 0f, x, 110, 96, 96);
+                Text word = InkUi.Label(controls.transform, "Word" + kind, art == null ? "" : art.Art.Name, 22, InkUi.Paper, TextAnchor.MiddleCenter, true).Outlined();
+                InkUi.Pin(word.gameObject, 1f, 0f, x, 40, 176, 32);
+                // 무엇을 하는 절초인지는 올렸을 때 단추 위에 뜬다.
+                Text tip = button.transform.Find("Tip").GetComponent<Text>();
+                tip.text = kinds[i].label + " — " + kinds[i].effect;
+                tip.alignment = TextAnchor.MiddleRight;
+                InkUi.Pin(tip.gameObject, 1f, 1f, 40, 12, 420, 40, 1f, 0f);
+                words.Add(word.gameObject);
                 finishers.Add((kind, button));
             }
 
-            Text speedLabel = null;
-            Button speed = InkUi.Button(controls.transform, "Speed", "보통 속도", 24, () =>
-            {
-                Fast = !Fast;
-                speedLabel.text = Fast ? "두 배 속도" : "보통 속도";
-            });
-            speedLabel = speed.GetComponentInChildren<Text>();
-            InkUi.Pin(speed.gameObject, 1f, 1f, -30, -26, 204, 54, 1f, 1f);
+            Button speed = null;
+            speed = InkUi.IconButton(controls.transform, "Speed", Glyph.Fast, "F", "", 58f, () => { Fast = !Fast; Tint(); });
+            InkUi.Pin(speed.gameObject, 1f, 1f, -56, -54, 58, 58);
+            Tint();
+            void Tint() => speed.GetComponent<Image>().color = Fast ? InkUi.Gold : new Color(1f, 1f, 1f, 0.7f);
 
             callout = InkUi.Panel(controls.transform, "Callout", InkUi.Ink, "Plate");
             callout.raycastTarget = false;
@@ -118,10 +125,12 @@ namespace Jianghu.Unity.Game
         public void ShowFinishers(bool show)
         {
             foreach (var finisher in finishers) finisher.button.gameObject.SetActive(show);
+            foreach (GameObject word in words) word.SetActive(show);
         }
 
         public void HideCallout() => callout.gameObject.SetActive(false);
-        public void HideControls() => controls.SetActive(false);
+        /// <summary>강한 절초가 화면을 다 쓰는 동안 판을 통째로 치운다.</summary>
+        public void ShowControls(bool show) => controls.SetActive(show);
     }
 
     /// <summary>적의 머리 위 이름과 체력.</summary>
@@ -165,6 +174,7 @@ namespace Jianghu.Unity.Game
     /// <summary>살초 앞에서 멈춘 화면 — 기색, 초식의 글자, 세 가지 답.</summary>
     internal sealed class CrisisPanel
     {
+        private static readonly Color Missing = new Color(0.92f, 0.45f, 0.38f);
         private readonly GameObject root;
 
         public int Chosen { get; private set; } = -1;
@@ -204,10 +214,27 @@ namespace Jianghu.Unity.Game
             {
                 int index = i;
                 LearnedArt support = battle.Hero.Loadout.SlotOf(answers[i].needs);
-                string label = (i + 1) + ".  " + answers[i].label + (support == null ? "" : "  (" + support.Art.Name + ")") + "\n"
-                    + (support == null ? answers[i].missing : CrisisRule.StrongAgainst(answers[i].answer) + "에 강함");
-                Button button = InkUi.Button(root.transform, "Answer" + answers[i].answer, label, 26, () => Choose(index), support != null);
-                BattleHud.PlaceAction(button, i, 116);
+                Button button = InkUi.Button(root.transform, "Answer" + answers[i].answer, answers[i].label, 37, () => Choose(index), support != null);
+                ((InkButton)button).Wash();
+                BattleHud.PlaceAction(button, i, 158);
+                RawImage icon = InkUi.Icon(button.transform, answers[i].answer == CrisisAnswer.Block ? Glyph.Guard : answers[i].answer == CrisisAnswer.Dodge ? Glyph.Dodge : Glyph.Parry);
+                InkUi.Pin(icon.gameObject, 0f, 0.5f, 12, 2, 96, 96, 0f, 0.5f);
+                InkUi.Pin(InkUi.Key(button.transform, (i + 1).ToString(), 24f), 0f, 0f, 84, 32, 24, 24, 0f, 0f);
+
+                // 큰 이름 한 마디, 그 옆에 받쳐 줄 무공. 아래에는 잘 듣는 초식을 패로 늘어놓는다.
+                var word = button.transform.Find("Text").GetComponent<Text>();
+                word.font = InkUi.Heavy;
+                word.alignment = TextAnchor.LowerLeft;
+                word.horizontalOverflow = HorizontalWrapMode.Overflow;
+                InkUi.Pin(word.gameObject, 0f, 1f, 122, -20, 120, 52, 0f, 1f);
+                Text backing = InkUi.Label(button.transform, "Support", support == null ? answers[i].missing : support.Art.Name, 23, support == null ? Missing : InkUi.Faint, TextAnchor.LowerRight);
+                backing.horizontalOverflow = HorizontalWrapMode.Overflow;
+                InkUi.Pin(backing.gameObject, 1f, 1f, -30, -26, 160, 46, 1f, 1f);
+                Image rule = InkUi.Fill(button.transform, "Rule", new Color(InkUi.Gold.r, InkUi.Gold.g, InkUi.Gold.b, 0.35f));
+                InkUi.Place(rule.gameObject, 0, 1, 1, 1, 122, -78, 30, 77);
+                float at = 122f;
+                if (support == null) InkUi.Chip(button.transform, "위력 반감", at, 34f, Missing, 32f);
+                else foreach (string kind in CrisisRule.StrongForms(answers[i].answer)) at = InkUi.Chip(button.transform, kind, at, 34f, InkUi.Jade, 32f);
             }
         }
 

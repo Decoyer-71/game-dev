@@ -4,15 +4,12 @@ using UnityEngine.UI;
 
 namespace Jianghu.Unity.Game
 {
-    /// <summary>표지. 이름을 짓고 새 여정을 떠나거나, 하던 여정을 잇는다.</summary>
+    /// <summary>표지. 새 여정을 떠나거나, 하던 여정을 잇는다.</summary>
     internal sealed class TitleScreen : GameScreen
     {
-        private const string DefaultName = "강운";
-        private readonly InputField nameField;
         private bool done;
 
         public bool Continued { get; private set; }
-        public string HeroName => string.IsNullOrWhiteSpace(nameField.text) ? DefaultName : nameField.text.Trim();
 
         public TitleScreen(GameApp app) : base(app, "Title")
         {
@@ -23,22 +20,10 @@ namespace Jianghu.Unity.Game
             Text sub = InkUi.Label(Root, "Sub", "이름을 읽는 자가 칼을 본다", 30, InkUi.Gold, TextAnchor.MiddleCenter);
             InkUi.Pin(sub.gameObject, 0.63f, 0.84f, 0, -124, 412, 44);
 
-            const float left = -260f;
-            Image box = InkUi.Panel(Root, "NameBox", InkUi.Ink, "Jade");
-            InkUi.Pin(box.gameObject, 0.5f, 0.17f, left, 0, 300, 70);
-            Text typed = InkUi.Label(box.transform, "Typed", "", 26, InkUi.Paper, TextAnchor.MiddleCenter);
-            InkUi.Place(typed.gameObject, 0, 0, 1, 1, 14, 4, 14, 4);
-            nameField = box.gameObject.AddComponent<InputField>();
-            nameField.textComponent = typed;
-            nameField.characterLimit = 6;
-            nameField.text = DefaultName;
-            Text hint = InkUi.Label(Root, "NameHint", "이름", 24, InkUi.Paper, TextAnchor.MiddleCenter).Outlined();
-            InkUi.Pin(hint.gameObject, 0.5f, 0.17f, left, 50, 300, 28);
-
             Button fresh = InkUi.Button(Root, "NewGame", "새 여정", 28, () => Finish(false), true);
-            InkUi.Pin(fresh.gameObject, 0.5f, 0.17f, 40, 0, 240, 70);
+            InkUi.Pin(fresh.gameObject, 0.5f, 0.17f, -140, 0, 250, 70);
             Button resume = InkUi.Button(Root, "Continue", "이어하기", 28, () => Finish(true));
-            InkUi.Pin(resume.gameObject, 0.5f, 0.17f, 300, 0, 240, 70);
+            InkUi.Pin(resume.gameObject, 0.5f, 0.17f, 140, 0, 250, 70);
             resume.interactable = GameApp.HasSave;
             Button sound = null;
             sound = InkUi.Button(Root, "SoundSwitch", Sound.Off ? "소리 꺼짐" : "소리 켜짐", 22, () =>

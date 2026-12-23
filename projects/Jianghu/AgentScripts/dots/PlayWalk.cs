@@ -41,6 +41,8 @@ public static class PlayWalk
         {
             await Task.Delay(60);
             List<Button> buttons = Object.FindObjectsByType<Button>(FindObjectsSortMode.None).Where(b => b.isActiveAndEnabled && b.interactable).ToList();
+            if (seen.Contains("평타") && GameObject.Find("Battle") != null && seen.Add("plain")) for (int i = 0; i < 80; i++) await Shot("평타 " + i, 0);
+            if (seen.Contains("입장") && GameObject.Find("Battle") != null && seen.Add("enter")) for (int i = 0; i < 16; i++) await Shot("들어선다 " + i, 0);
             var curtain = GameObject.Find("Curtain");
             if (curtain == null || curtain.GetComponent<Image>().raycastTarget) continue;
             buttons.RemoveAll(b => b == null);
@@ -63,19 +65,41 @@ public static class PlayWalk
                     if (seen.Add("answered" + answer.name)) await Shot("답 " + answer.name, 350);
                     continue;
                 }
-                Button finisher = Starts("Finisher");
+                if (seen.Contains("기세") && Object.FindObjectsByType<Button>(FindObjectsSortMode.None).FirstOrDefault(b => b.name.StartsWith("Finisher")) is Button any) Fill(any);
+                Button finisher = seen.Contains("기세") ? Named("FinisherAttack") : Starts("Finisher");
                 if (finisher != null)
                 {
                     finisher.onClick.Invoke();
-                    if (seen.Add("fin" + finisher.name)) { await Shot("절초 " + finisher.name, 900); await Shot("절초 연출", 1100); }
+                    // 하던 동작이 끝나야 나간다. 그 사이 살초가 오면 바깥 고리가 답한다.
+                    if (seen.Contains("fin" + finisher.name)) continue;
+                    for (int i = 0; i < 12 && GameObject.Find("Otherworld") == null; i++) await Task.Delay(50);
+                    if (GameObject.Find("Otherworld") == null && seen.Contains("기세")) continue;
+                    seen.Add("fin" + finisher.name);
+                    for (int i = 0; i < 60; i++) await Shot("절초 " + finisher.name + " " + i, 40);
                     continue;
                 }
-                if (only.Length > 0 && Named("Speed") != null && Named("Speed").GetComponentInChildren<Text>().text.StartsWith("보통")) Named("Speed").onClick.Invoke();
+                if (only.Length > 0 && Named("Speed") != null && seen.Add("fast")) Named("Speed").onClick.Invoke();
                 if (seen.Add("battle")) { await Shot("싸움", 900); await Shot("싸움", 350); await Shot("싸움", 350); }
+                continue;
+            }
+            if (GameObject.Find("Fishing") != null)
+            {
+                Button hook = Named("Hook");
+                if (seen.Add("cast")) await Shot("낚시 던짐", 300);
+                GameObject needle = GameObject.Find("Needle");
+                if (needle != null) { if (seen.Add("reel")) await Shot("낚시 당김", 500); if (needle.GetComponent<RectTransform>().anchorMin.x < 0.55f) hook?.onClick.Invoke(); }
+                else if (GameObject.Find("Bite") != null) { if (seen.Add("bite")) await Shot("입질", 0); hook?.onClick.Invoke(); }
+                else if (GameObject.Find("Caught") != null) { await Shot("낚음", 500); hook?.onClick.Invoke(); }
                 continue;
             }
             Button go = Named("NewGame");
             if (go != null) { await Shot("표지", 700); (seen.Contains("이어") ? Named2("Continue") : Named2("NewGame"))?.onClick.Invoke(); continue; }
+            if (Named("Depart") != null)
+            {
+                string card = seen.FirstOrDefault(s => s.StartsWith("주인공 "));      // seen.txt 에 "주인공 사파" 를 적어 두면 그 사람을 고른다
+                if (card != null) { Named2("Card " + card.Substring(4))?.onClick.Invoke(); }
+                await Shot("주인공", 500); Named2("Depart")?.onClick.Invoke(); await Task.Delay(900); continue;
+            }
             if (GameObject.Find("Act") != null) { await Shot("막", 900); GameObject.Find("Night").GetComponent<Button>().onClick.Invoke(); await Task.Delay(800); continue; }
             go = Starts("Choice");
             if (go != null) { if (seen.Add("choice" + buttons.Count(b => b != null && b.name.StartsWith("Choice")))) await Shot("고르기", 300); go.onClick.Invoke(); continue; }
@@ -85,6 +109,13 @@ public static class PlayWalk
                 Text plate = GameObject.Find("Plate")?.GetComponentInChildren<Text>();
                 if (seen.Add("say" + (plate == null ? "" : plate.text) + Stage())) await Shot("말 " + (plate == null ? "(서술)" : plate.text), 1200);
                 go.onClick.Invoke(); await Task.Delay(40); if (go != null) go.onClick.Invoke();
+                continue;
+            }
+            if (Named("CloseSect") != null)
+            {
+                await Shot("연무장", 300);
+                go = Starts("Learn "); if (go != null) { go.onClick.Invoke(); await Shot("전수", 400); }
+                (seen.Add("spar") ? Named2("Spar") ?? Named2("CloseSect") : Named2("CloseSect")).onClick.Invoke(); await Task.Delay(300);
                 continue;
             }
             if (GameObject.Find("Ending") != null) { await Shot("결말", 1500); break; }
@@ -117,6 +148,14 @@ public static class PlayWalk
             }
             if (GameObject.Find("Place") != null)
             {
+                string first = seen.FirstOrDefault(s => s.StartsWith("먼저 "));       // seen.txt 에 "먼저 Scene 낚시터" 를 적어 두면 그것부터 누른다
+                if (first != null)
+                {
+                    seen.Remove(first);
+                    Object.FindObjectsByType<Button>(FindObjectsInactive.Include, FindObjectsSortMode.None).FirstOrDefault(b => b.name.StartsWith(first.Substring(3)))?.onClick.Invoke();
+                    for (int i = 0; i < 200 && GameObject.Find("Place") != null; i++) await Task.Delay(100);
+                    continue;
+                }
                 if (seen.Add("place" + Stage()))
                 {
                     await Shot("머무는 곳 " + Stage(), 500);
@@ -130,7 +169,7 @@ public static class PlayWalk
                         for (int i = 0; i < 25 && GameObject.Find("Place") != null; i++) await Task.Delay(100);
                         if (who == "Shop") for (int i = 0; i < 50 && GameObject.Find("Place") != null; i++) await Task.Delay(100);
                         await Shot("닿았다 " + who, 200);
-                        if (GameObject.Find("Place") == null) break;
+                        if (GameObject.Find("Place") == null || Named2("ClosePack") != null || Named2("CloseDiary") != null) break;      // 소지품과 일지는 마을 위에 겹쳐 뜬다
                     }
                     continue;
                 }
@@ -139,7 +178,8 @@ public static class PlayWalk
                 go = fresh.Count == 0 ? null : fresh[rng.Next(fresh.Count)];
                 if (go == null || seen.Add("artsOnce")) go = seen.Contains("arts") ? go : Named("Arts");
                 if (go != null && go.name == "Arts") seen.Add("arts");
-                if (go == null) go = GameObject.Find("Injury").GetComponent<Text>().text.Contains("%") ? Named("Rest") : Named("Road");
+                if (go == null) go = (GameObject.Find("Injury")?.GetComponent<Text>().text.Contains("%") ?? false) ? Named("Rest") : Named("Road");
+                if (go == null) continue;
                 if (go.name.StartsWith("Scene ")) { seen.Add("did" + go.name); log.AppendLine("   → " + go.name); }
                 go.onClick.Invoke();
                 for (int i = 0; i < 80 && GameObject.Find("Place") != null; i++) await Task.Delay(100);     // 걸어가는 동안 기다린다
@@ -157,5 +197,36 @@ public static class PlayWalk
     {
         var stage = Object.FindFirstObjectByType<Jianghu.Unity.Stage.WorldStage>();
         return stage == null ? "" : stage.StageName;
+    }
+
+    /// <summary>seen.txt 에 "기세" 를 적어 두면 절초를 바로 쓸 수 있게 기세를 채운다. 단추에 묶인 함수에서 싸움을 찾는다.</summary>
+    private static void Fill(Button button)
+    {
+        const System.Reflection.BindingFlags all = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public;
+        object Get(object from, string name)
+        {
+            for (System.Type type = from?.GetType(); type != null; type = type.BaseType)
+                if (type.GetField(name, all) is System.Reflection.FieldInfo field) return field.GetValue(from);
+            return null;
+        }
+        var open = new System.Collections.Generic.Queue<(object one, int depth)>();
+        foreach (object call in (System.Collections.IList)Get(Get(button.onClick, "m_Calls"), "m_RuntimeCalls")) open.Enqueue((((System.Delegate)Get(call, "Delegate"))?.Target, 0));
+        while (open.Count > 0)
+        {
+            (object one, int depth) = open.Dequeue();
+            if (one == null || depth > 4) continue;
+            if (one.GetType().Name == "BattleScreen")
+            {
+                object battle = Get(one, "battle");
+                battle.GetType().GetProperty("Momentum").SetValue(battle, 100);
+                return;
+            }
+            if (!one.GetType().Name.Contains("DisplayClass")) continue;
+            foreach (System.Reflection.FieldInfo field in one.GetType().GetFields(all))
+            {
+                object held = field.GetValue(one);
+                open.Enqueue((held is System.Delegate call ? call.Target : held, depth + 1));
+            }
+        }
     }
 }

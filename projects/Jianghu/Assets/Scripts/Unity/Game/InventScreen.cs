@@ -37,15 +37,13 @@ namespace Jianghu.Unity.Game
             weapons = Invention.Weapons(app.State);
             if (weapons.Count > 0) weapon = weapons[0];
 
-            Image dim = InkUi.Fill(Root, "Dim", new Color(0.025f, 0.04f, 0.09f, 0.62f), true);
-            InkUi.Place(dim.gameObject, 0, 0, 1, 1);
-            Text title = InkUi.Label(Root, "Title", "창안", 46, InkUi.Gold, TextAnchor.MiddleLeft, true).Outlined();
-            InkUi.Pin(title.gameObject, 0f, 1f, 78, -22, 400, 64, 0f, 1f);
+            InkUi.Page(Root);
+            InkUi.Heading(Root, "창안");
 
-            Image left = InkUi.Panel(Root, "Letters", InkUi.InkSoft, "Jade");
+            Image left = InkUi.Panel(Root, "Letters", Color.white, "Sheet");
             InkUi.Place(left.gameObject, 0, 0, 0.55f, 1, 60, 40, 10, 116);
             letters = InkUi.Group(left.transform, "Cards").transform;
-            Image right = InkUi.Panel(Root, "Scroll", InkUi.Ink);
+            Image right = InkUi.Panel(Root, "Scroll", Color.white, "Sheet");
             InkUi.Place(right.gameObject, 0.55f, 0, 1, 1, 10, 40, 60, 116);
             scroll = InkUi.Group(right.transform, "Body").transform;
 
@@ -64,11 +62,11 @@ namespace Jianghu.Unity.Game
 
         private void ShowLetters()
         {
-            Text head = InkUi.Label(letters, "Head", "깨친 글자", 24, InkUi.Gold, TextAnchor.MiddleLeft, true);
+            Text head = InkUi.Label(letters, "Head", "깨친 글자", 24, InkUi.Bronze, TextAnchor.MiddleLeft, true);
             InkUi.Pin(head.gameObject, 0f, 1f, 30, -24, 400, 34, 0f, 1f);
             if (known.Count == 0)
             {
-                Text none = InkUi.Label(letters, "None", "깨친 글자 없음.\n무공을 " + Invention.InsightStage + "성까지 수련하면 그 이름의 글자를 깨친다.", 24, InkUi.Paper, TextAnchor.UpperLeft);
+                Text none = InkUi.Label(letters, "None", "깨친 글자 없음.\n무공을 " + Invention.InsightStage + "성까지 수련하면 그 이름의 글자를 깨친다.", 24, InkUi.Black, TextAnchor.UpperLeft);
                 InkUi.Pin(none.gameObject, 0f, 1f, 30, -74, 700, 90, 0f, 1f);
             }
 
@@ -107,7 +105,7 @@ namespace Jianghu.Unity.Game
             foreach (LearnedArt art in App.State.Arts)
                 if (art.Stage < Invention.InsightStage) soon.Add(art.Art.Name + " " + art.Stage + "성");
             if (soon.Count == 0) return;
-            Text next = InkUi.Label(letters, "Soon", "깨치는 중 — " + string.Join(" · ", soon), 24, InkUi.Faint, TextAnchor.LowerLeft);
+            Text next = InkUi.Label(letters, "Soon", "깨치는 중 — " + string.Join(" · ", soon), 24, InkUi.Ash, TextAnchor.LowerLeft);
             InkUi.Place(next.gameObject, 0, 0, 1, 0, 30, 24, 30, -84);
         }
 
@@ -146,7 +144,7 @@ namespace Jianghu.Unity.Game
             }
 
             string shown = chosen.Count == 0 ? "글자 선택 — 최대 " + limit + "자, 갈래마다 한 글자" : Invention.NameOf(chosen, kind);
-            Text name = InkUi.Label(scroll, "Name", shown, chosen.Count == 0 ? 26 : 46, chosen.Count == 0 ? InkUi.Faint : InkUi.Paper, TextAnchor.MiddleLeft, true);
+            Text name = InkUi.Label(scroll, "Name", shown, chosen.Count == 0 ? 26 : 46, chosen.Count == 0 ? InkUi.Ash : InkUi.Black, TextAnchor.MiddleLeft, true);
             InkUi.Pin(name.gameObject, 0f, 1f, 32, -302, 580, 62, 0f, 1f);
 
             var lines = new List<string>();
@@ -157,7 +155,7 @@ namespace Jianghu.Unity.Game
                 if (!Invention.IsOwn(art)) lines.Add("옛 무공 복원 — " + (art.IsWandererArt ? "강호" : art.School) + "의 무공");
             }
             else if (chosen.Count > 0) lines.Add(problem);
-            Text about = InkUi.Label(scroll, "About", string.Join("\n", lines), 24, art == null && chosen.Count > 0 ? InkUi.Faint : InkUi.Paper, TextAnchor.UpperLeft);
+            Text about = InkUi.Label(scroll, "About", string.Join("\n", lines), 24, art == null && chosen.Count > 0 ? InkUi.Ash : InkUi.Black, TextAnchor.UpperLeft);
             InkUi.Place(about.gameObject, 0, 0, 1, 1, 34, 116, 30, 376);
 
             ShowExamples();
@@ -188,7 +186,7 @@ namespace Jianghu.Unity.Game
                 MartialArt made = Invention.Compose(App.State, pair, kind, weapon, out _);
                 if (made != null && App.State.Find(made.Name) == null && !examples.Exists(e => Invention.NameOf(e, kind) == made.Name)) examples.Add(pair);
             }
-            Text head = InkUi.Label(scroll, "ExampleHead", examples.Count > 0 ? "가능한 조합" : "가능한 조합 없음 — " + Missing(), 23, InkUi.Gold, TextAnchor.MiddleLeft, true);
+            Text head = InkUi.Label(scroll, "ExampleHead", examples.Count > 0 ? "가능한 조합" : "가능한 조합 없음 — " + Missing(), 23, InkUi.Bronze, TextAnchor.MiddleLeft, true);
             InkUi.Pin(head.gameObject, 0f, 0f, 32, 236, 580, 34, 0f, 0f);
             for (int i = 0; i < examples.Count; i++)
             {

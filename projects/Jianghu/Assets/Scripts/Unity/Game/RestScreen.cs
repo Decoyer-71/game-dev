@@ -13,7 +13,7 @@ namespace Jianghu.Unity.Game
         public RestScreen(GameApp app, Place place) : base(app, "Resting")
         {
             JourneyState state = app.State;
-            Image dim = InkUi.Fill(Root, "Dim", new Color(0.025f, 0.04f, 0.09f, 0.55f), true);
+            Image dim = InkUi.Fill(Root, "Dim", new Color(0.03f, 0.028f, 0.027f, 0.55f), true);
             InkUi.Place(dim.gameObject, 0, 0, 1, 1);
             Image panel = InkUi.Panel(Root, "Panel", InkUi.Ink);
             InkUi.Pin(panel.gameObject, 0.5f, 0.5f, 0, 0, 900, 460);
@@ -50,7 +50,7 @@ namespace Jianghu.Unity.Game
         public IEnumerator Run()
         {
             yield return null;
-            while (!done && !Input.GetKeyDown(KeyCode.Escape)) yield return null;
+            while (!done && !Dismissed(KeyCode.R)) yield return null;
         }
     }
 }

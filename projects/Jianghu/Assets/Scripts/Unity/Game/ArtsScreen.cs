@@ -25,15 +25,13 @@ namespace Jianghu.Unity.Game
 
         public ArtsScreen(GameApp app) : base(app, "Arts")
         {
-            Image dim = InkUi.Fill(Root, "Dim", new Color(0.025f, 0.04f, 0.09f, 0.62f), true);
-            InkUi.Place(dim.gameObject, 0, 0, 1, 1);
-            Text title = InkUi.Label(Root, "Title", "무공", 46, InkUi.Gold, TextAnchor.MiddleLeft, true).Outlined();
-            InkUi.Pin(title.gameObject, 0f, 1f, 78, -22, 400, 64, 0f, 1f);
+            InkUi.Page(Root);
+            InkUi.Heading(Root, "무공");
 
-            Image left = InkUi.Panel(Root, "List", InkUi.InkSoft, "Jade");
+            Image left = InkUi.Panel(Root, "List", Color.white, "Sheet");
             InkUi.Place(left.gameObject, 0, 0, 0.38f, 1, 60, 40, 10, 116);
             list = InkUi.Scroll(left.transform, "Scroll");
-            Image right = InkUi.Panel(Root, "Detail", InkUi.Ink);
+            Image right = InkUi.Panel(Root, "Detail", Color.white, "Sheet");
             InkUi.Place(right.gameObject, 0.38f, 0, 1, 1, 10, 40, 60, 116);
             detail = InkUi.Group(right.transform, "Body").transform;
 
@@ -42,7 +40,7 @@ namespace Jianghu.Unity.Game
             Button close = InkUi.Button(Root, "Close", "닫기", 24, () => done = true);
             InkUi.Pin(close.gameObject, 1f, 1f, -60, -34, 180, 56, 1f, 1f);
 
-            lore = InkUi.Label(Root, "LoreLeft", "", 28, InkUi.Sky, TextAnchor.MiddleRight, true).Outlined();
+            lore = InkUi.Label(Root, "LoreLeft", "", 28, InkUi.Slate, TextAnchor.MiddleRight, true);
             InkUi.Pin(lore.gameObject, 1f, 1f, -560, -34, 300, 56, 1f, 1f);
             picked = app.State.Arts.Count > 0 ? app.State.Arts[0] : null;
             Refresh();
@@ -56,7 +54,7 @@ namespace Jianghu.Unity.Game
             float y = -12f;
             foreach ((ArtKind kind, string label) in Kinds)
             {
-                Text head = InkUi.Label(list, label, label, 24, InkUi.Gold, TextAnchor.MiddleLeft, true);
+                Text head = InkUi.Label(list, label, label, 24, InkUi.Bronze, TextAnchor.MiddleLeft, true);
                 InkUi.Pin(head.gameObject, 0f, 1f, 30, y, 300, 34, 0f, 1f);
                 y -= 44f;
                 int count = 0;
@@ -65,15 +63,22 @@ namespace Jianghu.Unity.Game
                     if (art.Art.Kind != kind) continue;
                     LearnedArt mine = art;
                     bool worn = App.State.EquippedIn(kind) == art;
-                    Button row = InkUi.Button(list, "Art " + art.Art.Name, art.Art.Name + "   " + art.Stage + "성" + (worn ? "   · 장착 중" : App.State.CanWield(art.Art) ? "" : "   · 병기 없음"), 24,
+                    Button row = InkUi.Button(list, "Art " + art.Art.Name, art.Art.Name, 26,
                         () => { picked = mine; Refresh(); }, art == picked);
                     InkUi.Place(row.gameObject, 0, 1, 1, 1, 26, y - 56, 26, -y);
+                    Text title = row.transform.Find("Text").GetComponent<Text>();
+                    title.alignment = TextAnchor.MiddleLeft;
+                    InkUi.Place(title.gameObject, 0, 0, 1, 1, 46, 4, 90, 3);
+                    Text stage = InkUi.Label(row.transform, "Stage", art.Stage + "성", 24, InkUi.Paper, TextAnchor.MiddleRight, true);
+                    InkUi.Place(stage.gameObject, 0, 0, 1, 1, 0, 4, 20, 3);
+                    if (worn) InkUi.Chip(row.transform, "장착", 46f + title.preferredWidth + 16f, 15f, InkUi.Gold, 26f);
+                    else if (!App.State.CanWield(art.Art)) InkUi.Chip(row.transform, "병기 없음", 46f + title.preferredWidth + 16f, 15f, InkUi.Faint, 26f);
                     y -= 64f;
                     count++;
                 }
                 if (count == 0)
                 {
-                    Text none = InkUi.Label(list, label + " 없음", "없음", 24, InkUi.Faint);
+                    Text none = InkUi.Label(list, label + " 없음", "없음", 24, InkUi.Ash);
                     InkUi.Pin(none.gameObject, 0f, 1f, 40, y, 300, 30, 0f, 1f);
                     y -= 40f;
                 }
@@ -85,11 +90,18 @@ namespace Jianghu.Unity.Game
 
         private void ShowDetail(LearnedArt art)
         {
-            Text name = InkUi.Label(detail, "Name", art.Art.Name, 48, InkUi.Paper, TextAnchor.MiddleLeft, true);
+            Text name = InkUi.Label(detail, "Name", art.Art.Name, 48, InkUi.Black, TextAnchor.MiddleLeft, true);
             InkUi.Pin(name.gameObject, 0f, 1f, 40, -28, 560, 66, 0f, 1f);
-            Text kind = InkUi.Label(detail, "Kind", Describe.Weapon(art.Art.Discipline) + (art.Art.Kind == ArtKind.Attack ? "법 (" + Held(art.Art) + ")" : "") + " · " + art.Stage + "성 / " + MartialStage.MaxStage + "성"
-                + (art.Art.QiCost > 0 ? " · 기력 " + art.Art.QiCost : ""), 24, InkUi.Faint);
-            InkUi.Pin(kind.gameObject, 0f, 1f, 42, -98, 700, 34, 0f, 1f);
+            Text kind = InkUi.Label(detail, "Kind", Describe.Weapon(art.Art.Discipline) + (art.Art.Kind == ArtKind.Attack ? "법   " + Held(art.Art) : "")
+                + (art.Art.QiCost > 0 ? "   기력 " + art.Art.QiCost : ""), 24, InkUi.Ash);
+            InkUi.Pin(kind.gameObject, 0f, 1f, 42, -98, 420, 34, 0f, 1f);
+            // 성취는 숫자 대신 붉은 먹점으로 찬다.
+            for (int i = 0; i < MartialStage.MaxStage; i++)
+            {
+                Image dot = InkUi.Fill(detail, "Stage" + i, i < art.Stage ? InkUi.Crimson : new Color(0.2f, 0.18f, 0.17f, 0.2f));
+                dot.sprite = InkUi.Frame("disc");
+                InkUi.Pin(dot.gameObject, 1f, 1f, -46 - (MartialStage.MaxStage - 1 - i) * 26, -114, 17, 17);
+            }
 
             IReadOnlyList<Morpheme> letters = Invention.LettersOf(art.Art);
             for (int i = 0; i < letters.Count; i++)
@@ -102,36 +114,46 @@ namespace Jianghu.Unity.Game
                 InkUi.Place(read.gameObject, 0, 0, 1, 0.42f, 4, 8, 4, 0);
             }
 
-            var notes = new List<string>
+            var notes = new List<(string head, string body)>
             {
-                art.Stage >= Invention.InsightStage ? "글자 - 깨침. 무공 창안에 쓸 수 있다."
-                    : "글자 - " + Invention.InsightStage + "성에 이르면 깨친다. 깨친 글자는 무공 창안에 쓴다.",
+                ("글자", art.Stage >= Invention.InsightStage ? "모두 깨쳤다. 무공 창안에 쓸 수 있다."
+                    : Invention.InsightStage + "성에 이르면 깨친다. 깨친 글자는 무공 창안에 쓴다."),
             };
             if (art.Art.Kind == ArtKind.Attack)
             {
                 Morpheme form = CrisisRule.FormOf(art.Art);
-                if (form != null) notes.Add("형 - " + form.Hanja + "(" + form.Meaning + ").");
-                notes.Add("절초 - 반드시 명중하는 강공. 적의 살초를 받아칠 수 있다.");
+                if (form != null) notes.Add(("형", form.Hanja + "   " + form.Meaning));
+                notes.Add(("절초", "반드시 명중하는 강공. 적의 살초를 받아친다."));
             }
-            else if (art.Art.Kind == ArtKind.Internal) notes.Add("절초 - 체력과 기력을 회복하고 상태이상을 해소한다. 적의 살초를 막아낼 수 있다.");
-            else notes.Add("절초 - 모든 적을 공격하고 잔영을 남긴다. 잔영은 다음 살초를 한 번 흘려보낸다. 적의 살초를 피할 수 있다.");
-            notes.Add("");
-            if (art.IsMastered) notes.Add("수련 - 완숙.");
+            else if (art.Art.Kind == ArtKind.Internal) notes.Add(("절초", "체력과 기력을 되찾고 상태이상을 푼다. 적의 살초를 막아 낸다."));
+            else notes.Add(("절초", "모든 적을 베고 잔영을 남긴다. 잔영은 다음 살초를 한 번 흘려보낸다."));
+            AffinityGrade fit = Affinity.Of(App.State.Alignment, art.Art);
+            if (fit != AffinityGrade.Fit) notes.Add((Affinity.NameOf(fit), "몸에 맞지 않는다. 심득이 더 들고 " + Affinity.MaxStage(fit) + "성에서 막힌다."));
+            if (App.State.IsAtPeak(art)) notes.Add(("수련", art.IsMastered ? "완숙의 경지다." : "이 몸으로는 여기까지다."));
             else
             {
-                int next = Mathf.Min(MartialStage.MaxStage, art.Stage + 1), cost = JourneyState.TrainCost(art);
+                int next = Mathf.Min(MartialStage.MaxStage, art.Stage + 1), cost = App.State.TrainCost(art);
                 double after = AlignmentCurve.PowerMultiplier(art.EffectiveAlignment, MartialStage.ProficiencyForStage(next));
-                notes.Add("수련 - " + art.Stage + "성 → " + next + "성. 위력 " + art.PowerMultiplier.ToString("0.00") + "배 → " + after.ToString("0.00") + "배.");
-                if (App.State.Lore < cost) notes.Add("심득이 " + (cost - App.State.Lore) + " 모자란다. 심득은 싸움에서 얻는다.");
+                notes.Add(("수련", next + "성이 되면 위력이 " + Mathf.Max(1, Mathf.RoundToInt((float)(after / art.PowerMultiplier - 1.0) * 100f)) + "% 오른다."
+                    + (App.State.Lore < cost ? " 심득이 " + (cost - App.State.Lore) + " 모자란다." : "")));
             }
-            Text about = InkUi.Label(detail, "About", string.Join("\n", notes), 24, InkUi.Paper, TextAnchor.UpperLeft);
-            InkUi.Place(about.gameObject, 0, 0, 1, 1, 42, 118, 42, 366);
+            float at = -372f;
+            foreach ((string head, string body) in notes)
+            {
+                Text label = InkUi.Label(detail, "Head", head, 24, InkUi.Bronze, TextAnchor.UpperLeft, true);
+                InkUi.Pin(label.gameObject, 0f, 1f, 42, at, 70, 34, 0f, 1f);
+                Text line = InkUi.Label(detail, "Note", body, 24, InkUi.Black, TextAnchor.UpperLeft);
+                RectTransform box = InkUi.Place(line.gameObject, 0, 1, 1, 1, 122, at - 34, 42, -at);
+                float tall = line.cachedTextGeneratorForLayout.GetPreferredHeight(line.text, line.GetGenerationSettings(new Vector2(box.rect.width, 0f))) / line.pixelsPerUnit;
+                box.offsetMin = new Vector2(box.offsetMin.x, at - tall);
+                at -= Mathf.Max(34f, tall) + 14f;
+            }
 
             bool worn = App.State.EquippedIn(art.Art.Kind) == art, wield = App.State.CanWield(art.Art);
             Button equip = InkUi.Button(detail, "Equip", worn ? "장착 중" : wield ? "장착" : ShopScreen.KindOf(art.Art.Discipline) + " 필요", 25, () => { App.State.Equip(art); Refresh(); }, true);
             InkUi.Pin(equip.gameObject, 0f, 0f, 40, 36, 260, 64, 0f, 0f);
             equip.interactable = !worn && wield;
-            Button train = InkUi.Button(detail, "Train", art.IsMastered ? "완숙" : "수련 · 심득 " + JourneyState.TrainCost(art) + " · " + JourneyState.TrainDays + "일", 25, () =>
+            Button train = InkUi.Button(detail, "Train", App.State.IsAtPeak(art) ? "더 오를 데 없음" : "수련   심득 " + App.State.TrainCost(art) + "   " + JourneyState.TrainDays + "일", 25, () =>
             {
                 App.State.Train(art);
                 Sound.Play("finisher", 0.5f, 1.2f);
@@ -164,7 +186,7 @@ namespace Jianghu.Unity.Game
         public IEnumerator Run()
         {
             yield return null;
-            while (!done && !(Root.gameObject.activeSelf && Input.GetKeyDown(KeyCode.Escape))) yield return null;
+            while (!done && !(Root.gameObject.activeSelf && Dismissed(KeyCode.C))) yield return null;
         }
     }
 }

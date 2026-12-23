@@ -1,0 +1,58 @@
+"""세 주인공의 기합을 잘라 만든다.
+
+  python cut_voices.py        원본은 ArtDrafts/raw/voice (higgsfield 로 만든 것 · 커밋하지 않는다)
+
+성품이 소리로 갈린다 — 강운은 맑고 곧게 터뜨리고, 도경은 비웃다가 거칠게 포효하고, 위지헌은 콧숨 한 번 뒤에 낮고 짧게 끊는다.
+이름: <주인공 그림 이름>_<breath 숨 · laugh 웃음 · short 짧은 기합 · shout 큰 기합 · after 마무리 숨>. 없는 것은 부르는 쪽이 건너뛴다.
+"""
+import os
+import subprocess
+import wave
+
+import numpy as np
+from scipy.signal import butter, fftconvolve, sosfilt
+
+FFMPEG, RATE = 'D:/Tools/ffmpeg/bin/ffmpeg.exe', 44100
+SOURCE, TARGET = 'ArtDrafts/raw/voice/', 'Assets/Resources/Sound/Voice/'
+
+# 이름 → (원본, 시작, 길이, 끝을 줄이는 시간, 최고 dBFS)
+# 시작은 소리가 **터지는 순간**이다. 큰 기합은 원본에서 0.3~0.7초에 걸쳐 커지는데, 그대로 두면 입이 벌어진 한참 뒤에 들린다(2026-12-24 사용자).
+CUTS = {
+    '주인공_short': ('kangwoon', 2.88, 0.36, 0.12, -7), '주인공_shout': ('kangwoon', 5.32, 1.42, 0.16, -3), '주인공_after': ('kangwoon', 8.25, 0.60, 0.20, -20),
+    '사파주인공_laugh': ('dokyung', 0.24, 0.98, 0.15, -9), '사파주인공_short': ('dokyung', 2.74, 0.60, 0.15, -7), '사파주인공_shout': ('dokyung', 5.04, 1.34, 0.22, -3), '사파주인공_after': ('dokyung', 7.62, 1.10, 0.30, -14),
+    '마교주인공_breath': ('wiji', 0.28, 0.44, 0.12, -13), '마교주인공_short': ('wiji', 2.24, 0.36, 0.12, -9), '마교주인공_shout': ('wiji', 5.04, 1.00, 0.18, -4),
+}
+
+
+def read(name):
+    raw = subprocess.run([FFMPEG, '-v', 'error', '-i', SOURCE + name + '.wav', '-ac', '1', '-ar', str(RATE), '-f', 'f32le', '-'], capture_output=True, check=True).stdout
+    return np.frombuffer(raw, np.float32).astype(float)
+
+
+def main():
+    os.makedirs(TARGET, exist_ok=True)
+    rng = np.random.default_rng(3)
+    t = np.arange(int(RATE * 0.5)) / RATE
+    room = sosfilt(butter(2, [250, 4200], 'band', fs=RATE, output='sos'), rng.standard_normal(len(t))) * np.exp(-t * 11)      # 짧은 울림 — 마른 녹음이 무대에 붙는다
+    room /= np.sqrt((room ** 2).sum())
+    for name, (source, start, length, fade, peak) in CUTS.items():
+        x = read(source)[int(start * RATE):int((start + length) * RATE)]
+        x = sosfilt(butter(2, 90, 'high', fs=RATE, output='sos'), x)
+        if name.endswith('_shout'):          # 뒤로 갈수록 커지는 목소리를 처음부터 고르게 편다
+            loud = np.sqrt(np.maximum(sosfilt(butter(1, 6, 'low', fs=RATE, output='sos'), x ** 2), 0)) + 1e-4
+            loud[:int(0.06 * RATE)] = loud[int(0.06 * RATE)]
+            x = x * np.clip(np.max(loud) / loud, 1, 3.2) ** 0.75
+        rise, fall = int(0.006 * RATE), int(fade * RATE)
+        x[:rise] *= np.linspace(0, 1, rise)
+        x[-fall:] *= np.linspace(1, 0, fall) ** 1.5
+        x = np.concatenate([x, np.zeros(len(room))])
+        x = x + 0.22 * fftconvolve(x, room)[:len(x)]
+        x *= 10 ** (peak / 20) / np.abs(x).max()
+        with wave.open(TARGET + name + '.wav', 'wb') as out:
+            out.setnchannels(1); out.setsampwidth(2); out.setframerate(RATE)
+            out.writeframes((x * 32767).astype('<i2').tobytes())
+        print(name, round(len(x) / RATE, 2))
+
+
+if __name__ == '__main__':
+    main()

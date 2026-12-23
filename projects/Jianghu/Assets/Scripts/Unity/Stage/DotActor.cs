@@ -54,7 +54,10 @@ namespace Jianghu.Unity.Stage
         }
 
         /// <summary>걸음 한 바퀴(두 발)에 드는 시간.</summary>
-        private const float WalkSeconds = 0.72f;
+        internal const float WalkSeconds = 0.72f;
+
+        /// <summary>걸음의 빠르기. 1 이 걷기, 2 안팎이 달리기다.</summary>
+        public float Hurry { get; set; } = 1f;
 
         /// <summary>쉬는 동작. 싸울 때는 겨눔, 이야기할 때는 서기.</summary>
         public DotMotion Rest { get; set; } = DotMotion.Guard;
@@ -106,6 +109,63 @@ namespace Jianghu.Unity.Stage
             if (life == null) return false;
             lifeRelief = DotSheet.Relief("Life/" + Look);
             return true;
+        }
+
+        private Texture2D held;
+        private int heldFrames = 1, heldFrame;
+
+        /// <summary>따로 그린 동작 띠(한 줄, 칸 크기는 시트와 같다)의 한 장을 보인다 — 낚시처럼 시트에 없는 몸짓. null 이면 제 시트로 돌아온다.</summary>
+        internal void Hold(Texture2D strip, int frames = 1, int frame = 0)
+        {
+            held = strip;
+            heldFrames = frames;
+            heldFrame = frame;
+            Draw();
+        }
+
+        private Texture2D acts, actsRelief;
+        private bool actsSought, acting;
+        private DotAct act;
+        private float actLength, ghostGap, ghostAt;
+        private Color ghostTint;
+
+        /// <summary>벤 방향마다 따로 그린 몸짓이 있는가(<see cref="DotActs"/>).</summary>
+        internal bool Skilled
+        {
+            get
+            {
+                if (actsSought) return acts != null;
+                actsSought = true;
+                acts = DotActs.Load(sheet.name);
+                actsRelief = DotSheet.Relief("Acts/" + sheet.name);
+                return acts != null;
+            }
+        }
+
+        /// <summary>절초의 몸짓을 한다. 끝나면 마지막 장으로 머문다 — 다른 동작을 시키거나 <see cref="Ease"/> 하면 풀린다.</summary>
+        internal void Perform(DotAct wanted, float seconds, float skip = 0f)
+        {
+            if (!Skilled) { Play(DotActs.Instead(wanted), seconds); return; }
+            acting = true;
+            act = wanted;
+            actLength = Mathf.Max(0.01f, seconds);
+            clock = actLength * skip;
+            Draw();
+        }
+
+        /// <summary>몸짓을 풀고 쉬는 자세로 돌아온다.</summary>
+        internal void Ease()
+        {
+            acting = false;
+            ghostGap = 0f;
+        }
+
+        /// <summary>움직이는 동안 지나온 자리에 빛을 남긴다. 간격이 0 이면 그친다.</summary>
+        internal void Trail(Color tint, float gap)
+        {
+            ghostTint = tint;
+            ghostGap = gap;
+            ghostAt = 0f;
         }
 
         /// <summary>지금 보일 장면. 서 있는 동안에만 쓰인다.</summary>
@@ -187,6 +247,7 @@ namespace Jianghu.Unity.Stage
 
         public void Play(DotMotion wanted, float seconds)
         {
+            acting = false;
             motion = wanted;
             motionLength = seconds;
             clock = 0f;
@@ -209,6 +270,18 @@ namespace Jianghu.Unity.Stage
                 yield return null;
             }
             transform.position = to;
+        }
+
+        /// <summary>제자리에서 위로 떠오르거나 떨어진다. 떠오를 때는 느려지고 떨어질 때는 빨라진다.</summary>
+        public IEnumerator Lift(float from, float to, float seconds)
+        {
+            for (float t = 0f; t < seconds; t += Time.deltaTime)
+            {
+                float p = t / seconds;
+                transform.position = Home + Vector3.up * Mathf.Lerp(from, to, to > from ? 1f - (1f - p) * (1f - p) : p * p);
+                yield return null;
+            }
+            transform.position = Home + Vector3.up * to;
         }
 
         /// <summary>몸이 뒤로 밀렸다 돌아온다.</summary>
@@ -264,6 +337,11 @@ namespace Jianghu.Unity.Stage
         {
             clock += Time.deltaTime;
             flash = Mathf.MoveTowards(flash, 0f, Time.deltaTime * 4f);
+            if (ghostGap > 0f && (ghostAt -= Time.deltaTime) <= 0f)
+            {
+                ghostAt = ghostGap;
+                DotGhost.Leave(body, mesh, block, ghostTint, 0.2f);
+            }
             if (playing && clock >= motionLength) { playing = false; clock = 0f; }
             Draw();
         }
@@ -276,7 +354,7 @@ namespace Jianghu.Unity.Stage
             if (!playing && toward != DotMotion.Walk && (walking || shown == DotMotion.Stand) && DotSheet.Has(sheet, toward)) shown = toward;
             int frames = DotSheet.FramesOf(shown), frame = 0, sink = 0;
             if (playing) frame = Mathf.Min(frames - 1, (int)(clock / Mathf.Max(0.01f, motionLength) * frames));
-            else if (walking) frame = (int)(clock / WalkSeconds * frames) % frames;
+            else if (walking) frame = (int)(clock * Hurry / WalkSeconds * frames) % frames;
             else if (shown == DotMotion.Hurt) frame = frames - 1;
             else if (shown != DotMotion.Down)
             {
@@ -286,20 +364,21 @@ namespace Jianghu.Unity.Stage
                 if (shown > DotMotion.Down) frame = StillFrame;
             }
             bool living = life != null && !playing && shown == DotMotion.Stand;
+            // 마을에서 걷는 그림이 있는 사람은 싸움터에도 그 걸음으로 들어선다. 싸움 시트의 걷기 줄은 다리가 멎어 있다.
+            Texture2D stroll = shown == DotMotion.Walk && !playing ? DotSheet.Stroll(Look) : null;
+            if (stroll != null) frame = (int)(clock * Hurry / WalkSeconds * DotSheet.LifeFrames) % DotSheet.LifeFrames;
             if (living && (strolling || lifeFrame > 0)) sink = 0;      // 움직이는 동안에는 그림이 숨을 쉰다
+            if (held != null || acting) sink = 0;
             Shape(shown == DotMotion.Kneel ? 0.27f : 0.37f, sink);
 
             if (lit != facingRight) { lit = facingRight; mesh.tangents = Along(lit); }
             if (shade != null) shade.localPosition = new Vector3(0f, 0.012f - transform.position.y / transform.localScale.y, 0.04f);      // 뛰어올라도 그림자는 땅에 남는다
 
-            Rect uv = living ? DotSheet.LifeUv(strolling, lifeFrame) : DotSheet.CellUv(sheet, shown, frame);
-            if (life != null)
-            {
-                Texture2D now = living ? life : sheet, bump = living ? lifeRelief : relief;
-                block.SetTexture(BaseMap, now);
-                block.SetTexture(EmissionMap, now);
-                if (bump != null) block.SetTexture(BumpMap, bump);
-            }
+            Rect uv = acting ? DotActs.Uv(act, DotActs.FrameAt(act, clock / actLength)) : held != null ? new Rect(heldFrame / (float)heldFrames, 0f, 1f / heldFrames, 1f) : living ? DotSheet.LifeUv(strolling, lifeFrame) : stroll != null ? DotSheet.LifeUv(true, frame) : DotSheet.CellUv(sheet, shown, frame);
+            Texture2D now = acting ? acts : held != null ? held : living ? life : stroll != null ? stroll : sheet, bump = acting ? actsRelief : held != null ? null : living ? lifeRelief : stroll != null ? DotSheet.Relief("Life/" + Look) : relief;
+            block.SetTexture(BaseMap, now);
+            block.SetTexture(EmissionMap, now);
+            block.SetTexture(BumpMap, bump != null ? bump : Texture2D.normalTexture);
             block.SetVector(BaseMapSt, facingRight
                 ? new Vector4(uv.width, uv.height, uv.x, uv.y)
                 : new Vector4(-uv.width, uv.height, uv.x + uv.width, uv.y));

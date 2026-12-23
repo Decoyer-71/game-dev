@@ -76,12 +76,12 @@ namespace Jianghu.Core.Combat
         /// <summary>왜 그 답이 맞는가. 읽을 글자가 없으면 빈 문자열.</summary>
         public static string WhyOf(MartialArt art) => TryRead(art, out FormRead read) ? read.Why : "";
 
-        /// <summary>이 답이 잘 듣는 형(形)들 — "무거움 · 정직". 화면이 답 단추에 적는다.</summary>
-        public static string StrongAgainst(CrisisAnswer answer)
+        /// <summary>이 답이 잘 듣는 형(形)들 — 무거움, 정직. 화면이 답 단추에 늘어놓는다.</summary>
+        public static IReadOnlyList<string> StrongForms(CrisisAnswer answer)
         {
             var forms = new List<string>();
             foreach (KeyValuePair<string, FormRead> each in Table) if (each.Value.Good == answer) forms.Add(each.Key);
-            return string.Join(" · ", forms);
+            return forms;
         }
 
         /// <summary>이 살초를 읽는 열쇠가 되는 글자. 읽을 글자가 없으면 null.</summary>
