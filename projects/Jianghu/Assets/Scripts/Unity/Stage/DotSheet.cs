@@ -43,6 +43,9 @@ namespace Jianghu.Unity.Stage
         /// <summary>대화용 얼굴. 없는 인물은 null — 그때는 도트를 확대해 쓴다.</summary>
         public static Texture2D LoadFace(string look) => Resources.Load<Texture2D>("Dots/" + look + "_얼굴");
 
+        /// <summary>대화용 큰 일러스트. 아직 그리지 않은 인물은 null — 그때는 도트 얼굴을 쓴다.</summary>
+        public static Texture2D LoadPortrait(string look) => Resources.Load<Texture2D>("Portraits/" + look);
+
         /// <summary>한 칸의 UV 사각형.</summary>
         public static Rect CellUv(DotMotion motion, int frame)
         {
