@@ -99,7 +99,24 @@ namespace Jianghu.Core.Journey
         public string Speaker { get; private set; }
         public string Text { get; private set; }
         public IReadOnlyList<StoryOption> Options => options;
-        public CombatResolver.LiveBattle Battle { get; private set; }
+
+        /// <summary>
+        /// 벌어진 싸움. 처음 들여다볼 때 지금의 장착과 순서로 시작된다 — 그전까지는 <see cref="Foes"/> 를 보고 채비를 고칠 수 있다.
+        /// </summary>
+        public CombatResolver.LiveBattle Battle
+        {
+            get
+            {
+                if (battle == null && Beat == StoryBeat.Battle)
+                    battle = new CombatResolver.LiveBattle(State.ToCombatant(), foes, new XorShiftRandom(State.NextBattleSeed()), State.SpendFreshness(), State.ToMoves());
+                return battle;
+            }
+        }
+        private CombatResolver.LiveBattle battle;
+        private readonly List<LiveFoe> foes = new List<LiveFoe>();
+
+        /// <summary>맞붙을 적들.</summary>
+        public IReadOnlyList<LiveFoe> Foes => foes;
 
         /// <summary>싸움에 나온 적들의 겉모습. <see cref="Battle"/> 의 적 순서와 같다.</summary>
         public IReadOnlyList<string> FoeLooks => foeLooks;
@@ -158,7 +175,7 @@ namespace Jianghu.Core.Journey
 
             bool won = Battle.Phase == LiveBattlePhase.Won;
             int left = Battle.HeroHealth, max = Battle.Hero.Stats.MaxHealth;
-            Battle = null;
+            battle = null;
             if (won)
             {
                 State.BearWounds(left, max);
@@ -293,7 +310,8 @@ namespace Jianghu.Core.Journey
             var total = new Dictionary<string, int>();
             foreach (string name in foeNames) total[name] = total.TryGetValue(name, out int n) ? n + 1 : 1;
             var used = new Dictionary<string, int>();
-            var foes = new List<LiveFoe>();
+            foes.Clear();
+            battle = null;
             foreach (string name in foeNames)
             {
                 FoeTemplate template = library.Foes[name];
@@ -303,7 +321,6 @@ namespace Jianghu.Core.Journey
                 foeTemplates.Add(template);
             }
 
-            Battle = new CombatResolver.LiveBattle(State.ToCombatant(), foes, new XorShiftRandom(State.NextBattleSeed()), State.SpendFreshness());
             Beat = StoryBeat.Battle;
             stop = true;
         }

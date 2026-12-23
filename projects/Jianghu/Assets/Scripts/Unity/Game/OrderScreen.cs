@@ -1,0 +1,311 @@
+using System.Collections;
+using System.Collections.Generic;
+using Jianghu.Core.Combat;
+using Jianghu.Core.Journey;
+using Jianghu.Core.Martial;
+using Jianghu.Core.Martial.Morphemes;
+using Jianghu.Unity.Stage;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+namespace Jianghu.Unity.Game
+{
+    /// <summary>적의 자세를 그리는 법. 싸움 화면과 채비 화면이 같은 그림과 색을 쓴다.</summary>
+    internal static class StanceLook
+    {
+        public static readonly FoeStance[] All = { FoeStance.Guard, FoeStance.Flow, FoeStance.Press };
+
+        public static Color ColorOf(FoeStance stance) =>
+            stance == FoeStance.Guard ? new Color(0.55f, 0.74f, 0.95f) : stance == FoeStance.Flow ? InkUi.Jade : new Color(0.97f, 0.52f, 0.36f);
+
+        public static Glyph GlyphOf(FoeStance stance) =>
+            stance == FoeStance.Guard ? Glyph.Guard : stance == FoeStance.Flow ? Glyph.Dodge : Glyph.Strike;
+    }
+
+    /// <summary>
+    /// 초식 순서 — 위에서부터 보고 때가 맞는 첫 초식이 나간다. 싸움을 앞두면 왼쪽에 적의 초식과 자세가 보인다.
+    /// 이길지 질지는 말해 주지 않는다. 적을 읽고 짜는 것이 사람의 일이다.
+    /// </summary>
+    internal sealed class OrderScreen : GameScreen, IVisit
+    {
+        private readonly IReadOnlyList<LiveFoe> foes;
+        private readonly IReadOnlyList<string> looks;
+        private readonly Transform left, right;
+        private bool done, picking;
+
+        private bool Fighting => foes != null;
+
+        /// <param name="foes">맞붙을 적. 무공 화면에서 열었으면 null 이고, 그때는 자세의 상성만 보인다.</param>
+        public OrderScreen(GameApp app, IReadOnlyList<LiveFoe> foes = null, IReadOnlyList<string> looks = null) : base(app, "Order")
+        {
+            this.foes = foes;
+            this.looks = looks;
+            if (Fighting) InkUi.Place(InkUi.Fill(Root, "Dim", new Color(0.02f, 0.02f, 0.025f, 0.72f), true).gameObject, 0, 0, 1, 1);
+            else InkUi.Page(Root);
+            InkUi.Heading(Root, Fighting ? "싸움 채비" : "초식 순서");
+
+            left = Sheet("Left", 0f, 0.46f, 40, 10);
+            right = Sheet("Mine", 0.46f, 1f, 10, 40);
+            Button go = InkUi.Button(Root, Fighting ? "Engage" : "CloseOrder", Fighting ? "전투 개시" : "닫기", 28, () => done = true, Fighting);
+            InkUi.Pin(go.gameObject, 1f, 1f, -40, -30, Fighting ? 300 : 180, 62, 1f, 1f);
+            if (Fighting) InkUi.Pin(InkUi.Key(go.transform, "Space", 24f), 1f, 0.5f, -16, 0, 66, 24, 1f, 0.5f);
+            Refresh();
+        }
+
+        private Transform Sheet(string name, float x0, float x1, float a, float b)
+        {
+            Image back = InkUi.Panel(Root, name, InkUi.Ink);
+            InkUi.Place(back.gameObject, x0, 0, x1, 1, a, 34, b, 118);
+            return InkUi.Place(InkUi.Group(back.transform, "Body"), 0, 0, 1, 1, 34, 26, 34, 26);
+        }
+
+        private void Refresh()
+        {
+            picking = false;
+            UiFactory.Clear(left);
+            UiFactory.Clear(right);
+            if (Fighting) ShowFoes(); else ShowChart();
+            ShowOrder();
+        }
+
+        private static Text Head(Transform parent, string text)
+        {
+            Text head = InkUi.Label(parent, "Head", text, 27, InkUi.Gold, TextAnchor.MiddleLeft, true);
+            InkUi.Pin(head.gameObject, 0f, 1f, 4, 0, 560, 38, 0f, 1f);
+            return head;
+        }
+
+        // ─────────────── 적 ───────────────
+
+        private void ShowFoes()
+        {
+            Head(left, "상대");
+            float tall = Mathf.Min(224f, 640f / foes.Count);
+            for (int i = 0; i < foes.Count; i++)
+            {
+                LiveFoe foe = foes[i];
+                Transform row = InkUi.Pin(InkUi.Group(left, "Foe" + i), 0f, 1f, 0, -52 - i * tall, 640, tall - 12, 0f, 1f);
+                Texture2D bust = DotSheet.LoadPortrait(looks[i]);
+                RawImage face = InkUi.Picture(row, "Face", bust != null ? bust : DotSheet.LoadFace(looks[i]));
+                face.enabled = face.texture != null;
+                float size = Mathf.Min(176f, tall - 16f);
+                InkUi.Pin(face.gameObject, 0f, 1f, 0, -4, size, size, 0f, 1f);
+                if (bust != null) face.uvRect = new Rect(1f, 1f - (float)bust.width / bust.height * 0.86f, -1f, (float)bust.width / bust.height * 0.86f);   // 흉상의 위쪽만
+
+                float x = size + 22f;
+                Text name = InkUi.Label(row, "Name", foe.Fighter.Name, 28, InkUi.Paper, TextAnchor.MiddleLeft, true);
+                InkUi.Pin(name.gameObject, 0f, 1f, x, -2, 400, 38, 0f, 1f);
+                LearnedArt art = foe.Fighter.Loadout.Attack;
+                Text uses = InkUi.Label(row, "Uses", art == null ? "" : art.Art.Name, 23, InkUi.Faint, TextAnchor.MiddleRight);
+                InkUi.Pin(uses.gameObject, 1f, 1f, -6, -2, 260, 38, 1f, 1f);
+
+                // 자세가 도는 차례. 아래 패는 그 자세에 잘 듣는 형이다.
+                float step = (640f - x) / Mathf.Max(3, foe.Stances.Count);
+                for (int s = 0; s < foe.Stances.Count; s++) Stance(row, foe.Stances[s], x + s * step, -46f, step, tall > 190f);
+            }
+        }
+
+        private static void Stance(Transform parent, FoeStance stance, float x, float y, float width, bool roomy)
+        {
+            Color color = StanceLook.ColorOf(stance);
+            RawImage icon = InkUi.Icon(parent, StanceLook.GlyphOf(stance));
+            icon.color = color;
+            InkUi.Pin(icon.gameObject, 0f, 1f, x - 6f, y, 46, 46, 0f, 1f);
+            Text word = InkUi.Label(parent, "Stance", StanceRule.NameOf(stance), width < 130f ? 20 : 23, color, TextAnchor.MiddleLeft, true);
+            word.horizontalOverflow = HorizontalWrapMode.Overflow;
+            InkUi.Pin(word.gameObject, 0f, 1f, x + 40f, y - 5f, width - 40f, 36, 0f, 1f);
+            IReadOnlyList<string> forms = StanceRule.FormsAgainst(stance);
+            for (int f = 0; f < forms.Count; f++) Word(parent, forms[f], x + (roomy ? 0f : f * 62f), y - 54f - (roomy ? f * 38f : 0f), InkUi.Gold);
+        }
+
+        /// <summary>왼쪽 위를 기준으로 놓는 패. 다음 패가 설 x 를 돌려준다.</summary>
+        private static float Word(Transform parent, string word, float x, float y, Color color)
+        {
+            float next = InkUi.Chip(parent, word, x, 0f, color, 30f);
+            RectTransform chip = (RectTransform)parent.GetChild(parent.childCount - 1);
+            InkUi.Pin(chip.gameObject, 0f, 1f, x, y, chip.sizeDelta.x, 30f, 0f, 1f);
+            return next;
+        }
+
+        private void ShowChart()
+        {
+            Head(left, "적의 자세");
+            for (int i = 0; i < StanceLook.All.Length; i++)
+            {
+                FoeStance stance = StanceLook.All[i];
+                Transform row = InkUi.Pin(InkUi.Group(left, "Chart" + i), 0f, 1f, 0, -66 - i * 176, 640, 160, 0f, 1f);
+                Color color = StanceLook.ColorOf(stance);
+                RawImage icon = InkUi.Icon(row, StanceLook.GlyphOf(stance));
+                icon.color = color;
+                InkUi.Pin(icon.gameObject, 0f, 1f, 0, 0, 84, 84, 0f, 1f);
+                Text name = InkUi.Label(row, "Name", StanceRule.NameOf(stance), 32, color, TextAnchor.MiddleLeft, true);
+                InkUi.Pin(name.gameObject, 0f, 1f, 100, -4, 300, 42, 0f, 1f);
+                Text how = InkUi.Label(row, "How", stance == FoeStance.Guard ? "버티고 서서 받아 낸다. 무겁게 부순다."
+                    : stance == FoeStance.Flow ? "힘을 비껴 보낸다. 속이고 휘어 들어간다." : "막을 생각 없이 밀고 든다. 먼저 찌른다.", 23, InkUi.Paper);
+                InkUi.Pin(how.gameObject, 0f, 1f, 100, -48, 540, 34, 0f, 1f);
+                float x = 100f;
+                foreach (string form in StanceRule.FormsAgainst(stance)) x = Word(row, form, x, -92f, InkUi.Gold);
+            }
+        }
+
+        // ─────────────── 내 순서 ───────────────
+
+        private void ShowOrder()
+        {
+            Head(right, "초식 순서");
+            IReadOnlyList<Tactic> lines = App.State.Tactics;
+            float y = -56f;
+            for (int i = 0; i < JourneyState.MaxTactics; i++)
+            {
+                int index = i;
+                if (i < lines.Count)
+                {
+                    Tactic line = lines[i];
+                    Button when = Line(y, "When" + i, TacticRule.NameOf(line.When), () => PickWhen(index), line.Art, "Pick" + i, () => PickArt(index));
+                    Button drop = InkUi.Button(right, "Drop" + i, "빼기", 21, () => { App.State.ClearTactic(index); Refresh(); });
+                    InkUi.Pin(drop.gameObject, 1f, 1f, 0, y - 22, 84, 44, 1f, 1f);
+                    if (lines.Count == 2)
+                    {
+                        Button swap = InkUi.Button(right, "Swap" + i, i == 0 ? "아래" : "위", 21, () => { App.State.SwapTactics(); Refresh(); });
+                        InkUi.Pin(swap.gameObject, 1f, 1f, 0, y - 76, 84, 44, 1f, 1f);
+                    }
+                }
+                else if (i == lines.Count && Spare().Count > 0)
+                {
+                    Button add = InkUi.Button(right, "Add", "초식 더하기", 27, () => PickArt(index));
+                    ((InkButton)add).Wash();
+                    InkUi.Pin(add.gameObject, 0f, 1f, 0, y, 674, 144, 0f, 1f);
+                }
+                y -= 196f;
+            }
+            LearnedArt plain = App.State.EquippedIn(ArtKind.Attack);
+            Line(y, "WhenElse", "그 밖의 모든 때", null, plain, "PickBase", () => PickArt(-1));
+            Text foot = InkUi.Label(right, "Foot", "위에서부터 때가 맞는 초식이 나간다. 강공 절초와 반격은 맨 아래 초식으로 한다.", 21, InkUi.Faint);
+            InkUi.Pin(foot.gameObject, 0f, 0f, 4, 0, 740, 32, 0f, 0f);
+        }
+
+        /// <summary>순서의 한 줄 — 왼쪽은 때, 오른쪽은 초식과 그 형이 잘 듣는 자세.</summary>
+        private Button Line(float y, string whenName, string when, UnityEngine.Events.UnityAction onWhen, LearnedArt art, string artName, UnityEngine.Events.UnityAction onArt)
+        {
+            Button time = InkUi.Button(right, whenName, when, 25, onWhen ?? (() => { }));
+            ((InkButton)time).Wash();
+            time.enabled = onWhen != null;
+            InkUi.Pin(time.gameObject, 0f, 1f, 0, y, 272, 144, 0f, 1f);
+
+            Button pick = InkUi.Button(right, artName, art == null ? "맨손" : art.Art.Name, 31, onArt, true);
+            ((InkButton)pick).Wash();
+            InkUi.Pin(pick.gameObject, 0f, 1f, 284, y, 390, 144, 0f, 1f);
+            Dress(pick, art);
+            return time;
+        }
+
+        /// <summary>초식 이름 밑에 형과 상성을 늘어놓는다.</summary>
+        private static void Dress(Button button, LearnedArt art)
+        {
+            var name = button.transform.Find("Text").GetComponent<Text>();
+            name.alignment = TextAnchor.LowerLeft;
+            InkUi.Place(name.gameObject, 0, 0.5f, 1, 1, 40, 0, 20, 8);
+            Morpheme form = art == null ? null : CrisisRule.FormOf(art.Art);
+            if (form == null) return;
+            float x = InkUi.Chip(button.transform, form.Meaning, 40f, 24f, InkUi.Gold, 30f) + 6f;
+            foreach (FoeStance stance in StanceLook.All)
+                if (StanceRule.Of(art.Art, stance) == StanceMatch.Strong) x = Mark(button.transform, stance, "강함", x, 1f);
+            foreach (FoeStance stance in StanceLook.All)
+                if (StanceRule.Of(art.Art, stance) == StanceMatch.Weak) x = Mark(button.transform, stance, "약함", x, 0.5f);
+        }
+
+        private static float Mark(Transform parent, FoeStance stance, string word, float x, float alpha)
+        {
+            Color color = StanceLook.ColorOf(stance);
+            color.a = alpha;
+            RawImage icon = InkUi.Icon(parent, StanceLook.GlyphOf(stance));
+            icon.color = color;
+            InkUi.Pin(icon.gameObject, 0f, 0f, x, 20, 38, 38, 0f, 0f);
+            Text text = InkUi.Label(parent, "Mark", word, 22, color, TextAnchor.MiddleLeft, true);
+            text.horizontalOverflow = HorizontalWrapMode.Overflow;
+            InkUi.Pin(text.gameObject, 0f, 0f, x + 40, 22, 60, 34, 0f, 0f);
+            return x + 104f;
+        }
+
+        // ─────────────── 고르기 ───────────────
+
+        private List<LearnedArt> Known()
+        {
+            var known = new List<LearnedArt>();
+            foreach (LearnedArt art in App.State.Arts) if (art.Art.Kind == ArtKind.Attack && App.State.CanWield(art.Art)) known.Add(art);
+            return known;
+        }
+
+        private List<LearnedArt> Spare() => Known().FindAll(art => !App.State.IsWorn(art));
+
+        private void PickWhen(int index)
+        {
+            Transform list = Picker("때");
+            int i = 0;
+            foreach (TacticWhen when in TacticRule.All)
+            {
+                TacticWhen mine = when;
+                Button button = InkUi.Button(list, "Choose" + i, TacticRule.NameOf(when), 26, () =>
+                {
+                    App.State.SetTactic(index, mine, App.State.Tactics[index].Art);
+                    Refresh();
+                }, App.State.Tactics[index].When == when);
+                InkUi.Pin(button.gameObject, 0f, 1f, i % 2 * 316, -56 - i / 2 * 92, 304, 76, 0f, 1f);
+                i++;
+            }
+        }
+
+        /// <param name="index">순서의 줄. -1 이면 기본 초식이다.</param>
+        private void PickArt(int index)
+        {
+            Transform list = Picker("초식");
+            bool adding = index >= App.State.Tactics.Count;
+            LearnedArt now = index < 0 ? App.State.EquippedIn(ArtKind.Attack) : adding ? null : App.State.Tactics[index].Art;
+            RectTransform rows = InkUi.Scroll(InkUi.Place(InkUi.Group(list, "Arts"), 0, 0, 1, 1, 0, 0, 0, 48), "Scroll");
+            float y = 0f;
+            foreach (LearnedArt art in adding ? Spare() : Known())
+            {
+                LearnedArt mine = art;
+                Button button = InkUi.Button(rows, "Choose " + art.Art.Name, art.Art.Name, 28, () => { Put(index, mine); Refresh(); }, art == now);
+                ((InkButton)button).Wash();
+                InkUi.Pin(button.gameObject, 0f, 1f, 0, y, 600, 112, 0f, 1f);
+                Dress(button, art);
+                Text stage = InkUi.Label(button.transform, "Stage", art.Stage + "성", 24, InkUi.Faint, TextAnchor.MiddleRight, true);
+                InkUi.Place(stage.gameObject, 0, 0.5f, 1, 1, 0, 0, 40, 0);
+                y -= 120f;
+            }
+            rows.sizeDelta = new Vector2(rows.sizeDelta.x, -y);
+        }
+
+        private void Put(int index, LearnedArt art)
+        {
+            if (index < 0) { App.State.Equip(art); return; }
+            TacticWhen when = index < App.State.Tactics.Count ? App.State.Tactics[index].When
+                : TacticRule.Against(StanceRule.StrongAgainst(art.Art)) ?? TacticWhen.QiAmple;
+            App.State.SetTactic(index, when, art);
+        }
+
+        private Transform Picker(string title)
+        {
+            picking = true;
+            UiFactory.Clear(left);
+            Head(left, title);
+            Button back = InkUi.Button(left, "Back", "그대로", 22, Refresh);
+            InkUi.Pin(back.gameObject, 1f, 1f, 0, 2, 130, 42, 1f, 1f);
+            return left;
+        }
+
+        public IEnumerator Run()
+        {
+            EventSystem.current?.SetSelectedGameObject(null);
+            yield return null;
+            while (!done)
+            {
+                if (Dismissed()) { if (picking) Refresh(); else done = !Fighting; }
+                else if (Fighting && !picking && EventSystem.current?.currentSelectedGameObject == null && Press.Go()) { Sound.Play("confirm", 0.5f); done = true; }
+                yield return null;
+            }
+        }
+    }
+}

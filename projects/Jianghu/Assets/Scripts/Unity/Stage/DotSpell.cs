@@ -38,7 +38,7 @@ namespace Jianghu.Unity.Stage
             if (sheet == null) { Debug.LogWarning("[DotSpell] 없는 이펙트다: " + name); return null; }
 
             var go = new GameObject("Spell " + name, typeof(MeshFilter), typeof(MeshRenderer));
-            go.transform.position = chest;
+            go.transform.SetPositionAndRotation(chest, WorldStage.Around);
             float width = height * (sheet.width / (float)Columns) / (sheet.height / (float)Rows);
             go.transform.localScale = new Vector3(width, height, 1f);
             go.GetComponent<MeshFilter>().sharedMesh = Quad();

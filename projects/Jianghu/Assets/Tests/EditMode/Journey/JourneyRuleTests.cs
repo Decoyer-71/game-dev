@@ -12,7 +12,7 @@ namespace Jianghu.Tests
     /// <summary>시험에 쓰는 병기 한 벌. 읽는 길도 게임과 같다.</summary>
     internal static class TestWeapons
     {
-        private const string Text = "=== 낡은 검\n종류: 검\n\n=== 좋은 검\n종류: 검\n공격: 2\n값: 30\n\n=== 창\n종류: 창\n값: 25\n";
+        private const string Text = "=== 낡은 검\n종류: 검\n\n=== 좋은 검\n종류: 검\n공격: 2\n값: 30\n\n=== 창\n종류: 창\n값: 25\n\n=== 도\n종류: 도\n값: 25\n";
 
         public static readonly IReadOnlyDictionary<string, Weapon> All =
             StoryLibrary.Load(name => name == "items" ? Text : "", new string[0]).Weapons;

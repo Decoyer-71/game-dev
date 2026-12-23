@@ -35,11 +35,11 @@ namespace Jianghu.Unity.Stage
         private Camera eye;
         private string look;
         private Color aura;
-        private Board world, face, smoke;
+        private Board world, face, smoke, miasma;
         private readonly List<Rock> rocks = new List<Rock>();
         private MaterialPropertyBlock block;
 
-        private float worldClock, worldSeconds = 1f, worldFrom = 1f, worldTo = 1f, worldTurn, rush, scroll;
+        private float worldClock, worldSeconds = 1f, worldFrom = 1f, worldTo = 1f, worldTurn, rush, scroll, drift, drifted;
         private float faceClock, faceSeconds = 1f, faceTall, faceRatio;
         private Vector3 faceFrom, faceTo;      // x · y 는 화면의 배, z 는 크기의 배
         private float trembling, rockClock, smokeClock = -1f;
@@ -92,6 +92,7 @@ namespace Jianghu.Unity.Stage
             world.Color = color;
             world.Part = new Vector4(1f, 1f, 0f, 0f);
             worldFrom = from; worldTo = to; worldSeconds = Mathf.Max(0.01f, seconds); worldClock = 0f; worldTurn = turn; rush = 0f; filming = false;
+            if (miasma != null) miasma.Body.enabled = false;
             LateUpdate();
         }
 
@@ -161,6 +162,18 @@ namespace Jianghu.Unity.Stage
             }
         }
 
+        /// <summary>발밑에서 피어오른 기운이 인물 앞을 옆으로 흐른다. 다음 배경으로 넘어가면 걷힌다.</summary>
+        public void Miasma(float speed)
+        {
+            var drawn = Resources.Load<Texture2D>("Cutin/miasma");
+            if (drawn == null) return;
+            if (miasma == null) miasma = NewBoard("Miasma");
+            miasma.Body.material.SetTexture("_BaseMap", drawn);
+            miasma.Body.enabled = true;
+            miasma.Color = Color.Lerp(aura, Color.white, 0.15f) * 0.55f;
+            drift = speed;
+        }
+
         /// <summary>연기가 화면을 덮고, 걷히면 원래 무대가 있다.</summary>
         public void Close()
         {
@@ -179,7 +192,7 @@ namespace Jianghu.Unity.Stage
             float dt = Time.unscaledDeltaTime;
             worldClock += dt; faceClock += dt; rockClock += dt;
             Transform view = eye.transform;
-            float far = Vector3.Dot(new Vector3(view.position.x, 1f, WorldStage.ActorZ + Behind) - view.position, view.forward);
+            float far = Mathf.Max(3f, Vector3.Dot(stage.Pivot - view.position, view.forward) + Behind);
             float high = 2f * far * Mathf.Tan(eye.fieldOfView * 0.5f * Mathf.Deg2Rad), wide = high * eye.aspect;
 
             float w = Out(worldClock / worldSeconds), scale = Mathf.Lerp(worldFrom, worldTo, w) * 1.04f;
@@ -199,6 +212,12 @@ namespace Jianghu.Unity.Stage
             }
 
             float nearHigh = 2f * Front * Mathf.Tan(eye.fieldOfView * 0.5f * Mathf.Deg2Rad), nearWide = nearHigh * eye.aspect;
+            if (miasma != null && miasma.Body.enabled)
+            {
+                drifted = (drifted + dt * drift) % 1f;
+                miasma.Part = new Vector4(1f, 1f, drifted, 0f);
+                Lay(miasma, new Vector3(0f, 0.02f * nearHigh * Mathf.Sin(worldClock * 1.3f), Front + 0.5f), new Vector2(nearWide, nearHigh) * 1.16f, 0f);
+            }
             for (int i = 0; i < rocks.Count; i++)
             {
                 Rock rock = rocks[i];
@@ -221,6 +240,7 @@ namespace Jianghu.Unity.Stage
             cleared = true;
             world.Body.enabled = false;
             face.Body.enabled = false;
+            if (miasma != null) miasma.Body.enabled = false;
             stage.Vanish(false);
         }
 

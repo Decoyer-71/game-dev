@@ -349,14 +349,25 @@ namespace Jianghu.Unity.Stage
             SnapEye();
         }
 
+        /// <summary>카메라가 돈 만큼. 참격과 이펙트가 이만큼 돌아 카메라를 마주 본다.</summary>
+        public static Quaternion Around { get; private set; } = Quaternion.identity;
+
+        /// <summary>카메라가 바라보는 자리.</summary>
+        public Vector3 Pivot { get; private set; }
+
         private void ApplyShot(StageShot s)
         {
             float pull = current?.Set != null ? current.Set.Pull : 1f;
             s.Height += s.Distance * (pull - 1f) * Mathf.Tan(s.Pitch * Mathf.Deg2Rad);   // 물러난 만큼 올라가 같은 곳을 본다
             s.Distance *= pull;
-            eye.transform.position = new Vector3(s.X, s.Height, s.Z - s.Distance);
+            // 인물이 선 자리를 축으로 돈다. 사람은 언제나 카메라를 보고 선다(판이 얇아 보이지 않게).
+            Quaternion around = Quaternion.Euler(0f, s.Yaw, 0f);
+            Pivot = new Vector3(s.X, 1f, ActorZ);
+            Around = around;
+            eye.transform.position = new Vector3(s.X, s.Height, ActorZ) + around * new Vector3(0f, 0f, s.Z - s.Distance - ActorZ);
+            foreach (DotActor actor in actors) if (actor != null) actor.transform.rotation = around;
             current?.Set?.Painted.KeepNear(s.X);
-            eye.transform.rotation = Quaternion.Euler(s.Pitch, 0f, s.Roll);
+            eye.transform.rotation = Quaternion.Euler(s.Pitch, s.Yaw, s.Roll);
             if (weather != null) weather.transform.position = new Vector3(weatherHome.x + s.X, weatherHome.y, weatherHome.z + s.Z);
             eye.fieldOfView = s.Fov;
             bool land = current?.Land != null;
@@ -373,6 +384,9 @@ namespace Jianghu.Unity.Stage
         /// <summary>화면이 기운 정도(도).</summary>
         public float Roll;
 
+        /// <summary>인물을 축으로 옆으로 돈 정도(도). 0 이 정면이다. 배경은 앞에서 본 그림이라 <see cref="Otherworld"/> 안에서만 크게 돈다.</summary>
+        public float Yaw;
+
         public static readonly StageShot Wide = new StageShot { X = 0f, Height = 3.7f, Distance = 11.2f, Pitch = 10f, Fov = 34f };
 
         /// <summary>대화 — 아래에 글상자가 깔리므로 인물을 화면 위쪽에 둔다.</summary>
@@ -385,12 +399,21 @@ namespace Jianghu.Unity.Stage
         /// <summary>강한 절초의 칼이 떨어지는 자리.</summary>
         public static StageShot Strike(float x, float roll) => new StageShot { X = x * 0.85f, Height = 1.7f, Distance = 7.6f, Pitch = 4f, Fov = 34f, Roll = roll };
 
+        /// <summary>한 점을 가운데 두고 돌아가며 본다. <paramref name="pitch"/> 가 음수면 올려다본다 — 땅이 없는 <see cref="Otherworld"/> 안에서만 쓴다.</summary>
+        public static StageShot Orbit(Vector3 at, float yaw, float pitch, float distance, float roll = 0f, float fov = 34f) => new StageShot
+        {
+            X = at.x, Height = at.y + distance * Mathf.Tan(pitch * Mathf.Deg2Rad), Distance = distance, Pitch = pitch, Yaw = yaw, Roll = roll, Fov = fov,
+        };
+
+        /// <summary>등 뒤에서 — 앞에 큰 뒷모습이 서고 적은 오른쪽 멀리 작게 보인다.</summary>
+        public static StageShot Shoulder(float foeX) => new StageShot { X = foeX - 1.9f, Height = 1.5f, Distance = 11.5f, Pitch = 2f, Fov = 34f };
+
         public static StageShot CloseOn(float x) => new StageShot { X = x * 0.75f, Height = 1.9f, Distance = 6.0f, Pitch = 8f, Fov = 32f };
 
         public static StageShot Lerp(StageShot a, StageShot b, float t) => new StageShot
         {
             X = Mathf.Lerp(a.X, b.X, t), Z = Mathf.Lerp(a.Z, b.Z, t), Height = Mathf.Lerp(a.Height, b.Height, t), Distance = Mathf.Lerp(a.Distance, b.Distance, t),
-            Pitch = Mathf.Lerp(a.Pitch, b.Pitch, t), Fov = Mathf.Lerp(a.Fov, b.Fov, t), Roll = Mathf.Lerp(a.Roll, b.Roll, t),
+            Yaw = Mathf.Lerp(a.Yaw, b.Yaw, t), Pitch = Mathf.Lerp(a.Pitch, b.Pitch, t), Fov = Mathf.Lerp(a.Fov, b.Fov, t), Roll = Mathf.Lerp(a.Roll, b.Roll, t),
         };
     }
 }

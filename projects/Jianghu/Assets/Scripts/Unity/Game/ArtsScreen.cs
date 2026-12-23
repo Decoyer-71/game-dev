@@ -39,9 +39,11 @@ namespace Jianghu.Unity.Game
             InkUi.Pin(invent.gameObject, 1f, 1f, -256, -34, 280, 56, 1f, 1f);
             Button close = InkUi.Button(Root, "Close", "닫기", 24, () => done = true);
             InkUi.Pin(close.gameObject, 1f, 1f, -60, -34, 180, 56, 1f, 1f);
+            Button order = InkUi.Button(Root, "OpenOrder", "초식 순서", 24, () => app.StartCoroutine(OpenOrder()), true);
+            InkUi.Pin(order.gameObject, 1f, 1f, -552, -34, 220, 56, 1f, 1f);
 
             lore = InkUi.Label(Root, "LoreLeft", "", 28, InkUi.Slate, TextAnchor.MiddleRight, true);
-            InkUi.Pin(lore.gameObject, 1f, 1f, -560, -34, 300, 56, 1f, 1f);
+            InkUi.Pin(lore.gameObject, 1f, 1f, -796, -34, 260, 56, 1f, 1f);
             picked = app.State.Arts.Count > 0 ? app.State.Arts[0] : null;
             Refresh();
         }
@@ -71,7 +73,8 @@ namespace Jianghu.Unity.Game
                     InkUi.Place(title.gameObject, 0, 0, 1, 1, 46, 4, 90, 3);
                     Text stage = InkUi.Label(row.transform, "Stage", art.Stage + "성", 24, InkUi.Paper, TextAnchor.MiddleRight, true);
                     InkUi.Place(stage.gameObject, 0, 0, 1, 1, 0, 4, 20, 3);
-                    if (worn) InkUi.Chip(row.transform, "장착", 46f + title.preferredWidth + 16f, 15f, InkUi.Gold, 26f);
+                    if (!worn && App.State.IsWorn(art)) InkUi.Chip(row.transform, "순서", 46f + title.preferredWidth + 16f, 15f, InkUi.Jade, 26f);
+                    else if (worn) InkUi.Chip(row.transform, "장착", 46f + title.preferredWidth + 16f, 15f, InkUi.Gold, 26f);
                     else if (!App.State.CanWield(art.Art)) InkUi.Chip(row.transform, "병기 없음", 46f + title.preferredWidth + 16f, 15f, InkUi.Faint, 26f);
                     y -= 64f;
                     count++;
@@ -170,6 +173,16 @@ namespace Jianghu.Unity.Game
         {
             Weapon weapon = Weapon.Needed(art) ? App.State.WeaponOf(art.Discipline) : null;
             return weapon != null ? weapon.Name : Weapon.Needed(art) ? ShopScreen.KindOf(art.Discipline) + " 없음" : "맨손";
+        }
+
+        private IEnumerator OpenOrder()
+        {
+            Root.gameObject.SetActive(false);
+            var order = new OrderScreen(App);
+            yield return order.Run();
+            order.Close();
+            Root.gameObject.SetActive(true);
+            Refresh();
         }
 
         private IEnumerator OpenInvent()

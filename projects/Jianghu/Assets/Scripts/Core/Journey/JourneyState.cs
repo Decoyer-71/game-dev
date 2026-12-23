@@ -39,6 +39,7 @@ namespace Jianghu.Core.Journey
         private readonly List<LearnedArt> insights = new List<LearnedArt>();
         private readonly List<Weapon> weapons = new List<Weapon>();
         private readonly Dictionary<ArtKind, LearnedArt> equipped = new Dictionary<ArtKind, LearnedArt>();
+        private readonly List<Tactic> tactics = new List<Tactic>();
         private readonly Dictionary<Discipline, DisciplineMastery> masteries = new Dictionary<Discipline, DisciplineMastery>();
 
         public JourneyState(string heroName, string startPlace, uint seed, Alignment alignment = Alignment.Orthodox)
@@ -199,7 +200,7 @@ namespace Jianghu.Core.Journey
 
             var learned = new LearnedArt(art, trainingSessions, Alignment);
             arts.Add(learned);
-            if (!equipped.ContainsKey(art.Kind) && CanWield(art)) equipped[art.Kind] = learned;
+            Settle(learned);
             return learned;
         }
 
@@ -207,7 +208,69 @@ namespace Jianghu.Core.Journey
         {
             if (!arts.Contains(art)) throw new ArgumentException("익히지 않은 무공은 찰 수 없다.", nameof(art));
             if (!CanWield(art.Art)) throw new InvalidOperationException("맞는 병기가 없다: " + art.Art.Name);
+            if (EquippedIn(art.Art.Kind) == art) return;
+
+            // 순서에 있던 초식을 기본으로 올리면 둘이 자리를 바꾼다.
+            int at = tactics.FindIndex(t => t.Art == art);
+            if (at >= 0) tactics[at] = new Tactic(tactics[at].When, equipped[art.Art.Kind]);
             equipped[art.Art.Kind] = art;
+        }
+
+        /// <summary>빈 자리가 있으면 넣는다. 공격 무공은 기본 초식이 먼저고, 다음부터는 제 형이 잘 듣는 자세를 노리는 순서로 들어간다.</summary>
+        private void Settle(LearnedArt art)
+        {
+            if (!CanWield(art.Art) || IsWorn(art)) return;
+            if (!equipped.ContainsKey(art.Art.Kind)) { equipped[art.Art.Kind] = art; return; }
+            if (art.Art.Kind != ArtKind.Attack || tactics.Count >= MaxTactics) return;
+            TacticWhen? when = TacticRule.Against(StanceRule.StrongAgainst(art.Art));
+            if (when.HasValue && !tactics.Exists(t => t.When == when.Value)) tactics.Add(new Tactic(when.Value, art));
+        }
+
+        // ─────────────── 초식 순서 ───────────────
+
+        /// <summary>기본 초식 위에 얹는 줄의 수.</summary>
+        public const int MaxTactics = 2;
+
+        /// <summary>위에서부터 본다. 어느 것도 때가 아니면 기본 초식(<see cref="EquippedIn"/>)이 나간다.</summary>
+        public IReadOnlyList<Tactic> Tactics => tactics;
+
+        /// <summary>순서의 한 줄을 정한다. 기본 초식이나 다른 줄에 있던 것이면 서로 자리를 바꾼다. 줄 수와 같은 번호면 새로 더한다.</summary>
+        public void SetTactic(int index, TacticWhen when, LearnedArt art)
+        {
+            if (index < 0 || index > tactics.Count || index >= MaxTactics) throw new ArgumentOutOfRangeException(nameof(index));
+            if (!arts.Contains(art) || art.Art.Kind != ArtKind.Attack) throw new ArgumentException("순서에 넣을 수 없는 무공이다.", nameof(art));
+            if (!CanWield(art.Art)) throw new InvalidOperationException("맞는 병기가 없다: " + art.Art.Name);
+            LearnedArt old = index < tactics.Count ? tactics[index].Art : null;
+            if (EquippedIn(ArtKind.Attack) == art)
+            {
+                if (old == null) throw new InvalidOperationException("기본 초식을 비울 수 없다.");
+                equipped[ArtKind.Attack] = old;
+            }
+            int at = tactics.FindIndex(t => t.Art == art);
+            if (at >= 0 && at != index)
+            {
+                if (old == null) throw new InvalidOperationException("이미 순서에 있는 무공이다.");
+                tactics[at] = new Tactic(tactics[at].When, old);
+            }
+            var line = new Tactic(when, art);
+            if (index < tactics.Count) tactics[index] = line; else tactics.Add(line);
+        }
+
+        public void ClearTactic(int index) => tactics.RemoveAt(index);
+
+        /// <summary>위아래를 바꾼다.</summary>
+        public void SwapTactics()
+        {
+            if (tactics.Count == 2) tactics.Reverse();
+        }
+
+        /// <summary>기본이든 순서든 싸움에 들고 나가는가.</summary>
+        public bool IsWorn(LearnedArt art) => EquippedIn(art.Art.Kind) == art || tactics.Exists(t => t.Art == art);
+
+        internal void RestoreTactics(IEnumerable<Tactic> saved)
+        {
+            tactics.Clear();
+            foreach (Tactic line in saved) if (tactics.Count < MaxTactics && CanWield(line.Art.Art) && !IsWorn(line.Art)) tactics.Add(line);
         }
 
         public LearnedArt EquippedIn(ArtKind kind) => equipped.TryGetValue(kind, out LearnedArt art) ? art : null;
@@ -223,7 +286,7 @@ namespace Jianghu.Core.Journey
             if (weapons.Contains(weapon)) return false;
             weapons.Add(weapon);
             foreach (LearnedArt art in arts)            // 병기가 없어 못 차던 무공이 빈 자리에 들어간다
-                if (!equipped.ContainsKey(art.Art.Kind) && CanWield(art.Art)) equipped[art.Art.Kind] = art;
+                Settle(art);
             return true;
         }
 
@@ -267,6 +330,7 @@ namespace Jianghu.Core.Journey
         public void LearnFromBattle(int sessions)
         {
             foreach (LearnedArt art in equipped.Values) Practice(art, sessions);
+            foreach (Tactic line in tactics) Practice(line.Art, sessions);
         }
 
         private void Practice(LearnedArt art, int sessions)
@@ -306,14 +370,25 @@ namespace Jianghu.Core.Journey
             unchecked { return Seed * 2654435761u + (uint)Battles * 40503u + 1u; }
         }
 
-        public Combatant ToCombatant()
+        public Combatant ToCombatant() => Holding(EquippedIn(ArtKind.Attack));
+
+        /// <summary>초식 순서를 싸움에 넘기는 꼴로.</summary>
+        public IReadOnlyList<TacticMove> ToMoves()
         {
-            var worn = new LearnedArt[equipped.Count];
-            equipped.Values.CopyTo(worn, 0);
+            var moves = new List<TacticMove>();
+            foreach (Tactic line in tactics) moves.Add(new TacticMove(line.When, Holding(line.Art)));
+            return moves;
+        }
+
+        /// <summary>그 초식을 쥔 나. 내공과 경공은 같고 병기와 공격 무공만 다르다.</summary>
+        private Combatant Holding(LearnedArt attack)
+        {
+            var worn = new List<LearnedArt>();
+            foreach (KeyValuePair<ArtKind, LearnedArt> slot in equipped) worn.Add(slot.Key == ArtKind.Attack ? attack : slot.Value);
             CharacterStats body = Stats;
-            Weapon held = EquippedIn(ArtKind.Attack) == null ? null : WeaponOf(EquippedIn(ArtKind.Attack).Art.Discipline);
+            Weapon held = attack == null ? null : WeaponOf(attack.Art.Discipline);
             if (held != null) body = new CharacterStats(body.MaxHealth, body.MaxQi, body.Attack + held.Attack, body.Defense, body.Agility);
-            return new Combatant(HeroName, body, new Loadout(worn), new List<DisciplineMastery>(masteries.Values));
+            return new Combatant(HeroName, body, new Loadout(worn.ToArray()), new List<DisciplineMastery>(masteries.Values));
         }
 
         /// <summary>이번 싸움을 시작하는 기세. 푹 잔 덕은 한 번 쓰면 사라진다.</summary>

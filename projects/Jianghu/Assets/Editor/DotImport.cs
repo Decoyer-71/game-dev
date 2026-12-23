@@ -33,7 +33,7 @@ internal sealed class DotImport : AssetPostprocessor
         importer.textureCompression = TextureImporterCompression.Uncompressed;
         importer.maxTextureSize = 4096;
         importer.isReadable = assetPath.StartsWith(Tiles);
-        importer.wrapMode = assetPath.EndsWith("/floor.png") || assetPath.EndsWith("/rays.png") ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
+        importer.wrapMode = assetPath.EndsWith("/floor.png") || assetPath.EndsWith("/rays.png") || assetPath.EndsWith("/miasma.png") ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
         importer.mipmapEnabled = assetPath.EndsWith("/floor.png") || Brushed(assetPath);   // 비스듬히 멀어지는 바닥과 줄여 쓰는 붓그림만 자글거린다
     }
 }

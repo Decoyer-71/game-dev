@@ -169,6 +169,9 @@ namespace Jianghu.Core.Journey
         public CharacterStats Stats { get; internal set; }
         public int CrisisEvery { get; internal set; }
 
+        /// <summary>차례마다 돌아가는 자세.</summary>
+        public IReadOnlyList<FoeStance> Stances { get; internal set; }
+
         /// <summary>이기면 얻는 것.</summary>
         public int Silver { get; internal set; }
         public int Lore { get; internal set; }
@@ -189,7 +192,7 @@ namespace Jianghu.Core.Journey
             }
             var crisis = new LearnedArt[CrisisArts.Count];
             for (int i = 0; i < crisis.Length; i++) crisis[i] = Learned(CrisisArts[i]);
-            return new LiveFoe(new Combatant(shownName, Stats, new Loadout(worn), masteries), Row, CrisisEvery, crisis);
+            return new LiveFoe(new Combatant(shownName, Stats, new Loadout(worn), masteries), Row, CrisisEvery, crisis, Stances);
         }
 
         private static LearnedArt Learned((MartialArt art, int stage) entry)
@@ -467,7 +470,21 @@ namespace Jianghu.Core.Journey
                 Lore = b.GetInt("심득", 1),
                 Arts = ReadArts(b, "무공"),
                 CrisisArts = ReadArts(b, "살초"),
+                Stances = ReadStances(b),
             };
+        }
+
+        /// <summary>"막기, 막기, 몰아치기" — 차례마다 하나씩, 끝나면 처음부터.</summary>
+        private static List<FoeStance> ReadStances(TextBlock b)
+        {
+            var stances = new List<FoeStance>();
+            foreach (string name in b.GetList("자세"))
+            {
+                FoeStance stance = StanceRule.Parse(name);
+                if (stance == FoeStance.None) throw new FormatException(b.Name + ": 없는 자세다 — " + name);
+                stances.Add(stance);
+            }
+            return stances;
         }
 
         /// <summary>"벌중도법 3, 양화신공 2" — 이름과 경지(성).</summary>

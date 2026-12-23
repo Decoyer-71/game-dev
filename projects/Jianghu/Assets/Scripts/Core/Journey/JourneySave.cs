@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
+using Jianghu.Core.Combat;
 using Jianghu.Core.Martial;
 using Jianghu.Core.Martial.Morphemes;
 
@@ -32,6 +33,9 @@ namespace Jianghu.Core.Journey
                 Line("무공", art.Art.Name, art.TrainingSessions, (int)art.EffectiveAlignment,
                     state.EquippedIn(art.Art.Kind) == art ? 1 : 0);
             }
+            var order = new List<object>();
+            foreach (Tactic line in state.Tactics) { order.Add((int)line.When); order.Add(line.Art.Art.Name); }
+            Line("순서", order.ToArray());
             foreach (DisciplineMastery mastery in state.Masteries) Line("숙달", (int)mastery.Discipline, mastery.TrainingSessions);
             foreach (KeyValuePair<string, int> mark in state.Marks) Line("기억", mark.Key, mark.Value);
             return sb.ToString();
@@ -78,6 +82,14 @@ namespace Jianghu.Core.Journey
                         state.Alignment = now;
                         if (!armed) Arm(state, art, weapons);
                         if (f[4] == "1" && state.CanWield(art)) state.Equip(learned);
+                        break;
+                    }
+                    case "순서":
+                    {
+                        var order = new List<Tactic>();
+                        for (int i = 1; i + 1 < f.Length; i += 2)
+                            if (Enum.IsDefined(typeof(TacticWhen), int.Parse(f[i])) && state.Find(f[i + 1]) != null) order.Add(new Tactic((TacticWhen)int.Parse(f[i]), state.Find(f[i + 1])));
+                        state.RestoreTactics(order);
                         break;
                     }
                     case "숙달":

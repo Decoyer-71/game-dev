@@ -49,8 +49,14 @@ public static class PlayWalk
             Button Named(string n) => buttons.FirstOrDefault(b => b != null && b.name == n);
             Button Starts(string n) { var a = buttons.Where(b => b != null && b.name.StartsWith(n)).ToList(); return a.Count == 0 ? null : a[rng.Next(a.Count)]; }
 
+            if (Named("Engage") != null)
+            {
+                if (seen.Add("order")) { await Shot("채비", 500); if (Named2("PickBase") is Button pick) { pick.onClick.Invoke(); await Shot("채비 고르기", 250); Named2("Back")?.onClick.Invoke(); } }
+                Named2("Engage")?.onClick.Invoke(); await Task.Delay(200); continue;
+            }
             if (GameObject.Find("Battle") != null)
             {
+                if (GameObject.Find("Tally0") != null && seen.Add("report")) await Shot("싸움 뒤의 셈", 500);
                 Button answer = Starts("Answer");
                 if (answer != null)
                 {
@@ -72,10 +78,10 @@ public static class PlayWalk
                     finisher.onClick.Invoke();
                     // 하던 동작이 끝나야 나간다. 그 사이 살초가 오면 바깥 고리가 답한다.
                     if (seen.Contains("fin" + finisher.name)) continue;
-                    for (int i = 0; i < 12 && GameObject.Find("Otherworld") == null; i++) await Task.Delay(50);
-                    if (GameObject.Find("Otherworld") == null && seen.Contains("기세")) continue;
+                    for (int i = 0; i < 24 && GameObject.Find("Otherworld") == null && GameObject.Find("BackView") == null; i++) await Task.Delay(50);
+                    if (GameObject.Find("Otherworld") == null && GameObject.Find("BackView") == null && seen.Contains("기세")) continue;
                     seen.Add("fin" + finisher.name);
-                    for (int i = 0; i < 60; i++) await Shot("절초 " + finisher.name + " " + i, 40);
+                    for (int i = 0; i < 90; i++) await Shot("절초 " + finisher.name + " " + i, 40);
                     continue;
                 }
                 if (only.Length > 0 && Named("Speed") != null && seen.Add("fast")) Named("Speed").onClick.Invoke();

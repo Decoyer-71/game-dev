@@ -101,8 +101,11 @@ GPT 는 **동작마다 그림 한 장**을 낸다. Claude 가 `AgentScripts/dots
 
 - **몸짓** — `ArtDrafts/raw/splendor/<주인공>/{rise,air,dive,dash,spin,land,gather,final}.png` → `pack_dots.py acts <폴더> Resources/Dots/Acts/<시트> <싸움 시트>` → `give_relief.py Acts/<시트>`. 한 줄에 다섯 사람이고 **첫 사람은 늘 「겨눔」**(크기를 재는 자, 버린다). 띄우는 것은 게임이 하므로 공중 동작도 바닥선 바로 위에 그린다. 줄 순서와 장마다 머무는 시간은 `DotActs.cs`
 - **얼굴** — `ArtDrafts/raw/cutin/<주인공>/{gather,open,raise,eyes,shout}` → `AgentScripts/ui/cutin_rays.py dots` → `Resources/Cutin/<주인공>_<이름>.png`. ⚠ **두 팔은 반드시 서로 다른 어깨에서 나온다.** 양손으로 치켜든 3/4 옆모습은 한 어깨에 팔 둘이 붙어 보인다(2026-12-24 사용자가 잡았다) — 한 손으로 들고 빈손은 반대쪽으로 뻗는다
+- **얼굴의 차례** — 강운은 영상. 도경은 `gather`(깔봄) → `open`(비웃음) → `raise` → `eyes` → `shout`(**입은 크게 웃고 눈은 매섭다**). 위지헌은 `gather` 없이 `lord_low`(눈을 내리깖) → `lord_high`(검을 들어 올림) → `shout`, 뒤에는 `abyss`(마기) · 앞에는 `miasma`(흐르는 기운). ⛔ 버린 것 — 도경의 광기 어린 웃음과 눈 감고 웃는 얼굴(*"친구랑 농담따먹는 얼굴"*), 위지헌의 눈가 주름과 이를 악문 얼굴(2026-12-24 사용자)
+- **뒷모습** — `back_ready`(마주 섬) · `back_draw`(당김), 1024×1536 전신, 두 장의 발 자리가 같다 → `cutin_rays.py dots` → `Cutin/<주인공>_back_<ready · draw>.png`. `BackView.cs` 가 세운다. 그림이 없는 사람은 옛 구도로 나온다
+- **붓글씨** — 글자 그림 `ArtDrafts/raw/brush/sheet_N.png`(256 칸, 6×5) · `burst.png`(먹이 터지는 여섯 순간) → `AgentScripts/ui/brush.py` → `Resources/Ui/brush.png` · `brush_letters.txt` · `brush_burst.png`. ⚠ **새 무공에 없던 글자가 나오면 그 글자만 고딕으로 나온다** — 시트 끝에 더해 다시 묶는다
 - **얼굴 영상** — 있으면 멈춘 얼굴 대신 튼다. `film_sheet.py <영상.mp4> Resources/Cutin/<주인공>_film.png` 가 384×216 칸 · 초당 12장 · 8×8 그림책으로 굽는다(규격은 `Otherworld.Film*`). 원본은 5초이고 **감은 눈 → 뜬 눈(1.2초) → 이를 악묾(2.2초) → 입이 벌어짐(3.33초) → 기합**이 이 시각에 놓여야 `BattleScreen.Splendor.cs` 의 토막과 맞는다. 다르면 거기 숫자를 고친다
-- **기합** — `AgentScripts/sound/cut_voices.py` 가 `ArtDrafts/raw/voice/` 에서 잘라 `Resources/Sound/Voice/<주인공>_<breath · laugh · short · shout · after>.wav` 로 낸다. ⚠ **파일은 소리가 터지는 순간부터 시작해야 한다.** 커지는 앞부분을 남겼더니 입보다 0.3~0.7초 늦게 들렸다(2026-12-24 사용자가 잡았다). ⛔ 효과음 라이브러리에서 고른 기합은 *"짜쳐"* 버렸다 — 사람마다 따로 만든 것만 쓴다
+- **기합** — `AgentScripts/sound/cut_voices.py` 가 `ArtDrafts/raw/voice/` 에서 잘라 `Resources/Sound/Voice/<주인공>_<breath · laugh · short · shout · after>.wav` 로 낸다. ⚠ **파일은 소리가 터지는 순간부터 시작해야 한다.** 커지는 앞부분을 남겼더니 입보다 0.3~0.7초 늦게 들렸다(2026-12-24 사용자가 잡았다). ⛔ 효과음 라이브러리에서 고른 기합은 *"짜쳐"* 버렸다 — 사람마다 따로 만든 것만 쓴다. ⛔ 도경의 웃음을 느리게 돌려 키웠더니 높이가 처져 딴사람이 됐다 — 빠르기를 건드리지 않고 「하」를 떼어 잇는다(`big_laugh`)
 - **보통 공격의 몸짓** — `Assets/Scripts/Unity/Game/BattleScreen.Moves.cs` 가 고른다. 올려베기 · 돌려베기는 `Dots/Acts` 시트가 있는 사람만 하고, 나머지는 제 시트의 베기 · 찌르기 줄로 한다. 적에게도 `Acts` 시트를 주면 저절로 여섯 가지를 쓴다.
 - **흐르는 배경** — `rays.png` 의 줄기는 양 끝이 뾰족해야 하고, 튀는 불티는 마름모여야 한다. ⚠ 끝이 잘린 막대와 네모 조각은 *"배경이 직사각형으로 날아다니는"* 것으로 보인다(2026-12-24 사용자가 잡았다)
 - **들어서는 걸음** — 적도 옆으로 걷는 여덟 장이 있어야 한다. `ArtDrafts/raw/foe_walk/<시트>.png` → `pack_dots.py stride <원본> <시트>` 가 싸움 시트의 걷기 줄만 갈아 끼운다. ⚠ 서 있는 그림으로 채운 걷기 줄은 미끄러져 보인다(2026-12-24 사용자가 *"문워크"* 라고 잡았다). 마을에서 걷는 그림이 있는 적(`DotSheet.Strollers`)은 그것을 쓴다
@@ -128,15 +131,18 @@ GPT 는 **동작마다 그림 한 장**을 낸다. Claude 가 `AgentScripts/dots
 
 ### 3-2. 블렌더로 짓는 건물 (2026-12-24)
 
-집과 큰 물건은 블렌더에서 **진짜 입체로 짓고 도트 물감을 칠한다.** 사람과 짐승은 2D 도트 그대로다. 객잔이 본보기다.
+집과 큰 물건은 블렌더에서 **진짜 입체로 짓고 도트 물감을 칠한다.** 사람과 짐승은 2D 도트 그대로다. 객잔이 본보기다. 마을의 건물 42채(집 · 가게 · 전각 · 문 · 담 · 성벽 · 정자 · 사당 · 패방 · 탑 · 비무대 · 제단)는 모두 이 방식이고, **접은 그림으로 남은 것은 바둑판 · 울타리 · 나무 · 바위 같은 물건뿐이다.**
 
 ```
 B=D:/Tools/blender/blender-4.5.9-windows-x64/blender.exe        (projects/Jianghu 에서)
 $B -b --factory-startup -P AgentScripts/blender/build.py -- inn          짓는다 (약 9초)
-$B -b ArtDrafts/models/inn.blend -P AgentScripts/blender/look.py -- <그림.png> [돌릴 각도]     본다
+$B -b ArtDrafts/models/inn.blend -P AgentScripts/blender/look.py -- <그림.png> [돌릴 각도] ...     본다 (그림과 각도를 여러 쌍 적어도 된다)
 ```
 
-- 새 집 = `AgentScripts/blender/houses/<이름>.py` 한 파일. 기둥 · 벽 · 창 · 지붕 · 난간 · 등은 `kit.py` 에 있다
+- 새 집 = `AgentScripts/blender/houses/<이름>.py` 한 파일(`TALL` = 지도가 주는 높이). 폭은 옛 그림과 같게 한다 — 길과 부딪힘 자리가 그 폭으로 짜여 있다
+- 부품은 `kit.py` 에 있다 — 지붕 `roof`(기와 · 초가 · 널, 맞배 · 팔작 · 우진각, 기와 빠진 자리) · `many_roof`(여섯 모, 여덟 모) · `stone_eave`(돌탑) · `ridge`, 받침 `bracket` · `yoke` · `brace`, `door` · `window` · `arch_wall` · `arch`, `stairs` · `balustrade` · `rail`, `drape`(천) · `log` · `lathe`(깎은 것) · `block`(돌). 붉은 칠 · 벽돌 · 막돌 · 창살은 칠하는 법(`coat` · `bricks` · `rubble` · `grille`)으로 고른다
+- 현판 글씨(바탕체)와 용머리 · 돌사자 같은 조각(옛 그림에서 오린 것)은 `parts.py` 가 `houses/parts.npz` 로 묶고, 집에서 `cut` 으로 두께를 주어 붙인다
+- 같은 평면에 두 면이 겹치면 까맣게 구워진다. 지을 때 `part_flush` 가 작은 쪽을 4mm 띄우지만 **한 채 안에서만** 본다 — 담과 문처럼 따로 서는 것끼리는 지도의 간격에 맞춰 끝을 꼭 댄다(`citywall` · `templewall` · `citygate` · `templegate`)
 - 나오는 것 — `Stage/Shapes/<이름>.bytes`(모양) · `Stage/Models/<이름>.png`(물감). **Models 에 그림이 있으면 게임이 Fields 의 옛 그림 대신 그것을 쓴다.** `give_depth.py` 도 그 이름은 건너뛴다
 - 지킬 것 — 1m = 48칸(인물의 도트와 같은 크기), 색은 `kit.py` 의 빛깔 띠에서만, 큰 조각은 먹선으로 두른다, 구석의 어둠은 다섯 단으로 끊는다. 흐리게 섞지 않는다
 

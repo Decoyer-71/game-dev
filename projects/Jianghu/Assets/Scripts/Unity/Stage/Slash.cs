@@ -18,7 +18,7 @@ namespace Jianghu.Unity.Stage
         private MaterialPropertyBlock block;
         private Color tint;
         private Vector2 radius;
-        private float start, sweep, length, width, seconds, clock, delay;
+        private float start, sweep, length, width, seconds, clock, delay, turn;
         private bool curved;
         private readonly Vector3[] points = new Vector3[Steps * 4];
 
@@ -64,6 +64,7 @@ namespace Jianghu.Unity.Stage
             slash.body.sharedMaterials = new[] { material, material };
             slash.body.sortingOrder = 5;
             slash.block = new MaterialPropertyBlock();
+            slash.turn = tilt;
             slash.width = width;
             slash.tint = tint;
             slash.seconds = seconds;
@@ -91,6 +92,7 @@ namespace Jianghu.Unity.Stage
             if (p < 0f) return;
             if (p >= 1f) { Destroy(gameObject); return; }
 
+            transform.rotation = WorldStage.Around * Quaternion.Euler(0f, 0f, turn);
             // 앞머리는 단숨에 끝까지 달리고, 꼬리는 늦게 따라와 사라진다.
             float head = 1f - Mathf.Pow(1f - Mathf.Clamp01(p / 0.28f), 3f), tail = Mathf.Pow(Mathf.Clamp01((p - 0.35f) / 0.65f), 2f), thin = 1f - 0.65f * p * p;
             for (int i = 0; i < Steps; i++)

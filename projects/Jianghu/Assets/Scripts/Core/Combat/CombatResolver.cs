@@ -50,6 +50,9 @@ namespace Jianghu.Core.Combat
             /// </summary>
             public BattleRow Row;
 
+            /// <summary>개입 전투의 적만 자세를 갖는다. 나머지 싸움은 None 이라 피해가 그대로다.</summary>
+            public FoeStance Stance;
+
             /// <summary>낸 행동 수 — 평타 전락률의 분모.</summary>
             public int Actions;
 
@@ -409,6 +412,10 @@ namespace Jianghu.Core.Combat
                 damage = (int)Math.Round(damage * (100 + vulnerability) / 100.0, MidpointRounding.AwayFromZero);
             }
 
+            StanceMatch match = StanceRule.Of(chosen.Art, target.Stance);
+            if (match != StanceMatch.Even && damage > 0)
+                damage = Math.Max(1, (int)Math.Round(damage * StanceRule.Percent(match) / 100.0, MidpointRounding.AwayFromZero));
+
             target.Health -= damage;
             if (target.Health < 0) target.Health = 0;
 
@@ -430,6 +437,12 @@ namespace Jianghu.Core.Combat
             if (blocks > 0)
             {
                 string mark = "[막기" + (blocks > 1 ? " ×" + blocks : "") + "]";
+                note = string.IsNullOrEmpty(note) ? mark : mark + " " + note;
+            }
+
+            if (match != StanceMatch.Even && landed > 0)
+            {
+                string mark = match == StanceMatch.Strong ? "[허점]" : "[막힘]";
                 note = string.IsNullOrEmpty(note) ? mark : mark + " " + note;
             }
 

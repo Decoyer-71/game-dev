@@ -16,8 +16,8 @@ namespace Jianghu.Unity.Game
         private readonly CombatResolver.LiveBattle battle;
         private readonly GameObject controls;
         private readonly Gauge qi, momentum;
-        private readonly Text name, healthText, qiText, momentumText, calloutText;
-        private readonly Image callout;
+        private readonly Text name, healthText, qiText, momentumText;
+        private BrushWord called;
         private readonly List<GameObject> words = new List<GameObject>();
         private readonly List<(ArtKind kind, Button button)> finishers = new List<(ArtKind, Button)>();
 
@@ -63,11 +63,6 @@ namespace Jianghu.Unity.Game
             Tint();
             void Tint() => speed.GetComponent<Image>().color = Fast ? InkUi.Gold : new Color(1f, 1f, 1f, 0.7f);
 
-            callout = InkUi.Panel(controls.transform, "Callout", InkUi.Ink, "Plate");
-            callout.raycastTarget = false;
-            calloutText = InkUi.Label(callout.transform, "Text", "", 30, InkUi.Paper, TextAnchor.MiddleCenter, true);
-            InkUi.Place(calloutText.gameObject, 0, 0, 1, 1);
-            callout.gameObject.SetActive(false);
         }
 
         // 체력 판을 뺀 폭을 세 칸으로 나눠 절초와 살초 대응을 같은 자리에 놓는다.
@@ -113,12 +108,13 @@ namespace Jianghu.Unity.Game
         }
 
         /// <summary>누가 무엇을 쓰는지 알린다. 이름이 없으면 적의 초식을 내 것으로 잘못 읽는다.</summary>
-        public void Callout(string who, string art, bool mine)
+        public void Callout(string art, bool mine)
         {
-            callout.gameObject.SetActive(true);
-            calloutText.text = who + " · " + art;
-            calloutText.color = mine ? InkUi.Gold : new Color(1f, 0.62f, 0.52f);
-            InkUi.Pin(callout.gameObject, mine ? 0f : 1f, 1f, mine ? 40 : -40, -110, 440, 62, mine ? 0f : 1f, 1f);
+            HideCallout();
+            Color hue = mine ? InkUi.Gold : new Color(1f, 0.55f, 0.45f);
+            called = BrushWord.Write(controls.transform, art, 92f, InkUi.Paper, hue, 0.045f, 1.75f);
+            var rect = (RectTransform)called.transform;
+            InkUi.Pin(called.gameObject, mine ? 0f : 1f, 1f, mine ? 70 : -70, -112, rect.sizeDelta.x, rect.sizeDelta.y, mine ? 0f : 1f, 1f);
         }
 
         /// <summary>살초에 답하는 동안 절초 단추를 치운다 — 두 판이 겹쳐 비치지 않게.</summary>
@@ -128,7 +124,12 @@ namespace Jianghu.Unity.Game
             foreach (GameObject word in words) word.SetActive(show);
         }
 
-        public void HideCallout() => callout.gameObject.SetActive(false);
+        public void HideCallout()
+        {
+            if (called != null) UnityEngine.Object.Destroy(called.gameObject);
+            called = null;
+        }
+
         /// <summary>강한 절초가 화면을 다 쓰는 동안 판을 통째로 치운다.</summary>
         public void ShowControls(bool show) => controls.SetActive(show);
     }
@@ -140,6 +141,11 @@ namespace Jianghu.Unity.Game
         private DotActor actor;
         private RectTransform rect;
         private int order;
+        private GameObject stance;
+        private RawImage stanceIcon;
+        private Text stanceWord;
+        private FoeStance shown;
+        private float changed = -9f;
 
         /// <param name="index">몇 번째 적인가. 앞 번호의 이름표와 겹치면 그 위로 올라간다.</param>
         public static (GameObject, Gauge) Build(Transform parent, GameApp app, DotActor actor, string name, int index)
@@ -154,7 +160,28 @@ namespace Jianghu.Unity.Game
             InkUi.Place(label.gameObject, 0, 0, 1, 1, -60, 18, -60, 0);
             Gauge gauge = InkUi.Bar(go.transform, "Health", InkUi.Blood);
             InkUi.Pin(gauge.gameObject, 0.5f, 0f, 0, 0, 136, 14, 0.5f, 0f);
+
+            tag.stance = InkUi.Group(go.transform, "Stance");
+            InkUi.Pin(tag.stance, 0.5f, 1f, 0, 4, 130, 34, 0.5f, 0f);
+            tag.stanceIcon = InkUi.Icon(tag.stance.transform, Glyph.Guard);
+            InkUi.Pin(tag.stanceIcon.gameObject, 0f, 0.5f, 6, 0, 40, 40, 0f, 0.5f);
+            tag.stanceWord = InkUi.Label(tag.stance.transform, "Word", "", 24, InkUi.Paper, TextAnchor.MiddleLeft, true).Outlined();
+            tag.stanceWord.horizontalOverflow = HorizontalWrapMode.Overflow;
+            InkUi.Pin(tag.stanceWord.gameObject, 0f, 0.5f, 46, 0, 90, 34, 0f, 0.5f);
+            tag.stance.SetActive(false);
             return (go, gauge);
+        }
+
+        /// <summary>지금의 자세. 바뀌는 순간 한 번 커졌다 돌아온다.</summary>
+        public void Show(FoeStance now)
+        {
+            if (now == shown) return;
+            shown = now;
+            changed = Time.time;
+            stance.SetActive(now != FoeStance.None);
+            InkUi.Draw(stanceIcon, StanceLook.GlyphOf(now));
+            stanceIcon.color = stanceWord.color = StanceLook.ColorOf(now);
+            stanceWord.text = StanceRule.NameOf(now);
         }
 
         private void LateUpdate()
@@ -165,9 +192,11 @@ namespace Jianghu.Unity.Game
             {
                 if (other.order >= order) continue;
                 Vector2 taken = other.rect.anchoredPosition;
-                if (Mathf.Abs(taken.x - at.x) < 176f && Mathf.Abs(taken.y - at.y) < 44f) at.y = taken.y + 44f;
+                float room = other.shown == FoeStance.None ? 44f : 80f;
+                if (Mathf.Abs(taken.x - at.x) < 150f && Mathf.Abs(taken.y - at.y) < room) at.y = taken.y + room;
             }
             rect.anchoredPosition = at;
+            stance.transform.localScale = Vector3.one * (1f + 0.5f * Mathf.Clamp01(1f - (Time.time - changed) / 0.3f));
         }
     }
 
@@ -175,6 +204,7 @@ namespace Jianghu.Unity.Game
     internal sealed class CrisisPanel
     {
         private static readonly Color Missing = new Color(0.92f, 0.45f, 0.38f);
+        private const float Big = 172f;
         private readonly GameObject root;
 
         public int Chosen { get; private set; } = -1;
@@ -188,27 +218,30 @@ namespace Jianghu.Unity.Game
             root = InkUi.Group(parent, "Crisis");
             MartialArt art = battle.CrisisArt;
 
-            Image panel = InkUi.Panel(root.transform, "Panel", InkUi.Ink);
-            // 적의 전신이 보이도록 단서와 답 사이를 비운다.
-            InkUi.Place(panel.gameObject, 0, 1, 1, 1, 28, -204, 268, 24);
-            Text title = InkUi.Label(panel.transform, "Title", battle.FoeAt(battle.CrisisFoeIndex).Name + "의 살초 「" + art.Name + "」", 29, InkUi.Gold, TextAnchor.MiddleCenter, true);
-            InkUi.Place(title.gameObject, 0, 1, 0.55f, 1, 32, -73, 32, 27);
-            Text tell = InkUi.Label(panel.transform, "Tell", CrisisRule.TellOf(art), 26, InkUi.Paper, TextAnchor.MiddleCenter);
-            InkUi.Place(tell.gameObject, 0, 1, 0.55f, 1, 32, -155, 32, 69);
+            // 왼쪽은 등을 보인 주인공, 오른쪽 가운데는 작은 적의 자리다. 이름은 그 위 빈 하늘에 쓴다.
+            GameObject sky = InkUi.Group(root.transform, "Sky");
+            InkUi.Place(sky, 0.36f, 1, 1, 1, 0, -330, 0, 0);
+            BrushWord spell = BrushWord.Write(sky.transform, art.Name, Big, InkUi.Paper, new Color(0.9f, 0.16f, 0.12f), 0.1f);
+            ((RectTransform)spell.transform).anchorMin = ((RectTransform)spell.transform).anchorMax = new Vector2(0.5f, 1f);
+            ((RectTransform)spell.transform).anchoredPosition = new Vector2(0f, -136f);
+
+            Text title = InkUi.Label(sky.transform, "Title", battle.FoeAt(battle.CrisisFoeIndex).Name + "의 살초", 27, new Color(1f, 0.55f, 0.45f), TextAnchor.MiddleCenter, true).Outlined();
+            InkUi.Pin(title.gameObject, 0.5f, 1, 0, -24, 500, 36);
 
             Morpheme form = CrisisRule.FormOf(art);
             IReadOnlyList<Morpheme> letters = art.IsMorphemeDerived ? MartialArtFactory.Decompose(art).Body : new Morpheme[0];
-            const float step = 132f;
             for (int i = 0; i < letters.Count; i++)
             {
                 Morpheme letter = letters[i];
+                int at = art.Name.IndexOf(letter.Korean);
+                if (at < 0) continue;
                 bool known = state.MarkOf(LetterMark(letter)) > 0;
-                float x = (i - (letters.Count - 1) * 0.5f) * step;
-                Text big = InkUi.Label(panel.transform, "Letter" + i, letter.Korean.ToString(), 78, known && letter == form ? InkUi.Gold : InkUi.Paper, TextAnchor.MiddleCenter, true);
-                InkUi.Pin(big.gameObject, 0.77f, 1, x, -63, step, 96);
-                Text small = InkUi.Label(panel.transform, "Hanja" + i, letter.Hanja + (known ? " " + letter.Meaning : ""), 22, known ? InkUi.Gold : InkUi.Faint, TextAnchor.MiddleCenter);
-                InkUi.Pin(small.gameObject, 0.77f, 1, x, -134, step, 36);
+                if (known && letter == form) spell.Tint(at, InkUi.Gold);
+                Text small = InkUi.Label(sky.transform, "Hanja" + i, letter.Hanja + (known ? " " + letter.Meaning : ""), 24, known ? InkUi.Gold : InkUi.Faint, TextAnchor.MiddleCenter, true).Outlined();
+                InkUi.Pin(small.gameObject, 0.5f, 1, (at - (art.Name.Length - 1) * 0.5f) * Big * 0.86f, -226, 140, 36);
             }
+            Text tell = InkUi.Label(sky.transform, "Tell", CrisisRule.TellOf(art), 28, InkUi.Paper, TextAnchor.MiddleCenter, true).Outlined();
+            InkUi.Place(tell.gameObject, 0, 1, 1, 1, 20, -300, 20, 250);
 
             for (int i = 0; i < answers.Length; i++)
             {

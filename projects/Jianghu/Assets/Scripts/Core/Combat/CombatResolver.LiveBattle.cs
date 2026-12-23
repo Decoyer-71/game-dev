@@ -18,14 +18,18 @@ namespace Jianghu.Core.Combat
         /// <summary>살초로 쓰는 무공들. 비어 있으면 평소 쓰는 공격 무공이 곧 살초다.</summary>
         public IReadOnlyList<LearnedArt> CrisisArts { get; }
 
+        /// <summary>차례마다 돌아가는 자세. 비어 있으면 자세가 없다.</summary>
+        public IReadOnlyList<FoeStance> Stances { get; }
+
         public LiveFoe(Combatant fighter, BattleRow row = BattleRow.Front, int crisisEvery = 0,
-            IReadOnlyList<LearnedArt> crisisArts = null)
+            IReadOnlyList<LearnedArt> crisisArts = null, IReadOnlyList<FoeStance> stances = null)
         {
             Fighter = fighter ?? throw new ArgumentNullException(nameof(fighter));
             if (crisisEvery < 0) throw new ArgumentOutOfRangeException(nameof(crisisEvery));
             Row = row;
             CrisisEvery = crisisEvery;
             CrisisArts = crisisArts ?? new LearnedArt[0];
+            Stances = stances ?? new FoeStance[0];
         }
     }
 
@@ -62,6 +66,9 @@ namespace Jianghu.Core.Combat
             private const int MomentumOnGoodDodge = 45;
             private const int MomentumOnFair = 8;
 
+            /// <summary>자세의 허점을 찌를 때마다 더 오르는 기세. 순서를 잘 짜면 절초가 빨리 찬다.</summary>
+            private const int MomentumOnStrong = 6;
+
             /// <summary>살초의 위력(%) — 평소 한 방의 몇 배인가. 제대로 맞으면 판이 기운다.</summary>
             private const int CrisisPowerPercent = 260;
 
@@ -82,6 +89,9 @@ namespace Jianghu.Core.Combat
             private readonly Fighter[] foes;
             private readonly LiveFoe[] foeInfo;
             private readonly int[] turnsSinceCrisis;
+            private readonly int[] stanceStep;
+            private readonly IReadOnlyList<TacticMove> moves;
+            private readonly List<MoveTally> tallies = new List<MoveTally>();
             private readonly IRandomSource rng;
 
             private readonly List<QueueSlot> queue = new List<QueueSlot>();
@@ -92,7 +102,8 @@ namespace Jianghu.Core.Combat
             private LearnedArt crisisArt;
 
             /// <param name="momentum">싸움을 시작하는 기세.</param>
-            public LiveBattle(Combatant hero, IReadOnlyList<LiveFoe> foes, IRandomSource rng, int momentum = 0)
+            /// <param name="moves">초식 순서. 위에서부터 보고 때가 맞는 첫 초식을 낸다. 맞는 것이 없으면 <paramref name="hero"/> 가 쥔 기본 초식이다.</param>
+            public LiveBattle(Combatant hero, IReadOnlyList<LiveFoe> foes, IRandomSource rng, int momentum = 0, IReadOnlyList<TacticMove> moves = null)
             {
                 Momentum = Clamp(momentum, 0, MaxMomentum);
                 if (hero == null) throw new ArgumentNullException(nameof(hero));
@@ -102,16 +113,20 @@ namespace Jianghu.Core.Combat
                 this.hero = NewFighter(hero);
                 this.hero.Team = TeamSideA;
                 heroSide = new[] { this.hero };
+                Hero = hero;
+                this.moves = moves ?? new TacticMove[0];
 
                 foeInfo = new LiveFoe[foes.Count];
                 this.foes = new Fighter[foes.Count];
                 turnsSinceCrisis = new int[foes.Count];
+                stanceStep = new int[foes.Count];
                 for (int i = 0; i < foes.Count; i++)
                 {
                     foeInfo[i] = foes[i];
                     this.foes[i] = NewFighter(foes[i].Fighter);
                     this.foes[i].Team = TeamSideB;
                     this.foes[i].Row = foes[i].Row;
+                    if (foes[i].Stances.Count > 0) this.foes[i].Stance = foes[i].Stances[0];
                 }
             }
 
@@ -126,10 +141,15 @@ namespace Jianghu.Core.Combat
 
             public int HeroHealth => hero.Health;
             public int HeroQi => hero.Qi;
-            public Combatant Hero => hero.Def;
+            /// <summary>기본 초식을 쥔 나. 싸움 내내 같은 사람이다.</summary>
+            public Combatant Hero { get; }
             public int FoeCount => foes.Length;
             public Combatant FoeAt(int index) => foes[index].Def;
             public int FoeHealth(int index) => foes[index].Health;
+            public FoeStance FoeStanceAt(int index) => foes[index].Stance;
+
+            /// <summary>초식마다 한 일. 처음 낸 순서다.</summary>
+            public IReadOnlyList<MoveTally> Tallies => tallies;
 
             /// <summary>살초를 준비한 적의 번호. 멈춰 있지 않으면 -1.</summary>
             public int CrisisFoeIndex => crisisFoe == null ? -1 : Array.IndexOf(foes, crisisFoe);
@@ -159,7 +179,7 @@ namespace Jianghu.Core.Combat
 
                 if (actor == hero)
                 {
-                    TakeTurn(Round, hero, foes, rng, targets, log);
+                    TakeHeroTurn(log);
                 }
                 else if (IsCrisisDue(actor))
                 {
@@ -169,6 +189,7 @@ namespace Jianghu.Core.Combat
                     {
                         HasAfterimage = false;
                         turnsSinceCrisis[Array.IndexOf(foes, actor)] = 0;
+                        ShiftStance(actor);
                         log.Add(Missed(actor, PickCrisisArt(actor), "[살초] 잔영"));
                     }
                     else if (!actor.IsDown)
@@ -182,11 +203,88 @@ namespace Jianghu.Core.Combat
                 {
                     turnsSinceCrisis[Array.IndexOf(foes, actor)]++;
                     TakeTurn(Round, actor, heroSide, rng, targets, log);
+                    ShiftStance(actor);
                 }
 
                 GainMomentum(log);
                 Settle();
                 return log;
+            }
+
+            // ─────────────── 초식 순서 ───────────────
+
+            /// <summary>고른 초식을 쥐고 움직인 뒤 기본 초식으로 돌아온다. 몸가짐(방어 · 속도)은 언제나 기본 초식의 것이다.</summary>
+            private void TakeHeroTurn(List<CombatLogEntry> log)
+            {
+                Fighter[] against = foes;
+                foreach (TacticMove move in moves)
+                {
+                    LearnedArt art = move.Fighter.Loadout.Attack;
+                    if (EffectiveQiCost(art.Art, move.Fighter.MasteryOf(art.Art.Discipline), move.Fighter) > hero.Qi) continue;
+                    Fighter[] fitting = Fitting(move.When);
+                    if (fitting.Length == 0) continue;
+                    hero.Def = move.Fighter;
+                    // 여럿을 치는 초식은 때가 맞은 적만으로 모자라면 나머지도 함께 친다.
+                    against = fitting.Length >= Math.Min(TargetCount(art.Art.Scope), LivingFoes()) ? fitting : foes;
+                    break;
+                }
+
+                TakeTurn(Round, hero, against, rng, targets, log);
+                hero.Def = Hero;
+                Count(log);
+            }
+
+            /// <summary>그 때에 들어맞는 살아 있는 적들. 나를 보는 조건이면 모두이거나 아무도 아니다.</summary>
+            private Fighter[] Fitting(TacticWhen when) => Array.FindAll(foes, foe => !foe.IsDown && Fits(when, foe));
+
+            private bool Fits(TacticWhen when, Fighter foe)
+            {
+                switch (when)
+                {
+                    case TacticWhen.FoeGuards: return foe.Stance == FoeStance.Guard;
+                    case TacticWhen.FoeFlows: return foe.Stance == FoeStance.Flow;
+                    case TacticWhen.FoePresses: return foe.Stance == FoeStance.Press;
+                    case TacticWhen.ManyFoes: return LivingFoes() >= 2;
+                    case TacticWhen.FoeWorn: return foe.Health * 100 <= foe.Def.Stats.MaxHealth * TacticRule.WornPercent;
+                    case TacticWhen.FoeUntouched: return foe.Statuses.Count == 0 && foe.ParalyzeTurns <= 0;
+                    case TacticWhen.KillingBlowNear: return IsCrisisDue(foe);
+                    case TacticWhen.SelfWorn: return hero.Health * 100 <= Hero.Stats.MaxHealth * TacticRule.WornPercent;
+                    case TacticWhen.QiAmple: return hero.Qi * 100 >= Hero.EffectiveMaxQi * TacticRule.AmpleQiPercent;
+                    default: return false;
+                }
+            }
+
+            private int LivingFoes()
+            {
+                int alive = 0;
+                foreach (Fighter foe in foes) if (!foe.IsDown) alive++;
+                return alive;
+            }
+
+            private void ShiftStance(Fighter foe)
+            {
+                int i = Array.IndexOf(foes, foe);
+                IReadOnlyList<FoeStance> stances = foeInfo[i].Stances;
+                if (stances.Count > 0) foe.Stance = stances[++stanceStep[i] % stances.Count];
+            }
+
+            /// <summary>내 기록을 초식별로 센다. 한 번에 여럿을 쳐도 쓴 횟수는 하나다.</summary>
+            private void Count(List<CombatLogEntry> log)
+            {
+                string last = null;
+                foreach (CombatLogEntry entry in log)
+                {
+                    if (entry.Kind != CombatLogKind.Action || entry.ActorName != Hero.Name) continue;
+                    MoveTally tally = tallies.Find(t => t.ArtName == entry.ArtName);
+                    if (tally == null) tallies.Add(tally = new MoveTally { ArtName = entry.ArtName });
+                    bool extra = entry.Note != null && entry.Note.Contains("[속공]");
+                    if (last != entry.ArtName || extra) tally.Uses++;
+                    last = entry.ArtName;
+                    tally.Damage += entry.Damage;
+                    if (entry.Note == null) continue;
+                    if (entry.Note.Contains("[허점]")) { tally.Strong++; AddMomentum(MomentumOnStrong); }
+                    else if (entry.Note.Contains("[막힘]")) tally.Weak++;
+                }
             }
 
             private Fighter NextActor()
@@ -282,6 +380,7 @@ namespace Jianghu.Core.Combat
                     else if (grade == CrisisGrade.Fair) AddMomentum(MomentumOnFair);
                 }
 
+                ShiftStance(foe);
                 Settle();
                 return log;
             }
@@ -357,7 +456,10 @@ namespace Jianghu.Core.Combat
             {
                 int mastery = from.Def.MasteryOf(art.Art.Discipline);
                 int full = DamagePerHit(from.Def, to.Def, art, 1, mastery);
-                int damage = (int)Math.Round(full * powerPercent / 100.0, MidpointRounding.AwayFromZero);
+                StanceMatch match = StanceRule.Of(art.Art, to.Stance);
+                int damage = (int)Math.Round(full * powerPercent / 100.0 * StanceRule.Percent(match) / 100.0, MidpointRounding.AwayFromZero);
+                if (match == StanceMatch.Strong) note += " [허점]";
+                else if (match == StanceMatch.Weak) note += " [막힘]";
 
                 to.Health = Math.Max(0, to.Health - damage);
                 string applied = damage > 0 && !to.IsDown
