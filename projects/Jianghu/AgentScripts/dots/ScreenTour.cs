@@ -2,6 +2,7 @@ using Jianghu.Core.Martial;
 // 저장을 이어서 단추를 차례로 누르고, 적어 준 자리에서 찍는다. Play 를 막 켠 표지에서 실행한다.
 // 실행:  unity command script run --file AgentScripts/dots/ScreenTour.cs --entry ScreenTour.Run --args '["<폴더>","Continue|~2|Arts|#무공|Back"]' --timeout 100
 // 걸음:  단추 이름(앞부분만 맞아도 된다) 누르기 · "#이름" 찍기 · "~초" 기다리기 · "@x z" 그 자리로 옮겨 서기 · "?이름" 있으면 누르기 · "^" 이야기를 넘겨 마을로 · "!이름 초" 0.25초마다 이어 찍기
+//        "*기세" 는 싸우는 중에 기세를 가득 채운다(절초를 바로 찍는다).
 //        "*코드이름 값" 은 JourneyState 에 심득 등을 준다(심득 · 깨달음 · 은전).
 using System.Collections.Generic;
 using System.IO;
@@ -16,6 +17,28 @@ using UnityEngine.UI;
 
 public static class ScreenTour
 {
+    /// <summary>절초 단추가 쥐고 있는 싸움을 찾아 기세를 채운다.</summary>
+    private static void Brim()
+    {
+        const BindingFlags All = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+        Button button = Object.FindObjectsByType<Button>(FindObjectsInactive.Include, FindObjectsSortMode.None).First(b => b.name.StartsWith("Finisher"));
+        var seen = new HashSet<object>();
+        var next = new Queue<(object item, int depth)>();
+        next.Enqueue((button.onClick, 0));
+        while (next.Count > 0)
+        {
+            (object item, int depth) = next.Dequeue();
+            if (item == null || depth > 10 || item is string || item.GetType().IsPrimitive || !seen.Add(item)) continue;
+            if (item.GetType().Name == "LiveBattle") { item.GetType().GetProperty("Momentum").SetValue(item, 100); return; }
+            if (item is System.Delegate call) { next.Enqueue((call.Target, depth + 1)); continue; }
+            if (item is System.Collections.IList list) { foreach (object one in list) next.Enqueue((one, depth + 1)); continue; }
+            if (item is Object && !(item is MonoBehaviour)) continue;
+            for (System.Type type = item.GetType(); type != null && type != typeof(object); type = type.BaseType)
+                foreach (FieldInfo field in type.GetFields(All)) next.Enqueue((field.GetValue(item), depth + 1));
+        }
+        throw new System.Exception("싸우는 중이 아니다");
+    }
+
     public static async Task<string> Run(string folder, string steps)
     {
         Application.runInBackground = true;
@@ -72,6 +95,7 @@ public static class ScreenTour
             {
                 MonoBehaviour app = Object.FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None).First(m => m.GetType().Name == "GameApp");
                 string[] w = rest.Split(' ');
+                if (w[0] == "기세") { Brim(); continue; }
                 if (step[0] == '@') app.GetType().GetProperty("At").SetValue(app, new FieldPoint(double.Parse(w[0]), double.Parse(w[1])));
                 else
                 {

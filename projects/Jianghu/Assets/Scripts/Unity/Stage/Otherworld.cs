@@ -98,6 +98,14 @@ namespace Jianghu.Unity.Stage
             LateUpdate();
         }
 
+        /// <summary>멈춰 선 한 장을 배경에 깐다. 앞의 사람과 기운이 읽히도록 조금 어둡게, 천천히 다가간다.</summary>
+        public void Still(Texture picture)
+        {
+            Scene(null, Color.white * 0.6f, 1f, 1.12f, 2.4f);
+            world.Body.material.SetTexture("_BaseMap", picture);
+            face.Body.enabled = false;
+        }
+
         // ─────────────── 영상 ───────────────
 
         private Reel film;

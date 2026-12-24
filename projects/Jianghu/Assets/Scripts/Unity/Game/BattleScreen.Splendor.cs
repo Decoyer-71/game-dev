@@ -11,7 +11,8 @@ namespace Jianghu.Unity.Game
 {
     /// <summary>
     /// 강한 절초. 무대가 캄캄해지고 다른 세계가 열린다 —
-    /// 사람마다 다른 시선으로 병기를 뽑고 → 무공의 결을 따라 몰아치고(<c>BattleScreen.Ways.cs</c>) → 고요 속에 기를 모음 → **배경 가득한 얼굴**(끊기지 않는 영상 한 편, <see cref="Reel"/>) → 마지막 한 칼 → 연기.
+    /// 사람마다 다른 시선으로 병기를 뽑고 → 무공의 결을 따라 몰아치고(<c>BattleScreen.Ways.cs</c>) → 문파의 고요 → **배경 가득한 얼굴**(끊기지 않는 영상 한 편, <see cref="Reel"/>) → 문파의 상징이 터지고(<see cref="SchoolFilm"/>) → 마지막 한 칼 → 연기.
+    /// 영상이 없는 문파는 그 자리에서 제 기를 모은다.
     /// 작은 도트 인물은 그 앞에서 제 크기 그대로 움직인다. 판정은 규칙이 이미 냈고, 여기는 그 피해를 나눠 보일 뿐이다.
     /// 한 싸움에서 두 번째부터는 짧은 판이고, 누르면 언제든 끝으로 건너뛴다.
     /// </summary>
@@ -45,6 +46,7 @@ namespace Jianghu.Unity.Game
             skipping = false;
             hud.HideCallout();
             Bare(true);
+            SchoolFilm emblem = SchoolFilm.Load(Root, used.Art.School);
 
             // 기를 끌어올리고, 무대가 꺼진다.
             Sound.Rehearse(App.HeroFace);
@@ -96,7 +98,17 @@ namespace Jianghu.Unity.Game
             // 고요 — 제자리로 돌아와 칼끝에 빛을 모은다.
             foreach (CombatLogEntry strike in strikes) sides[strike.TargetName].Actor.transform.position = sides[strike.TargetName].Actor.Home;
             hero.Actor.Trail(aura, 0f);
-            if (full || heals)
+            if (emblem != null)
+            {
+                Do(DotAct.Gather, 0.5f, hero.Actor.Home, hero.Actor.Home, true);
+                if (full)
+                {
+                    tally.Show(false);
+                    yield return emblem.Play(0f, emblem.Hushed, 1.2f * Pace, true, Skipped);
+                }
+                emblem.Hide(emblem.Breaks);
+            }
+            else if (full || heals)
             {
                 App.StartCoroutine(Blaze(0.5f, 0.25f));
                 world.Scene("sky", 1.0f, 1.12f, 1.4f, 4.5f);
@@ -148,6 +160,14 @@ namespace Jianghu.Unity.Game
             // 마지막 한 칼. 얼굴이 기합을 지르고, 바위가 부서지고, 온 화면이 하얗게 날아간다.
             // 입이 벌어지는 장(3.33초)과 목소리가 터지는 자리를 맞춘다. 목소리 파일은 터지는 순간부터 시작하고(cut_voices.py), 스피커까지 0.08초쯤 걸리므로 그만큼 앞에서 부른다. 입은 연기가 덮을 때까지 벌어져 있다.
             if (!skipping) Sound.Voice(voice, "shout");
+            if (emblem != null)
+            {
+                yield return Beat(0.3f);          // 벌어진 입이 먼저 보이고, 온 화면이 문파의 것이 된다
+                yield return emblem.Play(emblem.Breaks, 5f, (full ? 1f : 1.3f) * Pace, true, Skipped);
+                if (emblem.Last != null) world.Still(emblem.Last);          // 마지막 한 칼은 문파의 상징을 등지고 떨어진다
+                emblem.Leave();
+                App.StartCoroutine(Blaze(1f, 0.35f));
+            }
             world.Shatter();
             tally.Show(true);
             foreach (Side side in sides.Values) if (side != hero) side.Actor.gameObject.SetActive(true);
@@ -163,7 +183,7 @@ namespace Jianghu.Unity.Game
             }
             else if (strikes.Count > 0)
             {
-                yield return Beat(mocking ? 0.5f : 0.16f);          // 벌어진 입이 먼저 보이고, 칼이 따라 나간다
+                if (emblem == null) yield return Beat(mocking ? 0.5f : 0.16f);          // 벌어진 입이 먼저 보이고, 칼이 따라 나간다
                 hero.Actor.Trail(aura, 0.04f);
                 yield return LastCut(way, bout);
                 string bloom = ArtLook.Of(used.Art).Bloom;
@@ -172,7 +192,7 @@ namespace Jianghu.Unity.Game
                 cut = cuts - 1;
                 Blow(5);
                 yield return Hold(skipping ? 0.05f : 0.18f);
-                yield return Beat(mocking ? 1f : 0.55f);          // 도경의 웃음은 2.5초다. 벤 뒤에도 웃는 얼굴이 남아 끝까지 들린다
+                yield return Beat(mocking && emblem == null ? 1f : 0.55f);          // 도경의 웃음은 2.5초다. 벤 뒤에도 웃는 얼굴이 남아 끝까지 들린다
             }
 
             // 연기가 덮고, 걷히면 처음의 자리다.
@@ -380,6 +400,9 @@ namespace Jianghu.Unity.Game
             if (act == DotAct.Rise || act == DotAct.Dive) at += Vector3.left * ((right ? 1f : -1f) * across * size * 0.42f);       // 세로로 벤 길은 벤 사람의 팔 끝에 걸린다
             Slash.Arc(at + Vector3.back * 0.7f, new Vector2(across, tall) * size, start, sweep, tilt, 0.26f * size, tint, seconds);
         }
+
+        /// <summary>한 번 눌렀으면 이 절초의 남은 것을 모두 건너뛴다.</summary>
+        private bool Skipped() => skipping |= Press.Go();
 
         /// <summary>영상이 그 자리에 이를 때까지 기다린다. 건너뛰면 바로 지나간다.</summary>
         private IEnumerator Till(System.Func<bool> reached)

@@ -18,7 +18,8 @@ namespace Jianghu.Unity.Game
 
         private struct Cut
         {
-            public string Picture, Words;
+            public string Picture;
+            public List<KeyValuePair<float, string>> Words;          // 몇 초부터 무슨 말
             public float Seconds;
             public Vector3 From, To;         // x · y 는 옮김(%), z 는 배율
             public List<KeyValuePair<float, string>> Sounds;
@@ -66,7 +67,7 @@ namespace Jianghu.Unity.Game
             if (line.Length == 0 || line.StartsWith("//")) return;
             string[] part = line.Split('|');
             string[] way = part[2].Split('>');
-            cuts.Add(new Cut { Picture = part[0].Trim(), Seconds = Number(part[1]), From = Spot(way[0]), To = Spot(way[1]), Words = part[3].Trim(), Sounds = Cues(part.Length > 4 ? part[4] : "") });
+            cuts.Add(new Cut { Picture = part[0].Trim(), Seconds = Number(part[1]), From = Spot(way[0]), To = Spot(way[1]), Words = Lines(part[3]), Sounds = Cues(part.Length > 4 ? part[4] : "") });
         }
 
         /// <summary>「이름@초」를 쉼표로 늘어놓은 소리. 컷이 시작한 때부터 잰다.</summary>
@@ -79,6 +80,18 @@ namespace Jianghu.Unity.Game
                 if (part.Length == 2) cues.Add(new KeyValuePair<float, string>(Number(part[1]), part[0]));
             }
             return cues;
+        }
+
+        /// <summary>「말 / 말@초」. 초가 없는 첫 말은 컷과 함께 시작한다.</summary>
+        private static List<KeyValuePair<float, string>> Lines(string text)
+        {
+            var lines = new List<KeyValuePair<float, string>>();
+            foreach (string one in text.Split('/'))
+            {
+                string[] part = one.Trim().Split('@');
+                lines.Add(new KeyValuePair<float, string>(part.Length == 2 ? Number(part[1]) : 0f, part[0].Trim()));
+            }
+            return lines;
         }
 
         private static float Number(string text) => float.Parse(text, CultureInfo.InvariantCulture);
@@ -114,7 +127,6 @@ namespace Jianghu.Unity.Game
                 back.rectTransform.localScale = front.rectTransform.localScale;
                 back.rectTransform.anchoredPosition = front.rectTransform.anchoredPosition;
                 front.texture = Resources.Load<Texture2D>(folder + cut.Picture);
-                Say(cut.Words);
                 for (float t = 0f; t < cut.Seconds && !done; t += Time.unscaledDeltaTime)
                 {
                     float p = Mathf.SmoothStep(0f, 1f, t / cut.Seconds * 0.85f + 0.075f);
@@ -124,7 +136,7 @@ namespace Jianghu.Unity.Game
                     front.rectTransform.anchoredPosition = new Vector2(at.x, at.y) * (screen.width * 0.01f);
                     front.color = new Color(1f, 1f, 1f, Mathf.Clamp01(t / Melt));
                     veil.alpha = i == 0 ? Mathf.Clamp01(t / 0.8f) : 1f;
-                    Tick(t, cut.Seconds, cut.Sounds);
+                    Tick(t, cut);
                     yield return null;
                 }
             }
@@ -151,13 +163,12 @@ namespace Jianghu.Unity.Game
             float t = 0f, start = 0f, seen = 0f;
             for (int i = 0; i < cuts.Count && !done; start += cuts[i].Seconds, i++)
             {
-                Say(cuts[i].Words);
                 for (; t < start + cuts[i].Seconds && !done; t += Time.unscaledDeltaTime)
                 {
                     // 말은 영상의 시계를 따른다. 영상이 멎었으면 제 시계로 흘러 갇히지 않는다
                     if ((float)player.time > seen) t = seen = (float)player.time;
                     veil.alpha = Mathf.Clamp01(t / 0.8f);
-                    Tick(t - start, cuts[i].Seconds, cuts[i].Sounds);
+                    Tick(t - start, cuts[i]);
                     yield return null;
                 }
             }
@@ -166,16 +177,14 @@ namespace Jianghu.Unity.Game
 
         // ─────────────── 말 ───────────────
 
-        private void Say(string text)
+        private void Tick(float at, Cut cut)
         {
-            words.text = text;
-            words.color = Color.clear;
-        }
-
-        private void Tick(float at, float length, List<KeyValuePair<float, string>> sounds)
-        {
-            while (sounds.Count > 0 && at >= sounds[0].Key) { Sound.Play(sounds[0].Value); sounds.RemoveAt(0); }
-            float shown = Mathf.Clamp01((at - Late) / 0.35f) * Mathf.Clamp01((length - at) / 0.35f);
+            while (cut.Sounds.Count > 0 && at >= cut.Sounds[0].Key) { Sound.Play(cut.Sounds[0].Value); cut.Sounds.RemoveAt(0); }
+            int now = 0;
+            while (now + 1 < cut.Words.Count && at >= cut.Words[now + 1].Key) now++;
+            float from = cut.Words[now].Key, until = now + 1 < cut.Words.Count ? cut.Words[now + 1].Key : cut.Seconds;
+            words.text = cut.Words[now].Value;
+            float shown = Mathf.Clamp01((at - from - Late) / 0.35f) * Mathf.Clamp01((until - at) / 0.35f);
             words.color = new Color(InkUi.Paper.r, InkUi.Paper.g, InkUi.Paper.b, shown);
             hinted -= Time.unscaledDeltaTime;
             hint.color = new Color(InkUi.Paper.r, InkUi.Paper.g, InkUi.Paper.b, Mathf.Clamp01(hinted) * 0.9f);
