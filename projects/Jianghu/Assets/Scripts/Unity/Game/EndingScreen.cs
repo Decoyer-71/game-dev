@@ -18,9 +18,9 @@ namespace Jianghu.Unity.Game
             Image night = InkUi.Fill(Root, "Night", new Color(0.03f, 0.028f, 0.027f, 0.68f), true);
             app.Stage.ClearActors();
             InkUi.Place(night.gameObject, 0, 0, 1, 1);
-            Image record = InkUi.Panel(Root, "Record", InkUi.InkSoft);
+            Image record = InkUi.Panel(Root, "Record", 0.88f, Cut.Slab);
             InkUi.Pin(record.gameObject, 0.5f, 0.5f, 0, 30, 1380, 556);
-            Image heading = InkUi.Panel(Root, "Journey", InkUi.Ink, "Plate");
+            Image heading = InkUi.Panel(Root, "Journey", 0.94f, Cut.Slab);
             InkUi.Pin(heading.gameObject, 0.5f, 0.5f, 0, 104, 630, 66);
             JourneyState state = app.State;
 

@@ -164,8 +164,8 @@ namespace Jianghu.Tests.Combat
             //   비(痺)는 마비 게이지를 두 겹씩 쌓아 **2회 성공**에 닿고, 경(硬)은 3회다.
             //   ⚠ 명중 페널티는 둘이 같아야 한다 — 비가 '경직 세기 2배'가 되면
             //     민감도 65~69% 로 지배적이 된다(측정으로 확인).
-            int byParalysisMorpheme = CountLines("참정비", "→ 마비!");
-            int byStaggerMorpheme = CountLines("참정경", "→ 마비!");
+            int byParalysisMorpheme = CountLines("참정비", CombatResolver.ParalysisOnset);
+            int byStaggerMorpheme = CountLines("참정경", CombatResolver.ParalysisOnset);
 
             Assert.Greater(byParalysisMorpheme, byStaggerMorpheme,
                 "비(痺)가 경(硬)보다 마비를 자주 터뜨리지 않는다 — 정의서 §3-4 의 '마비 스택 +1' 이 죽었다.");
@@ -176,7 +176,7 @@ namespace Jianghu.Tests.Combat
         {
             // 제안서 §5-3 의 핵심 — 확률은 '경직이 걸리는가'에만 개입한다.
             // 경직을 못 거는 무공은 아무리 때려도 마비를 못 만든다.
-            Assert.AreEqual(0, CountLines("참정독", "→ 마비!"),
+            Assert.AreEqual(0, CountLines("참정독", CombatResolver.ParalysisOnset),
                 "경직 형태소가 없는 무공이 마비를 터뜨렸다 — 확률형 행동불가가 되살아났다.");
         }
 

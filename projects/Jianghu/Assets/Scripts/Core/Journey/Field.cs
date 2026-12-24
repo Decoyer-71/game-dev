@@ -54,6 +54,7 @@ namespace Jianghu.Core.Journey
     /// 글자 ~ 물 막힘
     /// 세움 inn 12 18 6.2 발판 7 2.4  그림 가로 세로 높이. 발판은 막는 너비와 깊이(앞 끝이 '세로')
     /// 길목 흑풍산 22 27
+    /// 자리 폭포 아래 9 21              이름 붙인 자리. 이야기 파일이 '자리: 폭포 아래' 로 부른다
     /// 지도                          이 뒤로는 전부 지도다
     /// </code>
     /// 공기 · 해 · 등불처럼 보이기만 하는 줄은 <see cref="Looks"/> 에 모아 화면에 넘긴다.
@@ -78,6 +79,7 @@ namespace Jianghu.Core.Journey
         private readonly List<FieldPiece> pieces = new List<FieldPiece>();
         private readonly List<FieldGate> gates = new List<FieldGate>();
         private readonly List<string[]> looks = new List<string[]>();
+        private readonly Dictionary<string, FieldPoint> spots = new Dictionary<string, FieldPoint>();
         private readonly List<double[]> feet = new List<double[]>();        // 막는 네모 — 왼쪽 · 아래 · 오른쪽 · 위
         private string[] rows;
         private bool[,] shut;
@@ -87,6 +89,9 @@ namespace Jianghu.Core.Journey
         public IReadOnlyList<FieldPiece> Pieces => pieces;
         public IReadOnlyList<FieldGate> Gates => gates;
         public IReadOnlyList<string[]> Looks => looks;
+
+        /// <summary>이름을 붙여 둔 자리. 이야기 파일이 좌표 대신 '자리: 폭포 아래' 처럼 부른다.</summary>
+        public IReadOnlyDictionary<string, FieldPoint> Spots => spots;
 
         /// <summary>그 칸의 땅 이름. 지도 밖은 가장 가까운 칸을 따른다.</summary>
         public string GroundAt(int x, int z) => TileAt(x, z).Ground;
@@ -145,13 +150,20 @@ namespace Jianghu.Core.Journey
                     pieces.Add(piece);
                     break;
                 case "길목":
-                    gates.Add(new FieldGate { To = w[1], At = new FieldPoint(FieldPoint.Number(w[2]), FieldPoint.Number(w[3])) });
+                    gates.Add(new FieldGate { To = NameOf(w), At = PointOf(w) });
+                    break;
+                case "자리":
+                    spots.Add(NameOf(w), PointOf(w));
                     break;
                 default:
                     looks.Add(w);
                     break;
             }
         }
+
+        // '길목 낙양 남시 22 1.2' — 이름에 빈칸이 있어도 끝의 두 수가 자리다
+        private static string NameOf(string[] w) => string.Join(" ", w, 1, w.Length - 3);
+        private static FieldPoint PointOf(string[] w) => new FieldPoint(FieldPoint.Number(w[w.Length - 2]), FieldPoint.Number(w[w.Length - 1]));
 
         private void Lay(List<string> map)
         {

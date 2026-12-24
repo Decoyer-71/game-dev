@@ -380,7 +380,7 @@ namespace Jianghu.Core.Combat
                         target.ParalyzeTurns = ParalysisTurns;
                         target.StaggerLockTurns = StaggerLockAfterParalysis + ParalysisTurns;
                         log.Add(CombatLogEntry.StatusTick(turn, target.Def.Name,
-                            "마비 게이지 " + StaggerStacksForParalysis + " → 마비!", 0, 0, target.Health));
+                            ParalysisOnset, 0, 0, target.Health));
                         return "마비 유발";
                     }
                     return "경직 " + s.Stacks + "중첩";

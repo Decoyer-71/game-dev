@@ -13,8 +13,12 @@ namespace Jianghu.Core.Journey
     /// </summary>
     public sealed class JourneyState
     {
-        /// <summary>깨달음의 끝. 시작 능력치에서 최대 능력치까지 이만큼 나눠 오른다.</summary>
-        public const int MaxRealm = 20;
+        /// <summary>
+        /// 레벨의 끝. 보통 사람(<see cref="Growth.Plain"/>)은 여기서 단전이 저마다 100 이 되어 최대 능력치에 닿는다.
+        /// 깨달음 하나가 두 레벨이다 — 레벨이 없던 때의 깨달음 20 단계와 같은 몸이 나온다.
+        /// </summary>
+        public const int MaxLevel = 41;
+        private const int LevelsPerRealm = 2;
 
         /// <summary>수련 한 번에 드는 날. 심득은 <see cref="TrainCost"/> 만큼 따로 든다.</summary>
         public const int TrainDays = 1;
@@ -59,8 +63,17 @@ namespace Jianghu.Core.Journey
         /// <summary>강호에 나온 지 며칠째인가. 첫날이 1이다.</summary>
         public int Day { get; private set; } = 1;
 
-        /// <summary>깨달음 0~<see cref="MaxRealm"/>. 몸이 얼마나 자랐는가.</summary>
-        public int Realm { get; private set; }
+        /// <summary>1~<see cref="MaxLevel"/>. 오를 때마다 세 단전이 사람의 결(<see cref="Growth"/>)대로 자란다.</summary>
+        public int Level { get; private set; } = 1;
+
+        /// <summary>다음 레벨까지 모은 경험.</summary>
+        public int Exp { get; private set; }
+
+        /// <summary>깨달음의 깊이. 창안할 수 있는 글자 수와 이야기의 조건이 이것을 본다.</summary>
+        public int Realm => (Level - 1) / LevelsPerRealm;
+
+        /// <summary>자라는 결. 주인공마다 다르다.</summary>
+        public Growth Growth { get; internal set; } = Growth.Plain;
 
         /// <summary>내상(최대 체력에서 깎이는 %).</summary>
         public int Injury { get; private set; }
@@ -156,7 +169,33 @@ namespace Jianghu.Core.Journey
 
         public void Heal(int amount) => Injury = Clamp(Injury - amount, 0, MaxInjury);
         public void Hurt(int amount) => Injury = Clamp(Injury + amount, 0, MaxInjury);
-        public void Awaken(int steps) => Realm = Clamp(Realm + steps, 0, MaxRealm);
+
+        /// <summary>깨달음은 싸움 여럿 몫의 레벨을 한꺼번에 준다.</summary>
+        public void Awaken(int steps) => Level = Clamp(Level + steps * LevelsPerRealm, 1, MaxLevel);
+
+        // ─────────────── 레벨과 단전 ───────────────
+
+        /// <summary>다음 레벨까지 드는 경험. 높이 오를수록 많이 든다.</summary>
+        public int ExpNeeded => 20 + 10 * Level;
+
+        /// <summary>경험을 쌓는다. 몇 레벨이 올랐는지 돌려준다.</summary>
+        public int EarnExp(int amount)
+        {
+            if (amount < 0) throw new ArgumentOutOfRangeException(nameof(amount));
+            int before = Level;
+            Exp += amount;
+            while (Level < MaxLevel && Exp >= ExpNeeded) { Exp -= ExpNeeded; Level++; }
+            if (Level >= MaxLevel) Exp = 0;
+            return Level - before;
+        }
+
+        /// <summary>쌓은 단전. 레벨로 자란 것에 영약과 기연으로 얻은 것을 더한다. 보통 사람의 끝이 100 이다.</summary>
+        public int DantianOf(Dantian which) => Growth.RateOf(which) * (Level - 1) / 40 + MarkOf(Growth.BonusMark(which));
+
+        /// <summary>몸이 실제로 꺼내 쓰는 단전. 봉인된 사람은 쌓은 것보다 적다.</summary>
+        public int ReleasedOf(Dantian which) => DantianOf(which) * Growth.Release / 100;
+
+        public void Deepen(Dantian which, int amount) => AddMark(Growth.BonusMark(which), amount);
 
         /// <summary>벗과 겨룬 비무에서 졌다. 날은 가지 않고 멍만 든다.</summary>
         public void SufferSpar() => Hurt(SparInjury);
@@ -176,16 +215,14 @@ namespace Jianghu.Core.Journey
         private CharacterStats BodyWith(int injury)
         {
             CharacterStats from = CharacterStats.Starting(), to = CharacterStats.MaxLevel();
-            int health = Between(from.MaxHealth, to.MaxHealth);
+            int Between(int low, int high, Dantian which) => low + (high - low) * ReleasedOf(which) / 100;
             return new CharacterStats(
-                maxHealth: Math.Max(1, health * (100 - injury) / 100),
-                maxQi: Between(from.MaxQi, to.MaxQi),
-                attack: Between(from.Attack, to.Attack),
-                defense: Between(from.Defense, to.Defense),
-                agility: Between(from.Agility, to.Agility));
+                maxHealth: Math.Max(1, Between(from.MaxHealth, to.MaxHealth, Dantian.Lower) * (100 - injury) / 100),
+                maxQi: from.MaxQi,                                  // 기력은 내공 무공의 몫이라 몸으로는 자라지 않는다(CharacterStats)
+                attack: Between(from.Attack, to.Attack, Dantian.Middle),
+                defense: Between(from.Defense, to.Defense, Dantian.Lower),
+                agility: Between(from.Agility, to.Agility, Dantian.Upper));
         }
-
-        private int Between(int from, int to) => from + (to - from) * Realm / MaxRealm;
 
         // ─────────────── 무공 ───────────────
 
@@ -319,12 +356,38 @@ namespace Jianghu.Core.Journey
 
         public bool CanTrain(LearnedArt art) => arts.Contains(art) && !IsAtPeak(art) && Lore >= TrainCost(art);
 
-        /// <summary>심득을 써서 무공을 **한 성 올린다**. 쓴 만큼 반드시 는다.</summary>
-        public void Train(LearnedArt art)
+        /// <summary>운기조식이 대성공할 확률(%). 상단전이 깊을수록 잘 깨친다.</summary>
+        public int GreatChance => Clamp(15 + ReleasedOf(Dantian.Upper) / 5 + Growth.Fortune, 5, 60);
+
+        /// <summary>이번 운기가 대성공인가. 같은 날 같은 주머니면 언제나 같다 — 저장을 되돌려도 바뀌지 않는다.</summary>
+        public bool WillBeGreat()
+        {
+            var dice = new Rng.XorShiftRandom(unchecked(Seed * 69069u + (uint)Day * 2654435761u + (uint)Lore * 40503u + 11u) | 1u);
+            dice.NextUInt();
+            return dice.NextUInt() % 100 < GreatChance;
+        }
+
+        /// <summary>
+        /// 심득을 써서 무공을 **한 성 올린다**. 쓴 만큼 반드시 는다.
+        /// 대성공이면 한 성을 더 오르고 그 무공이 쓰는 단전이 깊어진다. 더 오를 데가 없으면 심득 절반을 돌려받는다.
+        /// </summary>
+        public void Train(LearnedArt art, bool great = false)
         {
             if (!CanTrain(art)) throw new InvalidOperationException("지금은 수련할 수 없다.");
-            Lore -= TrainCost(art);
+            int cost = TrainCost(art);
+            Lore -= cost;
             PassDays(TrainDays);
+            Climb(art);
+            if (!great) return;
+            if (IsAtPeak(art)) Lore += cost / 2; else Climb(art);
+            Deepen(DantianUsedBy(art.Art.Kind), 1);
+        }
+
+        /// <summary>내공은 하단전, 초식은 중단전, 경공은 상단전으로 한다.</summary>
+        public static Dantian DantianUsedBy(ArtKind kind) => kind == ArtKind.Internal ? Dantian.Lower : kind == ArtKind.Movement ? Dantian.Upper : Dantian.Middle;
+
+        private void Climb(LearnedArt art)
+        {
             int goal = Math.Min(MartialStage.ProficiencyForStage(Math.Min(MartialStage.MaxStage, art.Stage + 1)), AlignmentCurve.MaxProficiency(art.EffectiveAlignment));
             Practice(art, Math.Max(1, AlignmentCurve.SessionsToReach(art.EffectiveAlignment, goal) - art.TrainingSessions));
         }
@@ -410,9 +473,15 @@ namespace Jianghu.Core.Journey
         internal void Restore(int day, int realm, int injury, int battles)
         {
             Day = day;
-            Realm = Clamp(realm, 0, MaxRealm);
+            Level = Clamp(realm * LevelsPerRealm + 1, 1, MaxLevel);        // 레벨이 없던 때의 저장은 깨달음으로 셈한다
             Injury = Clamp(injury, 0, MaxInjury);
             Battles = battles;
+        }
+
+        internal void RestoreLevel(int level, int exp)
+        {
+            Level = Clamp(level, 1, MaxLevel);
+            Exp = Math.Max(0, exp);
         }
 
         internal void RestorePurse(int silver, int lore, bool fresh)

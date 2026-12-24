@@ -123,35 +123,45 @@ namespace Jianghu.Unity.Stage
             Draw();
         }
 
-        private Texture2D acts, actsRelief;
-        private bool actsSought, acting;
+        /// <summary>따로 그린 몸짓 한 벌. 처음 쓸 때 찾는다.</summary>
+        private sealed class Repertoire
+        {
+            public Texture2D Sheet, Relief;
+        }
+
+        private Repertoire arts, defenses;
+        private bool acting;
         private DotAct act;
         private float actLength, ghostGap, ghostAt;
         private Color ghostTint;
 
         /// <summary>벤 방향마다 따로 그린 몸짓이 있는가(<see cref="DotActs"/>).</summary>
-        internal bool Skilled
+        internal bool Skilled => Of(DotAct.Rise).Sheet != null;
+
+        private Repertoire Of(DotAct wanted)
         {
-            get
-            {
-                if (actsSought) return acts != null;
-                actsSought = true;
-                acts = DotActs.Load(sheet.name);
-                actsRelief = DotSheet.Relief("Acts/" + sheet.name);
-                return acts != null;
-            }
+            ref Repertoire found = ref arts;
+            if (DotActs.IsDefense(wanted)) found = ref defenses;
+            if (found != null) return found;
+            string name = DotActs.SheetOf(wanted, sheet.name);
+            return found = new Repertoire { Sheet = Resources.Load<Texture2D>("Dots/" + name), Relief = DotSheet.Relief(name) };
         }
 
         /// <summary>절초의 몸짓을 한다. 끝나면 마지막 장으로 머문다 — 다른 동작을 시키거나 <see cref="Ease"/> 하면 풀린다.</summary>
         internal void Perform(DotAct wanted, float seconds, float skip = 0f)
         {
-            if (!Skilled) { Play(DotActs.Instead(wanted), seconds); return; }
+            if (!Can(wanted)) { Play(DotActs.Instead(wanted), seconds); return; }
             acting = true;
             act = wanted;
             actLength = Mathf.Max(0.01f, seconds);
             clock = actLength * skip;
             Draw();
         }
+
+        internal bool Can(DotAct wanted) => Of(wanted).Sheet != null;
+
+        /// <summary>몸을 기울인다(도). 보는 쪽으로 숙이면 양수, 뒤로 젖히면 음수.</summary>
+        internal void Lean(float degrees) => body.transform.localRotation = Quaternion.Euler(0f, 0f, facingRight ? -degrees : degrees);
 
         /// <summary>몸짓을 풀고 쉬는 자세로 돌아온다.</summary>
         internal void Ease()
@@ -378,7 +388,8 @@ namespace Jianghu.Unity.Stage
             if (shade != null) shade.localPosition = new Vector3(0f, 0.012f - transform.position.y / transform.localScale.y, 0.04f);      // 뛰어올라도 그림자는 땅에 남는다
 
             Rect uv = acting ? DotActs.Uv(act, DotActs.FrameAt(act, clock / actLength)) : held != null ? new Rect(heldFrame / (float)heldFrames, 0f, 1f / heldFrames, 1f) : living ? DotSheet.LifeUv(strolling, lifeFrame) : stroll != null ? DotSheet.LifeUv(true, frame) : DotSheet.CellUv(sheet, shown, frame);
-            Texture2D now = acting ? acts : held != null ? held : living ? life : stroll != null ? stroll : sheet, bump = acting ? actsRelief : held != null ? null : living ? lifeRelief : stroll != null ? DotSheet.Relief("Life/" + Look) : relief;
+            Repertoire part = acting ? Of(act) : null;
+            Texture2D now = acting ? part.Sheet : held != null ? held : living ? life : stroll != null ? stroll : sheet, bump = acting ? part.Relief : held != null ? null : living ? lifeRelief : stroll != null ? DotSheet.Relief("Life/" + Look) : relief;
             block.SetTexture(BaseMap, now);
             block.SetTexture(EmissionMap, now);
             block.SetTexture(BumpMap, bump != null ? bump : Texture2D.normalTexture);

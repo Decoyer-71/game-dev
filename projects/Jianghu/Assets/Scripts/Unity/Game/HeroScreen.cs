@@ -28,6 +28,7 @@ namespace Jianghu.Unity.Game
         private readonly List<Card> cards = new List<Card>();
         private readonly InputField nameField;
         private readonly Text mark, name, title, nature, about;
+        private readonly Transform gifts;
         private bool done;
 
         /// <summary>고른 사람. 표지로 돌아가면 null.</summary>
@@ -42,39 +43,43 @@ namespace Jianghu.Unity.Game
             InkUi.Page(Root);
             IReadOnlyList<Protagonist> heroes = app.Library.Heroes;
             for (int i = 0; i < heroes.Count; i++) AddBody(heroes[i]);
-            InkUi.Heading(Root, "누구의 강호인가", 250f, 620f);
+            InkUi.Heading(Root, "누구의 강호인가", 210f);
 
             // 아래의 먹줄 위에 세 갈래의 인장을 놓는다.
             RawImage rule = InkUi.Picture(Root, "Line", Resources.Load<Texture2D>("Ui/stroke"));
             InkUi.Pin(rule.gameObject, 0f, 0f, Center, 132, 1020, 26);
             for (int i = 0; i < heroes.Count; i++) AddSeal(cards[i], Center + (i - (heroes.Count - 1) * 0.5f) * 300f);
 
-            Transform side = InkUi.Pin(InkUi.Group(Root, "Record"), 1f, 0.5f, -48, 30, 420, 700, 1f, 0.5f);
+            Image record = InkUi.Panel(Root, "RecordPaper", 1f, Cut.Paper);
+            record.raycastTarget = false;
+            InkUi.Pin(record.gameObject, 1f, 0.5f, -22, 14, 476, 836, 1f, 0.5f);
+            Transform side = InkUi.Pin(InkUi.Group(Root, "Record"), 1f, 0.5f, -48, 14, 420, 800, 1f, 0.5f);
             mark = InkUi.Label(side, "Mark", "", 104, InkUi.Black, TextAnchor.MiddleCenter, true);
             InkUi.Pin(mark.gameObject, 0f, 1f, 0, 0, 116, 130, 0f, 1f);
             name = InkUi.Label(side, "Name", "", 46, InkUi.Black, TextAnchor.LowerLeft, true);
             InkUi.Pin(name.gameObject, 0f, 1f, 130, -44, 290, 76, 0f, 1f);
             title = InkUi.Label(side, "Who", "", 25, InkUi.Bronze, TextAnchor.UpperLeft, true);
-            InkUi.Pin(title.gameObject, 0f, 1f, 4, -146, 416, 70, 0f, 1f);
+            InkUi.Pin(title.gameObject, 0f, 1f, 4, -130, 416, 70, 0f, 1f);
             nature = InkUi.Label(side, "Nature", "", 22, InkUi.Ash, TextAnchor.UpperLeft);
-            InkUi.Pin(nature.gameObject, 0f, 1f, 4, -190, 416, 70, 0f, 1f);
+            InkUi.Pin(nature.gameObject, 0f, 1f, 4, -166, 416, 70, 0f, 1f);
             Image thin = InkUi.Fill(side, "Rule", new Color(0f, 0f, 0f, 0.5f));
-            InkUi.Pin(thin.gameObject, 0f, 1f, 0, -262, 420, 2, 0f, 1f);
+            InkUi.Pin(thin.gameObject, 0f, 1f, 0, -206, 420, 2, 0f, 1f);
             about = InkUi.Label(side, "About", "", 23, InkUi.Black, TextAnchor.UpperLeft);
-            about.lineSpacing = 1.1f;
-            InkUi.Pin(about.gameObject, 0f, 1f, 4, -284, 416, 240, 0f, 1f);
+            about.lineSpacing = 1.02f;
+            InkUi.Pin(about.gameObject, 0f, 1f, 4, -216, 416, 150, 0f, 1f);
+            gifts = InkUi.Pin(InkUi.Group(side, "Gifts"), 0f, 1f, 4, -376, 416, 260, 0f, 1f);
 
             Text hint = InkUi.Label(side, "NameHint", "이름", 23, InkUi.Ash);
-            InkUi.Pin(hint.gameObject, 0f, 0f, 4, 122, 70, 56, 0f, 0f);
-            Image box = InkUi.Panel(side, "NameBox", Color.white, "Quiet");
-            InkUi.Pin(box.gameObject, 0f, 0f, 80, 122, 340, 56, 0f, 0f);
+            InkUi.Pin(hint.gameObject, 0f, 0f, 4, 104, 70, 56, 0f, 0f);
+            Image box = InkUi.Panel(side, "NameBox", 1f, Cut.Card);
+            InkUi.Pin(box.gameObject, 0f, 0f, 80, 104, 340, 56, 0f, 0f);
             Text typed = InkUi.Label(box.transform, "Typed", "", 25, InkUi.Paper, TextAnchor.MiddleCenter);
             InkUi.Place(typed.gameObject, 0, 0, 1, 1, 14, 4, 14, 2);
             nameField = box.gameObject.AddComponent<InputField>();
             nameField.textComponent = typed;
             nameField.characterLimit = 6;
             Button go = InkUi.Button(side, "Depart", "여정 시작", 29, () => done = true, true);
-            InkUi.Pin(go.gameObject, 0f, 0f, 0, 22, 420, 82, 0f, 0f);
+            InkUi.Pin(go.gameObject, 0f, 0f, 0, 8, 420, 82, 0f, 0f);
             Button back = InkUi.Button(Root, "BackToTitle", "표지", 22, () => { Chosen = null; done = true; });
             InkUi.Pin(back.gameObject, 0f, 1f, 30, -34, 150, 50, 0f, 1f);
             Pick(heroes[0]);
@@ -104,7 +109,7 @@ namespace Jianghu.Unity.Game
             InkUi.Pin(card.Disc.gameObject, 0.5f, 0.5f, 0, 0, 72, 72);
             Text word = InkUi.Label(ring.transform, "Letter", letter, 40, InkUi.Paper, TextAnchor.MiddleCenter, true);
             InkUi.Pin(word.gameObject, 0.5f, 0.5f, 0, 1, 80, 80);
-            card.Name = InkUi.Label(Root, "Label", card.Hero.Background + " · " + card.Hero.Name, 25, InkUi.Black, TextAnchor.MiddleCenter, true);
+            card.Name = InkUi.Label(Root, "Label", card.Hero.Background + " · " + card.Hero.Name, 25, InkUi.Paper, TextAnchor.MiddleCenter, true);
             InkUi.Pin(card.Name.gameObject, 0f, 0f, x, 54, 280, 40);
         }
 
@@ -131,14 +136,19 @@ namespace Jianghu.Unity.Game
                 card.Seal.localScale = Vector3.one * (on ? 1.16f : 0.92f);
                 Color own = SealOf(card.Hero.Alignment).color;
                 card.Disc.color = on ? own : Color.Lerp(own, new Color(0.24f, 0.23f, 0.22f), 0.72f);
-                card.Name.color = on ? InkUi.Black : InkUi.Ash;
-                if (on) card.Body.SetSiblingIndex(cards.Count);          // 고른 사람이 앞에 선다(0 은 종이)
+                card.Name.color = on ? InkUi.Paper : InkUi.Faint;
+                if (on) card.Body.SetSiblingIndex(cards.Count + 1);      // 고른 사람이 앞에 선다(0 과 1 은 뒷배경)
             }
+            InkUi.Follow(hero.Alignment);
+            foreach (Graphic one in Root.GetComponentsInChildren<Graphic>()) if (one is Shard || one is Backcloth) one.SetVerticesDirty();
+            mark.color = InkUi.Accent;
             mark.text = SealOf(hero.Alignment).letter;
             name.text = hero.Name;
             title.text = hero.Title;
             nature.text = hero.Nature;
             about.text = hero.About;
+            UiFactory.Clear(gifts);
+            GrowthView.Draw(gifts, hero.Growth, 416f);
         }
 
         public IEnumerator Run()

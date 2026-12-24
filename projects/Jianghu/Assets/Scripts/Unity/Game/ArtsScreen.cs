@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Jianghu.Core.Combat;
 using Jianghu.Core.Journey;
 using Jianghu.Core.Martial;
+using Jianghu.Core.Martial.Display;
 using Jianghu.Core.Martial.Morphemes;
 using UnityEngine;
 using UnityEngine.UI;
@@ -28,10 +29,10 @@ namespace Jianghu.Unity.Game
             InkUi.Page(Root);
             InkUi.Heading(Root, "무공");
 
-            Image left = InkUi.Panel(Root, "List", Color.white, "Sheet");
+            Image left = InkUi.Panel(Root, "List", 1f, Cut.Paper);
             InkUi.Place(left.gameObject, 0, 0, 0.38f, 1, 60, 40, 10, 116);
             list = InkUi.Scroll(left.transform, "Scroll");
-            Image right = InkUi.Panel(Root, "Detail", Color.white, "Sheet");
+            Image right = InkUi.Panel(Root, "Detail", 1f, Cut.Paper);
             InkUi.Place(right.gameObject, 0.38f, 0, 1, 1, 10, 40, 60, 116);
             detail = InkUi.Group(right.transform, "Body").transform;
 
@@ -42,7 +43,7 @@ namespace Jianghu.Unity.Game
             Button order = InkUi.Button(Root, "OpenOrder", "초식 순서", 24, () => app.StartCoroutine(OpenOrder()), true);
             InkUi.Pin(order.gameObject, 1f, 1f, -552, -34, 220, 56, 1f, 1f);
 
-            lore = InkUi.Label(Root, "LoreLeft", "", 28, InkUi.Slate, TextAnchor.MiddleRight, true);
+            lore = InkUi.Label(Root, "LoreLeft", "", 28, InkUi.Paper, TextAnchor.MiddleRight, true);
             InkUi.Pin(lore.gameObject, 1f, 1f, -796, -34, 260, 56, 1f, 1f);
             picked = app.State.Arts.Count > 0 ? app.State.Arts[0] : null;
             Refresh();
@@ -95,7 +96,7 @@ namespace Jianghu.Unity.Game
         {
             Text name = InkUi.Label(detail, "Name", art.Art.Name, 48, InkUi.Black, TextAnchor.MiddleLeft, true);
             InkUi.Pin(name.gameObject, 0f, 1f, 40, -28, 560, 66, 0f, 1f);
-            Text kind = InkUi.Label(detail, "Kind", Describe.Weapon(art.Art.Discipline) + (art.Art.Kind == ArtKind.Attack ? "법   " + Held(art.Art) : "")
+            Text kind = InkUi.Label(detail, "Kind", (art.Art.IsWandererArt ? "강호" : art.Art.School) + "   " + Describe.Weapon(art.Art.Discipline) + (art.Art.Kind == ArtKind.Attack ? "법   " + Held(art.Art) : "")
                 + (art.Art.QiCost > 0 ? "   기력 " + art.Art.QiCost : ""), 24, InkUi.Ash);
             InkUi.Pin(kind.gameObject, 0f, 1f, 42, -98, 420, 34, 0f, 1f);
             // 성취는 숫자 대신 붉은 먹점으로 찬다.
@@ -109,7 +110,7 @@ namespace Jianghu.Unity.Game
             IReadOnlyList<Morpheme> letters = Invention.LettersOf(art.Art);
             for (int i = 0; i < letters.Count; i++)
             {
-                Image card = InkUi.Panel(detail, "Letter" + i, InkUi.Ink, "Glyph");
+                Image card = InkUi.Panel(detail, "Letter" + i, 0.94f, Cut.Card);
                 InkUi.Pin(card.gameObject, 0f, 1f, 42 + i * 180, -146, 164, 198, 0f, 1f);
                 Text hanja = InkUi.Label(card.transform, "Hanja", letters[i].Hanja.ToString(), 74, InkUi.Gold, TextAnchor.MiddleCenter);
                 InkUi.Place(hanja.gameObject, 0, 0.42f, 1, 1);
@@ -117,55 +118,107 @@ namespace Jianghu.Unity.Game
                 InkUi.Place(read.gameObject, 0, 0, 1, 0.42f, 4, 8, 4, 0);
             }
 
-            var notes = new List<(string head, string body)>
-            {
-                ("글자", art.Stage >= Invention.InsightStage ? "모두 깨쳤다. 무공 창안에 쓸 수 있다."
-                    : Invention.InsightStage + "성에 이르면 깨친다. 깨친 글자는 무공 창안에 쓴다."),
-            };
-            if (art.Art.Kind == ArtKind.Attack)
-            {
-                Morpheme form = CrisisRule.FormOf(art.Art);
-                if (form != null) notes.Add(("형", form.Hanja + "   " + form.Meaning));
-                notes.Add(("절초", "반드시 명중하는 강공. 적의 살초를 받아친다."));
-            }
-            else if (art.Art.Kind == ArtKind.Internal) notes.Add(("절초", "체력과 기력을 되찾고 상태이상을 푼다. 적의 살초를 막아 낸다."));
-            else notes.Add(("절초", "모든 적을 베고 잔영을 남긴다. 잔영은 다음 살초를 한 번 흘려보낸다."));
-            AffinityGrade fit = Affinity.Of(App.State.Alignment, art.Art);
-            if (fit != AffinityGrade.Fit) notes.Add((Affinity.NameOf(fit), "몸에 맞지 않는다. 심득이 더 들고 " + Affinity.MaxStage(fit) + "성에서 막힌다."));
-            if (App.State.IsAtPeak(art)) notes.Add(("수련", art.IsMastered ? "완숙의 경지다." : "이 몸으로는 여기까지다."));
-            else
-            {
-                int next = Mathf.Min(MartialStage.MaxStage, art.Stage + 1), cost = App.State.TrainCost(art);
-                double after = AlignmentCurve.PowerMultiplier(art.EffectiveAlignment, MartialStage.ProficiencyForStage(next));
-                notes.Add(("수련", next + "성이 되면 위력이 " + Mathf.Max(1, Mathf.RoundToInt((float)(after / art.PowerMultiplier - 1.0) * 100f)) + "% 오른다."
-                    + (App.State.Lore < cost ? " 심득이 " + (cost - App.State.Lore) + " 모자란다." : "")));
-            }
-            float at = -372f;
-            foreach ((string head, string body) in notes)
-            {
-                Text label = InkUi.Label(detail, "Head", head, 24, InkUi.Bronze, TextAnchor.UpperLeft, true);
-                InkUi.Pin(label.gameObject, 0f, 1f, 42, at, 70, 34, 0f, 1f);
-                Text line = InkUi.Label(detail, "Note", body, 24, InkUi.Black, TextAnchor.UpperLeft);
-                RectTransform box = InkUi.Place(line.gameObject, 0, 1, 1, 1, 122, at - 34, 42, -at);
-                float tall = line.cachedTextGeneratorForLayout.GetPreferredHeight(line.text, line.GetGenerationSettings(new Vector2(box.rect.width, 0f))) / line.pixelsPerUnit;
-                box.offsetMin = new Vector2(box.offsetMin.x, at - tall);
-                at -= Mathf.Max(34f, tall) + 14f;
-            }
+            ShowPower(art);
+            ShowTraits(art);
 
             bool worn = App.State.EquippedIn(art.Art.Kind) == art, wield = App.State.CanWield(art.Art);
             Button equip = InkUi.Button(detail, "Equip", worn ? "장착 중" : wield ? "장착" : ShopScreen.KindOf(art.Art.Discipline) + " 필요", 25, () => { App.State.Equip(art); Refresh(); }, true);
             InkUi.Pin(equip.gameObject, 0f, 0f, 40, 36, 260, 64, 0f, 0f);
             equip.interactable = !worn && wield;
-            Button train = InkUi.Button(detail, "Train", App.State.IsAtPeak(art) ? "더 오를 데 없음" : "수련   심득 " + App.State.TrainCost(art) + "   " + JourneyState.TrainDays + "일", 25, () =>
-            {
-                App.State.Train(art);
-                Sound.Play("finisher", 0.5f, 1.2f);
-                App.Announce(new[] { art.Art.Name + " " + art.Stage + "성" });
-                foreach (LearnedArt fresh in App.State.TakeInsights()) App.Announce(new[] { Invention.InsightLine(fresh) });
-                Refresh();
-            });
+            Button train = InkUi.Button(detail, "Train", App.State.IsAtPeak(art) ? "더 오를 데 없음" : "수련   심득 " + App.State.TrainCost(art) + "   " + JourneyState.TrainDays + "일", 25, () => { if (!training) App.StartCoroutine(Meditate(art)); });
             InkUi.Pin(train.gameObject, 0f, 0f, 316, 36, 320, 64, 0f, 0f);
             train.interactable = App.State.CanTrain(art);
+        }
+
+        /// <summary>
+        /// 능력치 막대. 같은 종류의 무공 가운데 가장 센 것을 끝으로 삼아 길이로 견준다. 맨 위의 본바탕은 수련하면 느는 몫까지 이어 그린다.
+        /// </summary>
+        private void ShowPower(LearnedArt art)
+        {
+            const float left = 172f, width = 330f;
+            ArtKind kind = art.Art.Kind;
+            int might = App.State.WholeStats.Attack;
+            int now = ArtScale.PowerOf(art.Art, art.PowerMultiplier, might), then = now, leap = art.Stage;
+            // 마공은 계단처럼 자란다. 바로 다음 성에 오르지 않으면 언제 오르는지를 적는다.
+            while (!App.State.IsAtPeak(art) && then <= now && leap < MartialStage.MaxStage)
+                then = Mathf.Max(now, ArtScale.PowerOf(art.Art, AlignmentCurve.PowerMultiplier(art.EffectiveAlignment, MartialStage.ProficiencyForStage(++leap)), might));
+            float full = ArtScale.Root(kind, might);
+
+            float y = -366f;
+            Row(kind == ArtKind.Attack ? "위력" : kind == ArtKind.Internal ? "공력" : "신법", y, 27);
+            Stripe.Draw(detail, "Power", left, y - 5, width, 28, now / full, then / full, InkUi.Crimson, new Color(0.86f, 0.62f, 0.18f, 0.95f));
+            // 성마다 눈금을 긋는다. 다음 눈금까지가 이번 수련의 몫이다.
+            for (int stage = 1; stage <= MartialStage.MaxStage; stage++)
+            {
+                float at = ArtScale.PowerOf(art.Art, AlignmentCurve.PowerMultiplier(art.EffectiveAlignment, MartialStage.ProficiencyForStage(stage)), might) / full;
+                InkUi.Pin(InkUi.Fill(detail, "Notch", new Color(0f, 0f, 0f, 0.45f)).gameObject, 0f, 1f, left + width * Mathf.Clamp01(at), y - 34, 2, 7, 0.5f, 1f);
+            }
+            Text number = InkUi.Label(detail, "PowerNow", now.ToString(), 30, InkUi.Black, TextAnchor.MiddleLeft, true);
+            InkUi.Pin(number.gameObject, 0f, 1f, left + width + 18, y, 90, 38, 0f, 1f);
+            if (then > now)
+            {
+                Text gain = InkUi.Label(detail, "PowerGain", "+" + (then - now) + (leap > art.Stage + 1 ? "  " + leap + "성" : ""), 24, new Color(0.70f, 0.44f, 0.05f), TextAnchor.MiddleLeft, true);
+                InkUi.Pin(gain.gameObject, 0f, 1f, left + width + 26 + number.preferredWidth, y, 130, 38, 0f, 1f);
+            }
+            y -= 52f;
+
+            int shown = 0;
+            foreach (StatAxisValue axis in ArtScale.Of(art.Art))
+            {
+                if (++shown > 5) break;
+                Row(axis.Name, y, 22);
+                Stripe.Draw(detail, "Axis " + axis.Name, left, y - 9, width, 14, Mathf.Max(0.04f, (float)System.Math.Abs(axis.Value) / ArtScale.Most(kind, axis.Name)), 0f, axis.Name == "기력소모" == axis.IsGain ? new Color(0.62f, 0.25f, 0.20f, 0.75f) : InkUi.Moss, Color.clear);
+                Text value = InkUi.Label(detail, "Value", axis.Text, 22, axis.Name == "기력소모" == axis.IsGain ? InkUi.Crimson : InkUi.Moss, TextAnchor.MiddleLeft, true);
+                InkUi.Pin(value.gameObject, 0f, 1f, left + width + 18, y, 130, 32, 0f, 1f);
+                y -= 36f;
+            }
+
+            void Row(string word, float at, int size)
+            {
+                Text name = InkUi.Label(detail, "Axis", word, size, InkUi.Black, TextAnchor.MiddleLeft, true);
+                name.horizontalOverflow = HorizontalWrapMode.Overflow;
+                InkUi.Pin(name.gameObject, 0f, 1f, 42, at, 130, size + 10, 0f, 1f);
+            }
+        }
+
+        /// <summary>오른쪽에 늘어놓는 것 — 어느 문파의 무엇이고, 무엇을 걸며, 절초가 무엇을 하는가.</summary>
+        private void ShowTraits(LearnedArt art)
+        {
+            MartialArt of = art.Art;
+            var lines = new List<(Glyph glyph, string word, Color ink)>();
+            Dantian used = JourneyState.DantianUsedBy(of.Kind);
+            lines.Add((GrowthView.GlyphOf(used), Growth.Names[(int)used], InkUi.Black));
+            foreach (StatusApplication each in of.Effects) lines.Add((Glyph.Strike, StatusApplication.NameOf(each.Kind) + " " + each.ChancePercent + "%", InkUi.Crimson));
+            lines.Add(of.Kind == ArtKind.Attack ? (Glyph.Duel, "절초  필중의 강공", InkUi.Black) : of.Kind == ArtKind.Internal ? (Glyph.Guard, "절초  회복과 막기", InkUi.Black) : (Glyph.Dodge, "절초  모두 베기와 잔영", InkUi.Black));
+            lines.Add((Glyph.Arts, art.Stage >= Invention.InsightStage ? "깨친 글자" : Invention.InsightStage + "성에 글자 깨침", art.Stage >= Invention.InsightStage ? InkUi.Moss : InkUi.Ash));
+            AffinityGrade fit = Affinity.Of(App.State.Alignment, of);
+            if (fit != AffinityGrade.Fit) lines.Add((Glyph.Sealed, Affinity.NameOf(fit) + "  " + Affinity.MaxStage(fit) + "성이 끝", InkUi.Crimson));
+            float y = -362f;
+            foreach ((Glyph glyph, string word, Color ink) in lines)
+            {
+                RawImage icon = InkUi.Icon(detail, glyph);
+                InkUi.Pin(icon.gameObject, 1f, 1f, -232, y, 38, 38, 1f, 1f);
+                Text text = InkUi.Label(detail, "Trait", word, 22, ink, TextAnchor.MiddleLeft, true);
+                text.horizontalOverflow = HorizontalWrapMode.Overflow;
+                InkUi.Pin(text.gameObject, 1f, 1f, -10, y, 214, 38, 1f, 1f);
+                y -= 42f;
+            }
+        }
+
+        private bool training;
+
+        private IEnumerator Meditate(LearnedArt art)
+        {
+            training = true;
+            bool great = App.State.WillBeGreat();
+            var trance = new MeditateScreen(App, art, great);
+            yield return trance.Run();
+            App.State.Train(art, great);
+            Refresh();
+            trance.Close();
+            if (great) App.Announce(new[] { Growth.Names[(int)JourneyState.DantianUsedBy(art.Art.Kind)] + " +1" });          // 몇 성이 되었는지는 화면에 이미 보인다
+            foreach (LearnedArt fresh in App.State.TakeInsights()) App.Announce(new[] { Invention.InsightLine(fresh) });
+            training = false;
         }
 
         /// <summary>이 무공을 쓸 때 손에 드는 것.</summary>
@@ -199,7 +252,51 @@ namespace Jianghu.Unity.Game
         public IEnumerator Run()
         {
             yield return null;
-            while (!done && !(Root.gameObject.activeSelf && Dismissed(KeyCode.C))) yield return null;
+            while (!done && !(Root.gameObject.activeSelf && !training && Dismissed(KeyCode.C))) yield return null;
+        }
+    }
+
+    /// <summary>능력치 막대의 끝. 온 강호의 같은 종류 무공 가운데 가장 큰 값이다.</summary>
+    internal static class ArtScale
+    {
+        private static readonly Dictionary<(ArtKind, string), float> most = new Dictionary<(ArtKind, string), float>();
+        private const float Scale = 10f;
+
+        /// <summary>한 번 휘두를 때의 위력 — 몸의 공격에 무공이 보태는 몫을 더한 것. 내공과 경공은 수련의 배율(%)이다. 화면에는 열 배로 적어 한 성의 차이가 숫자로도 보이게 한다.</summary>
+        public static int PowerOf(MartialArt art, double multiplier, int might) =>
+            Mathf.RoundToInt((float)(art.Kind == ArtKind.Attack ? (might + Jianghu.Core.Combat.CombatResolver.ArtPower(art, multiplier)) * Scale : 100.0 * multiplier));
+
+        /// <summary>글자들이 바꾼 능력치를 큰 것부터. 공격은 위력 막대에 이미 들어 있다.</summary>
+        public static List<StatAxisValue> Of(MartialArt art)
+        {
+            var axes = new List<StatAxisValue>();
+            foreach (StatAxisValue axis in ArtStatDeltaDisplay.NonZeroAxes(art.Delta)) if (art.Kind != ArtKind.Attack || axis.Name != "공격") axes.Add(axis);
+            axes.Sort((a, b) => Share(art.Kind, b).CompareTo(Share(art.Kind, a)));
+            return axes;
+        }
+
+        private static float Share(ArtKind kind, StatAxisValue axis) => (float)System.Math.Abs(axis.Value) / Most(kind, axis.Name);
+
+        public static float Most(ArtKind kind, string axis)
+        {
+            if (most.TryGetValue((kind, axis), out float found)) return found;
+            float top = 0.01f;
+            foreach (MartialArt art in MartialArtCatalog.All)
+                if (art.Kind == kind)
+                    foreach (StatAxisValue each in ArtStatDeltaDisplay.NonZeroAxes(art.Delta))
+                        if (each.Name == axis) top = Mathf.Max(top, (float)System.Math.Abs(each.Value));
+            return most[(kind, axis)] = top;
+        }
+
+        /// <summary>맨 위 막대의 끝 — 열 성에 이른 가장 센 무공.</summary>
+        public static float Root(ArtKind kind, int might)
+        {
+            float top = 1f;
+            foreach (MartialArt art in MartialArtCatalog.All)
+                if (art.Kind == kind)
+                    foreach (Alignment side in new[] { Alignment.Orthodox, Alignment.Unorthodox, Alignment.Demonic })
+                        top = Mathf.Max(top, PowerOf(art, AlignmentCurve.PowerMultiplier(side, AlignmentCurve.MaxProficiency(side)), might));
+            return top;
         }
     }
 }

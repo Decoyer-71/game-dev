@@ -1,0 +1,106 @@
+using Jianghu.Core.Martial;
+// 저장을 이어서 단추를 차례로 누르고, 적어 준 자리에서 찍는다. Play 를 막 켠 표지에서 실행한다.
+// 실행:  unity command script run --file AgentScripts/dots/ScreenTour.cs --entry ScreenTour.Run --args '["<폴더>","Continue|~2|Arts|#무공|Back"]' --timeout 100
+// 걸음:  단추 이름(앞부분만 맞아도 된다) 누르기 · "#이름" 찍기 · "~초" 기다리기 · "@x z" 그 자리로 옮겨 서기 · "?이름" 있으면 누르기 · "^" 이야기를 넘겨 마을로 · "!이름 초" 0.25초마다 이어 찍기
+//        "*코드이름 값" 은 JourneyState 에 심득 등을 준다(심득 · 깨달음 · 은전).
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text;
+using System.Threading.Tasks;
+using Jianghu.Core.Journey;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+public static class ScreenTour
+{
+    public static async Task<string> Run(string folder, string steps)
+    {
+        Application.runInBackground = true;
+        System.AppDomain.CurrentDomain.GetAssemblies().Select(a => a.GetType("Jianghu.Unity.Game.GameApp")).First(t => t != null).GetField("SaveName").SetValue(null, "journey_walk.txt");
+        Directory.CreateDirectory(folder);
+        var log = new StringBuilder();
+        Application.LogCallback listen = (text, stack, type) => { if (type == LogType.Exception || type == LogType.Error || type == LogType.Warning) log.AppendLine("!! " + text + "\n" + stack); };
+        Application.logMessageReceived += listen;
+        foreach (string step in steps.Split('|'))
+        {
+            string rest = step.Length > 1 ? step.Substring(1) : "";
+            if (step[0] == '#') { await Shot(folder, rest); continue; }
+            if (step[0] == '~') { await Task.Delay((int)(float.Parse(rest) * 1000)); continue; }
+            if (step[0] == '!')
+            {
+                string[] w = rest.Split(' ');
+                float end = Time.realtimeSinceStartup + float.Parse(w[1]);
+                for (int i = 0; Time.realtimeSinceStartup < end; i++) await Shot(folder, w[0] + i.ToString("00"));
+                continue;
+            }
+            if (step[0] == '^')      // 이야기를 넘겨 마을로 나온다
+            {
+                for (int i = 0; i < 300 && !Object.FindObjectsByType<Button>(FindObjectsSortMode.None).Any(b => b.name == "Road"); i++)
+                {
+                    Button next = Object.FindObjectsByType<Button>(FindObjectsSortMode.None).FirstOrDefault(b => b.isActiveAndEnabled && b.interactable && (b.name == "Advance" || b.name == "Choice0" || b.name == "CloseGuide"));
+                    if (next != null) next.onClick.Invoke();
+                    await Task.Delay(60);
+                }
+                await Task.Delay(700); continue;
+            }
+            if (step[0] == '>')      // 이야기를 n 번 넘기며 넘길 때마다 찍는다: ">이름 번수 간격"
+            {
+                string[] w = rest.Split(' ');
+                for (int i = 0; i < int.Parse(w[1]); i++)
+                {
+                    await Task.Delay(int.Parse(w[2]));
+                    await Shot(folder, w[0] + i.ToString("00"));
+                    for (int k = 0; k < 2; k++)
+                    {
+                        Button next = Object.FindObjectsByType<Button>(FindObjectsSortMode.None).FirstOrDefault(b => b.isActiveAndEnabled && b.interactable && (b.name == "Advance" || b.name == "Choice0" || b.name == "CloseGuide" || b.name == "Engage"));
+                        if (next != null) next.onClick.Invoke();
+                        await Task.Delay(60);
+                    }
+                }
+                continue;
+            }
+            if (step[0] == '%')      // 마우스를 올린다
+            {
+                GameObject over = Object.FindObjectsByType<RectTransform>(FindObjectsSortMode.None).Select(r => r.gameObject).FirstOrDefault(g => g.name == rest);
+                if (over == null) log.AppendLine("없다: " + rest); else ExecuteEvents.ExecuteHierarchy(over, new PointerEventData(EventSystem.current), ExecuteEvents.pointerEnterHandler);
+                await Task.Delay(500); continue;
+            }
+            if (step[0] == '@' || step[0] == '*')
+            {
+                MonoBehaviour app = Object.FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None).First(m => m.GetType().Name == "GameApp");
+                string[] w = rest.Split(' ');
+                if (step[0] == '@') app.GetType().GetProperty("At").SetValue(app, new FieldPoint(double.Parse(w[0]), double.Parse(w[1])));
+                else
+                {
+                    var state = (JourneyState)app.GetType().GetProperty("State").GetValue(app);
+                    if (w[0] == "심득") state.EarnLore(int.Parse(w[1])); else if (w[0] == "깨달음") state.Awaken(int.Parse(w[1]));
+                    else foreach (MartialArt art in MartialArtCatalog.All) if (art.Name == w[0]) state.Equip(state.Learn(art, int.Parse(w[1])));      // "*무공 익힌횟수" — 익혀서 찬다
+                }
+                continue;
+            }
+            bool maybe = step[0] == '?';
+            string name = maybe ? rest : step;
+            Button button = null;
+            for (int i = 0; i < (maybe ? 4 : 60) && button == null; i++)
+            {
+                List<Button> all = Object.FindObjectsByType<Button>(FindObjectsSortMode.None).Where(b => b.isActiveAndEnabled && b.interactable).ToList();
+                button = all.LastOrDefault(b => b.name == name) ?? all.FirstOrDefault(b => b.name.StartsWith(name));
+                if (button == null) await Task.Delay(100);
+            }
+            if (button == null) { if (!maybe) { log.AppendLine("없는 단추: " + name + " — 있는 것: " + string.Join(", ", Object.FindObjectsByType<Button>(FindObjectsSortMode.None).Where(b => b.isActiveAndEnabled).Select(b => b.name).Take(40))); break; } continue; }
+            button.onClick.Invoke();
+            await Task.Delay(300);
+        }
+        Application.logMessageReceived -= listen;
+        return log.Length == 0 ? "탈 없음" : log.ToString();
+    }
+
+    static async Task Shot(string folder, string name)
+    {
+        ScreenCapture.CaptureScreenshot(Path.Combine(folder, name + ".png"));
+        await Task.Delay(200);
+    }
+}

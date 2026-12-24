@@ -20,13 +20,13 @@ namespace Jianghu.Unity.Game
             this.place = place;
             InkUi.Page(Root);
             InkUi.Heading(Root, place.ShopName);
-            purse = InkUi.Label(Root, "Purse", "", 28, InkUi.Bronze, TextAnchor.MiddleRight, true);
+            purse = InkUi.Label(Root, "Purse", "", 28, InkUi.Gold, TextAnchor.MiddleRight, true);
             InkUi.Pin(purse.gameObject, 1f, 1f, -270, -34, 300, 56, 1f, 1f);
 
-            Image left = InkUi.Panel(Root, "Wares", Color.white, "Sheet");
+            Image left = InkUi.Panel(Root, "Wares", 1f, Cut.Paper);
             InkUi.Place(left.gameObject, 0, 0, 0.62f, 1, 60, 40, 10, 116);
             wares = InkUi.Group(left.transform, "Rows").transform;
-            Image right = InkUi.Panel(Root, "Owned", Color.white, "Sheet");
+            Image right = InkUi.Panel(Root, "Owned", 1f, Cut.Paper);
             InkUi.Place(right.gameObject, 0.62f, 0, 1, 1, 10, 40, 60, 116);
             owned = InkUi.Group(right.transform, "Rows").transform;
             Button close = InkUi.Button(Root, "CloseShop", "닫기", 24, () => done = true);

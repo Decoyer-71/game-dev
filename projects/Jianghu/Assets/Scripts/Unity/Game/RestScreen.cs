@@ -15,7 +15,7 @@ namespace Jianghu.Unity.Game
             JourneyState state = app.State;
             Image dim = InkUi.Fill(Root, "Dim", new Color(0.03f, 0.028f, 0.027f, 0.55f), true);
             InkUi.Place(dim.gameObject, 0, 0, 1, 1);
-            Image panel = InkUi.Panel(Root, "Panel", InkUi.Ink);
+            Image panel = InkUi.Panel(Root, "Panel", 0.94f, Cut.Slab);
             InkUi.Pin(panel.gameObject, 0.5f, 0.5f, 0, 0, 900, 460);
             Text title = InkUi.Label(panel.transform, "Title", "휴식", 40, InkUi.Gold, TextAnchor.MiddleLeft, true);
             InkUi.Pin(title.gameObject, 0f, 1f, 44, -26, 300, 56, 0f, 1f);

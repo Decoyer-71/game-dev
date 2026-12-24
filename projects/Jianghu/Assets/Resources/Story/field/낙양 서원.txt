@@ -1,0 +1,65 @@
+// draw_fields.py 가 지은 지도다. 고칠 때는 AgentScripts/fields/draw_fields.py 를 고치고 다시 돌린다.
+
+글자 * 풀 flowers 0.55
+글자 . 풀
+글자 C 풀 tree_cherry 4.4 막힘
+글자 T 풀 tree_oak|tree_oak|tree_cherry 4.8 막힘
+글자 b 풀 bush|flowerbush 1.1 막힘
+글자 g 풀 grass_tall 0.7
+글자 h 절돌
+글자 o 포석
+
+공기 낮 맑음
+해 1.25 46 -28 FFF2D8
+안개 28 76 D8E2E8
+노출 0.4
+둘레 tree_oak|tree_cherry 5
+소리 town
+
+세움 taohouse 23 24 5 발판 4.90 2.2
+세움 pavilion 36 21 4.6 발판 3.00 1.6
+세움 pond 9.6 20 2.6 발판 3.46 1.8
+세움 steles 16 21.6 1.8 발판 1.40 0.4
+세움 plum_pink 31 24.6 4.8 발판 1.00 0.6
+세움 stele 29.4 20.4 2.2 발판 1.16 0.5
+길목 낙양 44.6 14
+길목 화산 1.4 14
+자리 서원 마당 22 20
+자리 정자 36 19.4
+자리 연못가 10 17.8
+자리 비석 앞 29.4 18.8
+자리 담장 밖 34 5
+
+지도
+TTT.T.TT.T*TT.TTTT..T.TTTT.TbTTT.TTT*T.TT.TT..
+.TTTT..T.T..TTT..TT.TT.T.TTTT.TT.T.T.T.TT..TTT
+.T.TTT...TTTTT..T.T.T.T..T..TT.b.TT.TTT.b.TTT.
+TT......bTT..T.TT..........T..T.......T..b.TTT
+..T................................*...g*....T
+TT...b....*.bb.............................TTT
+TT.................b...................b...TTT
+.T...........C...b.........................TTT
+TT............hhhhhhhhhhhhhhhhhh...........TTT
+.TT...........hhhhhhhhhhhhhhhhhh..........T.T.
+TT............hhhhhhhhhhhhhhhhhh..........C...
+T.T..b........hhhhhhhhhhhhhhhhhh.......b....TT
+TTT..........Chhhhhhhhhhhhhhhhhh..........T.T.
+T.T...........hhhhhhhhhhhhhhhhhhg............T
+T.....b..g........*g......g..*..............TT
+T.T..........oooooooooooooooooooo...........TT
+.oooooooooooooooooooooooooooooooooooooooooooo.
+oooooooooooooooooooooo..oooooooooooooooooooooo
+oooooooooo....b...C..*........g.g...oooooooooo
+.............C................................
+..........g................g......g..C*.......
+................C.............................
+............*............g....................
+..............................................
+TTT...................................**...TT.
+TTT*.g......*C.......b.....................TT.
+TTTg............g.......*..*.................T
+.T.......................................*T.TT
+.TT........T........T.T......TT...g*.......TTT
+...TTT...T....T.T.bTT.TT.T.TTT..TT...bT.TTT.T.
+T..TTTTTTT.TTT..T.TT.C.TT.TT..TTTTTTTT.T.TTTT.
+..T..TTT.T.TTTT.TTT..T.TT.TT.TTT.T.TTT.T.TTTTT

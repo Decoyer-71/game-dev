@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.UI;
+using Jianghu.Core.Martial;
 
 namespace Jianghu.Unity.Game
 {
@@ -24,6 +25,20 @@ namespace Jianghu.Unity.Game
         public static readonly Color Moss = new Color(0.10f, 0.40f, 0.20f);
         public static readonly Color Slate = new Color(0.13f, 0.29f, 0.50f);
         public static readonly Color Crimson = new Color(0.62f, 0.12f, 0.09f);
+
+        /// <summary>주인공의 빛깔. 고른 단추, 판 뒤에 어긋난 조각, 목록 화면의 뒤가 모두 이 색을 따른다.</summary>
+        public static Color Accent { get; private set; } = Tint(Alignment.Demonic);
+
+        public static void Follow(Alignment side) => Accent = Tint(side);
+
+        public static Color Tint(Alignment side) =>
+            side == Alignment.Orthodox ? new Color(0.11f, 0.30f, 0.72f) :
+            side == Alignment.Unorthodox ? new Color(0.80f, 0.35f, 0.03f) : new Color(0.74f, 0.05f, 0.10f);
+
+        private static float opened = -1f;
+        /// <summary>화면이 막 열렸는가. 이때 세운 조각만 베이듯 펼쳐진다. 줄을 새로 그릴 때마다 펼치면 어지럽다.</summary>
+        public static bool Fresh => Time.unscaledTime - opened < 0.02f;
+        public static void Open() => opened = Time.unscaledTime;
 
         private static Font plain, heavy;
         private static readonly System.Collections.Generic.Dictionary<string, Sprite> frames = new();
@@ -86,10 +101,6 @@ namespace Jianghu.Unity.Game
             tex.wrapMode = TextureWrapMode.Clamp;
             (int x, int y) = key switch
             {
-                "Panel" => (40, 40),
-                "Plate" => (150, 20),
-                "Meter" => (6, 5),
-                "Quiet" or "Light" => (14, 14),
                 "Cursor" or "Wash" or "WashLine" => (0, 0),
                 _ => (12, 12)
             };
@@ -97,33 +108,51 @@ namespace Jianghu.Unity.Game
                 new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(x, y, x, y));
         }
 
-        public static Image Panel(Transform parent, string name, Color fill, string key = "Panel")
+        /// <summary>벤 조각 하나. <see cref="Cut.Paper"/> 와 <see cref="Cut.Name"/> 위에는 검은 글씨, 나머지에는 흰 글씨를 쓴다.</summary>
+        public static Shard Panel(Transform parent, string name, float alpha = 0.94f, Cut cut = Cut.Slab)
         {
-            Image back = Fill(parent, name, fill, true);
-            back.sprite = Frame(key);
-            if (back.sprite != null) back.color = new Color(1, 1, 1, fill.a);
-            back.type = key == "Panel" ? Image.Type.Tiled : Image.Type.Sliced;       // 붓자국 가장자리는 늘이지 않고 잇는다
+            Shard back = Shard.Make(parent, name, cut, alpha);
+            back.raycastTarget = true;
             return back;
         }
 
-        /// <summary>수묵 종이 한 장. 목록 화면의 바탕이고, 이 위에서는 검은 글씨를 쓴다.</summary>
-        public static RawImage Page(Transform parent)
+        /// <summary>목록 화면의 뒤. 어두운 먹 산을 주인공의 빛깔이 가른다. 글은 종이 조각 위에 쓴다.</summary>
+        public static void Page(Transform parent)
         {
             RawImage page = Picture(parent, "Page", Resources.Load<Texture2D>("Ui/page"));
             page.raycastTarget = true;
+            page.color = new Color(0.15f, 0.145f, 0.155f);
             Place(page.gameObject, 0, 0, 1, 1);
-            return page;
+            var slash = new GameObject("Backcloth", typeof(Backcloth));
+            slash.transform.SetParent(parent, false);
+            slash.GetComponent<Backcloth>().raycastTarget = false;
+            Place(slash, 0, 0, 1, 1);
         }
 
-        /// <summary>붓 한 획 위에 흰 글씨로 쓴 화면 제목.</summary>
-        public static Text Heading(Transform parent, string title, float x = 34f, float width = 430f)
+        /// <summary>화면 제목. 활자를 하나씩 오려 붙인 듯 글자마다 크기와 기울기와 바탕이 다르다.</summary>
+        public static void Heading(Transform parent, string title, float x = 34f)
         {
-            Image stroke = Panel(parent, "Heading", Color.white, "Plate");
-            stroke.raycastTarget = false;
-            Pin(stroke.gameObject, 0f, 1f, x, -12, width, 92, 0f, 1f);
-            Text text = Label(stroke.transform, "Title", title, 38, Paper, TextAnchor.MiddleCenter);
-            Place(text.gameObject, 0, 0, 1, 1, 60, 6, 60, 0);
-            return text;
+            Tiles(Pin(Group(parent, "Heading"), 0f, 1f, x, -8, 10, 104, 0f, 1f), title, 84f);
+        }
+
+        /// <summary>오려 붙인 활자 한 줄. 첫 글자의 크기를 주면 나머지는 그보다 작다. 줄의 길이를 돌려준다.</summary>
+        public static float Tiles(Transform row, string title, float most)
+        {
+            float at = 0f;
+            for (int i = 0; i < title.Length; i++)
+            {
+                if (title[i] == ' ') { at += most * 0.26f; continue; }
+                bool first = i == 0, white = i % 3 == 1;
+                float size = first ? most : most * (0.69f + title[i] * 7 % 11 * 0.012f);
+                var cut = Shard.Make(row, "Tile" + title[i] + i, first ? Cut.Tile : white ? Cut.TileLight : Cut.TileDark, 1f);
+                cut.raycastTarget = false;
+                Pin(cut.gameObject, 0f, 0.5f, at, title[i] * 13 % 13 - 6f - (first ? 0f : 6f), size, size, 0f, 0.5f).localRotation = Quaternion.Euler(0f, 0f, first ? 5f : title[i] * 5 % 13 - 6f);
+                Text letter = Label(cut.transform, "Letter", title[i].ToString(), Mathf.RoundToInt(size * 0.74f), white ? Black : Paper, TextAnchor.MiddleCenter, true);
+                letter.horizontalOverflow = HorizontalWrapMode.Overflow;
+                Place(letter.gameObject, 0, 0, 1, 1, 0, 2, 0, 0);
+                at += size - 3f;
+            }
+            return at;
         }
 
         public static InkText Label(Transform parent, string name, string value, int size, Color color, TextAnchor anchor = TextAnchor.MiddleLeft, bool bold = false)
@@ -154,14 +183,11 @@ namespace Jianghu.Unity.Game
 
         public static Button Button(Transform parent, string name, string label, int size, UnityAction onClick, bool strong = false)
         {
-            Image back = Panel(parent, name, Ink, strong ? "Light" : "Quiet");
+            Shard back = Shard.Make(parent, name, Cut.Blade, 1f, strong);
+            back.raycastTarget = true;
             var button = back.gameObject.AddComponent<InkButton>();
             button.targetGraphic = back;
             button.transition = Selectable.Transition.None;
-            Image cursor = Fill(back.transform, "Cursor", Color.white);
-            cursor.sprite = Frame("Cursor");
-            Pin(cursor.gameObject, 0, 0.5f, 5, 0, 32, 16);
-            button.Style(cursor, strong);
             button.onClick.AddListener(() => Sound.Play(strong ? "confirm" : "page", strong ? 0.5f : 0.8f));
             button.onClick.AddListener(onClick);
 
@@ -200,7 +226,7 @@ namespace Jianghu.Unity.Game
             return rows;
         }
 
-        /// <summary>아이콘 하나. 그림은 <c>Resources/Ui/icons.png</c> 한 장(8×4)이다.</summary>
+        /// <summary>아이콘 하나. 그림은 <c>Resources/Ui/icons.png</c> 한 장(8×5)이다.</summary>
         public static RawImage Icon(Transform parent, Glyph glyph)
         {
             RawImage icon = Picture(parent, "Icon", null);
@@ -213,7 +239,7 @@ namespace Jianghu.Unity.Game
             Texture2D sheet = Resources.Load<Texture2D>("Ui/icons");
             icon.texture = sheet;
             icon.enabled = sheet != null;
-            icon.uvRect = new Rect((int)glyph % 8 / 8f, (3 - (int)glyph / 8) / 4f, 1f / 8f, 1f / 4f);
+            icon.uvRect = new Rect((int)glyph % 8 / 8f, (4 - (int)glyph / 8) / 5f, 1f / 8f, 1f / 5f);
         }
 
         /// <summary>아이콘만 있는 단추. 이름은 마우스를 올렸을 때만 옆에 뜬다.</summary>
@@ -239,8 +265,8 @@ namespace Jianghu.Unity.Game
         /// <summary>한 낱말을 담은 작은 패. 글로 이어 쓰지 않고 늘어놓을 때 쓴다. 왼쪽 아래가 기준이고, 다음 패가 설 x 를 돌려준다.</summary>
         public static float Chip(Transform parent, string word, float x, float y, Color color, float height = 30f)
         {
-            Image back = Fill(parent, "Chip " + word, new Color(color.r, color.g, color.b, 0.16f));
-            Image edge = Fill(back.transform, "Edge", new Color(color.r, color.g, color.b, 0.9f));
+            Image back = Skew.On(Fill(parent, "Chip " + word, new Color(color.r, color.g, color.b, 0.20f)), 0.3f);
+            Image edge = Skew.On(Fill(back.transform, "Edge", new Color(color.r, color.g, color.b, 0.95f)), 0.3f);
             Place(edge.gameObject, 0, 0, 0, 1, 0, 0, -3, 0);
             Text text = Label(back.transform, "Word", word, Mathf.RoundToInt(height * 0.7f), color, TextAnchor.MiddleCenter, true);
             text.horizontalOverflow = HorizontalWrapMode.Overflow;
@@ -253,7 +279,7 @@ namespace Jianghu.Unity.Game
         /// <summary>자판 글쇠 하나. 아이콘 귀퉁이에 붙인다.</summary>
         public static GameObject Key(Transform parent, string key, float size = 26f)
         {
-            Image cap = Fill(parent, "Key", new Color(0.94f, 0.94f, 0.92f, 0.95f));
+            Image cap = Skew.On(Fill(parent, "Key", new Color(0.94f, 0.94f, 0.92f, 0.95f)), 0.22f);
             Text letter = Label(cap.transform, "Letter", key, Mathf.RoundToInt(size * 0.66f), new Color(0.10f, 0.09f, 0.14f), TextAnchor.MiddleCenter, true);
             letter.horizontalOverflow = HorizontalWrapMode.Overflow;
             Place(letter.gameObject, 0, 0, 1, 1);
@@ -274,12 +300,12 @@ namespace Jianghu.Unity.Game
         /// <summary>차오르는 막대. <see cref="Gauge.Set"/> 으로 값을 준다.</summary>
         public static Gauge Bar(Transform parent, string name, Color color)
         {
-            Image back = Panel(parent, name, Ink, "Meter");
+            Image back = Panel(parent, name, 1f, Cut.Meter);
             back.raycastTarget = false;
             Transform track = Group(back.transform, "Track").transform;
             Place(track.gameObject, 0, 0, 1, 1, 6, 3, 6, 3);
-            Image late = Fill(track, "Late", new Color(1f, 0.93f, 0.78f, 0.75f));
-            Image fill = Fill(track, "Fill", color);
+            Image late = Skew.On(Fill(track, "Late", new Color(1f, 0.93f, 0.78f, 0.75f)), 0.9f);
+            Image fill = Skew.On(Fill(track, "Fill", color), 0.9f);
             Place(late.gameObject, 0, 0, 1, 1);
             Place(fill.gameObject, 0, 0, 1, 1);
             var gauge = back.gameObject.AddComponent<Gauge>();
@@ -311,41 +337,22 @@ namespace Jianghu.Unity.Game
         }
     }
 
-    // uGUI가 정한 선택 상태만 따라가므로 키보드와 마우스의 표식이 같다.
+    /// <summary>벤 조각 단추. uGUI 가 정한 선택 상태만 따라가므로 자판과 마우스의 표식이 같다. 고르면 기울며 커진다.</summary>
     internal sealed class InkButton : Button
     {
-        private Image cursor;
-        private bool strong, washed;
-
-        /// <summary>네모 틀을 걷고 먹 번짐 위에 얹는다. 고르면 밑에 금빛 붓금이 그어진다.</summary>
-        public void Wash()
-        {
-            washed = true;
-            image.type = Image.Type.Simple;
-            image.sprite = InkUi.Frame("Wash");
-            cursor.sprite = InkUi.Frame("WashLine");
-            cursor.transform.SetAsFirstSibling();
-            InkUi.Place(cursor.gameObject, 0, 0, 1, 0, 0, 2, 0, -20);
-            DoStateTransition(currentSelectionState, true);
-        }
-
-        public void Style(Image mark, bool emphasis)
-        {
-            cursor = mark;
-            strong = emphasis;
-            DoStateTransition(currentSelectionState, true);
-        }
+        private bool lit;
 
         protected override void DoStateTransition(SelectionState state, bool instant)
         {
-            if (cursor == null || image == null) return;
-            bool active = state != SelectionState.Normal && state != SelectionState.Disabled;
-            if (active && !cursor.gameObject.activeSelf && !instant) Sound.Play("cursor", 0.6f);
-            cursor.gameObject.SetActive(active);
-            if (!washed) image.sprite = InkUi.Frame(active || (strong && state != SelectionState.Disabled) ? "Light" : "Quiet");
-            image.color = state == SelectionState.Pressed && !washed ? InkUi.Gold :
-                state == SelectionState.Disabled ? new Color(1f, 1f, 1f, 0.55f) :
-                Color.white;
+            if (!(image is Shard shard)) return;
+            bool on = state != SelectionState.Normal && state != SelectionState.Disabled;
+            if (on && !lit && !instant) Sound.Play("cursor", 0.6f);
+            lit = on;
+            shard.Light(on, state == SelectionState.Pressed, state == SelectionState.Disabled);
+            Rect r = shard.rectTransform.rect;
+            // 긴 줄은 조금만 기울인다. 끝이 이웃 줄을 덮지 않게.
+            transform.localRotation = Quaternion.Euler(0f, 0f, on ? Mathf.Min(1.6f, 260f / Mathf.Max(120f, r.width)) : 0f);
+            transform.localScale = Vector3.one * (state == SelectionState.Pressed ? 0.98f : on ? 1.03f : 1f);
         }
     }
 

@@ -50,7 +50,7 @@ namespace Jianghu.Unity.Stage
             foreach (FieldPiece piece in field.Pieces)
             {
                 if (piece.Flat) Lay(piece);
-                else Stand(piece.Picture, (float)piece.At.X, (float)piece.At.Z, (float)piece.Height, piece.Flip);
+                else Stand(piece.Picture, (float)piece.At.X, (float)piece.At.Z, (float)piece.Height * (BeforeGate(piece) ? 0.3f : 1f), piece.Flip);
             }
             ContactShade.Spread(root, soles);
             foreach (string[] w in field.Looks)
@@ -60,6 +60,16 @@ namespace Jianghu.Unity.Stage
                 else if (w[0] == "둘레") Surround(w[1].Split('|'), Number(w[2]));
                 else Debug.LogError("[Stage] 모르는 말 " + w[0]);
             }
+        }
+
+        /// <summary>눈앞을 덮는 앞줄의 큰 나무인가. 앞쪽 길목 언저리와 좁고 긴 길의 앞줄은 어린 나무로 세운다.</summary>
+        private bool BeforeGate(FieldPiece piece)
+        {
+            if (piece.Height < 3.0) return false;
+            if (field.Depth <= 30 && piece.At.Z < 8.0) return true;
+            if (piece.At.Z > 5.0) return false;
+            foreach (FieldGate gate in field.Gates) if (gate.At.Z < 3.0 && System.Math.Abs(gate.At.X - piece.At.X) < 13.0) return true;
+            return false;
         }
 
         private static float Number(string word) => float.Parse(word, CultureInfo.InvariantCulture);

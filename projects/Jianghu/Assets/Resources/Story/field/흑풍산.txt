@@ -29,20 +29,23 @@
 세움 logs 20 11.6 1.2 발판 2.79 0.5
 세움 campfire 34.6 24.4 1.5 발판 1.08 0.5
 세움 totem 23 25.4 2.6 발판 1.00 0.4
+세움 board 32.4 20.6 2.3 발판 2.19 0.4
 길목 청하진 1.2 9
 길목 낙수나루 54.6 12
+길목 흑풍산 검은 솔숲 26 1.2
+길목 흑풍산 봉우리 48.5 38.6
 
 지도
-PfffPGffPPPPPfffffffffffffffffffPffffffffffffPPPfPfPGPPP
-ffPfPPfPfPPPffPfffffPfPPfffffffffPfffffffPffffPPffPfPPPP
-PPPPPPPPPPPPPffPPfPffffP,,,,,,,,,f,fPffffPffPPPPPfPPPGPP
-PPPPPPPPfffPPfPfffPff,,,,,,,,,,,,,,,,,ffffPffffPfPffPPGP
-PfPQPQffPfPfQffffff,,,,,,,,,,,,,,,,,,,,fffffffffffffPPPG
-PPPPffQfffQfPffffff,,,,,,,,,,,,,,,,,,,,fffffffffffffffff
-PfPffffPfQfQfffffff,,,,,,,,,,,,,,,,,,,ffffffffPffffffPPf
-fPQPffPfffPfPfffffff,,,,,,,,,,,,,,,,,,ffffffffffffffQPPf
-ffffffffffffffffffff,,,,,,,,,,,,,,,,,ffffffffffffffffPPP
-fffffffffffffffffffffff,,,,,,,,,,,fffffffffffffffffffPPP
+PfffPGffPPPPPfffffffffffffffffffPffffffffffffPP,,,fPGPPP
+ffPfPPfPfPPPffPfffffPfPPfffffffffPfffffffPffffP,,,PfPPPP
+PPPPPPPPPPPPPffPPfPffffP,,,,,,,,,f,fPffffPffPPP,,,PPPGPP
+PPPPPPPPfffPPfPfffPff,,,,,,,,,,,,,,,,,ffffPffff,,,ffPPGP
+PfPQPQffPfPfQffffff,,,,,,,,,,,,,,,,,,,,ffffffff,,,ffPPPG
+PPPPffQfffQfPffffff,,,,,,,,,,,,,,,,,,,,fffffffff,,ffffff
+PfPffffPfQfQfffffff,,,,,,,,,,,,,,,,,,,ffffffffPf,,fffPPf
+fPQPffPfffPfPfffffff,,,,,,,,,,,,,,,,,,ffffffffff,,ffQPPf
+ffffffffffffffffffff,,,,,,,,,,,,,,,,,fffffffffff,,fffPPP
+fffffffffffffffffffffff,,,,,,,,,,,ffffffffffffff,,fffPPP
 ffffffffffffffffffffffffffffffffffffffffffffffGf,,ffPPPf
 PPfPfQfffffQffffffffffffffffffffQGfffffffffffff,,,ffGPPf
 PPPfffff,,ffffffffffffffff,,,,fffffffffffffffff,,,ffPPPP
@@ -61,15 +64,15 @@ PPfGffffffff,,,,,,,,,,,,,,,,fffPfff...~~~~~~ffffffffPfff
 PPPPfffffffff,,,,,,,,,,,,,,,fffPffff..~~~~fffffffffffffP
 fPPPfffffff,,,,,,,,,,,,,,,,,,,,fffffff====,,,,,,,,,,,,,,
 PfPfffffP,,,,,,,,,,,,,,,,,,,,,,,,,,,,,====,,,,,,,,,,,,,,
-fPPQfff,,,,,,,,,fQfffffffff,,,,,,,,,,,=====,,,,,,,,,,,,,
-,,,,,,,,,,,,,,fffffffffffffffG,,,,,,,,===ffffffffffffPPP
-,,,,,,,,,,,,fGPfffffffffffPfffffffffff===ffPGffffffffPPP
-,,,,,,,,,,,fffffGffffffffffffffffffff,,,,ffffffffffffPPf
-,,PfffGffffffffffffPffffffffffffffff~~~~~fffffffffffGPPP
-PffPfffffffffffffffffffffffffffffff~~~~~fffGfffffffffPPP
-PPfPGfQfffffffGffffffGffffffffGffff~~~~fffffffffffffPffP
-PfffffffffffffffffffffffffffGfffffP~~~ffffffffffffffPPPf
-PPPfPfffffPffPffPPPffffPffPPfPffPff~~~PffPffffPfffPffPfP
-PfPPffPPfPPPPPPPPPPPfPPfPPPPPPGPPPf~~~~PPPPPfPPPfPPPPfff
-PPfPPPPPPPfPPPPPPPPffPfPGPPPPfPPPPff~~~PPfPPfPPPPPfPffPP
-PPPPPfPfPPfPPPPfPPPPPPPPPPPPPfPPPPPf~~~PPPPfPPPfPPfPPPPQ
+fPPQfff,,,,,,,,,fQffffff,,,,,,,,,,,,,,=====,,,,,,,,,,,,,
+,,,,,,,,,,,,,,ffffffffff,,,ffG,,,,,,,,===ffffffffffffPPP
+,,,,,,,,,,,,fGPfffffffff,,,fffffffffff===ffPGffffffffPPP
+,,,,,,,,,,,fffffGffffffff,,ffffffffff,,,,ffffffffffffPPf
+,,PfffGffffffffffffPfffff,,fffffffff~~~~~fffffffffffGPPP
+PffPfffffffffffffffffffff,,ffffffff~~~~~fffGfffffffffPPP
+PPfPGfQfffffffGffffffGfff,,fffGffff~~~~fffffffffffffPffP
+Pffffffffffffffffffffffff,,fGfffffP~~~ffffffffffffffPPPf
+PPPfPfffffPffPffPPPffffPf,,PfPffPff~~~PffPffffPfffPffPfP
+PfPPffPPfPPPPPPPPPPPfPPfP,,PPPGPPPf~~~~PPPPPfPPPfPPPPfff
+PPfPPPPPPPfPPPPPPPPffPfPG,,PPfPPPPff~~~PPfPPfPPPPPfPffPP
+PPPPPfPfPPfPPPPfPPPPPPPPP,,PPfPPPPPf~~~PPPPfPPPfPPfPPPPQ

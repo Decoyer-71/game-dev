@@ -1,0 +1,77 @@
+using System.Collections;
+using Jianghu.Core.Characters;
+using Jianghu.Core.Journey;
+using Jianghu.Unity.Stage;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace Jianghu.Unity.Game
+{
+    /// <summary>인물 화면 — 레벨과 경험, 단전 셋이 얼마나 깊은지, 그래서 몸이 어떤지, 타고난 특성이 무엇인지.</summary>
+    internal sealed class SelfScreen : GameScreen, IVisit
+    {
+        private bool done;
+
+        public SelfScreen(GameApp app) : base(app, "Self")
+        {
+            JourneyState state = app.State;
+            InkUi.Page(Root);
+            Texture2D bust = DotSheet.LoadPortrait(app.HeroFace);
+            if (bust != null)
+            {
+                RawImage body = InkUi.Picture(Root, "Body", bust);
+                InkUi.Pin(body.gameObject, 0f, 0f, 270, 0, 720f * bust.width / bust.height, 720, 0.5f, 0f);
+            }
+            InkUi.Heading(Root, state.HeroName);
+            Button close = InkUi.Button(Root, "CloseSelf", "닫기", 24, () => done = true);
+            InkUi.Pin(close.gameObject, 1f, 1f, -60, -34, 180, 56, 1f, 1f);
+            Image back = InkUi.Panel(Root, "Sheet", 1f, Cut.Paper);
+            InkUi.Place(back.gameObject, 0, 0, 1, 1, 600, 40, 60, 116);
+            Transform sheet = back.transform;
+
+            bool peak = state.Level >= JourneyState.MaxLevel;
+            Word(sheet, "레벨", 44, -30, 70, 26, InkUi.Bronze, true);
+            Word(sheet, state.Level.ToString(), 112, -20, 90, 44, InkUi.Black, true);
+            Stripe.Draw(sheet, "Exp", 210, -40, 450, 18, peak ? 1f : state.Exp / (float)state.ExpNeeded, 0f, InkUi.Moss, Color.clear);
+            Word(sheet, peak ? "더 오를 데 없음" : "경험 " + state.Exp + " / " + state.ExpNeeded, 676, -30, 240, 23, InkUi.Ash, false);
+
+            // 막대의 끝은 셋이 같다. 그래야 어느 단전이 깊은지 길이로 견준다.
+            int top = 25;
+            foreach (Dantian each in GrowthView.All) top = Mathf.Max(top, state.DantianOf(each));
+            top = top <= 25 ? 25 : top <= 50 ? 50 : top <= 100 ? 100 : Mathf.CeilToInt(top / 100f) * 100;
+            CharacterStats body2 = state.WholeStats;
+            string[] gives = { "민첩 " + body2.Agility + "   대성공 " + state.GreatChance + "%", "공격 " + body2.Attack, "체력 " + body2.MaxHealth + "   방어 " + body2.Defense };
+            for (int i = 0; i < GrowthView.All.Length; i++)
+            {
+                Dantian which = GrowthView.All[i];
+                float y = -104f - i * 112f;
+                RawImage icon = InkUi.Icon(sheet, GrowthView.GlyphOf(which));
+                InkUi.Pin(icon.gameObject, 0f, 1f, 36, y + 4, 96, 96, 0f, 1f);
+                Word(sheet, Growth.Names[i], 144, y - 4, 120, 28, InkUi.Black, true);
+                Word(sheet, gives[i], 262, y - 4, 420, 24, InkUi.Slate, true);
+                Stripe.Draw(sheet, "Depth" + i, 144, y - 48, 650, 22, state.ReleasedOf(which) / (float)top, state.DantianOf(which) / (float)top, GrowthView.ColorOf(which), new Color(0.3f, 0.27f, 0.25f, 0.42f));
+                Word(sheet, state.ReleasedOf(which).ToString(), 810, y - 40, 90, 30, GrowthView.ColorOf(which), true);
+            }
+            if (state.Growth.Release < 100)
+            {
+                RawImage seal = InkUi.Icon(sheet, Glyph.Sealed);
+                InkUi.Pin(seal.gameObject, 0f, 1f, 660, -92, 52, 52, 0f, 1f);
+                Word(sheet, "봉인된 몫", 716, -100, 140, 23, InkUi.Ash, true);
+            }
+            GrowthView.Traits(InkUi.Pin(InkUi.Group(sheet, "Traits"), 0f, 1f, 44, -456, 840, 260, 0f, 1f), state.Growth, 840f, 0f, 24);
+        }
+
+        private static void Word(Transform parent, string word, float x, float y, float width, int size, Color color, bool bold)
+        {
+            Text text = InkUi.Label(parent, "Word", word, size, color, TextAnchor.UpperLeft, bold);
+            text.horizontalOverflow = HorizontalWrapMode.Overflow;
+            InkUi.Pin(text.gameObject, 0f, 1f, x, y, width, size + 8, 0f, 1f);
+        }
+
+        public IEnumerator Run()
+        {
+            yield return null;
+            while (!done && !Dismissed(KeyCode.P)) yield return null;
+        }
+    }
+}

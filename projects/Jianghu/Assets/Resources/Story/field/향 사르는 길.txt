@@ -1,0 +1,56 @@
+// draw_fields.py 가 지은 지도다. 고칠 때는 AgentScripts/fields/draw_fields.py 를 고치고 다시 돌린다.
+
+글자 ; 마른풀
+글자 D 마른풀 thornbush 1 막힘
+글자 K 마른풀 deadtree|deadtree|crowtree 4.4 막힘
+글자 a 자갈
+글자 c 마른풀 rock|stones 0.9 막힘
+글자 d 마른풀 thornbush|grass_tall 0.8
+
+공기 밤 반딧불
+해 1.25 48 -30 A8BCC4
+하늘빛 74868C 3A4044
+안개 14 46 16303C
+노출 1.35
+둘레 deadtree|crowtree 5
+소리 crow
+등불 26 2.1 14 9 7 7FC8FF
+
+세움 signpost 5 16.4 2.1 발판 1.14 0.3
+세움 signpost 51 12.4 2.1 발판 1.14 0.3 뒤집기
+세움 mound_small 19 16 1.8 발판 2.11 1.1
+세움 mound_small 38 16.4 1.9 발판 2.23 1.1
+세움 altar 28.6 14.6 1.6 발판 2.31 0.6
+세움 lamp 26 14.4 2.4 발판 1.10 0.3
+길목 북망산 1.4 14
+길목 낙양 54.6 10
+자리 노제 터 28 12.6
+자리 낮은 봉분 19.4 14.6
+자리 고목 아래 42 7
+자리 안개 속 12 6
+
+지도
+KKKK;KK;;KK;KK;KKKK;Kd;;K;;;;KKKK;;KK;;;K;KKKKK;K;KK;K;K
+;;KK;;KKK;;K;;KKKK;K;;KKKK;KK;KKKK;KK;KKK;KK;K;K;K;KK;KK
+K;K;;K;;KKKK;;;K;KKK;;KK;dKK;KKDK;K;K;D;;K;;KK;K;K;;KdK;
+KK;;K;;;;KKK;;K;KK;;;;;K;K;;;;;K;;;;;dK;;;;;K;;;;K;;;K;K
+;;;;;;;;;;;;;;;;;;;;;;c;;;D;;;;;;;;;;D;;;;;;;;;dD;;;;K;K
+KKKK;;;;;;;;;;;D;;;;;;K;;;D;;;;;;;;;;;;;;;;;d;d;;;;;;K;K
+K;d;D;d;;;;;;;c;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;K;;K;
+KK;d;;;;c;;;;;;;;;;;;;;;;;;K;;;;;;;;;;;;;;D;;;;;;;;;;;;K
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;D;;;;;;;;;;;;;;;;;;;;;;K;;
+aaaaaaaaaaaaaaa;;;;;;;;;;;;;;;;;aaaaaaaa;;;;;;;;;;;;;;K;
+aaaaaaaaaaaaaaaaa;;;;;;;;;;aaaaaaaaaaaaaaaa;;;K;;;;;;;K;
+;;;;;;;;;Daaaaaaaaaa;;;;aaaaaaaaaaaaaaaaaaaaa;;;;;;;KKK;
+;;;;;;;;;;;;;aaaaaaaaaaaaaaaaaaaa;;;;;aaaaaaaaa;;;;;;;;;
+;;;;;;;d;;;;;;;aaaaaaaaaaaaaa;;d;;;;;;;;aaaaaaaaaaaaaaaa
+;;;;;;;;;;;;;;;;;;aaaaaaaa;;;;;;;;;;;;;;;;;aaaaaaaaaaaaa
+;;;;;;;;K;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;K;;;;;;K;;;;;;;;;;;d;;;;;;;;;;;D;;;;;;;;;;;;;;;;;;;;;;;
+KK;;;;;K;;;;;;;;;;;;;;;;;;;d;;;;;;;;;;;d;;;;;;;;;;;;;;;;
+KKKK;;;;;;;;;;;;;;;;;;;;;;D;;;;;;;;D;;;;;;;;;;d;;;;;;;;;
+KK;;;;;;;;;;;;;D;;;;;;d;;;;;;;;;;;;;;;;d;;;;;;;;;K;;;;;;
+KK;K;;;;;;;;;;;;;K;;;;;c;;;K;K;;;;;;K;;;;;;K;;;;;K;;;;;K
+;KK;;;;KKKKK;KKKK;K;K;;;;;K;;;KKK;K;;;;K;KKK;;;;;;;K;DKK
+KKKK;;K;KKKKKK;;;KK;KKKdKKK;KK;;KK;KK;KK;K;DKKKKKK;KK;;K
+K;KKKKKKK;KK;;KdK;K;;;;KKK;d;;K;K;K;KKK;KKKKKKK;KK;K;K;K

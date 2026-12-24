@@ -20,11 +20,12 @@ namespace Jianghu.Unity.Stage
         private static readonly string[,] Tiles =
         {
             { "물", "water" }, { "구름", "cloud" }, { "모래", "sand" }, { "흙", "dirt" }, { "밭", "field" }, { "포석", "paving" }, { "절돌", "temple" }, { "흰돌", "white" },
+            { "검은돌", "blackstone" }, { "자갈", "gravel" }, { "눈", "snow" },
             { "이끼", "moss" }, { "마른풀", "drygrass" }, { "풀", "grass" }, { "숲", "forest" }, { "널", "deck" },
         };
 
-        private const int Water = 0, Cloud = 1, Deck = 12;
-        private static readonly HashSet<int> Leafy = new HashSet<int> { 8, 9, 10, 11 };
+        private const int Water = 0, Cloud = 1, Deck = 15;
+        private static readonly HashSet<int> Leafy = new HashSet<int> { 10, 11, 12, 13, 14 };
 
         public static Texture2D Paint(Field field)
         {

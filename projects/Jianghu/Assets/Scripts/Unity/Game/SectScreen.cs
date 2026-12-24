@@ -26,10 +26,10 @@ namespace Jianghu.Unity.Game
             this.sect = sect;
             InkUi.Page(Root);
             InkUi.Heading(Root, sect.Name);
-            Image left = InkUi.Panel(Root, "Standing", Color.white, "Sheet");
+            Image left = InkUi.Panel(Root, "Standing", 1f, Cut.Paper);
             InkUi.Place(left.gameObject, 0, 0, 0.36f, 1, 60, 40, 10, 116);
             about = InkUi.Group(left.transform, "Body").transform;
-            Image right = InkUi.Panel(Root, "Arts", Color.white, "Sheet");
+            Image right = InkUi.Panel(Root, "Arts", 1f, Cut.Paper);
             InkUi.Place(right.gameObject, 0.36f, 0, 1, 1, 10, 40, 60, 116);
             arts = InkUi.Group(right.transform, "Body").transform;
             Button close = InkUi.Button(Root, "CloseSect", "닫기", 24, () => done = true);

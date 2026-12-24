@@ -26,10 +26,13 @@ namespace Jianghu.Unity
             Back();
         }
 
-        /// <summary>싸움이 붙었다. 이름난 적이 하나라도 있으면 그 곡을 튼다.</summary>
-        public static void Fight(IEnumerable<string> foes)
+        /// <summary>
+        /// 싸움이 붙었다. 이름난 적이 하나라도 있으면 그 곡을, 아니면 상대 문파의 곡을 튼다.
+        /// 문파의 곡은 <c>Music/전투_문파이름.ogg</c> 다. 파일을 넣기만 하면 흐르고, 없으면 여느 싸움의 곡이다.
+        /// </summary>
+        public static void Fight(IEnumerable<string> foes, string school)
         {
-            string song = BattleSong;
+            string song = !string.IsNullOrEmpty(school) && Clip(BattleSong + "_" + school) != null ? BattleSong + "_" + school : BattleSong;
             foreach (string foe in foes)
                 if (Songs.TryGetValue(foe, out string named)) { song = named; break; }
             Player.fought.TryGetValue(song, out int times);

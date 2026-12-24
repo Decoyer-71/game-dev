@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Jianghu.Unity.Stage
 {
-    /// <summary>무대에 떠다니는 것 — 비·꽃잎·불티·반딧불.</summary>
+    /// <summary>무대에 떠다니는 것 — 비·눈·꽃잎·불티·반딧불.</summary>
     internal static class StageWeatherMaker
     {
         public static GameObject Make(StageWeather kind, Transform parent)
@@ -50,6 +50,15 @@ namespace Jianghu.Unity.Stage
                     emission.rateOverTime = 7f;
                     Drift(drift, new Vector3(-0.7f, -0.62f, 0f), 0.25f);
                     noise.enabled = true; noise.strength = 0.4f; noise.frequency = 0.35f;
+                    break;
+
+                case StageWeather.Snow:
+                    go.transform.position = new Vector3(3f, 6f, 2f);
+                    shape.scale = new Vector3(24f, 1f, 11f);
+                    main.startLifetime = 8f; main.startSize = new ParticleSystem.MinMaxCurve(0.025f, 0.07f); main.startColor = new Color(0.94f, 0.97f, 1f, 0.9f);
+                    emission.rateOverTime = 70f;
+                    Drift(drift, new Vector3(-1.1f, -0.95f, 0f), 0.3f);
+                    noise.enabled = true; noise.strength = 0.35f; noise.frequency = 0.4f;
                     break;
 
                 case StageWeather.Embers:

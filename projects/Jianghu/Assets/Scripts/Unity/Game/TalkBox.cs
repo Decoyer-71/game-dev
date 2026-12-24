@@ -22,6 +22,7 @@ namespace Jianghu.Unity.Game
         private readonly Transform choices;
         private bool clicked;
         private int chosen;
+        private float boxLeft, boxRight, textLeft, textRight;
 
         public TalkBox(GameApp app) : base(app, "Talk")
         {
@@ -32,7 +33,7 @@ namespace Jianghu.Unity.Game
             button.navigation = new Navigation { mode = Navigation.Mode.None };
             button.onClick.AddListener(() => clicked = true);
 
-            Image panel = InkUi.Panel(Root, "Box", InkUi.InkSoft);
+            Image panel = InkUi.Panel(Root, "Box", 0.88f, Cut.Slab);
             panel.raycastTarget = false;
             box = panel.gameObject;
             InkUi.Place(box, 0, 0, 1, 0, Edge, 26, Edge, -244);
@@ -44,10 +45,10 @@ namespace Jianghu.Unity.Game
             more = InkUi.Label(box.transform, "More", "◆", 22, InkUi.Gold, TextAnchor.MiddleCenter);
             InkUi.Pin(more.gameObject, 1f, 0f, -40, 30, 30, 30);
 
-            Image plaque = InkUi.Panel(box.transform, "Plate", InkUi.Ink, "Plate");
+            Image plaque = InkUi.Panel(box.transform, "Plate", 1f, Cut.Name);
             plaque.raycastTarget = false;
             platePanel = plaque.gameObject;
-            plate = InkUi.Label(platePanel.transform, "Text", "", 29, InkUi.Gold, TextAnchor.MiddleCenter, true);
+            plate = InkUi.Label(platePanel.transform, "Text", "", 31, InkUi.Black, TextAnchor.MiddleCenter, true);
             InkUi.Place(plate.gameObject, 0, 0, 1, 1);
 
             choices = InkUi.Group(Root, "Choices").transform;
@@ -68,25 +69,13 @@ namespace Jianghu.Unity.Game
         public IEnumerator Say(string speaker, string look, bool isHero, string text)
         {
             bool narration = string.IsNullOrEmpty(speaker);
-            Texture2D portrait = narration || look == null ? null : DotSheet.LoadPortrait(look);
-            Texture2D bust = portrait != null || narration || look == null ? portrait : DotSheet.LoadFace(look);
-            float height = portrait != null ? PortraitHeight : FaceSize;
-            float width = portrait != null ? height * portrait.width / portrait.height : FaceSize;
-            face.texture = bust;
-            face.gameObject.SetActive(bust != null);
-            box.SetActive(true);
-            // 주인공은 왼쪽, 남은 오른쪽. 서로 마주 본다(그림은 오른쪽을 본다).
-            face.uvRect = isHero ? new Rect(0, 0, 1, 1) : new Rect(1, 0, -1, 1);
-            InkUi.Pin(face.gameObject, isHero ? 0f : 1f, 0f, 0f, 0f, width, height, isHero ? 0f : 1f, 0f);
-
-            bool left = bust != null && isHero, right = bust != null && !isHero;
-            InkUi.Place(box, 0, 0, 1, 0, left ? width - Tuck : Edge, 26, right ? width - Tuck : Edge, -244f);
-            float textLeft = left ? Tuck + 40f : 52f, textRight = right ? Tuck + 40f : 52f;
+            Seat(narration ? null : look, isHero);
+            InkUi.Place(box, 0, 0, 1, 0, boxLeft, 26, boxRight, -244f);
             platePanel.SetActive(!narration);
-            InkUi.Pin(platePanel, 0, 1, textLeft - 20, -10, 302, 62, 0, 0.5f);
             plate.text = speaker;
+            Tag();
             InkUi.Place(body.gameObject, 0, 0, 1, 1, textLeft, 26, textRight, narration ? 36f : 50f);
-            InkUi.Pin(more.gameObject, 1f, 0f, right ? -Tuck - 34f : -40f, 30, 30, 30);
+            InkUi.Pin(more.gameObject, 1f, 0f, boxRight > Edge ? -Tuck - 34f : -40f, 30, 30, 30);
             body.color = narration ? new Color(0.84f, 0.82f, 0.78f) : InkUi.Paper;
 
             more.gameObject.SetActive(false);
@@ -115,6 +104,29 @@ namespace Jianghu.Unity.Game
                 yield return null;
             }
         }
+
+        /// <summary>말하는 이의 흉상을 앉히고, 글상자가 그 어깨 뒤에서 시작하게 한다. 모습이 없으면 상자가 화면을 다 쓴다.</summary>
+        private void Seat(string look, bool isHero)
+        {
+            Texture2D portrait = look == null ? null : DotSheet.LoadPortrait(look);
+            Texture2D bust = portrait != null || look == null ? portrait : DotSheet.LoadFace(look);
+            float height = portrait != null ? PortraitHeight : FaceSize;
+            float width = portrait != null ? height * portrait.width / portrait.height : FaceSize;
+            face.texture = bust;
+            face.gameObject.SetActive(bust != null);
+            box.SetActive(true);
+            // 주인공은 왼쪽, 남은 오른쪽. 서로 마주 본다(그림은 오른쪽을 본다).
+            face.uvRect = isHero ? new Rect(0, 0, 1, 1) : new Rect(1, 0, -1, 1);
+            InkUi.Pin(face.gameObject, isHero ? 0f : 1f, 0f, 0f, 0f, width, height, isHero ? 0f : 1f, 0f);
+            bool left = bust != null && isHero, right = bust != null && !isHero;
+            boxLeft = left ? width - Tuck : Edge;
+            boxRight = right ? width - Tuck : Edge;
+            textLeft = left ? Tuck + 40f : 52f;
+            textRight = right ? Tuck + 40f : 52f;
+        }
+
+        /// <summary>이름표. 이름 길이만큼만 오려 비스듬히 붙인다.</summary>
+        private void Tag() => InkUi.Pin(platePanel, 0, 1, textLeft - 26, -2, Mathf.Max(150f, plate.preferredWidth + 84f), 58, 0, 0.5f).localRotation = Quaternion.Euler(0f, 0f, 2.6f);
 
         private bool Pressed()
         {
@@ -145,28 +157,29 @@ namespace Jianghu.Unity.Game
         {
             chosen = -1;
             var buttons = new List<Button>();
-            box.SetActive(true);
-            // 선택 중에는 직전 말을 왼쪽에 남겨 두고 아래 띠 안에 답을 모은다.
-            face.gameObject.SetActive(false);
-            InkUi.Pin(platePanel, 0, 1, 32, -10, 302, 62, 0, 0.5f);
-            InkUi.Place(body.gameObject, 0, 0, 0.5f, 1, 48, 20, 26, 48);
+            // 물은 사람이 그대로 곁에 있다. 아무도 없었으면 고르는 주인공이 나선다. 상자가 위로 자라며 물음 아래에 답이 놓인다.
+            if (!face.gameObject.activeSelf) Seat(App.HeroFace, true);
+            Tag();
             more.gameObject.SetActive(false);
             for (int i = 0; i < options.Count; i++)
             {
                 int index = i;
                 Button button = InkUi.Button(choices, "Choice" + i, options[i], 27, () => chosen = index);
                 button.navigation = new Navigation { mode = Navigation.Mode.None };      // 오르내리는 것은 아래에서 직접 한다
+                ((Shard)button.image).OnDark();
                 buttons.Add(button);
             }
-            // 두 줄이 되는 답은 단추를 높인다. 답이 많거나 길면 띠도 따라 높아진다
-            float room = ((RectTransform)choices).rect.width * 0.5f - 66f - 48f, sum = 0f;
+            // 두 줄이 되는 답은 단추를 높인다
+            float room = ((RectTransform)Root).rect.width - boxLeft - boxRight - textLeft - textRight, sum = 0f, head = platePanel.activeSelf ? 46f : 26f;
             var heights = new float[options.Count];
-            for (int i = 0; i < options.Count; i++) sum += heights[i] = buttons[i].GetComponentInChildren<Text>().preferredWidth > room ? 102f : 76f;
-            float tall = Mathf.Max(266f, sum + 30f), top = 22f + (tall + sum) * 0.5f;
-            InkUi.Place(box, 0, 0, 1, 0, Edge, 22, Edge, -22f - tall);
+            for (int i = 0; i < options.Count; i++) sum += heights[i] = buttons[i].GetComponentInChildren<Text>().preferredWidth > room - 80f ? 96f : 68f;
+            float asked = body.text.Length == 0 ? 0f : body.cachedTextGeneratorForLayout.GetPreferredHeight(body.text, body.GetGenerationSettings(new Vector2(room, 0f))) / body.pixelsPerUnit;
+            float top = 26f + 24f + sum, tall = top + 12f + asked + head;
+            InkUi.Place(box, 0, 0, 1, 0, boxLeft, 26, boxRight, -tall);
+            InkUi.Place(body.gameObject, 0, 0, 1, 1, textLeft, 26, textRight, head);
             for (int i = 0; i < options.Count; i++)
             {
-                InkUi.Place(buttons[i].gameObject, 0.5f, 0, 1, 0, 10, top - heights[i] + 5f, 56, 5f - top);
+                InkUi.Place(buttons[i].gameObject, 0, 0, 1, 0, boxLeft + textLeft - 14f + i % 2 * 26f, top - heights[i] + 5f, boxRight + textRight + 12f - i % 2 * 26f, 5f - top);
                 top -= heights[i];
             }
             int cursor = 0;

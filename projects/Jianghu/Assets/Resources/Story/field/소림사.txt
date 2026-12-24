@@ -40,16 +40,19 @@
 세움 veg 42.5 14.4 2.2 눕힘
 세움 stonebuddha 51 20 2.8 발판 1.40 1
 세움 steles 6.6 9.4 1.8 발판 1.40 0.4
+세움 board 33 9.6 2.3 발판 2.19 0.4
 길목 낙양 28 1.2
+길목 소림사 탑림 1.2 24
+길목 소림사 뒷산 34 40.6
 
 지도
-.p.pppp..pppppppppp.p.pppp.ppp..ppgppp.ppppp.ppp.ppppppp
-ppp..p...p.ppb.pp..ppp.pppppp..*pp.ppp...ppp.p.Tppp..p.p
-..p.ppp.p.pppp.p.pppp..p.p.pppp.pp...pppp.ppppppppppp...
-pppp.p..pp..pp.p...b.pppp.pppp.ppppgp...*p.p.pp..p.p..p.
-ppp.......p.p..pp........T.p.p.........pb......p....p..p
-ppp.p.................g.....................Tr....gp.p.p
-pppp............................p...b..........g....ppp.
+.p.pppp..pppppppppp.p.pppp.ppp..p,,ppp.ppppp.ppp.ppppppp
+ppp..p...p.ppb.pp..ppp.pppppp..*p,,ppp...ppp.p.Tppp..p.p
+..p.ppp.p.pppp.p.pppp..p.p.pppp.p,,..pppp.ppppppppppp...
+pppp.p..pp..pp.p...b.pppp.p,,,,,,,,gp...*p.p.pp..p.p..p.
+ppp.......p.p..pp....,,,,,,,,,,,,,,....pb......p....p..p
+ppp.p..............,,,,,,,,,,,,.............Tr....gp.p.p
+pppp...............,,,,,........p...b..........g....ppp.
 pppp...*..................................b......T...ppp
 pppp.........b.......................p........p.....pp..
 p.ppp..................hhhhhhhhhhh...................pp.
@@ -60,8 +63,8 @@ p.p....................hhhhhhhhhhh.............b.r.....p
 .p.p....hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh........
 ppp.....hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh.......p
 p.......hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh......p.
-pp,,,...hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh......pp
-p.,,,,,,hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh.......p
+,,,,,,..hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh......pp
+,,,,,,,,hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh.......p
 pp.,,,,,,hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh......p.
 p..pg.,,,hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh......pp
 .ppp....hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh.....ppp

@@ -111,7 +111,7 @@ namespace Jianghu.Unity.Game
 
             foreach (Side side in sides.Values) side.Numbers = HitNumbers.Build(Root, app);
             tally = BattleTally.Build(Root);
-            Score.Fight(sides.Keys);
+            Score.Fight(sides.Keys, SchoolOf(battle));
             Reel.Rehearse(app.HeroFace);
             hud = new BattleHud(Root, battle, app.HeroFace, foeLooks, kind => wanted = kind, Finishers, allyLooks, index => wantedMate = index);
             Sync(true);
@@ -121,6 +121,15 @@ namespace Jianghu.Unity.Game
         private static MartialArt WeaponOf(Combatant who) => who.Loadout.SlotOf(ArtKind.Attack)?.Art;
 
         /// <summary>기록에는 이름만 있다. 창안한 무공은 목록에 없으므로 지닌 것부터 찾는다.</summary>
+        /// <summary>맞은편에 선 사람들의 문파. 앞사람의 것을 따른다.</summary>
+        private static string SchoolOf(CombatResolver.LiveBattle battle)
+        {
+            for (int i = 0; i < battle.FoeCount; i++)
+                foreach (LearnedArt known in battle.FoeAt(i).Equipped)
+                    if (known.Art.Kind == ArtKind.Attack && !known.Art.IsWandererArt) return known.Art.School;
+            return null;
+        }
+
         private MartialArt ArtOf(string name, Side actor)
         {
             foreach (var known in App.State.Arts) if (known.Art.Name == name) return known.Art;
@@ -438,13 +447,31 @@ namespace Jianghu.Unity.Game
                 }
                 yield return Wait(meet - lead);
                 Sound.Play(last ? tempo.Swish : "swish_quick", 0.8f);
+                foreach (CombatLogEntry strike in strikes) if (last || cut == 0) Defend(sides[strike.TargetName], strike, move, lead, cut == 0, last);
                 foreach (CombatLogEntry strike in strikes)
                 {
-                    Vector3 chest = sides[strike.TargetName].Actor.Chest;
-                    if (finisher != null && last && way != Way.Heavy) DotSpell.Cast(MarkOf(way) ?? finisher, chest + Vector3.back * 0.5f, size, right, way == Way.Straight ? ArtLook.Glow : Glowing(AuraOf(App.State.Alignment)), 1.1f);
-                    if (look.Energy != null && last)
+                    Side struck = sides[strike.TargetName];
+                    Vector3 chest = struck.Actor.Home + (struck.Actor.Chest - struck.Actor.transform.position);
+                    if (strike.LandedHits == 0)
                     {
-                        DotSpell.Cast(look.Energy, chest + Vector3.back * 0.3f, size, right, ArtLook.Glow, spell * 1.3f);
+                        // 빗나간 칼은 빈자리를 벤다. 터지는 것까지 그리면 비켜선 몸이 안 보인다.
+                        Mark(look, move, chest, Mathf.Min(size, CrisisSize) * 0.85f, right, spell);
+                        continue;
+                    }
+                    bool blocked = Blocks(struck, strike);
+                    float burst = blocked ? 0.55f : 1f;                      // 막아 낸 칼은 병기가 부딪친 자리에서 작게 터진다
+                    if (blocked) chest += back * 0.7f;
+                    if (finisher != null && last && way != Way.Heavy) DotSpell.Cast(MarkOf(way) ?? finisher, chest + Vector3.back * 0.5f, size, right, way == Way.Straight ? ArtLook.Glow : Glowing(AuraOf(App.State.Alignment)), 1.1f);
+                    if (last && look.Edge != null)
+                    {
+                        // 문파의 무늬 — 여느 초식은 칼끝에서 터지고, 절초와 살초는 크게 핀다
+                        bool grand = size > PlainSize && look.Bloom != null && !blocked;
+                        DotSpell.Cast(grand ? look.Bloom : look.Edge, chest + new Vector3(0f, grand ? 0.35f : 0f, -0.45f), size * (grand ? 1.25f : 1.05f) * burst, right, ArtLook.Glow, spell * (grand ? 1.9f : 1.35f));
+                        if (grand) Impact.Flood(chest + Vector3.back, look.Aura ?? look.Tint, 20f, 7f, 0.6f);
+                    }
+                    if (look.Energy != null && last && !blocked)
+                    {
+                        DotSpell.Cast(look.Energy, chest + Vector3.back * 0.3f, size * burst, right, ArtLook.Glow, spell * 1.3f);
                         Impact.Cloud(chest + Vector3.forward * 0.3f, look.Tint, size * 0.9f, spell * 1.5f, 0f, lead);
                     }
                     Mark(look, move, chest, Mathf.Min(size, CrisisSize) * (last ? 1f : 0.8f), right, spell);
@@ -487,11 +514,7 @@ namespace Jianghu.Unity.Game
                 if (cut > 0) return;
                 bool ghost = strike.Note != null && strike.Note.Contains("잔영");
                 Pop(target.Actor.OverHead + Vector3.up * 0.55f, ghost ? "잔영" : target.Ours ? "회피" : "빗나감", target.Ours ? InkUi.Jade : InkUi.Faint, 32);
-                Sound.Play("dodge", 0.9f);
-                target.FreeAt = Time.time + 0.32f;
-                target.Actor.Flash(InkUi.Jade, 0.5f);
-                App.StartCoroutine(target.Actor.Recoil(0.9f));
-                return;
+                return;                 // 몸은 칼이 닿기 전에 이미 빠졌다(Defend)
             }
 
             int before = SplitDamage(strike.Damage, cut, cuts, lastShare), after = SplitDamage(strike.Damage, cut + 1, cuts, lastShare), dealt = after - before;
@@ -509,25 +532,25 @@ namespace Jianghu.Unity.Game
             if (guarded) Pop(target.Actor.Chest, "방어", InkUi.Jade, 28);
             string note = PlainNote(strike.Note);
             if (note.Length > 0 && last) Pop(target.Actor.Chest, note, InkUi.Jade, 24);
-            bool strong = strike.Note != null && strike.Note.Contains("[허점]"), dull = strike.Note != null && strike.Note.Contains("[막힘]");
+            bool strong = strike.Note != null && strike.Note.Contains("[허점]"), dull = IsDull(strike), blocked = last && Blocks(target, strike);
             if (last && strong) Splash(target.Actor.OverHead + Vector3.up * 0.75f, "허점", InkUi.Gold, 84f);
             else if (last && dull) Splash(target.Actor.OverHead + Vector3.up * 0.75f, "막힘", InkUi.Faint, 62f);
             ShowHealth(target, healthLeft);
             if (lastShare == 0 && !guarded)
                 Slash.Spray(target.Actor.Chest + Vector3.back * 0.65f, last ? heavy ? 5 : 3 : 1, heavy && last ? 7f : 4.2f, heavy && last ? 0.075f : 0.045f,
                     target.Ours ? new Color(1.1f, 0.24f, 0.2f) : AuraOf(App.State.Alignment), last ? 0.32f : 0.2f);
-            Sound.Play(guarded || dull && last ? "clang" : strike.Note != null && strike.Note.StartsWith("[파훼]") ? "parry" : heavy && last ? "hit_heavy" : last ? tempo.Hit : "hit", last ? 1f : 0.65f);
+            Sound.Play(guarded || blocked ? "clang" : strike.Note != null && strike.Note.StartsWith("[파훼]") ? "parry" : heavy && last ? "hit_heavy" : last ? tempo.Hit : "hit", last ? 1f : 0.65f);
             App.Stage.Shake(last ? tempo.Shake + (heavy ? 0.05f : 0f) : 0.025f);
             if (last) App.Stage.Punch(tempo.Punch);
 
-            target.Actor.Flash(Color.white);
+            target.Actor.Flash(Color.white, blocked ? 0.35f : 1f);
             // 가벼운 칼질은 작은 불꽃, 큰 초식은 꽃처럼 터지며 온 무대를 물들인다. 절초의 마지막 한 칼은 화면의 빛깔까지 가른다.
             Color ink = target.Ours ? new Color(1.25f, 0.3f, 0.16f) : AuraOf(App.State.Alignment);
             float heft = lastShare > 0 ? last ? 2f : 0.3f : !last ? 0.1f : heavy || crit || tempo.Swing >= Tempo.Grand.Swing ? 1f : 0.4f;
-            if (guarded) heft *= 0.4f;
+            if (guarded || blocked) heft *= 0.4f;
             Impact.Strike(target.Actor.Chest, ink, heft);
             if (heft >= 1f) DotSpell.Cast(BurstOf(!target.Ours), target.Actor.Chest + Vector3.back * 0.6f, heft > 1f ? 7.2f : 4.4f, right, new Color(1.5f, 1.5f, 1.5f), heft > 1f ? 0.8f : 0.6f);
-            else DotSpell.Cast("hit", target.Actor.Chest + Vector3.back * 0.6f, last ? 2.4f : 1.7f, right, ArtLook.Glow, 0.4f);
+            else if (!blocked) DotSpell.Cast("hit", target.Actor.Chest + Vector3.back * 0.6f, last ? 2.4f : 1.7f, right, ArtLook.Glow, 0.4f);
             if (heft >= 1f) App.Stage.Split(heft > 1f ? 1f : 0.45f);
             if (heft > 1f) Impact.Cloud(target.Actor.Chest + Vector3.forward * 0.4f, ink, 6.4f, 1.1f);
             if (last && strong || strike.Note != null && strike.Note.StartsWith("[파훼]")) Impact.Shatter(target.Actor.Chest);
@@ -539,10 +562,13 @@ namespace Jianghu.Unity.Game
                 if (target.Tag != null) target.Tag.SetActive(false);
                 return;
             }
+            if (blocked) { Parry(target, heavy ? 0.75f : 0.5f, right); return; }
+            if (guarded) return;
             target.Actor.Play(DotMotion.Hurt, last ? 0.42f : 0.2f);
             if (!last) return;
+            if (heavy || crit) { App.StartCoroutine(Thrown(target, right)); return; }
             target.FreeAt = Time.time + 0.32f;
-            App.StartCoroutine(target.Actor.Recoil(guarded ? 0.4f : tempo.Knock));
+            App.StartCoroutine(target.Actor.Recoil(tempo.Knock));
         }
 
         /// <summary>큰 타격의 불꽃. 정파는 차고, 사파와 적은 뜨겁고, 마교는 검붉다.</summary>
@@ -604,6 +630,11 @@ namespace Jianghu.Unity.Game
             DotSpell menace = DotSpell.Cast("menace", foe.Actor.Chest + Vector3.forward * 0.1f, 4.2f, false, new Color(2.4f, 1f, 0.9f), 0.9f, true);
             yield return App.Stage.Mute(1f, 0.35f);
 
+            yield return GuideCard.Once(App, "살초", "살초 대응",
+                (Glyph.Guard, "방어", "빠른 초식의 답. 내공이 받쳐 준다"),
+                (Glyph.Dodge, "회피", "무겁거나 곧은 초식의 답. 경공이 받쳐 준다"),
+                (Glyph.Parry, "반격", "속이거나 휘어 오는 초식의 답. 손에 든 초식이 받쳐 준다"),
+                (Glyph.Look, "이름 읽기", "무공 이름의 글자가 어떤 초식인지 말해 준다. 겪은 글자는 금빛으로 뜻이 보인다"));
             ShowTags(false);
             var panel = new CrisisPanel(Root, App.State, battle, foe.Actor.Look, Answers);
             int threatened = battle.CrisisAllyIndex, choices = Answers.Length + (threatened >= 0 ? 1 : 0);
@@ -623,7 +654,7 @@ namespace Jianghu.Unity.Game
             CrisisGrade grade = entrusted ? battle.GradeOfAlly() : battle.GradeOf(answer);
             IReadOnlyList<CombatLogEntry> log = entrusted ? battle.Entrust() : battle.Answer(answer);
 
-            string word = grade == CrisisGrade.Good ? "간파" : grade == CrisisGrade.Fair ? "반쪽 대응" : "오판";
+            string word = grade == CrisisGrade.Good ? "완벽 대응" : grade == CrisisGrade.Fair ? "피해 감소" : "대응 실패";
             Color ink = grade == CrisisGrade.Good ? InkUi.Gold : grade == CrisisGrade.Fair ? InkUi.Paper : InkUi.Blood;
             // 틀렸을 때는 까닭을 읽을 시간을 준다.
             yield return Banner(word, ink, grade == CrisisGrade.Good ? 1.1f : 2.3f, Lesson(art, answer, grade), back != null ? 0.34f : 0f);
@@ -658,7 +689,7 @@ namespace Jianghu.Unity.Game
             App.State.SetMark(CrisisPanel.LetterMark(form), 1);
             string right = "", needs = "";
             foreach (var entry in Answers) if (entry.answer == best.Value) { right = entry.label; needs = Describe.Weapon(entry.needs == ArtKind.Internal ? Discipline.InnerArt : Discipline.Movement); }
-            if (answer == best.Value) return grade == CrisisGrade.Good ? "" : (answer == CrisisAnswer.Clash ? "받아칠 초식" : "받쳐 줄 " + needs) + "이 없어 반만 통한 " + right;
+            if (answer == best.Value) return grade == CrisisGrade.Good ? "" : (answer == CrisisAnswer.Clash ? "받아칠 초식" : "받쳐 줄 " + needs) + "이 없어 다 막지 못한 " + right;
             return CrisisRule.WhyOf(art) + "  " + right + (right == "반격" ? "이" : "가") + " 정답";
         }
 
@@ -671,7 +702,7 @@ namespace Jianghu.Unity.Game
             yield return Until(hero);
             if (IsSplendid(used))
             {
-                yield return Splendor(used, kind, AuraOf(App.State.Alignment));
+                yield return Splendor(used, kind, ArtLook.Of(used.Art).Aura ?? AuraOf(App.State.Alignment));
                 yield break;
             }
             Time.timeScale = 0.15f;

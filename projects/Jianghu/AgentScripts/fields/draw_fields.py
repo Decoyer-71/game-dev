@@ -1,6 +1,6 @@
 """걸어 다니는 마을 지도를 짓는다 → Assets/Resources/Story/field/<장소>.txt (문법은 Core/Journey/Field.cs)
 
-  python draw_fields.py            여덟 곳을 전부 다시 쓴다
+  python draw_fields.py            모두 다시 쓴다. 고을의 구역과 고을 사이의 길은 draw_wilds.py 에 있다
   python draw_fields.py 미리보기.png   위에서 본 그림도 한 장 낸다
 
 왼쪽 아래(남서)가 (0, 0), x 는 동쪽, z 는 북쪽, 단위는 m. 지도를 고칠 때는 txt 가 아니라 여기를 고친다.
@@ -27,10 +27,14 @@ LEGEND = {
     "R": ("물", "reeds_big|reeds_small", 1.8, True), "L": ("물", "lotus", 0.7, True), "G": ("숲", "grass_tall|bush", 0.8), "Q": ("숲", "boulder|rock", 1.3, True),
     "d": ("마른풀", "thornbush|grass_tall", 0.8), "D": ("마른풀", "thornbush", 1.0, True), "M": ("흰돌", "plum_white|plum_pink|plum_white", 4.6, True),
     "m": ("이끼", "bamboo", 4.6, True), "n": ("이끼", "stones", 0.6), "V": ("구름", "rockpeak", 8.0, True), "j": ("이끼", "pine", 5.4, True),
+    # 눈 덮인 서쪽 땅
+    "s": ("눈",), "k": ("검은돌",), "a": ("자갈",), "S": ("눈", "snow_spruce|snow_pine|snow_spruce", 5.4, True), "u": ("눈", "snow_rock", 1.2, True), "N": ("눈", "snow_peak", 8.0, True),
+    "l": ("자갈", "rock|stones", 0.9, True), "t": ("자갈", "deadtree", 4.4, True), "q": ("숲", "tree_oak|pine", 5.0, True), "c": ("마른풀", "rock|stones", 0.9, True),
 }
 
 # 그림의 너비 ÷ 높이. 그림이 있으면 그것을 잰다
-GUESS = {"citygate": 1.5, "citywall": 1.4, "hqgate": 1.3, "cliff": 1.4, "cliffwall": 1.3, "palisade": 1.4, "templewall": 1.6, "chainrail": 1.8, "dorm": 1.9}
+GUESS = {"citygate": 1.5, "citywall": 1.4, "hqgate": 1.3, "cliff": 1.4, "cliffwall": 1.3, "palisade": 1.4, "templewall": 1.6, "chainrail": 1.8, "dorm": 1.9,
+         "culthall": 1.45, "culthouse": 1.55, "cultgate": 1.03, "cultwall": 1.44, "culttower": 0.55}
 
 
 def aspect(name):
@@ -45,7 +49,7 @@ class Land:
     def __init__(self, name, wide, deep, ground):
         self.name, self.wide, self.deep, self.ground = name, wide, deep, ground
         self.cell = [[ground] * wide for _ in range(deep)]
-        self.lines, self.looks, self.spots, self.boxes = [], [], [], []
+        self.lines, self.looks, self.spots, self.boxes, self.names = [], [], [], [], []
         self.dice = random.Random(name)
 
     def put(self, x, z, ch, only=None):
@@ -103,7 +107,7 @@ class Land:
         for cz in range(int(z) - 1, int(z + (solid or 0)) + 1):        # 건물 자리의 나무는 벤다
             for cx in range(int(x - wide / 2), int(x + wide / 2) + 1):
                 if more.get("clear", True) and 0 <= cx < self.wide and 0 <= cz < self.deep and len(LEGEND[self.cell[cz][cx]]) > 1 and LEGEND[self.cell[cz][cx]][1]:
-                    self.cell[cz][cx] = {"풀": ".", "숲": "f", "마른풀": ";", "이끼": "%", "흰돌": "w", "물": "~", "구름": "@"}.get(LEGEND[self.cell[cz][cx]][0], self.ground)
+                    self.cell[cz][cx] = {"풀": ".", "숲": "f", "마른풀": ";", "이끼": "%", "흰돌": "w", "물": "~", "구름": "@", "눈": "s", "자갈": "a"}.get(LEGEND[self.cell[cz][cx]][0], self.ground)
 
     def row(self, name, x0, x1, z, height, solid=0.8, skip=()):
         """이어지는 도막을 늘어놓는다. skip 은 비워 둘 (시작, 끝)."""
@@ -117,6 +121,11 @@ class Land:
     def gate(self, to, x, z):
         self.lines.append("길목 %s %g %g" % (to, x, z))
         self.spots.append((to, x, z))
+
+    def name_spot(self, word, x, z):
+        """이야기 파일이 부를 자리에 이름을 붙인다."""
+        self.lines.append("자리 %s %g %g" % (word, x, z))
+        self.names.append((word, x, z))
 
     def look(self, line):
         self.looks.append(line)
@@ -149,7 +158,7 @@ class Land:
 
 
 COLORS = {"풀": (118, 160, 84), "흙": (196, 160, 104), "물": (84, 140, 176), "숲": (74, 96, 60), "밭": (140, 104, 70), "모래": (214, 200, 160), "마른풀": (136, 134, 106),
-          "이끼": (128, 140, 116), "포석": (176, 170, 160), "절돌": (184, 168, 148), "흰돌": (208, 208, 210), "널": (150, 112, 74), "구름": (226, 232, 240)}
+          "이끼": (128, 140, 116), "포석": (176, 170, 160), "절돌": (184, 168, 148), "흰돌": (208, 208, 210), "널": (150, 112, 74), "구름": (226, 232, 240), "눈": (238, 242, 250), "검은돌": (70, 72, 82), "자갈": (150, 142, 134)}
 
 
 def preview(lands, target):
@@ -168,11 +177,14 @@ def preview(lands, target):
             d.rectangle([a * k, (land.deep - e) * k, c * k, (land.deep - b) * k], outline=(160, 20, 20), width=2)
         for _, x, z in land.spots:
             d.ellipse([x * k - 7, (land.deep - z) * k - 7, x * k + 7, (land.deep - z) * k + 7], fill=(250, 220, 0))
+        for word, x, z in land.names:
+            d.ellipse([x * k - 6, (land.deep - z) * k - 6, x * k + 6, (land.deep - z) * k + 6], fill=(230, 60, 200))
         sheets.append(im)
     wide, deep = max(s.width for s in sheets), max(s.height for s in sheets)
-    out = Image.new("RGB", (wide * 3, deep * ((len(sheets) + 2) // 3)), (20, 20, 20))
+    across = 3 if len(sheets) < 10 else 6
+    out = Image.new("RGB", (wide * across, deep * ((len(sheets) + across - 1) // across)), (20, 20, 20))
     for i, s in enumerate(sheets):
-        out.paste(s, (i % 3 * wide, i // 3 * deep))
+        out.paste(s, (i % across * wide, i // across * deep))
     out.save(target)
 
 
@@ -219,7 +231,7 @@ def village():
     a.stand("board", 21.5, 18.9, 2.3, solid=0.4)
     a.stand("dummy", 35.6, 19.6, 1.9, solid=0.5)
     a.stand("smallshrine", 38.8, 29.5, 1.9, solid=0.7)
-    a.gate("운대암", 1.2, 24); a.gate("흑풍산", 36, 34.6); a.gate("낙수나루", 50.6, 14.6)
+    a.gate("청하진 대숲", 1.2, 24); a.gate("청하진 뒷산", 36, 34.6); a.gate("청하진 들녘", 50.6, 14.6); a.gate("청하진 강변", 34.5, 3.2)
     for x, z in ((36, 33), (38.5, 28), (47, 31), (7, 28.6), (12, 25.8), (43, 14.5), (14, 9), (4, 10)):
         a.clear(x, z, 1.2)
     return a
@@ -246,7 +258,9 @@ def hermitage():
     a.stand("firewood", 29, 16.4, 1.2, solid=0.6)
     a.stand("cairn", 9.6, 17.6, 1.5, solid=0.6)
     a.stand("veg", 33.5, 12, 2.2, "눕힘")
-    a.gate("청하진", 42.6, 4.2)
+    a.stand("board", 25.2, 13.6, 2.3, solid=0.4)
+    a.gate("청하진", 42.6, 4.2); a.gate("운대암 폭포", 21, 32.6)
+    a.path([(17, 20), (16.6, 26), (21, 30), (21, 34)], 2.2, ",", ".Bpbrg*")
     for x, z in ((21, 17), (10.6, 16.4), (30, 14), (38, 25), (7, 25), (5, 10.5), (24, 6), (36, 14)):
         a.clear(x, z, 1.2)
     return a
@@ -276,7 +290,9 @@ def mountain():
     a.stand("cliff", -0.6, 30.4, 4.6, solid=0.8)
     a.stand("logs", 20, 11.6, 1.2, solid=0.5); a.stand("campfire", 34.6, 24.4, 1.5, solid=0.5)
     a.stand("totem", 23, 25.4, 2.6, solid=0.4)
-    a.gate("청하진", 1.2, 9); a.gate("낙수나루", 54.6, 12)
+    a.stand("board", 32.4, 20.6, 2.3, solid=0.4)
+    a.gate("청하진", 1.2, 9); a.gate("낙수나루", 54.6, 12); a.gate("흑풍산 검은 솔숲", 26, 1.2); a.gate("흑풍산 봉우리", 48.5, 38.6)
+    a.path([(25, 14), (26, 8), (26, 0)], 2.4, ",", "fPQG"); a.path([(49, 29), (48.5, 40)], 2.4, ",", "fPQG")
     for x, z in ((28, 26), (18, 16), (17, 24), (9, 28.4), (49, 28.6), (37, 17), (12, 12), (46, 14), (22, 12), (33, 7), (35, 23), (50, 8), (24, 20)):
         a.clear(x, z, 1.4)
     a.path([(34, 11), (33, 7)], 1.8, "f", "PQG"); a.path([(49, 12.5), (50, 8)], 1.8, "f", "PQG")
@@ -305,7 +321,8 @@ def ferry():
     a.stand("board", 22.8, 18.2, 2.3, solid=0.4)
     a.stand("smallshrine", 8.4, 24.6, 1.9, solid=0.7)
     a.look("등불 23.4 2.1 11.4 9 7"); a.look("등불 35.4 2.1 12.2 9 7"); a.look("등불 13 2.2 18.4 12 8"); a.look("등불 47 2 14.8 8 7")
-    a.gate("청하진", 1.2, 17); a.gate("흑풍산", 20, 32.6); a.gate("낙양", 19.4, 4.4)
+    a.gate("청하진", 1.2, 17); a.gate("흑풍산", 20, 32.6); a.gate("낙양", 19.4, 4.4); a.gate("낙수나루 어시장", 50.6, 22.4); a.gate("낙수나루 갈대섬", 38, 6)
+    a.path([(44, 18.6), (47, 22), (52, 22.4)], 2.4, ",", ".Tbrg*")
     for x, z in ((8.4, 23.4), (44, 26), (32, 27), (47, 14.4), (5, 13), (30, 14)):
         a.clear(x, z, 1.3)
     a.path([(9, 17), (8.4, 23)], 1.6, ".", "Tbr"); a.path([(39, 18), (43, 22), (44, 26)], 1.6, ".", "Tbr"); a.path([(19, 28), (32, 27)], 1.6, ".", "Tbr")
@@ -339,7 +356,7 @@ def capital():
     a.stand("board", 27, 21, 2.3, solid=0.4); a.stand("lion", 48, 23.6, 1.9, solid=0.6); a.stand("lion", 56, 23.6, 1.9, "뒤집기", solid=0.6)
     a.stand("jars", 20.4, 23.4, 1.2, solid=0.6); a.stand("cauldron", 40.5, 18.6, 1.8, solid=0.6)
     a.stand("boat1", 11, 1.4, 3.4); a.stand("smallshrine", 5, 30.8, 1.9, solid=0.7)
-    a.gate("낙수나루", 16, 2.4); a.gate("북망산", 31, 38.6); a.gate("소림사", 62.6, 18); a.gate("화산", 1.4, 18)
+    a.gate("낙양 남시", 16, 2.4); a.gate("낙양 북문 밖", 31, 38.6); a.gate("낙양 동촌", 62.6, 18); a.gate("낙양 서원", 1.4, 18)
     a.rect(28, 34, 34, 40, ",")
     for x, z in ((5, 29.6), (59, 32), (26, 11), (36, 11.5), (31, 38.6)):
         a.clear(x, z, 1.3, ".")
@@ -364,7 +381,9 @@ def tombs():
     a.stand("censer", 26, 20.4, 1.2, solid=0.5)
     a.row("stonewall", 1, 14, 24.4, 1.6, 0.5, skip=((8, 11),)); a.row("stonewall", 36, 50, 30, 1.6, 0.5, skip=((40.5, 43.5),))
     a.look("등불 10.5 1.8 19 10 7 7FC8FF"); a.look("등불 26 1.4 20 9 7 7FC8FF"); a.look("등불 42 1.2 28 5 5 7FC8FF")
-    a.gate("낙양", 26, 1.2)
+    a.stand("board", 13.6, 16.6, 2.3, solid=0.4)
+    a.gate("낙양", 26, 1.2); a.gate("북망산 뒷비탈", 42.6, 34.6)
+    a.path([(42, 31), (42.6, 36)], 2.2, "%", ";KDd")
     for x, z in ((42, 28), (42, 32), (6, 8), (9.5, 26.5), (48, 17), (36, 17.6), (11, 17.6), (20, 14)):
         a.clear(x, z, 1.4)
     a.path([(42, 28), (42, 32)], 1.8, ";", "KDd"); a.path([(10, 23), (9.5, 26.5)], 1.8, ";", "KDd"); a.path([(41, 18), (48, 17)], 1.8, ";", "KDd")
@@ -390,7 +409,9 @@ def temple():
     a.stand("dummy", 38, 24.6, 1.9, solid=0.5); a.stand("dummy", 40.6, 24.2, 1.9, solid=0.5)
     a.stand("veg", 38.5, 14.4, 2.2, "눕힘"); a.stand("veg", 42.5, 14.4, 2.2, "눕힘")
     a.stand("stonebuddha", 51, 20, 2.8, solid=1); a.stand("steles", 6.6, 9.4, 1.8, solid=0.4)
-    a.gate("낙양", 28, 1.2)
+    a.stand("board", 33, 9.6, 2.3, solid=0.4)
+    a.gate("낙양", 28, 1.2); a.gate("소림사 탑림", 1.2, 24); a.gate("소림사 뒷산", 34, 40.6)
+    a.path([(5, 24), (0, 24)], 2.4, ",", ".pTbrg*"); a.path([(20, 36), (28, 37.4), (34, 38), (34, 42)], 2.2, ",", ".pTbrg*")
     for x, z in ((5, 7.4), (4, 24), (51, 18.4), (52, 30), (20, 36), (34, 4), (14, 4.6)):
         a.clear(x, z, 1.4)
     a.path([(51, 19), (53, 24), (52, 30)], 1.8, ".", "pTbr"); a.path([(9, 30.5), (12, 35), (20, 36)], 1.8, ".", "pTbr")
@@ -417,7 +438,9 @@ def cliffs():
     a.stand("swordmound", 35.4, 11.6, 2.4, solid=1)
     a.stand("stele", 16, 7.4, 2.2, solid=0.5)
     a.stand("goban", 11.6, 19.6, 0.9, solid=0.5)
-    a.gate("낙양", 50.6, 9)
+    a.stand("board", 40.4, 14.4, 2.3, solid=0.4)
+    a.gate("낙양", 50.6, 9); a.gate("화산 매화골", 28.4, 1.6); a.gate("화산 잔도", 7.6, 15)
+    a.path([(28, 9), (28.4, 0)], 3, ".", "@"); a.path([(13, 16), (7.6, 15)], 3, ".", "@")
     for x, z in ((16, 6.4), (43.6, 23.6), (28, 8.4), (22, 9), (45, 14), (12, 25)):
         a.clear(x, z, 1.4)
     return a
@@ -426,7 +449,8 @@ def cliffs():
 LANDS = [village, hermitage, mountain, ferry, capital, tombs, temple, cliffs]
 
 if __name__ == "__main__":
-    made = [make() for make in LANDS]
+    import draw_wilds
+    made = [make() for make in LANDS] + draw_wilds.all_lands(sys.modules[__name__])
     for land in made:
         land.save()
     if len(sys.argv) > 1:

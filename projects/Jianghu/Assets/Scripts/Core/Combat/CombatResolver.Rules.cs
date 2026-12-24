@@ -322,6 +322,9 @@
         /// <summary>⚠⚠ 경직이 이만큼 쌓이면 **마비가 확정 발동**한다. 확률이 개입하지 않는다.</summary>
         public const int StaggerStacksForParalysis = 3;
 
+        /// <summary>마비가 터진 순간의 기록에 남는 말. 화면에 그대로 뜨고 테스트가 이 줄을 센다.</summary>
+        public const string ParalysisOnset = "마비!";
+
         /// <summary>마비 지속(턴). 연장 불가.</summary>
         public const int ParalysisTurns = 1;
 

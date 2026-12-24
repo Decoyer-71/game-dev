@@ -4,11 +4,13 @@
   python pack_dots.py life  <원본 폴더> <시트.png>       마을에서 사는 모습 두 줄 (work 일하기 · walk 거닐기, 여섯 장씩)
   python pack_dots.py beast <원본 폴더> <시트.png> <키>  짐승 세 줄 (rest · walk · fly, 정사각 칸, 키 = 서 있는 몸의 도트 수 = 칸의 절반)
   python pack_dots.py strip <원본.png> <결과.png> <장 수> <키> <재는 장>   한 줄짜리 동작(낚시). 재는 장의 키로 크기를 맞춘다
+  python pack_dots.py talk  <원본.png> <결과.png> <싸움 시트.png>   이야기 몸짓 여섯(앉음 · 찻잔 · 포권 · 가리킴 · 생각 · 놀람). 셋째 장이 선 키를 재는 자다
+  python pack_dots.py defend <원본 폴더> <시트.png> <싸움 시트.png>   막기 · 회피 두 줄. 그림의 짜임은 acts 와 같다
   python pack_dots.py acts  <원본 폴더> <시트.png> <싸움 시트.png>   절초 몸짓 여덟 줄(DotActs.cs). 줄마다 다섯 사람 — 첫 사람(겨눔)은 크기를 재는 자다
   python pack_dots.py cells <원본.png> <결과.png> <가로 칸> <세로 칸> <칸 크기>   격자로 늘어놓은 아이콘을 정사각 칸에 고르게 다시 놓는다
   python pack_dots.py bust  <원본.png> <결과.png> [칸수]    대화용 흉상 (칸수 = 세로 도트 수)
   python pack_dots.py props <원본.png> <폴더> <배율> 이름…  한 줄로 그린 소품을 낱장으로
-  python pack_dots.py fx    <원본 폴더> <폴더>           이펙트 (4×2 격자, 1536×1024 → 256×170)
+  python pack_dots.py fx    <원본 폴더> <폴더> [배]      이펙트 (4×2 격자, 1536×1024 → 256×170. 배가 2 면 두 배 촘촘하게)
   python pack_dots.py layer <원본.png> <결과.png> <칸수>    무대 그림 (칸수 = 세로 도트 수, floor 는 가로)
 
 원본의 도트는 칸 크기가 고르지 않다. 색을 줄인 뒤 칸마다 가장 많은 색을 골라 격자를 새로 맞춘다.
@@ -230,6 +232,12 @@ def strip(source, target, count, tall, measure):
     Image.fromarray(out).save(target)
 
 
+def talk(source, target, fighting):
+    """의자에 앉은 사람도 선 사람과 같은 배율이라 앉으면 그만큼 낮다."""
+    top, bottom = rows_of(load(fighting)[5 * CELL_H:6 * CELL_H, :CELL_W])
+    strip(source, target, 6, bottom - top, 2)
+
+
 def stride(source, target):
     """이미 구운 시트의 걷기 줄만 갈아 끼운다. 줄이 모자라면 늘린다. 첫 장(보폭이 넓어 조금 낮다)을 서 있는 키의 0.97 로 맞춘다."""
     old = np.array(Image.open(target).convert("RGBA"))
@@ -246,14 +254,15 @@ def stride(source, target):
 
 
 ACTS = ("rise", "air", "dive", "dash", "spin", "land", "gather", "final")
+DEFENDS = ("block", "evade")
 
 
-def acts(folder, target, fighting):
+def acts(folder, target, fighting, names=ACTS):
     """첫 사람의 키를 싸움 시트의 겨눔과 맞추고 버린다. pack.json: {"dash": {"scale": 1.0, "shift": [0, 6, 0, 0], "lift": [0, 0, 0, 0]}}"""
     notes = json.load(open(folder + "/pack.json", encoding="utf-8")) if os.path.exists(folder + "/pack.json") else {}
     guard = rows_of(load(fighting)[:CELL_H, :CELL_W])
-    out = np.zeros((CELL_H * len(ACTS), CELL_W * 4, 4), "uint8")
-    for row, name in enumerate(ACTS):
+    out = np.zeros((CELL_H * len(names), CELL_W * 4, 4), "uint8")
+    for row, name in enumerate(names):
         a, note = load("%s/%s.png" % (folder, name)), notes.get(name, {})
         cuts = split(a, 5, 0.1)
         head, floor = rows_of(cuts[0]), rows_of(cuts[0])[1]
@@ -313,8 +322,12 @@ if __name__ == "__main__":
         life(source, target)
     elif kind == "stride":
         stride(source, target)
+    elif kind == "talk":
+        talk(source, target, sys.argv[4])
     elif kind == "acts":
         acts(source, target, sys.argv[4])
+    elif kind == "defend":
+        acts(source, target, sys.argv[4], DEFENDS)
     elif kind == "strip":
         strip(source, target, int(sys.argv[4]), int(sys.argv[5]), int(sys.argv[6]))
     elif kind == "cells":
@@ -322,16 +335,17 @@ if __name__ == "__main__":
     elif kind == "beast":
         beast(source, target, int(sys.argv[4]))
     elif kind == "fx":              # 격자를 지키려고 빈 테두리를 자르지 않고 칸마다 따로 줄인다
+        fine = int(sys.argv[4]) if len(sys.argv) > 4 else 1
         for name in sorted(os.listdir(source)):
             a = load(os.path.join(source, name))
             h, w = a.shape[0] // 2, a.shape[1] // 4
-            out = Image.new("RGBA", (256, 170))
+            out = Image.new("RGBA", (256 * fine, 170 * fine))
             for i in range(8):
                 r, c = divmod(i, 4)
                 cell = a[r * h:r * h + h, c * w:c * w + w]
                 if (cell[..., 3] > 127).sum() > 200:
-                    small = Image.fromarray(regrid(cell, 64.0 / w, 16))
-                    out.paste(small, (c * 64, r * 85))
+                    small = Image.fromarray(regrid(cell, 64.0 * fine / w, 16 * fine))
+                    out.paste(small, (c * 64 * fine, r * 85 * fine))
             out.save(os.path.join(target, name))
             print(name, out.size)
     elif kind == "layer":

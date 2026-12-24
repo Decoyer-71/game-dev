@@ -10,7 +10,7 @@ namespace Jianghu.Core.Journey
     /// </summary>
     internal sealed class StoryCommand
     {
-        private enum Arg { Scene, Art, Foes, Place, Number, Mark, Ending, Words, Person, Pose, Weapon, Goods, Bond, Sect, Water, Companion }
+        private enum Arg { Scene, Art, Foes, Place, Number, Mark, Ending, Words, Person, Pose, Weapon, Goods, Bond, Sect, Water, Companion, Side, Seat, Gesture, Dantian, Wild, Lesson }
 
         private string name;
         private Arg[] args;
@@ -32,12 +32,23 @@ namespace Jianghu.Core.Journey
             Make("기록", (r, a) => Record(r, a[1], int.Parse(a[2])), Arg.Mark, Arg.Number),
             Make("깨달음", (r, a) => Awaken(r, int.Parse(a[1])), Arg.Number),
             Make("자세", (r, a) => r.Pose(a[1], Poses[a[2]]), Arg.Person, Arg.Pose),
-            Make("퇴장", (r, a) => r.Pose(a[1], StoryPose.Gone), Arg.Person),
+            Make("등장", (r, a) => r.Perform(a[1], StoryAct.Enter, a.Length > 2 ? a[2] : ""), 1, Arg.Person, Arg.Side),
+            Make("퇴장", (r, a) => r.Perform(a[1], StoryAct.Leave, a.Length > 2 ? a[2] : ""), 1, Arg.Person, Arg.Side),
+            Make("사라짐", (r, a) => r.Pose(a[1], StoryPose.Gone), Arg.Person),
+            Make("앉음", (r, a) => r.Perform(a[1], StoryAct.Sit, a.Length > 2 ? a[2] : ""), 1, Arg.Person, Arg.Seat),
+            Make("몸짓", (r, a) => r.Perform(a[1], StoryAct.Gesture, a[2]), Arg.Person, Arg.Gesture),
+            Make("다가감", (r, a) => r.Perform(a[1], StoryAct.Approach, a[2]), Arg.Person, Arg.Person),
+            Make("바라봄", (r, a) => r.Perform(a[1], StoryAct.Face, a[2]), Arg.Person, Arg.Side),
+            Make("함께걸음", (r, a) => r.Perform("", StoryAct.Stroll, a[1]), Arg.Side),
             Make("물건", (r, a) => r.Give(a[1]), Arg.Weapon),
             Make("얻음", (r, a) => Gain(r, a[1], a.Length > 2 ? int.Parse(a[2]) : 1), 1, Arg.Goods, Arg.Number),
             Make("건넴", (r, a) => Gain(r, a[1], a.Length > 2 ? -int.Parse(a[2]) : -1), 1, Arg.Goods, Arg.Number),
             Make("인연", (r, a) => Befriend(r, a[1], int.Parse(a[2])), Arg.Bond, Arg.Number),
             Make("은전", (r, a) => Pay(r, int.Parse(a[1])), Arg.Number),
+            Make("경험", (r, a) => r.EarnExp(int.Parse(a[1])), Arg.Number),
+            Make("단전", (r, a) => Deepen(r, a[1], int.Parse(a[2])), Arg.Dantian, Arg.Number),
+            Make("일감끝", (r, a) => r.State.SetMark(StoryLibrary.TakenMark(a[1]), 0), Arg.Wild),
+            Make("가르침", (r, a) => Hear(r, a[1]), Arg.Lesson),
             Make("심득", (r, a) => Ponder(r, int.Parse(a[1])), Arg.Number),
             Make("시간", (r, a) => PassDays(r, int.Parse(a[1])), Arg.Number),
             Make("치료", (r, a) => Heal(r, int.Parse(a[1])), Arg.Number),
@@ -50,6 +61,14 @@ namespace Jianghu.Core.Journey
         {
             { "서기", StoryPose.Stand }, { "무릎", StoryPose.Kneel }, { "쓰러짐", StoryPose.Down },
         };
+
+        /// <summary>드나들고 바라보는 쪽.</summary>
+        private static readonly string[] Sides = { "왼쪽", "오른쪽", "뒤", "앞" };
+
+        /// <summary>앉는 것. '바닥' 과 '방석' 은 의자를 놓지 않는다.</summary>
+        private static readonly string[] Seats = { "의자", "낮은 의자", "걸상", "밝은 의자", "밝은 걸상", "바닥" };
+
+        private static readonly string[] Gestures = { "찻잔", "포권", "가리킴", "생각", "놀람", "앉음", "좌선" };
 
         public static StoryCommand Find(string name) => All.TryGetValue(name, out StoryCommand command) ? command : null;
 
@@ -106,10 +125,23 @@ namespace Jianghu.Core.Journey
             r.Notify(who + " — 동행");
         }
 
+        private static void Deepen(StoryRunner r, string name, int amount)
+        {
+            r.State.Deepen((Dantian)Array.IndexOf(Growth.Names, name), amount);
+            r.Notify(name + " +" + amount);
+        }
+
+        /// <summary>배울 길을 들었다. 무공은 이야기가 아니라 찾아가 익힌 손이 얻는다(2026-12-24 사용자 지시).</summary>
+        private static void Hear(StoryRunner r, string lesson)
+        {
+            r.State.SetMark(StoryLibrary.HeardMark(lesson), 1);
+            r.Notify("익힐 것 · " + lesson + " — " + r.Library.SceneOf(lesson).PlaceName);
+        }
+
         private static void Awaken(StoryRunner r, int steps)
         {
             r.State.Awaken(steps);
-            r.Notify("깨달음을 얻었다. 몸이 한 겹 단단해진다.");
+            r.Notify("깨달음 — 레벨 " + r.State.Level);
         }
 
         private static void Pay(StoryRunner r, int amount)
@@ -158,6 +190,7 @@ namespace Jianghu.Core.Journey
             for (int i = 0; i < given; i++)
             {
                 string value = values[i + 1];
+                void OneOf(string[] known) { if (Array.IndexOf(known, value) < 0) report("모르는 말 — " + value + " (" + string.Join(" · ", known) + ")"); }
                 switch (args[i])
                 {
                     case Arg.Scene:
@@ -182,6 +215,17 @@ namespace Jianghu.Core.Journey
                         break;
                     case Arg.Pose:
                         if (!Poses.ContainsKey(value)) report("모르는 자세 — " + value);
+                        break;
+                    case Arg.Side: OneOf(Sides); break;
+                    case Arg.Seat: OneOf(Seats); break;
+                    case Arg.Gesture: OneOf(Gestures); break;
+                    case Arg.Dantian: OneOf(Growth.Names); break;
+                    case Arg.Wild:
+                        written.Add(StoryLibrary.TakenMark(value));
+                        break;
+                    case Arg.Lesson:
+                        written.Add(StoryLibrary.HeardMark(value));
+                        if (!SceneExists(library, value)) report("없는 가르침 — " + value);
                         break;
                     case Arg.Weapon:
                         if (!library.Weapons.ContainsKey(value)) report("없는 병기 — " + value);

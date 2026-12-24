@@ -21,7 +21,7 @@ FONT = 'C:/Windows/Fonts/batang.ttc'
 # 이름: (글자, 글자 크기, 세로로 쓰는가)
 WORDS = {
     'sign_arms': ('兵 器', 22, False), 'sign_drink': ('酒 樓', 24, False), 'sign_silk': ('綢 緞', 20, False), 'sign_city': ('洛 陽', 26, False), 'sign_shaolin': ('少 林 寺', 22, False),
-    'sign_nun': ('雲 臺 庵', 18, False), 'sign_wine': ('酒', 30, False), 'sign_store': ('貨 棧', 18, False), 'sign_hall': ('大 雄 寶 殿', 24, False), 'sign_huashan': ('華 山', 20, False),
+    'sign_nun': ('雲 臺 庵', 18, False), 'sign_wine': ('酒', 30, False), 'sign_store': ('貨 棧', 18, False), 'sign_hall': ('大 雄 寶 殿', 24, False), 'sign_huashan': ('華 山', 20, False), 'sign_cult': ('天 魔 神 敎', 24, False),
 }
 
 # 이름: (그림, (왼, 위, 오른, 아래), 쓸 색들, 둘레에서 지울 색들)

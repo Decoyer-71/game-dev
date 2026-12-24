@@ -1,0 +1,65 @@
+// draw_fields.py 가 지은 지도다. 고칠 때는 AgentScripts/fields/draw_fields.py 를 고치고 다시 돌린다.
+
+글자 % 이끼
+글자 * 풀 flowers 0.55
+글자 . 풀
+글자 T 풀 tree_oak|tree_oak|tree_cherry 4.8 막힘
+글자 b 풀 bush|flowerbush 1.1 막힘
+글자 g 풀 grass_tall 0.7
+글자 h 절돌
+글자 p 풀 pine 5.2 막힘
+글자 r 풀 rock|stones 0.9 막힘
+
+공기 노을 맑음
+해 1.25 34 -30 FFE4C0
+안개 26 70 F4DCC0
+노출 0.5
+둘레 pine|tree_oak 6
+소리 wind
+
+세움 dummy 16.4 18.6 1.9 발판 0.97 0.4
+세움 dummy 19.4 19 1.9 발판 0.97 0.4
+세움 dummy 22.4 18.6 1.9 발판 0.97 0.4
+세움 cave 35 22 4.6 발판 5.41 1.5
+세움 firewood 11 15 1.2 발판 1.06 0.5
+세움 well 28 18.6 1.3 발판 1.45 0.7
+길목 소림사 24 1.4
+자리 목인 앞 19.4 17
+자리 면벽 동굴 35 20.4
+자리 물 긷는 길 9 7
+자리 장작더미 11 13.6
+자리 뒷산 마루 21 27
+
+지도
+ppp..p.pppppp...pp....pp.pp.pp.p.ppp.p.ppppp
+ppp.pp..p.p.p.g.ppp..ppp.p...ppp.p.ppp..ppp.
+pp.p.....pp...pppppppp.pp.ppppp..pppppp..pp.
+.pp.....p......g...........p.....g...pp..ppp
+p.....r*.........T.............gg........p.p
+pp.p.....T........................*.*.....p.
+pp.p.......................*..g.....r....ppp
+p.ppT.........g.........................pppp
+ppp....................g..g.g...........pppp
+pp.p.g........p.g...g.....b.............pr.p
+.b.p.g............T....g.*...g..........pp.p
+.p.p...........T..........................p.
+pp............hhhhhhhhhhhhhhhh............pp
+...........*..hhhhhhhhhhhhhhhh...g........p.
+.p....b.....T.hhhhhhhhhhhhhhhh....g.......pp
+.pp..p.g..*...hhhhhhh%%hhhhhhh.*.........rpp
+p..b..........hhhhhhh%%%hhhhhh....*......bpb
+pppg..........hhhhhhh%%%hhhhhh.T..........p.
+gpp..Tg.......hhhhhhh%%%hhhhhh...........p.p
+pb............hhhhhhh%%%hhhhhhp.b......p..pp
+.ppp.................%%%................p.pp
+p........b...........%%%................p.p.
+pppp...*..g.......T..%%%.......*........pppp
+pp.T..g...............%%................p...
+pp.p..g...g..........b%%.........g.........p
+.pp...b...............%%%...............p...
+p..p....g.............%%%...............*..p
+.pp..*............p...%%%...............ppp.
+ppp*...pp..*b.........%%%...p.......p.g.T.p.
+p.ppppp...ppppp.p.pp..%%%....p.....ppp.pT.pp
+p..pp.p.pppppp.ppp.p..%%%....gp..p..ppp.p...
+.....ppppp.pp.pppppp..%%%....pppppppppppp.pp

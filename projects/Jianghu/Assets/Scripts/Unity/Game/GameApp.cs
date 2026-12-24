@@ -1,6 +1,5 @@
 using System.Collections;
 using System.Collections.Generic;
-using System.IO;
 using Jianghu.Core.Journey;
 using Jianghu.Core.Martial;
 using Jianghu.Core.Martial.Morphemes;
@@ -17,7 +16,8 @@ namespace Jianghu.Unity.Game
     internal sealed class GameApp : MonoBehaviour
     {
         public StoryLibrary Library { get; private set; }
-        public JourneyState State { get; private set; }
+        private JourneyState state;
+        public JourneyState State { get => state; private set { state = value; if (value != null) InkUi.Follow(value.Alignment); } }
         public WorldStage Stage { get; private set; }
 
         /// <summary>화면들이 붙는 자리.</summary>
@@ -44,12 +44,13 @@ namespace Jianghu.Unity.Game
         {
             if (standing == State.Place) return;
             Place place = Library.Places[State.Place];
-            FieldGate gate = standing == null ? null : StoryLibrary.GateTo(place, standing);
+            FieldGate gate = standing == null ? null : Library.GateFrom(place, standing);
             FieldPoint at = gate != null ? gate.At : place.InnPrice > 0 ? place.InnAt : place.Field.Gates[0].At;
             At = place.Field.Nearest(at);
             var inward = new Vector2(place.Field.Width * 0.5f - (float)At.X, place.Field.Depth * 0.5f - (float)At.Z);
             Way = gate != null ? inward : Vector2.down;
             standing = State.Place;
+            Shaken.Clear();
         }
 
         /// <summary>주인공의 본래 모습 — 대화 그림과 지도의 얼굴.</summary>
@@ -77,8 +78,13 @@ namespace Jianghu.Unity.Game
 
         /// <summary>저장 파일 이름. 자동으로 걷는 점검 스크립트는 다른 이름을 써서 사람의 여정을 덮지 않는다.</summary>
         public static string SaveName = "journey.txt";
-        private static string SavePath => Path.Combine(Application.persistentDataPath, SaveName);
-        public static bool HasSave => File.Exists(SavePath);
+        public static bool HasSave => JourneySlots.Has(0);
+
+        /// <summary>여정 중에 저장 목록에서 불러오기로 한 것. 표지를 거치지 않고 바로 이어진다.</summary>
+        public JourneyState Reloading { get; set; }
+
+        /// <summary>한 번 덮쳤다가 놓아준 것들. 멀어졌다 돌아와야 다시 덤빈다.</summary>
+        public readonly HashSet<string> Shaken = new HashSet<string>();
 
         public static GameApp Build(Transform canvas)
         {
@@ -125,7 +131,7 @@ namespace Jianghu.Unity.Game
                 yield return Uncover();
                 yield return title.Run();
                 title.Close();
-                if (title.Continued) State = JourneySave.Read(File.ReadAllText(SavePath), StoryLibrary.FindArt, Library.Weapons);
+                if (title.Loaded != null) State = title.Loaded;
                 else
                 {
                     var heroes = new HeroScreen(this);
@@ -133,12 +139,35 @@ namespace Jianghu.Unity.Game
                     heroes.Close();
                     if (heroes.Chosen == null) continue;
                     State = Library.Begin(heroes.Chosen, heroes.HeroName, (uint)System.Environment.TickCount | 1u);
+                    yield return Cover();
+                    yield return Prologue(heroes.Chosen.Background);
                 }
                 yield return Cover();
-                standing = null;
-                spoken.Clear();
-                yield return Journey();
+                do
+                {
+                    if (Reloading != null) State = Reloading;
+                    Reloading = null;
+                    standing = null;
+                    resting = false;
+                    spoken.Clear();
+                    Shaken.Clear();
+                    yield return Journey();
+                }
+                while (Reloading != null);
             }
+        }
+
+        /// <summary>새로 떠날 때만 본다. 막이 걷힌 채 시작하고 어두워지며 끝난다.</summary>
+        private IEnumerator Prologue(string background)
+        {
+            var prologue = new PrologueScreen(this, background);
+            if (!prologue.Empty)
+            {
+                yield return Uncover(0f);
+                yield return prologue.Run();
+                yield return Cover(0f);
+            }
+            prologue.Close();
         }
 
         /// <summary>한 사람의 여정. 표지로 돌아가면 멈춘다. 장이 매듭지어져도 여정은 이어진다.</summary>
@@ -155,6 +184,7 @@ namespace Jianghu.Unity.Game
                     yield return place.Run();
                     yield return Cover();
                     place.Close();
+                    if (Reloading != null) yield break;
                     if (place.Leaving) { Save(); yield break; }
                     if (place.Ending != null)
                     {
@@ -190,7 +220,7 @@ namespace Jianghu.Unity.Game
             ending.Close();
         }
 
-        public void Save() => File.WriteAllText(SavePath, JourneySave.Write(State));
+        public void Save() => JourneySlots.Write(0, State);
 
         // ─────────────── 화면 사이 ───────────────
 
@@ -251,7 +281,7 @@ namespace Jianghu.Unity.Game
 
         public void Add(string line)
         {
-            Image back = InkUi.Panel(transform, "Toast", InkUi.Ink);
+            Image back = InkUi.Panel(transform, "Toast", 0.94f, Cut.Slab);
             back.raycastTarget = false;
             back.gameObject.AddComponent<LayoutElement>().preferredHeight = 52f;
             Text text = InkUi.Label(back.transform, "Text", line, 22, InkUi.Gold, TextAnchor.MiddleCenter);
@@ -279,6 +309,7 @@ namespace Jianghu.Unity.Game
         protected GameScreen(GameApp app, string name)
         {
             App = app;
+            InkUi.Open();
             Root = InkUi.Group(app.Screen, name).transform;
         }
 

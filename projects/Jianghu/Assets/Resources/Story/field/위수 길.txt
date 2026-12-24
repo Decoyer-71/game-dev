@@ -1,0 +1,62 @@
+// draw_fields.py 가 지은 지도다. 고칠 때는 AgentScripts/fields/draw_fields.py 를 고치고 다시 돌린다.
+
+글자 , 흙
+글자 : 모래
+글자 a 자갈
+글자 l 자갈 rock|stones 0.9 막힘
+글자 t 자갈 deadtree 4.4 막힘
+글자 ~ 물 막힘
+
+공기 노을 맑음
+해 1.35 34 -32 FFD8A0
+안개 26 74 D8B890
+노출 0.4
+둘레 deadtree|pine 5
+소리 wind
+
+세움 signpost 5 19.4 2.1 발판 1.14 0.3
+세움 signpost 85 13.4 2.1 발판 1.14 0.3 뒤집기
+세움 teahut 44 19 3.4 발판 4.27 1.4
+세움 cargo 25 20 1.8 발판 2.43 0.9
+세움 brokencart 62 14 1.9 발판 2.37 0.7
+세움 ruinwall 74 19.6 2 발판 2.67 0.5
+세움 ruinwall 78 19.6 2 발판 2.67 0.5
+세움 campfire 28 18.6 1.4 발판 1.01 0.4
+길목 난주 1.4 17
+길목 화산 88.6 11
+자리 상단 야영 27 17
+자리 위수 주막 43.4 17
+자리 엎어진 수레 62.6 12.6
+자리 무너진 봉화대 76 18
+자리 강기슭 14 8.6
+자리 바위 그늘 52 22
+
+지도
+atttatatttttttaaatatttttataaatttaatatattaatttttattaattattaatatatttttttaaaaatttataaaaattatt
+tattaatataaatttttttaaattttttttaataaaattttttttataaatatattatttattttatattttatttatattttttaatat
+aattttttaatttltaattataaaaatattttaattatttataaatatattattaaaaataaaaaatatttttaaaaatattttttaaat
+tttaaaaaataaaaaaaaaaaaaaaaataaaaaaaaaaaaaaaaaaaatattaatataattaaattaaaaaataaaataaataataaata
+aaaalaaaaaaaaaaataaaaaalaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaatlaaaaaaaaalaaaaaaaatatta
+ttttaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaalaaaaaaaaalaaaalttt
+tttaaaaaaaaaaaaaaaaaaaaaaaalaaaaaaaaaaaaaaaaaaaaaaaaaalaaaaaaaataaaaaaaaaaaaaaaaaalaaattaa
+tattaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaalaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaata
+ataaaaaaaaaaaaltaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaatt
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaataa
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaattl
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,,,,,,,,,,,,,aaaaaaaaaaaaaaaaaaaaaaaaataaaaaaaaaaaaaaaaat
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,,,,,,,,,,,,,,aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaataaatttt
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,,,,,,,,,,,,,,,aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaataa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,,,,,,,,,,,,,,,,aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+ttaaalaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+aaaaaalaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaalaaaaaaaaaaaaaaaa
+ataaaalaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaalaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+ttaaaaaaaaaaaaaa::::::::::::::::::::::::::::aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa::::::::::::::
+t::::::::::::::::::::~~~~~~~~~~~~~~~~~~::::::::::::::::::::aa::::::::::::::::::::~~~~~~~~~
+::::::~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~::::::::::::~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~atttaaatttta~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~atttat
+~~~~~~~~~tttttttttttaataattaaaatataattatattataatata~~~~~~~~~~~~~~~~~~ttttaaaataatatttattta
+taattttttattttataaataataattatatttaatttttttttaattattttttttalatattttataattttattattatttaattat

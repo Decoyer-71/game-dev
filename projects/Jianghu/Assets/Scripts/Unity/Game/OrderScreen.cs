@@ -58,7 +58,7 @@ namespace Jianghu.Unity.Game
 
         private Transform Sheet(string name, float x0, float x1, float a, float b)
         {
-            Image back = InkUi.Panel(Root, name, InkUi.Ink);
+            Image back = InkUi.Panel(Root, name, 0.94f, Cut.Slab);
             InkUi.Place(back.gameObject, x0, 0, x1, 1, a, 34, b, 118);
             return InkUi.Place(InkUi.Group(back.transform, "Body"), 0, 0, 1, 1, 34, 26, 34, 26);
         }
@@ -128,7 +128,6 @@ namespace Jianghu.Unity.Game
                 Companion who = all[i];
                 bool goes = party.Contains(who);
                 Button card = InkUi.Button(row, "Mate " + who.Name, "", 24, () => { App.Library.TogglePick(App.State, who); Refresh(); }, goes);
-                ((InkButton)card).Wash();
                 InkUi.Pin(card.gameObject, 0f, 0f, i * 222f, 0, 214, 146, 0f, 0f);
                 card.gameObject.AddComponent<CanvasGroup>().alpha = goes ? 1f : 0.5f;
                 Gem.Set(card.transform, "Face", who.Look, who.Name, 84f, goes ? InkUi.Gold : InkUi.Faint, 56f, 86f);
@@ -212,7 +211,6 @@ namespace Jianghu.Unity.Game
                 else if (i == lines.Count && Spare().Count > 0)
                 {
                     Button add = InkUi.Button(right, "Add", "초식 더하기", 27, () => PickArt(index));
-                    ((InkButton)add).Wash();
                     InkUi.Pin(add.gameObject, 0f, 1f, 0, y, 674, 144, 0f, 1f);
                 }
                 y -= 196f;
@@ -227,12 +225,10 @@ namespace Jianghu.Unity.Game
         private Button Line(float y, string whenName, string when, UnityEngine.Events.UnityAction onWhen, LearnedArt art, string artName, UnityEngine.Events.UnityAction onArt)
         {
             Button time = InkUi.Button(right, whenName, when, 25, onWhen ?? (() => { }));
-            ((InkButton)time).Wash();
             time.enabled = onWhen != null;
             InkUi.Pin(time.gameObject, 0f, 1f, 0, y, 272, 144, 0f, 1f);
 
             Button pick = InkUi.Button(right, artName, art == null ? "맨손" : art.Art.Name, 31, onArt, true);
-            ((InkButton)pick).Wash();
             InkUi.Pin(pick.gameObject, 0f, 1f, 284, y, 390, 144, 0f, 1f);
             Dress(pick, art);
             return time;
@@ -306,7 +302,6 @@ namespace Jianghu.Unity.Game
             {
                 LearnedArt mine = art;
                 Button button = InkUi.Button(rows, "Choose " + art.Art.Name, art.Art.Name, 28, () => { Put(index, mine); Refresh(); }, art == now);
-                ((InkButton)button).Wash();
                 InkUi.Pin(button.gameObject, 0f, 1f, 0, y, 600, 112, 0f, 1f);
                 Dress(button, art);
                 Text stage = InkUi.Label(button.transform, "Stage", art.Stage + "성", 24, InkUi.Faint, TextAnchor.MiddleRight, true);
@@ -336,6 +331,11 @@ namespace Jianghu.Unity.Game
 
         public IEnumerator Run()
         {
+            if (Fighting) yield return GuideCard.Once(App, "채비", "싸움 채비",
+                (Glyph.Look, "적의 초식", "왼쪽은 상대가 쓸 초식과 자세. 무엇을 믿고 싸우는지 읽는 자리"),
+                (Glyph.Arts, "나의 순서", "오른쪽 위에서부터 때가 맞는 첫 초식이 저절로 나간다"),
+                (Glyph.Guard, "살초 대응", "방어 · 회피 · 반격은 여기서 고르지 않는다. 살초가 오는 순간에 고른다"),
+                (Glyph.Duel, "절초", "기세가 차면 싸움 아래쪽 단추로 언제든 직접 쓴다"));
             EventSystem.current?.SetSelectedGameObject(null);
             yield return null;
             while (!done)

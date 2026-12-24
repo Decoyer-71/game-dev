@@ -1,5 +1,5 @@
-"""지도 두 장을 짓는다 — 해안선 · 강 · 산줄기는 실제 경위도로, 산과 숲과 배는 GPT 가 그린 먹그림 조각(ArtDrafts/raw/map3)으로.
-  python paint_maps.py        → Assets/Resources/Map/china.png · mid.png · icons.png · pin.png
+"""지도 세 장을 짓는다 — 해안선 · 강 · 산줄기는 실제 경위도로, 산과 숲과 배는 GPT 가 그린 먹그림 조각(ArtDrafts/raw/map3)으로.
+  python paint_maps.py        → Assets/Resources/Map/china.png · mid.png · west.png · icons.png · pin.png
 그림의 가장자리가 곧 경위도 범위다. 여기 RANGE 를 바꾸면 MapScreen.cs 의 Sheet 도 같이 바꾼다."""
 import io, os, re
 import numpy as np
@@ -8,7 +8,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageChops
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 RAW, OUT, STORY = (os.path.join(ROOT, *p.split('/')) for p in ('ArtDrafts/raw/map3', 'Assets/Resources/Map', 'Assets/Resources/Story'))
 W, H = 2400, 1350
-RANGE = {'china': (92.0, 130.0, 20.8, 42.2), 'mid': (109.2, 113.7, 33.25, 35.35)}      # 서 동 남 북
+RANGE = {'china': (92.0, 130.0, 20.8, 42.2), 'mid': (109.2, 113.7, 33.25, 35.35), 'west': (92.6, 112.0, 31.3, 42.2)}      # 서 동 남 북
 PAPER, SEA = np.array([216, 206, 180.]), np.array([190, 196, 196.])
 FONT = os.path.join(ROOT, 'Assets/Resources/Fonts/NotoSansKR-Medium.otf')
 
@@ -50,10 +50,12 @@ NAMES = {
  'china': [('요동',123.4,41.4),('하북',115.7,38.9),('산서',111.9,37.0),('섬서',109.2,35.7),('감숙',103.3,35.6),('서량',100.4,39.5),('산동',118.6,36.9),('하남',113.9,33.7),('강소',119.6,33.6),('안휘',116.2,32.0),('호북',112.6,31.4),('사천',104.6,32.0),('호남',111.7,27.8),('강서',115.7,27.6),('절강',120.6,29.6),('복건',118.3,26.2),('광동',114.5,24.4),('광서',108.9,24.5),('귀주',106.8,27.4),('운남',101.9,25.0),('청해',97.6,37.2),('고려',127.3,37.3),('토번',94.4,30.4),('서역',93.6,39.8),('막북',104.6,41.4)],
  'mid': [('관중',109.55,34.86),('하동',110.95,35.22),('하내',113.35,35.08),('홍농',111.35,34.44),('상락',110.1,33.86),('남양',112.75,33.75),('영천',113.5,34.16),('이천',112.15,34.12)]}
 # 세력의 땅: 곳 → 물들일 색(None 은 임자 없는 땅)
+RIVERS['west'], RANGES['west'] = [(wide * 1.7, course) for wide, course in RIVERS['china']], RANGES['china']
+NAMES['west'] = [(word, x, y) for word, x, y in NAMES['china'] if word in ('섬서', '감숙', '서량', '청해', '사천')] + [('서역', 95.4, 41.2), ('관중', 108.0, 34.9)]
 BLUE, PLUM, RUST, OCHRE, TEAL, SMOKE = (70,96,132), (78,64,104), (170,62,48), (140,100,58), (66,112,112), (74,80,84)
 OWNER = {
  '화산':BLUE,'소림사':OCHRE,'북망산':PLUM,'흑풍산':SMOKE,'낙수나루':TEAL,'낙양':RUST,'청하진':None,'운대암':None,
- '무당산':BLUE,'종남산':BLUE,'청성산':BLUE,'점창산':BLUE,'곤륜산':BLUE,'공동산':BLUE,'아미산':OCHRE,'남궁세가':TEAL,'사천당가':PLUM,'하북팽가':OCHRE,'제갈세가':TEAL,'모용세가':PLUM,'황보세가':OCHRE,'진주언가':SMOKE,'십만대산':RUST,'장강수로채':SMOKE,'서량':SMOKE}
+ '무당산':BLUE,'종남산':BLUE,'청성산':BLUE,'점창산':BLUE,'곤륜산':BLUE,'공동산':BLUE,'아미산':OCHRE,'남궁세가':TEAL,'사천당가':PLUM,'하북팽가':OCHRE,'제갈세가':TEAL,'모용세가':PLUM,'황보세가':OCHRE,'진주언가':SMOKE,'천마신교':RUST,'난주':None,'장강수로채':SMOKE,'서량':SMOKE}
 
 rng = np.random.default_rng(7)
 
@@ -105,7 +107,7 @@ def inked(piece, color=None):
 
 def places(name):
     found = {}
-    for f in (('places.txt', 'atlas.txt') if name == 'china' else ('places.txt',)):
+    for f in (('places.txt', 'atlas.txt') if name != 'mid' else ('places.txt',)):
         for block in io.open(os.path.join(STORY, f), encoding='utf-8').read().split('\n=== ')[1:]:
             m = re.search(r'^경위: ([\d.]+) ([\d.]+)', block, re.M)
             if m: found[block.split('\n')[0].strip()] = (float(m[1]), float(m[2]))
@@ -255,4 +257,4 @@ if __name__ == '__main__':
     import sys
     from multiprocessing import Pool
     marks()
-    with Pool(2) as pool: pool.map(paint, ['china', 'mid'])
+    with Pool(2) as pool: pool.map(paint, sys.argv[1:] or ['china', 'mid', 'west'])

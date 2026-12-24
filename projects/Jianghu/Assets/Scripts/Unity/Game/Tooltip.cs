@@ -1,0 +1,38 @@
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+namespace Jianghu.Unity.Game
+{
+    /// <summary>커서를 올리면 이름이 뜬다. 눌러도 되는 것이 아니라 그저 무엇인지 알려 주는 자리에 붙인다.</summary>
+    internal sealed class Tooltip : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
+    {
+        private GameObject tip;
+        private Text word;
+
+        /// <summary>그 자리 아래에 뜬다.</summary>
+        public static Tooltip Under(GameObject spot, string text)
+        {
+            var made = spot.AddComponent<Tooltip>();
+            Image back = InkUi.Panel(spot.transform, "Tip", 0.94f, Cut.Slab);
+            back.raycastTarget = false;
+            made.tip = back.gameObject;
+            made.word = InkUi.Label(back.transform, "Word", "", 23, InkUi.Gold, TextAnchor.MiddleCenter, true);
+            InkUi.Place(made.word.gameObject, 0, 0, 1, 1);
+            made.Say(text);
+            made.tip.SetActive(false);
+            return made;
+        }
+
+        public void Say(string text)
+        {
+            if (word.text == text && tip.activeSelf) return;
+            word.text = text;
+            InkUi.Pin(tip, 0f, 0f, 0, -4, word.preferredWidth + 48f, 46, 0f, 1f);
+        }
+
+        public void OnPointerEnter(PointerEventData e) => tip.SetActive(word.text.Length > 0);
+        public void OnPointerExit(PointerEventData e) => tip.SetActive(false);
+        private void OnDisable() { if (tip != null) tip.SetActive(false); }
+    }
+}

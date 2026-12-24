@@ -1,0 +1,70 @@
+// draw_fields.py 가 지은 지도다. 고칠 때는 AgentScripts/fields/draw_fields.py 를 고치고 다시 돌린다.
+
+글자 * 풀 flowers 0.55
+글자 . 풀
+글자 : 모래
+글자 = 널
+글자 C 풀 tree_cherry 4.4 막힘
+글자 R 물 reeds_big|reeds_small 1.8 막힘
+글자 T 풀 tree_oak|tree_oak|tree_cherry 4.8 막힘
+글자 b 풀 bush|flowerbush 1.1 막힘
+글자 g 풀 grass_tall 0.7
+글자 o 포석
+글자 ~ 물 막힘
+
+공기 낮 맑음
+해 1.25 46 -28 FFF2D8
+안개 28 76 D8E2E8
+노출 0.4
+둘레 tree_oak|tree_cherry 5
+소리 town
+
+세움 tavern 11 20.6 5 발판 5.28 2.4
+세움 greenshop 19 20.4 2.9 발판 2.64 1.1
+세움 redshop 31 20.4 2.8 발판 2.70 1.1
+세움 silkshop 39.4 20.8 5 발판 5.10 2.4
+세움 cargo 21.4 11.2 1.6 발판 2.16 0.7
+세움 boat1 24 1.4 3.4
+세움 jars 34.6 20 1.2 발판 1.20 0.5
+세움 cauldron 25.6 21 1.6 발판 0.96 0.5
+길목 낙양 25 30.6
+길목 낙수나루 16 3
+자리 좌판 골목 29 17.6
+자리 짐 부리는 곳 22 9.8
+자리 비단전 앞 39.4 18.6
+자리 뒷골목 45.6 25.4
+자리 물가 끝 42 10.4
+
+지도
+T..TTT..TTTT.TTTTT.TT...oo....TTTTT.TTT...T..T.TTT
+.T.T..TT.TTT.gTTTTTT....oo.......TTTTTTT.TT.TT.TTT
+TTT.TTTTTTT.T.T..T.T....oo.....TTT.TTTTTTT.TTT..TT
+T......T........TbT....goo..g...T......T....T..TTT
+T.TT.........b......C...oo...........b.......T..TT
+TT......b....b..........oo......................TT
+T.T........g.b..........oo......................TT
+TT.T....................oo.......................T
+........................oo......................TT
+TTTT...................*oo....................T.T.
+T.T...*.................oo.....................TTT
+TTT.....................oo.b......................
+TTT.....oooooooooooooooooooooooooooooooooooo.....*
+TTTb.b..oooooooooooooooooooooooooooooooooooo.....T
+..Tb....oooooooooooooooooooooooooooooooooooo....TT
+T.......oooooooooooooooooooooooooooooooooooo....TT
+TT......oooooooooooooooooooooooooooooooooooo..TT.T
+TTT..*..oooooooooooooooooooooooooooooooooooo...TT.
+TT......oooooooooooooooooooooooooooooooooooo....TT
+.......b.......oo...b.....b......................T
+TTT............oo...............*....g.........TT.
+TTT...g...b....oo.............................TTTT
+::::::::::::::====::::::::::::::::::::::::::::::::
+::::::::::::::====::::::::::::::::::::::::::::::::
+~~R~~~~~~~~~~~====~~~~~~~~~R~~R~R~~~~~~~~~~~R~~~~~
+~~~~~~~~~~~~~~====~~~~~~~~~~~R~~~~~~~~~~~~R~~~~~~~
+~R~R~~~~~~~~~~====~~~~~~~~~~~~R~~~~~~~~~~R~~~~~~~~
+~~~~~~~~~~~~~~====~~~~~R~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~====~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~====~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

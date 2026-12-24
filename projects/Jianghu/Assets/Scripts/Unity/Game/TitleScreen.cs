@@ -1,4 +1,5 @@
 using System.Collections;
+using Jianghu.Core.Journey;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -9,22 +10,26 @@ namespace Jianghu.Unity.Game
     {
         private bool done;
 
-        public bool Continued { get; private set; }
+        /// <summary>이어 갈 여정. 새로 떠나면 null.</summary>
+        public JourneyState Loaded { get; private set; }
 
         public TitleScreen(GameApp app) : base(app, "Title")
         {
             Text title = InkUi.Label(Root, "Name", "강호", 150, InkUi.Paper, TextAnchor.MiddleCenter, true).Outlined(3f);
             InkUi.Pin(title.gameObject, 0.63f, 0.84f, 0, 0, 600, 200);
-            Image ribbon = InkUi.Panel(Root, "Motto", InkUi.Ink, "Plate");
+            Image ribbon = InkUi.Panel(Root, "Motto", 0.94f, Cut.Slab);
             InkUi.Pin(ribbon.gameObject, 0.63f, 0.84f, 0, -126, 520, 66);
             Text sub = InkUi.Label(Root, "Sub", "이름을 읽는 자가 칼을 본다", 30, InkUi.Gold, TextAnchor.MiddleCenter);
             InkUi.Pin(sub.gameObject, 0.63f, 0.84f, 0, -124, 412, 44);
 
-            Button fresh = InkUi.Button(Root, "NewGame", "새 여정", 28, () => Finish(false), true);
-            InkUi.Pin(fresh.gameObject, 0.5f, 0.17f, -140, 0, 250, 70);
-            Button resume = InkUi.Button(Root, "Continue", "이어하기", 28, () => Finish(true));
-            InkUi.Pin(resume.gameObject, 0.5f, 0.17f, 140, 0, 250, 70);
+            Button fresh = InkUi.Button(Root, "NewGame", "새 여정", 28, () => done = true, true);
+            InkUi.Pin(fresh.gameObject, 0.5f, 0.17f, -270, 0, 250, 70);
+            Button resume = InkUi.Button(Root, "Continue", "이어하기", 28, () => done = (Loaded = JourneySlots.Read(0, app.Library)) != null);
+            InkUi.Pin(resume.gameObject, 0.5f, 0.17f, 0, 0, 250, 70);
             resume.interactable = GameApp.HasSave;
+            Button load = InkUi.Button(Root, "LoadList", "불러오기", 28, () => app.StartCoroutine(PickSave()));
+            InkUi.Pin(load.gameObject, 0.5f, 0.17f, 270, 0, 250, 70);
+            load.interactable = JourneySlots.Any;
             Button sound = null;
             sound = InkUi.Button(Root, "SoundSwitch", Sound.Off ? "소리 꺼짐" : "소리 켜짐", 22, () =>
             {
@@ -43,10 +48,15 @@ namespace Jianghu.Unity.Game
             InkUi.Pin(quit.gameObject, 1f, 1f, -96, -44, 150, 50);
         }
 
-        private void Finish(bool resume)
+        private IEnumerator PickSave()
         {
-            Continued = resume;
-            done = true;
+            Root.gameObject.SetActive(false);
+            var saves = new SaveScreen(App, false);
+            yield return saves.Run();
+            saves.Close();
+            Root.gameObject.SetActive(true);
+            Loaded = saves.Loaded;
+            done = Loaded != null;
         }
 
         public IEnumerator Run()

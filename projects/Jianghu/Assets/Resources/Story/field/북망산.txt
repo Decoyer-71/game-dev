@@ -46,15 +46,17 @@
 세움 stonewall 37.4026 30 1.6 발판 2.81 0.5
 세움 stonewall 45.6499 30 1.6 발판 2.81 0.5
 세움 stonewall 48.399 30 1.6 발판 2.81 0.5
+세움 board 13.6 16.6 2.3 발판 2.19 0.4
 길목 낙양 26 1.2
+길목 북망산 뒷비탈 42.6 34.6
 
 지도
-KKK;;KKKK;KK;;K;;;KK;;K;dK;;;KK;KK;K;KK;;K;;K;d;;K;K
-;KKK;K;;KK;KKK;;KK;;K;K;KKKKKK;K;KdKK;KKKKK;KKKK;;;K
-;;K;D;K;K;K;KKKK;;KKKKKKKKKKK;KKK;KKK;K;;;;;KK;KKK;;
-KKK;dKK;K;;;K;;;K;K;K;;KK;K;K;;;K;;;;;;;;;;;;;;;KKKK
-KK;K;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;K;;;;;;;;;;;KKK
-K;K;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;KK
+KKK;;KKKK;KK;;K;;;KK;;K;dK;;;KK;KK;K;KK;;%%%K;d;;K;K
+;KKK;K;;KK;KKK;;KK;;K;K;KKKKKK;K;KdKK;KKK%%%KKKK;;;K
+;;K;D;K;K;K;KKKK;;KKKKKKKKKKK;KKK;KKK;K;;%%%KK;KKK;;
+KKK;dKK;K;;;K;;;K;K;K;;KK;K;K;;;K;;;;;;;;%%;;;;;KKKK
+KK;K;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;K;;;%%;;;;;;KKK
+K;K;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;%%;;;;;;;KK
 KK;K;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;KK
 KK;;;;;;;;dK;;;;;;;;K;;;;;;;;;;;;;;K;;K;;,,;;;;;;KK;
 ;KKKd;;;;;;K;d;;D;;;;;;;;;;;;;;;;;;;;;;D;,,;;;d;;K;K

@@ -33,16 +33,34 @@ namespace Jianghu.Core.Journey
     /// <summary>무대에 선 사람의 자세.</summary>
     public enum StoryPose { Stand = 0, Kneel = 1, Down = 2, Gone = 3 }
 
-    /// <summary>누가 어떤 자세를 취했는가. 화면이 다음 말을 보이기 전에 그대로 옮긴다.</summary>
+    /// <summary>
+    /// 무대에서 하는 연기 하나. 말과 말 사이에 화면이 차례대로 보여 준다.
+    /// <see cref="Act"/> 가 무엇을, <see cref="Detail"/> 이 어떻게(드나드는 쪽 · 의자 · 몸짓 · 다가갈 사람)를 말한다.
+    /// </summary>
+    public enum StoryAct { Pose = 0, Enter = 1, Leave = 2, Sit = 3, Gesture = 4, Approach = 5, Stroll = 6, Face = 7 }
+
+    /// <summary>누가 무엇을 하는가. 화면이 다음 말을 보이기 전에 그대로 옮긴다.</summary>
     public readonly struct StoryCue
     {
         public readonly string Who;
         public readonly StoryPose Pose;
+        public readonly StoryAct Act;
+        public readonly string Detail;
 
         internal StoryCue(string who, StoryPose pose)
         {
             Who = who;
             Pose = pose;
+            Act = StoryAct.Pose;
+            Detail = "";
+        }
+
+        internal StoryCue(string who, StoryAct act, string detail)
+        {
+            Who = who;
+            Pose = StoryPose.Stand;
+            Act = act;
+            Detail = detail;
         }
     }
 
@@ -144,6 +162,17 @@ namespace Jianghu.Core.Journey
             }
         }
 
+        /// <summary>이 싸움에 걸린 경험. 타고난 것에 따라 더 얻는 사람이 있다.</summary>
+        public int ExpSpoils
+        {
+            get
+            {
+                int sum = 0;
+                foreach (FoeTemplate foe in foeTemplates) sum += foe.Exp;
+                return sum * (100 + State.Growth.Learning) / 100;
+            }
+        }
+
         /// <summary>쌓인 알림(무공 획득 등)을 꺼내고 비운다.</summary>
         public List<string> TakeNotices()
         {
@@ -189,6 +218,7 @@ namespace Jianghu.Core.Journey
                 State.BearWounds(left, max);
                 State.EarnSilver(Spoils.silver);
                 State.EarnLore(Spoils.lore);
+                EarnExp(ExpSpoils);
                 State.LearnFromBattle(SessionsPerVictory);
                 foreach (LearnedArt art in State.TakeInsights()) Notify(Invention.InsightLine(art));
             }
@@ -286,6 +316,22 @@ namespace Jianghu.Core.Journey
 
         internal void Pose(string who, StoryPose pose) => cues.Add(new StoryCue(who, pose));
 
+        internal void Perform(string who, StoryAct act, string detail) => cues.Add(new StoryCue(who, act, detail));
+
+        /// <summary>경험을 얻고, 레벨이 오르면 무엇이 자랐는지 알린다.</summary>
+        internal void EarnExp(int amount)
+        {
+            int[] before = { State.DantianOf(Dantian.Upper), State.DantianOf(Dantian.Middle), State.DantianOf(Dantian.Lower) };
+            if (State.EarnExp(amount) == 0) return;
+            string grown = "";
+            for (int i = 0; i < 3; i++)
+            {
+                int gain = State.DantianOf((Dantian)i) - before[i];
+                if (gain > 0) grown += "  " + Growth.Names[i] + " +" + gain;
+            }
+            Notify("레벨 " + State.Level + " 도달" + grown);
+        }
+
         internal void Give(string weapon)
         {
             if (State.Take(library.Weapons[weapon])) Notify("병기를 얻었다 — " + weapon);
@@ -328,7 +374,7 @@ namespace Jianghu.Core.Journey
             {
                 FoeTemplate template = library.Foes[name];
                 used[name] = used.TryGetValue(name, out int n) ? n + 1 : 1;
-                foes.Add(template.Create(total[name] > 1 ? name + " " + "갑을병정무기"[used[name] - 1] : name));
+                foes.Add(template.Create(total[name] > 1 ? name + " " + "갑을병정무기"[used[name] - 1] : name, State.Level));
                 foeLooks.Add(template.Look);
                 foeTemplates.Add(template);
             }

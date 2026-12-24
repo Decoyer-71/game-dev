@@ -28,13 +28,16 @@ namespace Jianghu.Core.Journey
         public string Nature { get; private set; }
         public string About { get; private set; }
 
+        /// <summary>자라는 결과 타고난 특성.</summary>
+        public Growth Growth { get; private set; }
+
         public static Alignment ParseBackground(string text) =>
             Backgrounds.TryGetValue(text.Trim(), out Alignment found) ? found : throw new FormatException("배경은 정파 · 사파 · 마교 중 하나다 — " + text);
 
         internal static Protagonist Read(TextBlock b) => new Protagonist
         {
             Name = b.Name, Background = b.Get("배경"), Alignment = ParseBackground(b.Get("배경")), Look = b.Get("모습"), PlaceName = b.Get("시작"),
-            Title = b.Get("소개"), Nature = b.Get("성향"), About = string.Join("\n", b.Body),
+            Title = b.Get("소개"), Nature = b.Get("성향"), About = string.Join("\n", b.Body), Growth = Growth.Read(b),
         };
     }
 }

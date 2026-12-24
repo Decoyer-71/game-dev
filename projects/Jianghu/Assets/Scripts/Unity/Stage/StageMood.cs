@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace Jianghu.Unity.Stage
 {
-    public enum StageWeather { Clear, Rain, Petals, Embers, Fireflies }
+    public enum StageWeather { Clear, Rain, Petals, Embers, Fireflies, Snow }
 
     /// <summary>빛과 공기. 같은 무대도 이것으로 낮이 되고 밤이 된다.</summary>
     public sealed class StageMood
@@ -27,7 +27,7 @@ namespace Jianghu.Unity.Stage
 
         private static readonly Dictionary<string, StageWeather> Weathers = new Dictionary<string, StageWeather>
         {
-            { "맑음", StageWeather.Clear }, { "비", StageWeather.Rain }, { "꽃잎", StageWeather.Petals }, { "불티", StageWeather.Embers }, { "반딧불", StageWeather.Fireflies },
+            { "맑음", StageWeather.Clear }, { "비", StageWeather.Rain }, { "꽃잎", StageWeather.Petals }, { "불티", StageWeather.Embers }, { "반딧불", StageWeather.Fireflies }, { "눈", StageWeather.Snow },
         };
 
         /// <summary>배치 파일의 한 줄이 빛이나 공기를 말하면 받아들인다. 무대(set.txt)와 마을(field)이 같은 말을 쓴다.</summary>

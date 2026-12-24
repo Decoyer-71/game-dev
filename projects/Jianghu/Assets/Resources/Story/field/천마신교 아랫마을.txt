@@ -1,0 +1,67 @@
+// draw_fields.py 가 지은 지도다. 고칠 때는 AgentScripts/fields/draw_fields.py 를 고치고 다시 돌린다.
+
+글자 S 눈 snow_spruce|snow_pine|snow_spruce 5.4 막힘
+글자 k 검은돌
+글자 s 눈
+글자 u 눈 snow_rock 1.2 막힘
+
+공기 저녁 눈
+해 1.05 30 -34 FFC8A8
+하늘빛 7C88B8 3A3440
+안개 18 58 8C90B4
+노출 0.5
+둘레 snow_spruce|snow_pine 6
+소리 wind
+등불 29.4 1.8 18 9 8 FFA050
+
+세움 culthouse 12 20 4.6 발판 6.27 2.2
+세움 culthouse 34 20.6 4.6 발판 6.27 2.2
+세움 thatch 41.6 21 4.2 발판 4.05 2
+세움 strawhut 7 13 3.6 발판 3.29 1.8
+세움 well 20.6 18.6 1.3 발판 1.45 0.8
+세움 brazier 29.4 18.4 1.9 발판 0.90 0.5
+세움 jars 16 19.4 1.2 발판 1.20 0.5
+세움 snow_wall 38 8 1.6 발판 3.34 0.5
+세움 cargo 37.6 19.4 1.4 발판 1.89 0.6
+길목 천마신교 25 30.6
+길목 난주 48.6 15
+자리 우물가 19.6 17.4
+자리 화로 곁 30.4 17
+자리 눈길 39 10.6
+자리 초가 앞 8 11.4
+자리 마을 뒤 7 25
+자리 짐 부리는 곳 38 17.6
+
+지도
+sssSssuSSsSSSsSSSSSSSssskkssssSSSsSsSSSSSSsSSsSSSs
+ssSsSSSSSsSsSsSSSSSSSssskkssssssssSSsssSSSSsSSssSs
+sSSSSssSSsSsSSSSSssSsssskkssssSSsSSsSSsSSSSSSSSSSS
+sSSssssSssssSSSssssssssskksssssSssSssSsSSssssSssss
+SsSSssssssssssssSssssssskksssssssssssssssssssssssS
+sSsssssssssssssssssssssskksssssssssssusssssssssSSS
+SssSsssssssssssssssssssskksssssssssssssssssssssSSs
+sSSssssssssssssssususssskksssssssssssssssssssssSSs
+SSSsssssssssssSssssssssskksssssssssssssssssssssssS
+sSSSsssssssssssssssssssskkussssssssssssssssssssSSS
+SSsssssssssssssssssSsssskkssssssssssssssssssssSsSS
+SSsssssssssssssssssssssskksssssssssssssssssssssSSs
+SsSssusssssssssssssssssskksssssssssssssssssssssssS
+SSsssssssssssssssssssssskkssssssssssssssssssssssss
+SSSssssssssssssssssssssskksssssssssssssssssssssSSS
+SSSssssssssssssssssssssskkkkkkkkkkkkkkkkkkkkkkssss
+SSsssssssssssssssssssssskkkkkkkkkkkkkkkkkkkkkkkkkk
+SSssssssssssssssssssssssssssskkkkkkkkkkkkkkkkkkkkk
+SSSSssssssssssssssssssssssssssssssssssssssssssssss
+SSSssssssssssssssssssssssussssssssssssssssssssssss
+SSSsssssssssssssssssssssssssssssssssssssssssssssss
+SSssssssssssssssssssssssssssssssssssssssssssssssss
+sSsSsssssssssssssssssssssssssssssssussssssssssssss
+SSSsusssssssssssssssssssssssssssssssssssssssssssSS
+SSsSssssssSsssssssssssssssssssSsssssssssssssssssss
+ssSsssssssssssssssssssssssssSsssusssssssSsssSsssSS
+sssssssSssssssssssssssssssssssssssssssssssssssssSS
+SSsssssssssssssssssssssssssssssssussssssuSssssssSS
+SssSsssSsSssssssssssssssSsssssSsSSsssussSssssSsSSs
+SSsSSSSsSsSSsSSSSsSSsssSSssSSsSssssSSuSsssSssSsSSs
+sSSSsssSsssSsssSssssSSsSSSSssSSSSsSSsSssssSSsSssSS
+sSSSSSsssSSSssSSSsSssSSSssSSSSSSsSsSsSSsSSSSSSssSS

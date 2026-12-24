@@ -110,6 +110,8 @@ namespace Jianghu.Unity.Game
                 Slash.Line(tip, 0f, 2.4f, 0.05f, aura, 0.8f, 0.2f);
                 Impact.Cloud(hero.Actor.Home + new Vector3(0f, 1.7f, 0.5f), aura, 4.2f, 1.2f, 1f);          // 발밑에서 기운이 솟구친다
                 Impact.Flood(hero.Actor.Chest + Vector3.back, aura, 24f, 7f, 1.1f);
+                string crest = ArtLook.Of(used.Art).Bloom;
+                if (crest != null) DotSpell.Cast(crest, hero.Actor.Chest + new Vector3(0f, 0.9f, 0.5f), 5.2f, true, ArtLook.Glow, 1.5f);        // 등 뒤로 문파의 상징이 피어오른다
                 yield return Beat(0.45f);
                 Otherworld.Burst(tip, aura, 70, 5f);
                 yield return Beat(0.45f);
@@ -137,7 +139,7 @@ namespace Jianghu.Unity.Game
             }
             Sound.Play("blade_song", 1f, lordly ? 0.8f : 1f, 0f);
             if (!lordly) App.Stage.Shake(0.08f);                            // 위지헌은 힘을 주지 않으므로 화면도 떨리지 않는다
-            yield return Title(used.Art.Name, full ? 0.09f : 0.05f, made => title = made);
+            yield return Title(used.Art.Name, aura, full ? 0.09f : 0.05f, made => title = made);
             yield return Till(() => film.At >= 3.05f);
             App.StartCoroutine(Fade(title, 0.12f));
             yield return Till(() => film.At >= BurstAt - 0.08f);
@@ -152,7 +154,7 @@ namespace Jianghu.Unity.Game
             if (heals)
             {
                 Otherworld.Burst(hero.Actor.Chest, aura, 160, 11f);
-                DotSpell.Cast("finisher_qi", hero.Actor.Chest + Vector3.back * 0.3f, GrandSize, true, ArtLook.Glow, 1.3f);
+                DotSpell.Cast(ArtLook.Of(used.Art).Bloom ?? "finisher_qi", hero.Actor.Chest + new Vector3(0f, 0.4f, -0.3f), GrandSize, true, ArtLook.Glow, 1.5f);
                 App.StartCoroutine(Blaze(1f, 0.4f));
                 Sound.Play("heal", 1f, 1f, 0f);
                 Impact.Embrace(hero.Actor.Home, HealInk, 2f);
@@ -164,6 +166,8 @@ namespace Jianghu.Unity.Game
                 yield return Beat(mocking ? 0.5f : 0.16f);          // 벌어진 입이 먼저 보이고, 칼이 따라 나간다
                 hero.Actor.Trail(aura, 0.04f);
                 yield return LastCut(way, bout);
+                string bloom = ArtLook.Of(used.Art).Bloom;
+                if (bloom != null) foreach (CombatLogEntry strike in strikes) DotSpell.Cast(bloom, sides[strike.TargetName].Actor.Chest + new Vector3(0f, 0.7f, -0.6f), GrandSize * 1.15f, true, ArtLook.Glow, 1.5f);
                 hero.Actor.gameObject.SetActive(true);
                 cut = cuts - 1;
                 Blow(5);
@@ -399,13 +403,13 @@ namespace Jianghu.Unity.Game
         }
 
         /// <summary>초식 이름이 왼쪽 아래에 한 글자씩, 먹방울이 터지며 찍힌다.</summary>
-        private IEnumerator Title(string name, float gap, System.Action<CanvasGroup> made)
+        private IEnumerator Title(string name, Color aura, float gap, System.Action<CanvasGroup> made)
         {
             GameObject row = InkUi.Group(Root, "Splendor");
             var group = row.AddComponent<CanvasGroup>();
             group.blocksRaycasts = false;
             made(group);
-            BrushWord word = BrushWord.Write(row.transform, name, 200f, InkUi.Paper, AuraOf(App.State.Alignment), gap / Pace);
+            BrushWord word = BrushWord.Write(row.transform, name, 200f, InkUi.Paper, aura, gap / Pace);
             float wide = ((RectTransform)word.transform).sizeDelta.x;
             InkUi.Pin(row, 0f, 0f, 90, 70, wide, 200, 0f, 0f);
             for (int i = 0; i < name.Length && !skipping; i++)

@@ -40,17 +40,23 @@ SHEETS = {
     "field_temple/b3": [("dorm", 4.6), ("nunnery", 5.6)], "field_temple/b4": [("templewall", 2.6), ("strawhut", 3.9), ("stonebuddha", 3.0), ("well", 1.7)],
     "field_huashan/b1": [("taohall", 9.4)], "field_huashan/b2": [("taopavilion", 5.6), ("taogate", 5.4), ("taohouse", 5.0)],
     "field_huashan/b3": [("cliffwall", 6.0), ("rockpeak", 9.0)], "field_huashan/b4": [("plum_white", 5.4), ("plum_pink", 4.8), ("chainrail", 1.1), ("swordmound", 2.4)],
+    "field_road/r1": [("signpost", 2.0), ("brokencart", 1.8), ("tent", 2.6), ("cairnflag", 1.4), ("barricade", 2.4)],
+    "field_road/r2": [("teahut", 4.0), ("ruinwall", 1.9), ("watermill", 5.4), ("bridgerail", 1.1)],
+    "field_cult/c1": [("brazier", 2.4), ("cultbanner", 3.4), ("serpent", 3.6), ("snow_rock", 1.3), ("snow_wall", 1.4)],
+    "field_cult/c2": [("snow_spruce", 5.2), ("snow_pine", 2.8), ("snow_peak", 9.0)],
 }
 # 거리 무대에 이미 있는 소품을 마을에서도 쓴다: 무대/그림 → (이름, 높이)
 BORROWED = {"나루/lamp": "lamp", "산길/cairn": "cairn", "암자/firewood": "firewood", "암자/pagoda": "stupa", "산채/totem": "totem", "낙양/lion": "lion",
             "낙양/cauldron": "cauldron", "화산/stele": "stele", "화산/goban": "goban"}
 # 타일: 원본 → (이름, 한 변 도트). 1m = 32도트
-TILES = {"grass": 192, "dirt": 192, "water": 192, "forest": 192, "field": 128, "sand": 192, "drygrass": 192, "moss": 192}
+TILES = {"grass": 192, "dirt": 192, "water": 192, "forest": 192, "field": 128, "sand": 192, "drygrass": 192, "moss": 192, "snow": 192, "blackstone": 128, "gravel": 192}
+GAIN = {"blackstone": 2.1}         # 그린 대로 두면 길이 아니라 구덩이로 보이고, 검은 옷을 입은 사람이 묻힌다
 FLOORS = {"낙양": ("paving", 128), "소림사": ("temple", 128), "화산": ("white", 128), "나루": ("deck", 96)}
 
 
 def tile(source, name, size):
     im = Image.open(source).convert("RGB")
+    if name in GAIN: im = im.point(lambda v: min(255, int(v * GAIN[name] + 14)))
     im.resize((size, size), Image.Resampling.BOX).quantize(48, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert("RGB").save("%s/Tiles/%s.png" % (OUT, name))
 
 

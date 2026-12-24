@@ -1,0 +1,94 @@
+// draw_fields.py 가 지은 지도다. 고칠 때는 AgentScripts/fields/draw_fields.py 를 고치고 다시 돌린다.
+
+글자 S 눈 snow_spruce|snow_pine|snow_spruce 5.4 막힘
+글자 k 검은돌
+글자 s 눈
+글자 u 눈 snow_rock 1.2 막힘
+
+공기 저녁 눈
+해 1.05 30 -34 FFC8A8
+하늘빛 7C88B8 3A3440
+안개 18 58 8C90B4
+노출 0.5
+둘레 snow_spruce|snow_pine 6
+소리 wind
+등불 23 1.8 26.6 9 8 FFA050
+등불 23 1.8 16.6 8 7 FFA050
+등불 35 1.8 26.6 9 8 FFA050
+등불 35 1.8 16.6 8 7 FFA050
+
+세움 culthall 29 32 10 발판 12.76 3.6
+세움 culthouse 17.4 29.6 5 발판 6.82 2.2
+세움 culthouse 41 29.6 5 발판 6.82 2.2 뒤집기
+세움 cultgate 29 11 6.4 발판 0.10 0.8
+세움 cultwall 14.16 11.6 3 발판 4.32 0.6
+세움 cultwall 18.3936 11.6 3 발판 4.32 0.6
+세움 cultwall 22.6272 11.6 3 발판 4.32 0.6
+세움 cultwall 34.156 11.6 3 발판 4.32 0.6
+세움 cultwall 38.3896 11.6 3 발판 4.32 0.6
+세움 cultwall 42.6232 11.6 3 발판 4.32 0.6
+세움 brazier 23 27 1.9 발판 0.90 0.5
+세움 brazier 23 17 1.9 발판 0.90 0.5
+세움 brazier 35 27 1.9 발판 0.90 0.5
+세움 brazier 35 17 1.9 발판 0.90 0.5
+세움 serpent 20.6 21.6 2.8 발판 1.57 0.7
+세움 serpent 37.4 21.6 2.8 발판 1.57 0.7 뒤집기
+세움 cultbanner 24.6 31 4 발판 1.23 0.3
+세움 cultbanner 33.4 31 4 발판 1.23 0.3
+세움 board 25.6 18.6 2.3 발판 2.19 0.4
+길목 천마신교 아랫마을 29 1.4
+길목 천마신교 연무장 1.4 21
+길목 천마신교 성화대 56.6 21
+자리 대전 앞 29 29
+자리 산문 안 29 14
+자리 게시판 25.6 17.4
+자리 왼쪽 전각 17.6 27.4
+자리 오른쪽 전각 41 27.4
+자리 이무기 석상 37.4 20
+자리 담장 밖 눈밭 8 8
+자리 뒷담 48 36
+자리 화로 곁 23.4 25.4
+
+지도
+SsSSsssSsSSSsSSSSSSSSsSSSSSSssssSSSssssSSSssSSSSSSSssSSsSS
+sSsSSSsssSSSSSSSSSSsussSSsSssssSSsSsSSssssSSSsSSsSSSSSssSS
+sSsssssSSSSsSsSSSsSssssSsSSssSSSSssSsssSSsssssSSssSSssSsSS
+sSsSsssSssssssssssSsssSssssssssssssssssssssSssssssSssssSsS
+SSssssssssssssssssssussssssssssSssssssssssssssssssssssssSS
+sSsSsSsssssssssssssssssssssssssssssssssssssssssssssssssSss
+SSSSsssssssssssssssssssssssssssssssssssssssssssssssssssSSS
+SSsssssssssssssssssssssssssssssssssssssssssssssssssssSssSS
+sssssssssussssssssssssssssssssssssssssssssssssssssssssssSS
+SsSssssssssssskkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkssssssssssSSS
+sSsssssssssssskkkkkkkkkkkkkkkkkkkkkkkkkkkkkkksSssssssssssS
+SSSssssssssssskkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkssssssssssssS
+SSSssssssssssskkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkssssssssssSSs
+SSsssssssssssskkkkkkkkkkkkkkkkkkkkkkkkkkkkkkksusssssssssSS
+SSSsSsssSssssskkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkssssssssssSss
+sSSsSssssssssskkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkssssssssssSSS
+sSsssssssssssskkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkssssssssssSus
+SSsSsssssssssSkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkksssssssssSsSs
+SSsssssssssusskkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkssssssssssSSS
+sssssssssssssSkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkksssssssssssss
+kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+ssssskkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkksssss
+sssssssssssssskkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkssssussssssss
+sssssssssssssskkkkkkkkkkkkkkkkkkkkkkkkkkkkkkksssssssssssss
+sssssssssssssskkkkkkkkkkkkkkkkkkkkkkkkkkkkkkksssssssssssss
+sssssssusssssskkkkkkkkkkkkkkkkkkkkkkkkkkkkkkksssssssssssss
+sSSSsssssssssskkkkkkkkkkkkkkkkkkkkkkkkkkkkkkksusssssssssSS
+SSssssssssssssssssssssSssssskksssSsssssssssssssssssssssSSS
+SssssssssssssssssssssssssssskksssssssssssssssssssSssssssSS
+SSSssssssssssssssssssssssssskksssssssssssssssssssssssssssS
+sSSsssussssssssssssssssssssskksssssssssssssssssssssssusssS
+SSSssssssssssssssssssssssssskksssssssssssssssssssssssssSsS
+ssSssssssssssssssssssssssssskkssssssSsssssusssssusssssSSSS
+SsSssssssssssssssssssssssssskkssssssssssSsssssssssssssssss
+SsSssssssssssssssssssssssssskkssssuSsusssssssssssssssssSSS
+SSSSsssssssssssssssssssssssskksssssssssssssssssssssssssssS
+sSSssssSsssssssssssssssssssskkssssssssssssssssssssssssSSsS
+SsssssssSsssssssSssssssssssskkSsuSsssssssssssSssssssssssSS
+SSSSSSssSSSsSssSSSsSsSsSsssskkssssssSssSSSSSSSsSSsSssssSSS
+SsSsSsSSsSssSSSsSsSssSssSssskksssssSsSSSSSSSSsssSSssSsSSSS
+ssSsssSSSssSSsssSSSsSSSSsssskksssssSsSSSSsssSSSSSSSSSsSsss

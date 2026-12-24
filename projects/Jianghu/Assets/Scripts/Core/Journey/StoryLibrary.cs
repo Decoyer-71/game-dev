@@ -25,9 +25,19 @@ namespace Jianghu.Core.Journey
         /// <summary>입체 배경의 이름. 어떻게 그리는지는 화면이 안다.</summary>
         public string Stage { get; internal set; }
 
-        /// <summary>이웃과 걸리는 날수.</summary>
+        /// <summary>이웃과 걸리는 날수. 같은 고을 안의 구역끼리는 0 일이다.</summary>
         public IReadOnlyDictionary<string, int> Roads { get; internal set; }
 
+        /// <summary>이 구역이 딸린 고을의 이름. 고을의 한가운데이거나 길이면 비어 있다.</summary>
+        public string Town { get; internal set; }
+        public bool IsDistrict => Town.Length > 0;
+
+        /// <summary>고을과 고을 사이의 걸어가는 길이면 그 양 끝. 고을이면 비어 있다.</summary>
+        public IReadOnlyList<string> Between { get; internal set; }
+        public bool IsRoad => Between.Count > 0;
+
+        /// <summary>길의 다른 끝.</summary>
+        public string Beyond(string end) => Between[0] == end ? Between[1] : Between[0];
 
         /// <summary>객잔이 있으면 하룻밤 값, 없으면 0.</summary>
         public int InnPrice { get; internal set; }
@@ -175,12 +185,22 @@ namespace Jianghu.Core.Journey
         /// <summary>이기면 얻는 것.</summary>
         public int Silver { get; internal set; }
         public int Lore { get; internal set; }
+        public int Exp { get; internal set; }
 
         internal IReadOnlyList<(MartialArt art, int stage)> Arts;
         internal IReadOnlyList<(MartialArt art, int stage)> CrisisArts;
 
+        /// <summary>겨루러 온 사람이 이 레벨보다 높으면 그만큼 벼르고 나온다. 0 이면 늘 그대로다.</summary>
+        internal int Rival;
+
+        private CharacterStats Grown(int level)
+        {
+            int over = Rival > 0 ? Math.Max(0, level - Rival) : 0;
+            return over == 0 ? Stats : new CharacterStats(Stats.MaxHealth * (100 + over * 4) / 100, Stats.MaxQi, Stats.Attack + over / 3, Stats.Defense + over / 6, Stats.Agility);
+        }
+
         /// <param name="shownName">같은 적이 여럿일 때 구분하는 이름. 전투 기록이 이름으로 사람을 가른다.</param>
-        public LiveFoe Create(string shownName)
+        public LiveFoe Create(string shownName, int level = 0)
         {
             var masteries = new List<DisciplineMastery>();
             var worn = new LearnedArt[Arts.Count];
@@ -192,7 +212,7 @@ namespace Jianghu.Core.Journey
             }
             var crisis = new LearnedArt[CrisisArts.Count];
             for (int i = 0; i < crisis.Length; i++) crisis[i] = Learned(CrisisArts[i]);
-            return new LiveFoe(new Combatant(shownName, Stats, new Loadout(worn), masteries), Row, CrisisEvery, crisis, Stances);
+            return new LiveFoe(new Combatant(shownName, Grown(level), new Loadout(worn), masteries), Row, CrisisEvery, crisis, Stances);
         }
 
         internal static LearnedArt Learned((MartialArt art, int stage) entry)
@@ -235,6 +255,15 @@ namespace Jianghu.Core.Journey
         /// <summary>이 사람에게 말을 걸면 꺼내는 이야기. 거리의 사람 이름이다.</summary>
         public string Companion { get; internal set; }
 
+        /// <summary>한 번 본 것이 아니라 이 기억이 남아야 끝난 일이다(이길 때까지 · 익힐 때까지). 비어 있으면 한 번 보면 끝이다.</summary>
+        internal string Until { get; set; } = "";
+
+        /// <summary>이만큼(m) 다가가면 저절로 벌어진다 — 길을 막는 도적. 0 이면 말을 걸어야 한다.</summary>
+        public double Ambush { get; internal set; }
+
+        /// <summary>무엇인가. 화면이 표시를 고른다.</summary>
+        public StoryKind Sort { get; internal set; }
+
         /// <summary>길을 가는 도중에 만나는 일.</summary>
         public bool OnRoad { get; internal set; }
 
@@ -243,6 +272,9 @@ namespace Jianghu.Core.Journey
         public IReadOnlyList<string> Waiting { get; internal set; }
         internal IReadOnlyList<StoryLine> Lines;
     }
+
+    /// <summary>땅 위에 놓인 일의 종류.</summary>
+    public enum StoryKind { Tale = 0, Fight = 1, Find = 2, Drill = 3, Lesson = 4 }
 
     internal enum StoryLineKind { Say, Command, Option }
 
@@ -259,7 +291,7 @@ namespace Jianghu.Core.Journey
     /// 이야기 파일 묶음 — 장소·인물·적·장면. **새 콘텐츠는 파일에 덩어리를 더하는 것으로 끝난다.**
     /// 읽을 때 앞뒤를 전부 맞춰 보고(<see cref="Problems"/>), 테스트가 그것을 비어 있게 지킨다.
     /// </summary>
-    public sealed class StoryLibrary
+    public sealed partial class StoryLibrary
     {
         private readonly Dictionary<string, Place> places = new Dictionary<string, Place>();
         private readonly Dictionary<string, Person> people = new Dictionary<string, Person>();
@@ -296,10 +328,13 @@ namespace Jianghu.Core.Journey
 
         public Protagonist HeroOf(Alignment background) => heroes.Find(h => h.Alignment == background) ?? heroes[0];
 
+        /// <summary>저장을 되읽을 때 주인공의 자라는 결을 되찾는 법.</summary>
+        public Growth GrowthOf(Alignment background) => HeroOf(background).Growth;
+
         /// <summary>새 여정. 사람들은 주인공의 배경을 보고 처음부터 반기거나 꺼린다.</summary>
         public JourneyState Begin(Protagonist hero, string name, uint seed)
         {
-            var state = new JourneyState(name, hero.PlaceName, seed, hero.Alignment);
+            var state = new JourneyState(name, hero.PlaceName, seed, hero.Alignment) { Growth = hero.Growth };
             foreach (Passerby each in folk)
                 if (each.HasBond)
                     foreach ((StoryCondition who, int points) in each.FirstBonds)
@@ -344,6 +379,7 @@ namespace Jianghu.Core.Journey
             }
             foreach (TextBlock b in TextBlock.Parse(read("foes"))) library.foes.Add(b.Name, ReadFoe(b));
             foreach (TextBlock b in TextBlock.Parse(read("companions"))) library.companions.Add(Companion.Read(b));
+            foreach (TextBlock b in TextBlock.Parse(read("wilds"))) library.AddWild(b);
             foreach (string text in sceneTexts)
             {
                 var rule = new ChapterRule();
@@ -377,11 +413,15 @@ namespace Jianghu.Core.Journey
             return new Weapon { Name = b.Name, Kind = kind, Attack = b.GetInt("공격", 0), Price = b.GetInt("값", 0), About = string.Join("\n", b.Body) };
         }
 
+        /// <summary>자리는 '가로 세로' 두 수이거나, 그 땅에 이름 붙여 둔 자리다.</summary>
+        private FieldPoint SpotOf(string placeName, string text) =>
+            places.TryGetValue(placeName, out Place place) && place.Field != null && place.Field.Spots.TryGetValue(text, out FieldPoint named) ? named : FieldPoint.Parse(text);
+
         private Passerby ReadPasserby(TextBlock b)
         {
             var person = new Passerby
             {
-                Name = b.Name, PlaceName = b.Get("장소"), Look = b.Get("모습", b.Name), Title = b.Get("이름표", b.Get("모습")), At = FieldPoint.Parse(b.Get("자리", "0 0")),
+                Name = b.Name, PlaceName = b.Get("장소"), Look = b.Get("모습", b.Name), Title = b.Get("이름표", b.Get("모습")), At = SpotOf(b.Get("장소"), b.Get("자리", "0 0")),
                 Roams = FieldPoint.Number(b.Get("거닐기", "0")), Shown = StoryCondition.Parse(b.Get("조건")), Words = Word.ReadAll(b, "말"), FirstWords = Word.ReadAll(b, "첫말"), FirstBonds = ReadFirstBonds(b),
                 BondName = b.Get("인연"), Likes = b.GetList("좋아함"), Secrets = Bond.ReadSecrets(b), Height = FieldPoint.Number(b.Get("키", "0")),
             };
@@ -450,6 +490,8 @@ namespace Jianghu.Core.Journey
                 Longitude = at.X, Latitude = at.Z, Field = field,
                 Stage = b.Get("배경", "들"),
                 Roads = roads,
+                Town = b.Get("고을"),
+                Between = b.GetList("사이"),
                 InnPrice = b.GetInt("객잔", 0),
                 InnAt = FieldPoint.Parse(b.Get("객잔자리", "0 0")),
                 Wares = wares,
@@ -468,9 +510,10 @@ namespace Jianghu.Core.Journey
                 Row = b.Get("열", "앞") == "뒤" ? BattleRow.Rear : BattleRow.Front,
                 Stats = new CharacterStats(
                     b.GetInt("체력", 260), b.GetInt("기력", 50), b.GetInt("공격", 3), b.GetInt("방어", 1), b.GetInt("민첩", 1)),
-                CrisisEvery = b.GetInt("살초간격", 0),
+                CrisisEvery = b.GetInt("살초간격", 0), Rival = b.GetInt("맞수", 0),
                 Silver = b.GetInt("은전", 0),
                 Lore = b.GetInt("심득", 1),
+                Exp = b.GetInt("경험", b.GetInt("체력", 260) / 20 + b.GetInt("심득", 1) * 4),
                 Arts = ReadArts(b, "무공"),
                 CrisisArts = ReadArts(b, "살초"),
                 Stances = ReadStances(b),
@@ -524,7 +567,7 @@ namespace Jianghu.Core.Journey
                 Companion = b.Get("말동무"),
                 Prop = PropOf(b, out double tall),
                 PropHeight = tall,
-                At = b.Get("자리").Length > 0 ? FieldPoint.Parse(b.Get("자리")) : (FieldPoint?)null,
+                At = b.Get("자리").Length > 0 ? SpotOf(b.Get("장소"), b.Get("자리")) : (FieldPoint?)null,
                 Waiting = b.GetList("사람"),
                 Lines = lines,
             };
@@ -603,6 +646,12 @@ namespace Jianghu.Core.Journey
                 foreach (Goods thing in place.Sundries) written.Add(Journey.Goods.MarkOf(thing.Name));
                 if (place.Field == null) found.Add(place.Name + ": 마을 지도(field)가 없다.");
                 else CheckField(place, found);
+                if (place.IsDistrict && (!places.TryGetValue(place.Town, out Place town) || town.IsDistrict || town.IsRoad)) found.Add(place.Name + ": 없는 고을의 구역 — " + place.Town);
+                if (place.IsRoad)
+                {
+                    CheckRoad(place, found);
+                    continue;
+                }
                 foreach (KeyValuePair<string, int> road in place.Roads)
                 {
                     if (!places.TryGetValue(road.Key, out Place other)) found.Add(place.Name + ": 없는 곳으로 가는 길 — " + road.Key);
@@ -690,6 +739,11 @@ namespace Jianghu.Core.Journey
                 }
             }
 
+            foreach (Notice notice in notices)
+            {
+                written.Add(TakenMark(notice.Name));
+                if (!places.ContainsKey(notice.Town)) found.Add(notice.Name + ": 없는 고을에 붙은 공고 — " + notice.Town);
+            }
             foreach (StoryScene scene in sceneOrder)
             {
                 written.Add(StoryRunner.SeenMark(scene.Name));
@@ -716,8 +770,14 @@ namespace Jianghu.Core.Journey
         private void CheckField(Place place, List<string> found)
         {
             Field field = place.Field;
-            foreach (FieldGate gate in field.Gates) if (!place.Roads.ContainsKey(gate.To)) found.Add(place.Name + ": 길이 없는 곳으로 난 길목 — " + gate.To);
-            foreach (string to in place.Roads.Keys) if (GateTo(place, to) == null) found.Add(place.Name + ": " + to + " (으)로 나가는 길목이 없다.");
+            // 고을 밖으로 가는 길목은 한가운데가 아니라 딸린 구역에 나 있을 수도 있다
+            Place town = TownOf(place.Name);
+            foreach (FieldGate gate in field.Gates) if (!place.Roads.ContainsKey(gate.To) && !town.Roads.ContainsKey(gate.To)) found.Add(place.Name + ": 길이 없는 곳으로 난 길목 — " + gate.To);
+            foreach (string to in place.Roads.Keys)
+            {
+                Place at = !place.IsDistrict && !place.IsRoad && places.TryGetValue(to, out Place other) && !other.IsDistrict ? Doorway(place, to) : place;
+                if (at?.Field == null || GateTo(at, to) == null) found.Add(place.Name + ": " + to + " (으)로 나가는 길목이 없다.");
+            }
             if (field.Gates.Count == 0) return;
             FieldPoint door = field.Gates[0].At;
             void Reach(string what, FieldPoint at)
@@ -742,6 +802,68 @@ namespace Jianghu.Core.Journey
             return null;
         }
 
+        // ─────────────── 고을 · 구역 · 길 ───────────────
+
+        /// <summary>그곳이 딸린 고을. 고을이나 길이면 그 자신이다.</summary>
+        public Place TownOf(string placeName)
+        {
+            Place place = places[placeName];
+            return place.IsDistrict && places.TryGetValue(place.Town, out Place town) ? town : place;
+        }
+
+        /// <summary>고을의 한가운데와 딸린 구역들.</summary>
+        public List<Place> PartsOf(string town)
+        {
+            var parts = new List<Place>();
+            foreach (Place place in places.Values) if (place.Name == town || place.Town == town) parts.Add(place);
+            return parts;
+        }
+
+        /// <summary>그 이웃으로 나가는 길목이 있는 구역. 없으면 null.</summary>
+        public Place Doorway(Place town, string to)
+        {
+            foreach (Place part in PartsOf(town.Name)) if (part.Field != null && GateTo(part, to) != null) return part;
+            return null;
+        }
+
+        /// <summary>두 고을 사이의 걸어가는 길. 그려 두지 않았으면 null.</summary>
+        public Place RoadBetween(string a, string b)
+        {
+            foreach (Place place in places.Values) if (place.IsRoad && a != b && Contains(place.Between, a) && Contains(place.Between, b)) return place;
+            return null;
+        }
+
+        private static bool Contains(IReadOnlyList<string> list, string wanted)
+        {
+            foreach (string each in list) if (each == wanted) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// 다른 곳에서 막 왔을 때 서는 길목. 길에서 왔으면 그 길 쪽, 옆 구역에서 왔으면 그 구역 쪽이다. 곧장 온 것이 아니면 null.
+        /// </summary>
+        public FieldGate GateFrom(Place here, string before)
+        {
+            FieldGate gate = GateTo(here, before);
+            if (gate != null) return gate;
+            if (!places.TryGetValue(before, out Place from)) return null;
+            string town = from.IsRoad ? from.Beyond(TownOf(here.Name).Name) : TownOf(before).Name;
+            gate = GateTo(here, town);
+            if (gate != null || here.IsRoad) return gate;
+            Place door = Doorway(TownOf(here.Name), town);
+            return door == null ? null : GateTo(here, door.Name);
+        }
+
+        /// <summary>길의 양 끝이 고을이고, 양쪽 날수를 더하면 곧장 가는 날수와 같은가.</summary>
+        private void CheckRoad(Place road, List<string> found)
+        {
+            if (road.Between.Count != 2) { found.Add(road.Name + ": 길의 끝은 둘이다."); return; }
+            string a = road.Between[0], b = road.Between[1];
+            if (!places.TryGetValue(a, out Place one) || !places.ContainsKey(b) || !one.Roads.TryGetValue(b, out int days)) { found.Add(road.Name + ": 이웃하지 않은 곳을 잇는다 — " + a + ", " + b); return; }
+            if (!road.Roads.TryGetValue(a, out int first) || !road.Roads.TryGetValue(b, out int second)) found.Add(road.Name + ": 양 끝으로 가는 날수가 없다.");
+            else if (first + second != days) found.Add(road.Name + ": 양쪽 날수의 합이 곧장 가는 " + days + "일과 다르다.");
+        }
+
         public bool IsOpen(StoryScene scene, JourneyState state) => scene.PlaceName == state.Place && IsReady(scene, state);
 
         /// <summary>그곳에 가면 아직 보지 않은 이야기가 있는가. 지도가 표시한다.</summary>
@@ -749,15 +871,21 @@ namespace Jianghu.Core.Journey
         public bool HasStory(JourneyState state, string placeName, bool side)
         {
             foreach (StoryScene scene in sceneOrder)
-                if (scene.PlaceName == placeName && scene.Side == side && !scene.Repeatable && scene.Again == 0 && !scene.Hidden && IsReady(scene, state)) return true;
+                if (scene.PlaceName.Length > 0 && (scene.PlaceName == placeName || places[scene.PlaceName].Town == placeName) && scene.Sort == StoryKind.Tale && scene.Side == side && !scene.Repeatable && scene.Again == 0 && !scene.Hidden && IsReady(scene, state)) return true;
             return false;
         }
 
         public bool IsReady(StoryScene scene, JourneyState state)
         {
-            int seen = state.MarkOf(StoryRunner.SeenMark(scene.Name));
-            bool fresh = scene.Repeatable || seen == 0 || (scene.Again > 0 && state.Day - seen >= scene.Again);
-            return fresh && scene.Condition.IsMet(state);
+            return IsDue(scene, state) && scene.Condition.IsMet(state);
+        }
+
+        /// <summary>아직 안 겪었거나, 다시 겪을 때가 되었는가.</summary>
+        private static bool IsDue(StoryScene scene, JourneyState state)
+        {
+            if (scene.Repeatable) return true;
+            int seen = state.MarkOf(scene.Until.Length > 0 ? scene.Until : StoryRunner.SeenMark(scene.Name));
+            return seen == 0 || (scene.Again > 0 && state.Day - seen >= scene.Again);
         }
 
         /// <summary>이 사람이 지금 꺼낼 이야기들. 경계하는 사람은 아무 부탁도 하지 않는다.</summary>
@@ -856,15 +984,39 @@ namespace Jianghu.Core.Journey
             return left;
         }
 
-        /// <summary>한 걸음 거리의 이웃으로 간다. 걸린 날수를 돌려준다.</summary>
+        /// <summary>걸리는 날수. 구역에 서 있으면 그 고을에서 나가는 길로 셈한다. 갈 수 없으면 -1.</summary>
+        public int DaysTo(string from, string to)
+        {
+            if (places[from].Roads.TryGetValue(to, out int days)) return days;
+            return TownOf(from).Roads.TryGetValue(to, out days) ? days : -1;
+        }
+
+        /// <summary>
+        /// 이웃으로 간다. 걸린 날수를 돌려준다. 걸어온 길에서 나서면 그쪽 길목이 난 구역에, 서둘러 왔으면 고을 한가운데에 닿는다.
+        /// </summary>
         public int Travel(JourneyState state, string to)
         {
-            if (!places[state.Place].Roads.TryGetValue(to, out int days))
-                throw new InvalidOperationException(state.Place + " 에서 " + to + " (으)로 가는 길이 없다.");
+            int days = DaysTo(state.Place, to);
+            if (days < 0) throw new InvalidOperationException(state.Place + " 에서 " + to + " (으)로 가는 길이 없다.");
+            Place from = places[state.Place];
+            Spend(state, days);
+            state.Place = from.IsRoad ? (Doorway(places[to], from.Beyond(to)) ?? places[to]).Name : to;
+            return days;
+        }
+
+        /// <summary>서두르지 않고 길로 나선다. 길의 이쪽 날수만 먼저 간다. 그 길을 돌려준다.</summary>
+        public Place SetOut(JourneyState state, string to)
+        {
+            Place town = TownOf(state.Place), road = RoadBetween(town.Name, to) ?? throw new InvalidOperationException(town.Name + " 와 " + to + " 사이의 길이 그려져 있지 않다.");
+            Spend(state, road.Roads[town.Name]);
+            state.Place = road.Name;
+            return road;
+        }
+
+        private static void Spend(JourneyState state, int days)
+        {
             state.PassDays(days);
             state.Heal(days * JourneyState.InjuryHealedPerDay / 2);
-            state.Place = to;
-            return days;
         }
     }
 }

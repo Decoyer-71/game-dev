@@ -40,10 +40,10 @@ namespace Jianghu.Unity.Game
             InkUi.Page(Root);
             InkUi.Heading(Root, "창안");
 
-            Image left = InkUi.Panel(Root, "Letters", Color.white, "Sheet");
+            Image left = InkUi.Panel(Root, "Letters", 1f, Cut.Paper);
             InkUi.Place(left.gameObject, 0, 0, 0.55f, 1, 60, 40, 10, 116);
             letters = InkUi.Group(left.transform, "Cards").transform;
-            Image right = InkUi.Panel(Root, "Scroll", Color.white, "Sheet");
+            Image right = InkUi.Panel(Root, "Scroll", 1f, Cut.Paper);
             InkUi.Place(right.gameObject, 0.55f, 0, 1, 1, 10, 40, 60, 116);
             scroll = InkUi.Group(right.transform, "Body").transform;
 
@@ -131,7 +131,7 @@ namespace Jianghu.Unity.Game
                 if (!chosen.Exists(m => m.Category == need)) waiting.Enqueue(KoreanNames.Of(need));
             for (int i = 0; i < Mathf.Max(limit, chosen.Count); i++)
             {
-                Image slot = InkUi.Panel(scroll, "Slot" + i, i < chosen.Count ? InkUi.Ink : new Color(1, 1, 1, 0.42f), "Glyph");
+                Image slot = InkUi.Panel(scroll, "Slot" + i, i < chosen.Count ? 1f : 0.45f, Cut.Card);
                 InkUi.Pin(slot.gameObject, 0f, 1f, 30 + i * 142, -152, 132, 132, 0f, 1f);
                 if (i >= chosen.Count)
                 {

@@ -35,7 +35,7 @@ namespace Jianghu.Unity.Game
             foeGroup.blocksRaycasts = false;
             foeGroup.alpha = 0f;
             InkUi.Pin(foe, 0.5f, 1f, 0, -18, 860, 84, 0.5f, 1f);
-            Image frame = InkUi.Panel(foe.transform, "Frame", InkUi.InkSoft);
+            Image frame = InkUi.Panel(foe.transform, "Frame", 0.88f, Cut.Slab);
             frame.raycastTarget = false;
             InkUi.Pin(frame.gameObject, 0f, 0.5f, 0, 0, 84, 84, 0f, 0.5f);
             var faceGo = new GameObject("Face", typeof(RectTransform));

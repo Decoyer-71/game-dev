@@ -126,6 +126,14 @@ GPT 는 **동작마다 그림 한 장**을 낸다. Claude 가 `AgentScripts/dots
 - **흐르는 배경** — `rays.png` 의 줄기는 양 끝이 뾰족해야 하고, 튀는 불티는 마름모여야 한다. ⚠ 끝이 잘린 막대와 네모 조각은 *"배경이 직사각형으로 날아다니는"* 것으로 보인다(2026-12-24 사용자가 잡았다)
 - **들어서는 걸음** — 적도 옆으로 걷는 여덟 장이 있어야 한다. `ArtDrafts/raw/foe_walk/<시트>.png` → `pack_dots.py stride <원본> <시트>` 가 싸움 시트의 걷기 줄만 갈아 끼운다. ⚠ 서 있는 그림으로 채운 걷기 줄은 미끄러져 보인다(2026-12-24 사용자가 *"문워크"* 라고 잡았다). 마을에서 걷는 그림이 있는 적(`DotSheet.Strollers`)은 그것을 쓴다
 
+### 2-2. 막기와 회피
+
+`Resources/Dots/Defend/<시트>.png` — 첫 줄 막기, 둘째 줄 회피. 원본은 `ArtDrafts/raw/defend/<영문 이름>/{block,evade}.png`(한 줄에 다섯, **첫 사람은 늘 「겨눔」** — 크기를 재는 자, 버린다) → `python AgentScripts/dots/bake_defends.py`. 사람을 더하려면 그 파일의 `WHO` 에 한 줄. 시트가 없는 사람은 몸을 기울이는 것으로 대신한다. 재생은 `BattleScreen.Defend.cs` — 막으면 병기가 맞닿는 자리에서 불티와 쇳소리가 나며 밀려나고, 피하면 잔영을 남기고 비켜서고, 크게 맞으면 뒤로 날아간다. ⚠ 막거나 피한 순간에 큰 이펙트를 얹으면 몸짓이 가린다(2026-12-24 밟음).
+
+### 2-3. 오프닝
+
+`Resources/Opening/<정파 · 사파 · 마교>/` 폴더가 있는 주인공만 새 여정을 떠날 때 나온다(`PrologueScreen.cs`). `대본.txt` 한 줄이 한 컷이다 — `그림 | 초 | 움직이는 길 | 말 | 소리@초`. 같은 폴더에 `film.mp4` 가 있으면 그것을 틀고, 없으면 `1.jpg` 부터의 원화를 밀고 당긴다. 원화는 GPT 가 16:9 로 그리고(`ArtDrafts/raw/opening/`), 영상은 Kling 4.5 에 그 원화를 첫 장면으로 넣어 컷마다 뽑아 `python AgentScripts/dots/join_opening.py <배경> <컷 영상 폴더>` 로 잇는다. ⚠ 위아래 검은 띠가 아래를 10%, 위를 3% 가린다 — 머리와 발을 끝에 붙이지 않는다.
+
 ## 3. 무대
 
 `Assets/Resources/Stage/Sets/<무대>/` 에 **그림과 `set.txt`(배치)를 넣으면 코드 없이 새 무대가 된다.** 본보기는 `사당`. 문법은 그 set.txt 머리에 있다.
@@ -191,13 +199,21 @@ $B -b ArtDrafts/models/inn.blend -P AgentScripts/blender/look.py -- <그림.png>
 - 그 밖 — `finisher_strike` · `finisher_flurry` · `finisher_qi`(절초) · `guard` · `heal` · `break`(살초를 읽음) · `menace`(살초의 기색, 되풀이) · `hit` · `dust` · `levelup`(아직 안 쓴다)
 - 어느 무공이 어느 그림을 쓰는가는 `Assets/Scripts/Unity/Stage/ArtLook.cs` 의 표에 있다. 재생은 `DotSpell.cs`
 
+### 4-1. 문파의 빛깔
+
+`Stage/Fx/sect_<문파>_베기.png` · `sect_<문파>_피어남.png` — 문파 무공이면 병기 자국 위에 겹친다(화산 매화 · 무당 물결과 태극 · 소림 범종 · 당가 독나비 …). 스무 문파가 다 있고, **이름만 맞추면 코드 없이 바뀐다.** 문파마다의 기운 빛은 `ArtLook.cs` 의 표가 정한다.
+
 ## 5. 소리
 
 `Assets/Resources/Sound/<이름>.wav` 를 `Sound.Play("이름")` 으로 부른다. **같은 이름으로 바꿔 넣으면 코드 없이 바뀐다.** `이름_2` · `이름_3` 이 있으면 섞어 낸다. 지금 것은 Sonniss GDC 2026 묶음의 실제 녹음을 `AgentScripts/sound/cut_sounds.py` 가 잘라 낸 것이다(51개). 상업 이용은 되지만 **원본을 그대로 다시 나눠 주면 안 된다** — 원본은 `refs/sound/`(커밋 안 함)에 둔다.
 배경음악은 `python AgentScripts/sound/cut_music.py` 가 `Resources/Music/<곡>.ogg` 로 굽고, 어디서 흐르는지는 `Resources/Music/곡목.txt` 가 정한다. 원본은 `refs/sound/bgm/` 에 곡 이름(마을 · 낙양 · 산사 · 화산 · 긴장 · 슬픔 · 강적.wav)으로 받는다. Suno 곡은 **구독 중에 내려받은 것만** 상업 이용이 되고, 파일 속 출처 표시를 지우지 않는다.
+**문파의 싸움 곡은 `Resources/Music/전투_<문파>.ogg`** 다. 넣기만 하면 그 문파와 싸울 때 흐르고, 없으면 여느 싸움의 곡이다.
+큰 실내의 발소리는 `step_hall`(대전의 돌바닥) — 마른 소리에 `cut_sounds.py` 의 `HALL` 이 울림을 입힌다.
 형식은 — WAV(44.1/48kHz · 16비트 이상 · 스테레오)가 으뜸, OGG 도 된다. MP3 는 되풀이할 때 이음매가 빈다.
 
 ## 6. UI
+
+⭐ **판과 단추는 네모 틀이 아니라 칼로 벤 조각이다**(`Shard.cs`, 2026-12-24 — 페르소나 5 의 벤 조각을 먹으로 옮겼다). 쓰임새는 `Cut` 이 정하고, 고른 것은 주인공의 빛깔(정파 푸름 · 사파 주황 · 마교 핏빛)로 바뀌어 흔들린다. 새 화면도 네모 `Image` 대신 이것을 쓴다. 왼쪽 위 아이콘에는 `Tooltip` 으로 이름을 단다.
 
 `Assets/Scripts/Unity/Game/InkUi.cs` 가 색 · 판 · 단추 · 막대 · 글씨의 한 벌이다. **여기를 고치면 모든 화면이 함께 바뀐다.** 그림 틀(9조각)을 쓰려면 `Assets/Resources/Ui` 에 둔다. 기준 해상도 1600×900. 틀 없는 단추는 `InkButton.Wash()` — `Ui/Wash.png` 먹 번짐 위에 얹히고, 고르면 `Ui/WashLine.png` 금빛 붓금이 밑에 그어진다(둘 다 `AgentScripts/ui/ink_frames.py brush()`). 짧은 낱말은 `InkUi.Chip` 패로 늘어놓는다.
 화면: 표지 · 머무는 곳 · 지도 · 무공 · 대화 · 전투 · 살초 · 결말 (`Assets/Scripts/Unity/Game/*.cs`)

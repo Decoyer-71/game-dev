@@ -82,11 +82,14 @@ namespace Jianghu.Core.Combat
         ///   ⓑ **이득은 배율 안, 대가(음수 공격)는 배율 밖** (§4-6-8)
         ///   ⓒ **맨손보다 약해질 수 없다** — 하한 0 (§1-3-e)
         /// </summary>
-        private static double ArtPower(LearnedArt art)
+        private static double ArtPower(LearnedArt art) => ArtPower(art.Art, art.PowerMultiplier);
+
+        /// <summary>그 배율에서 무공이 공격에 보태는 몫. 화면도 이 식을 읽는다 — 따로 적으면 어긋난다.</summary>
+        public static double ArtPower(MartialArt art, double multiplier)
         {
-            double basePower = art.Art.IsMorphemeDerived ? art.Art.Delta.Attack : art.Art.BasePower;
-            double penalty = art.Art.IsMorphemeDerived ? art.Art.Delta.AttackPenalty : 0;
-            double power = (basePower - penalty) * art.PowerMultiplier + penalty;
+            double basePower = art.IsMorphemeDerived ? art.Delta.Attack : art.BasePower;
+            double penalty = art.IsMorphemeDerived ? art.Delta.AttackPenalty : 0;
+            double power = (basePower - penalty) * multiplier + penalty;
             return power < 0 ? 0 : power;
         }
 

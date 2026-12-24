@@ -37,8 +37,8 @@ namespace Jianghu.Unity.Game
             this.battle = battle;
             controls = InkUi.Group(parent, "Hud");
 
-            Image panel = InkUi.Fill(controls.transform, "Hero", new Color(1f, 1f, 1f, 0.8f));
-            panel.sprite = InkUi.Frame("Wash");
+            Image panel = InkUi.Panel(controls.transform, "Hero");
+            panel.raycastTarget = false;
             InkUi.Pin(panel.gameObject, 0f, 0f, 12, 14, 464, 140, 0f, 0f);
             Gem.Set(panel.transform, "Face", heroLook, battle.Hero.Name, 88f, InkUi.Gold, 78f, 74f);
             name = InkUi.Label(panel.transform, "Name", battle.Hero.Name, 25, InkUi.Gold, TextAnchor.LowerLeft, true).Outlined();
@@ -264,7 +264,6 @@ namespace Jianghu.Unity.Game
             this.index = index;
             string name = battle.AllyAt(index).Fighter.Name;
             button = InkUi.Button(parent, "Ally" + index, "", 20, () => onUnison(index));
-            ((InkButton)button).Wash();
             root = button.gameObject;
             group = root.AddComponent<CanvasGroup>();
             InkUi.Pin(root, 0f, 0f, 484, 14 + (battle.AllyCount - 1 - index) * (Tall + 6f), Wide, Tall, 0f, 0f);
@@ -423,7 +422,6 @@ namespace Jianghu.Unity.Game
                 CrisisAnswer answer = trusted != null ? trusted.Knack : answers[i].answer;
                 string backing = trusted != null ? trusted.Fighter.Name : battle.Hero.Loadout.SlotOf(answers[i].needs)?.Art.Name, missing = trusted != null ? "" : answers[i].missing;
                 Button button = InkUi.Button(root.transform, trusted != null ? "AnswerEntrust" : "Answer" + answer, trusted != null ? "맡기기" : answers[i].label, tight ? 32 : 37, () => Choose(index), backing != null);
-                ((InkButton)button).Wash();
                 BattleHud.PlaceAction(button, i, 158, count);
                 RawImage icon = InkUi.Icon(button.transform, answer == CrisisAnswer.Block ? Glyph.Guard : answer == CrisisAnswer.Dodge ? Glyph.Dodge : Glyph.Parry);
                 InkUi.Pin(icon.gameObject, 0f, 0.5f, tight ? 6 : 12, 2, tight ? 78 : 96, tight ? 78 : 96, 0f, 0.5f);

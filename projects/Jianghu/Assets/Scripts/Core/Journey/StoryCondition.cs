@@ -99,6 +99,8 @@ namespace Jianghu.Core.Journey
             {
                 case "날": return s => s.Day;
                 case "깨달음": return s => s.Realm;
+                case "레벨": return s => s.Level;
+                case "심득": return s => s.Lore;
                 case "내상": return s => s.Injury;
                 case "은전": return s => s.Silver;
                 default: return null;

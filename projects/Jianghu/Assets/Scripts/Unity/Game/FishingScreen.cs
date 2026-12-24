@@ -67,7 +67,7 @@ namespace Jianghu.Unity.Game
 
             fight = InkUi.Group(Root, "Fight");
             InkUi.Pin(fight, 1f, 0.5f, -300, -224, 420, 64);
-            Image track = InkUi.Panel(fight.transform, "Tension", InkUi.Ink, "Meter");
+            Image track = InkUi.Panel(fight.transform, "Tension", 0.94f, Cut.Meter);
             track.raycastTarget = false;
             InkUi.Pin(track.gameObject, 0.5f, 1f, 0, 0, 420, 26, 0.5f, 1f);
             zone = InkUi.Fill(track.transform, "Zone", new Color(InkUi.Gold.r, InkUi.Gold.g, InkUi.Gold.b, 0.55f));
@@ -232,7 +232,7 @@ namespace Jianghu.Unity.Game
             Sound.Play("confirm", 0.6f);
 
             Vector2 at = App.ToScreen(hero.OverHead + Vector3.up * 0.5f);
-            Image plate = InkUi.Panel(Root, "Caught", Color.white, "Plate");
+            Image plate = InkUi.Panel(Root, "Caught", 1f, Cut.Slab);
             plate.raycastTarget = false;
             RectTransform plaque = InkUi.Pin(plate.gameObject, 0.5f, 0.5f, at.x, at.y + 40f, 420, 84);
             Text name = InkUi.Label(plate.transform, "Name", bite.Goods.Name, 32, InkUi.Paper, TextAnchor.MiddleCenter, true);

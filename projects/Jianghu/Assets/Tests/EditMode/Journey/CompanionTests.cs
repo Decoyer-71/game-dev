@@ -184,11 +184,11 @@ namespace Jianghu.Tests.Journey
             var names = new[] { "하연", "한 사공", "원정" };
             for (int skip = 0; skip < names.Length; skip++)
             {
-                int won = 0, all = 0;
+                int won = 0, all = 0, levels = 0;
                 for (int seed = 1; seed <= 60; seed++)
                 {
                     JourneyState state = Playthrough.Random(library, seed, 0.6, background).State;
-                    state.Heal(100);
+                    state.Heal(100); levels += state.Level;
                     for (int i = 0; i < names.Length; i++)
                     {
                         state.SetMark(Bond.MarkOf(names[i]), 8);
@@ -204,7 +204,7 @@ namespace Jianghu.Tests.Journey
                     all++;
                     if (runner.Battle.Phase == LiveBattlePhase.Won) won++;
                 }
-                TestContext.WriteLine(background + " · 쉬는 사람 " + names[skip] + " — " + won * 100 / all + "%");
+                TestContext.WriteLine(background + " · 쉬는 사람 " + names[skip] + " — " + won * 100 / all + "% · 레벨 " + levels / all);
                 Assert.That(won * 100 / all, Is.InRange(50, 98), names[skip] + " 빼고");
             }
         }

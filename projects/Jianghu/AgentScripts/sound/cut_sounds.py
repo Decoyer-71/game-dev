@@ -76,6 +76,8 @@ SOURCE = {
     "glass": "GLASMvmt_Whoosh Glass",
     "liquid": "WATRMisc_Water, Liquid Impact",
     "submerge": "WATRImpt_Impact Water Deep",
+    "drag": "METLFric_Large Metal Box, Drag, Geofon",
+    "moan": "DSGNTonl_Metal Scrape Low Tonal LFE 4",
 }
 
 
@@ -151,6 +153,22 @@ SHOTS = {
     "step":          (-9, -24, [cut("gravel", 22.750, 0.17, low=100, high=5000, hard=10, fade=0.08), cut("pat", 0.105, 0.12, gain=-6, low=70, high=900, fade=0.06)]),
     "step_2":        (-9, -24, [cut("gravel", 26.120, 0.17, low=100, high=5000, hard=12, fade=0.08), cut("pat", 0.105, 0.12, gain=-6, speed=1.1, low=70, high=900, fade=0.06)]),
     "step_3":        (-9, -24, [cut("gravel", 27.700, 0.17, low=100, high=5000, hard=12, fade=0.08), cut("pat", 0.105, 0.12, gain=-6, speed=0.92, low=70, high=900, fade=0.06)]),
+    # 큰 돌 대전을 걷는 굽 소리. 마른 소리만 여기서 만들고 울림은 HALL 이 입힌다
+    "step_hall":     (-4, -26, [cut("stick", 2.575, 0.16, speed=0.62, low=90, high=3200, fade=0.10), cut("pat", 0.105, 0.14, gain=-3, speed=0.50, low=45, high=500, fade=0.08),
+                                cut("stick", 3.460, 0.13, gain=-11, at=0.105, speed=0.68, low=200, high=2600, fade=0.08)]),
+    "step_hall_2":   (-4, -26, [cut("stick", 3.460, 0.16, speed=0.58, low=90, high=3200, fade=0.10), cut("pat", 0.105, 0.14, gain=-3, speed=0.46, low=45, high=500, fade=0.08),
+                                cut("stick", 2.575, 0.13, gain=-11, at=0.105, speed=0.64, low=200, high=2600, fade=0.08)]),
+    "step_hall_3":   (-4, -26, [cut("stick", 2.575, 0.16, speed=0.66, low=90, high=3200, fade=0.10), cut("pat", 0.105, 0.14, gain=-3, speed=0.53, low=45, high=500, fade=0.08),
+                                cut("stick", 6.475, 0.13, gain=-11, at=0.105, speed=0.73, low=200, high=2600, fade=0.08)]),
+    # 산만 한 돌문이 힘겹게 열린다 — 덜컥 물려 있다가, 한 번 밀리다 걸리고, 다시 밀려 끝까지 갈리며 열린 뒤 쿵 선다
+    "stone_gate":    (-2, -36, [cut("swing_hit", 30.186, 0.5, gain=-5, speed=0.55, low=40, high=1500, fade=0.3),
+                                cut("drag", 12.0, 0.80, gain=-3, at=0.10, speed=0.8, low=45, high=1400, hard=8, fade=0.10, rise=0.25),
+                                cut("gravel", 22.70, 0.60, gain=-9, at=0.12, speed=0.55, low=220, high=2600, hard=14, fade=0.12, rise=0.2),
+                                cut("swing_hit", 39.205, 0.4, gain=-9, at=1.12, speed=0.5, low=40, high=1200, fade=0.3),
+                                cut("drag", 30.0, 1.75, gain=0, at=1.32, speed=0.72, low=45, high=1600, hard=8, fade=0.25, rise=0.35),
+                                cut("gravel", 24.60, 1.25, gain=-6, at=1.36, speed=0.52, low=200, high=2800, hard=14, fade=0.3, rise=0.3),
+                                cut("moan", 0.8, 1.9, gain=-5, at=1.30, speed=0.75, low=50, high=900, fade=0.5, rise=0.4),
+                                cut("boom", 0.262, 1.5, gain=-3, at=3.62, low=38, fade=1.0)]),
     # 기운과 알림
     "heal":          (-7, -30, [cut("bells", 7.10, 1.7, gain=-7, high=9000, fade=0.9), cut("energy", 3.0, 1.9, low=250, fade=1.0, rise=0.25)]),
     "notice":        (-9, -26, [cut("kalimba", 0.0, 0.54, fade=0.15), cut("bells", 10.44, 1.1, gain=-13, at=0.12, high=11000, fade=0.7)]),
@@ -170,6 +188,9 @@ SHOTS = {
                                 cut("suitcase", 1.39, 0.42, gain=0, at=0.68, low=60, hard=4, fade=0.18)]),
 }
 
+
+# ── 울림을 입히는 소리 ──────────────────────────────── 이름 → (마른 소리에 견준 울림 dB, 잦아드는 데 걸리는 초)
+HALL = {"stone_gate": (-6, 1.8), "step_hall": (-1, 2.6), "step_hall_2": (-1, 2.6), "step_hall_3": (-1, 2.6)}
 
 def bed(source, start, gain=0, low=0, high=0, far=0.0, hard=0):
     """바탕 소리 한 겹. far 는 먼 데서 들리듯 울려 번지게 하는 비율(0~1)."""
@@ -263,6 +284,24 @@ def make_shot(files, peak, gate, layers):
     return total / np.abs(total).max() * level(peak)
 
 
+def in_hall(x, wet, long):
+    """높은 돌 천장의 울림을 입힌다. 벽과 천장에서 되돌아오는 메아리 몇 번이 먼저 오고, 높은 소리부터 먼저 잦아든다."""
+    rng = np.random.default_rng(11)
+    t = np.arange(int(long * 1.15 * RATE)) / RATE
+    room = np.zeros(len(t))
+    for low, high, life in ((90, 500, 1.0), (500, 1600, 0.8), (1600, 5000, 0.42)):
+        room += band(rng.standard_normal(len(t)), low, high) * np.exp(-6.9 * t / (long * life))
+    room *= np.clip((t - 0.028) / 0.05, 0, 1)
+    room /= np.sqrt((room ** 2).sum())
+    for at, much in ((0.031, 0.30), (0.047, 0.22), (0.073, 0.24), (0.108, 0.15), (0.151, 0.11)):
+        room[int(at * RATE)] += much
+    tail = fftconvolve(x, room)
+    dry = np.zeros(len(tail))
+    dry[:len(x)] = x
+    peak = np.abs(x).max()
+    total = dry + tail / np.abs(tail).max() * peak * level(wet - 3)
+    return ramp(total / np.abs(total).max() * peak, 0.001, 0.3)
+
 def make_bed(files, seconds, layers, target):
     size, over = int(seconds * RATE), int(CROSS * RATE)
     rng = np.random.default_rng(3)
@@ -310,7 +349,8 @@ def main():
     files = find_sources(folder)
     for name, (peak, gate, layers) in SHOTS.items():
         if not wanted or name in wanted:
-            write(os.path.join(target, name + ".wav"), make_shot(files, peak, gate, layers))
+            shot = make_shot(files, peak, gate, layers)
+            write(os.path.join(target, name + ".wav"), in_hall(shot, *HALL[name]) if name in HALL else shot)
     for name, (loud, seconds, layers) in BEDS.items():
         if not wanted or name in wanted:
             write(os.path.join(target, name + ".wav"), make_bed(files, seconds, layers, loud))

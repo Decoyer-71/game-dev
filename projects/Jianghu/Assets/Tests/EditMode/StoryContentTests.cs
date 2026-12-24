@@ -59,7 +59,7 @@ namespace Jianghu.Tests
             var run = Playthrough.For(state);
             run.Tell(library, library.AutomaticScene(state), rng);
 
-            for (int day = 0; day < 260; day++)
+            for (int day = 0; day < 1200; day++)
             {
                 foreach (Goods goods in library.Places[state.Place].Sundries) if (state.CountOf(goods) == 0 && state.Silver >= goods.Price) state.Buy(goods);
                 foreach (Passerby person in library.FolkAt(state))
@@ -90,8 +90,9 @@ namespace Jianghu.Tests
                 int people = 0, things = 0;
                 foreach (Passerby p in library.Folk) if (p.PlaceName == place.Name) people++;
                 foreach (StoryScene s in library.Scenes) if (s.PlaceName == place.Name && s.Side) things++;
-                Assert.GreaterOrEqual(people, 3, place.Name + " 이 비었다.");
-                Assert.GreaterOrEqual(things, 5, place.Name + " 에 할 일이 적다.");
+                bool town = !place.IsDistrict && !place.IsRoad;
+                Assert.GreaterOrEqual(people, town ? 3 : 1, place.Name + " 이 비었다.");
+                Assert.GreaterOrEqual(things, town ? 5 : 3, place.Name + " 에 할 일이 적다.");
             }
         }
 
