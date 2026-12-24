@@ -20,7 +20,7 @@ namespace Jianghu.Core.Journey
     }
 
     /// <summary>지금 왜 배울 수 없는가.</summary>
-    public enum LessonBlock { None = 0, Known = 1, Grudge = 2, MembersOnly = 3, Merit = 4, Lore = 5, SecretFirst = 6, Trial = 7 }
+    public enum LessonBlock { None = 0, Known = 1, Grudge = 2, MembersOnly = 3, Merit = 4, Lore = 5, SecretFirst = 6, Trial = 7, Path = 8 }
 
     /// <summary>
     /// 문파의 연무장(<c>Story/sects.txt</c>). 위력적인 무공은 저마다 임자가 있고, 배우는 길은 셋이다.
@@ -96,12 +96,20 @@ namespace Jianghu.Core.Journey
             return IsMember(state) ? need / 2 : need;
         }
 
+        /// <summary>이 사람이 배울 수 있는 무공이 하나라도 있는 문파인가. 정파와 마교는 서로의 연무장에서 배울 것이 없다.</summary>
+        public bool Teaches(JourneyState state)
+        {
+            foreach (SectArt each in Arts) if (Affinity.CanLearn(state.Alignment, each.Art)) return true;
+            return false;
+        }
+
         public int LoreOf(JourneyState state, SectArt lesson) =>
             Affinity.Cost(Affinity.Of(state.Alignment, lesson.Art), lesson.Secret ? SecretLore : LessonLore);
 
         public LessonBlock BlockOf(JourneyState state, SectArt lesson)
         {
             if (state.Find(lesson.Art.Name) != null) return LessonBlock.Known;
+            if (!Affinity.CanLearn(state.Alignment, lesson.Art)) return LessonBlock.Path;
             if (lesson.Ultimate) return BlockOfUltimate(state, lesson);
             if (Books(state) > 0) return LessonBlock.None;
             if (HoldsGrudge(state)) return LessonBlock.Grudge;

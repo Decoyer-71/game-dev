@@ -135,7 +135,8 @@ namespace Jianghu.Tests.Martial
                 {
                     if (!lesson.Ultimate) continue;
                     trials++;
-                    JourneyState state = Playthrough.Begin(library, "정파", 7u);
+                    Alignment side = lesson.Art.Alignment.Value;
+                    JourneyState state = Playthrough.Begin(library, side == Alignment.Orthodox ? "정파" : side == Alignment.Demonic ? "마교" : "사파", 7u);
                     state.SetMark(Sect.BookMark(sect.Name), 1);
                     Assert.AreEqual(LessonBlock.MembersOnly, sect.BlockOf(state, lesson), "비급으로 얻는다 — " + lesson.Art.Name);
                     state.SetMark(Sect.BookMark(sect.Name), 0);
@@ -159,11 +160,60 @@ namespace Jianghu.Tests.Martial
             Assert.AreEqual(5, trials);
         }
 
+        [Test]
+        public void 열아홉_비기마다_배우는_자리가_하나씩_있고_길이_맞는_사람만_만난다()
+        {
+            StoryLibrary library = StoryContentTests.Load();
+            string script = StoryContentTests.TextOf("ch54.txt");
+            int met = 0;
+            foreach (MartialArt art in SecretArts.All)
+            {
+                Assert.AreEqual(2, script.Split(new[] { "> 무공 " + art.Name + " / 1" }, System.StringSplitOptions.None).Length, art.Name + " 를 배울 자리가 하나가 아니다.");
+                StoryScene door = null;
+                foreach (StoryScene scene in library.Scenes)
+                    foreach (string mark in scene.Condition.MarksRead) if (mark == art.Name + "_이음") door = scene;
+                if (door == null) continue;       // 연무장의 시험으로 배우는 다섯
+                met++;
+                foreach (string side in new[] { "정파", "사파", "마교" })
+                {
+                    JourneyState state = Playthrough.Begin(library, side, 7u);
+                    state.PassDays(40);
+                    Assert.AreEqual(Affinity.CanLearn(state.Alignment, art), door.Condition.IsMet(state), art.Name + " · " + side);
+                }
+            }
+            Assert.AreEqual(SecretArts.All.Count - 5, met);
+        }
+
+        [Test]
+        public void 정파와_마교는_서로의_무공을_배우지_못하고_사파는_비기만_못_배운다()
+        {
+            StoryLibrary library = StoryContentTests.Load();
+            foreach (string side in new[] { "정파", "사파", "마교" })
+            {
+                JourneyState state = Playthrough.Begin(library, side, 7u);
+                foreach (Sect sect in library.Sects)
+                {
+                    state.SetMark(Sect.BookMark(sect.Name), 1);
+                    foreach (SectArt lesson in sect.Arts)
+                    {
+                        Alignment other = lesson.Art.Alignment.Value;
+                        bool enemy = other != state.Alignment && other != Alignment.Unorthodox && state.Alignment != Alignment.Unorthodox;
+                        bool closed = lesson.Ultimate ? other != state.Alignment : enemy;
+                        if (state.Find(lesson.Art.Name) == null) Assert.AreEqual(closed, sect.BlockOf(state, lesson) == LessonBlock.Path, side + " · " + lesson.Art.Name);
+                    }
+                    Assert.AreEqual(sect.Arts[0].Art.Alignment == state.Alignment || state.Alignment == Alignment.Unorthodox || sect.Arts[0].Art.Alignment == Alignment.Unorthodox, sect.Teaches(state));
+                }
+            }
+        }
+
         /// <summary>둘째 장을 마치고 그 문파의 무공을 다섯 성쯤 닦은 사람에게 시험은 이길 만하고, 질 수도 있다.</summary>
         [Test]
         public void 비기의_시험은_해볼_만하고_쉽지_않다(
             [Values("정파 스물네 번째 꽃잎 존풍쾌절", "정파 노승이 넘어뜨리다 성뇌후격", "사파 세 번째 등잔 절해망혼", "사파 뒤집힐 듯한 배 환혈참",
-                "마교 내 얼굴을 한 것 마한중참", "정파 하늘 가득 꽃비 존풍쾌절", "마교 끝이 없는 검 마한중참")] string trial)
+                "마교 내 얼굴을 한 것 마한중참", "정파 하늘 가득 꽃비 존풍쾌절", "정파 끝이 없는 검 존풍쾌절",
+                "정파 원 하나를 그리다 존풍쾌절", "정파 젖은 장작의 불 존풍쾌절", "정파 해 대신 선 사람 존풍쾌절", "정파 여섯 번째 문 존풍쾌절", "정파 삼백한 권째 존풍쾌절",
+                "사파 하늘과 땅을 걸다 환혈참", "사파 백두 마리째 새 환혈참", "사파 검은 범의 칼 환혈참", "사파 맑은 날의 비 환혈참",
+                "마교 스물세 해 된 손 마한중참", "마교 죽은 왕의 손톱 마한중참", "마교 흰 천의 붉은 점 마한중참")] string trial)
         {
             StoryLibrary library = StoryContentTests.Load();
             int head = trial.IndexOf(' '), tail = trial.LastIndexOf(' ');

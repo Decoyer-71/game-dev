@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-
+using Jianghu.Core.Martial;
 namespace Jianghu.Core.Journey
 {
     /// <summary>
@@ -121,7 +121,18 @@ namespace Jianghu.Core.Journey
                 learned.AddRange(rewards);
                 Scene(b.Name + ":익힘", learned);
                 Scene(b.Name + ":미룸", new[] { new StoryLine { Kind = StoryLineKind.Say, Speaker = "", Text = b.Get("미룸", "서두르지 않기로 했다. 다시 오면 된다.") } });
-                first.Add(Option(b.Get("고름", "익힌다") + " · " + price[0] + " " + price[1], b.Name + ":익힘", price[0] + ">=" + price[1]));
+                string mine = PathOf(b);
+                first.Add(Option(b.Get("고름", "익힌다") + " · " + price[0] + " " + price[1], b.Name + ":익힘", price[0] + ">=" + price[1] + mine));
+                if (mine.Length > 0)
+                {
+                    // 정파와 마교는 서로의 무공을 배우지 못한다. 읽고 덮으면 심득이 남고, 그 자리는 끝난다
+                    Scene(b.Name + ":덮음", new[]
+                    {
+                        new StoryLine { Kind = StoryLineKind.Say, Speaker = "", Text = "따라 해 보았지만 숨이 거꾸로 돌았다. 몸이 받지 않는 길이었다. 대신 어디가 빈 곳인지는 알게 되었다." },
+                        Command("심득", StoryCommand.StrangeLore.ToString()), Command("깃발", StoryRunner.SeenMark(b.Name + ":익힘")),
+                    });
+                    first.Add(Option("눈으로만 익힌다", b.Name + ":덮음", mine.Contains("정파") ? "배경=마교" : "배경=정파"));
+                }
                 first.Add(Option("다음으로 미룬다", b.Name + ":미룸"));
             }
             else first.AddRange(rewards);
@@ -137,6 +148,19 @@ namespace Jianghu.Core.Journey
                 Prop = PropOf(b, out double tall), PropHeight = tall, At = b.Get("자리").Length > 0 ? SpotOf(b.Get("장소"), b.Get("자리")) : (FieldPoint?)null,
                 Waiting = b.GetList("사람"), Lines = first,
             });
+        }
+
+        /// <summary>가르치는 무공이 정파나 마교의 것이면 배울 수 있는 배경을 조건 뒤에 붙인다.</summary>
+        private static string PathOf(TextBlock b)
+        {
+            foreach (string each in b.GetList("얻음"))
+            {
+                string[] w = each.Split(' ');
+                Alignment? side = w[0] == "무공" ? FindArt(w[1]).Alignment : null;
+                if (side == Alignment.Orthodox) return ", 배경=정파|사파";
+                if (side == Alignment.Demonic) return ", 배경=사파|마교";
+            }
+            return "";
         }
 
         private string TownNameOf(string placeName) => places.TryGetValue(placeName, out Place place) && place.IsDistrict ? place.Town : placeName;

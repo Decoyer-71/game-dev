@@ -21,6 +21,9 @@ namespace Jianghu.Tests
             return Path.Combine(Path.GetDirectoryName(here), "..", "..", "Resources", "Story");
         }
 
+        /// <summary>이야기 파일 하나의 글.</summary>
+        internal static string TextOf(string file) => File.ReadAllText(Path.Combine(Folder(), file));
+
         internal static StoryLibrary Load()
         {
             string folder = Folder();

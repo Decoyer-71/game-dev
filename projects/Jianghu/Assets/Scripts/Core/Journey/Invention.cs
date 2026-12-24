@@ -72,7 +72,11 @@ namespace Jianghu.Core.Journey
             if (state.Find(name) != null) { problem = "이미 아는 무공이다."; return null; }
 
             MartialArt old = MartialArtCatalog.ByName(name);
-            if (old != null) { problem = null; return old; }
+            if (old != null)
+            {
+                problem = Affinity.CanLearn(state.Alignment, old) ? null : old.School + "의 무공이다. 이 몸은 그 길을 받지 않는다.";
+                return problem == null ? old : null;
+            }
 
             ParsedArtName parsed = MorphemeParser.Parse(name, kind);
             IReadOnlyList<ArtRuleViolation> broken = ArtCompositionRule.Validate(parsed, ArtTier.Major);

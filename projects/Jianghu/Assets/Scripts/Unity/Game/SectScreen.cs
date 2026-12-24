@@ -109,10 +109,10 @@ namespace Jianghu.Unity.Game
                 Text name = InkUi.Label(rows, "Name", art.Name, 29, open || block == LessonBlock.Known ? InkUi.Black : InkUi.Ash, TextAnchor.MiddleLeft, true);
                 InkUi.Pin(name.gameObject, 0f, 1f, 34, y - 4, 190, 42, 0f, 1f);
                 AffinityGrade fit = Affinity.Of(state.Alignment, art);
-                Text kind = InkUi.Label(rows, "Kind", (lesson.Secret ? "비전 · " : "") + Describe.Weapon(art.Discipline) + (art.Kind == ArtKind.Attack ? "법" : "") + " · " + Affinity.NameOf(fit), 21,
+                Text kind = InkUi.Label(rows, "Kind", (lesson.Secret ? "비전 · " : "") + Describe.Weapon(art.Discipline) + (art.Kind == ArtKind.Attack ? "법" : "") + " · " + (block == LessonBlock.Path ? "배울 수 없음" : Affinity.NameOf(fit)), 21,
                     fit == AffinityGrade.Fit ? InkUi.Moss : fit == AffinityGrade.Strange ? InkUi.Ash : InkUi.Crimson);
                 InkUi.Pin(kind.gameObject, 0f, 1f, 226, y - 4, 300, 42, 0f, 1f);
-                Text cost = InkUi.Label(rows, "Cost", block == LessonBlock.Known ? "이미 익힌 무공"
+                Text cost = InkUi.Label(rows, "Cost", block == LessonBlock.Known ? "이미 익힌 무공" : block == LessonBlock.Path ? "몸에 밴 숨과 거꾸로 도는 무공"
                     : book ? "비급으로 혼자 익힘" : "공적 " + sect.NeedOf(state, lesson) + "   ·   심득 " + sect.LoreOf(state, lesson) + "   ·   " + Sect.LessonDays + "일", 21, InkUi.Ash);
                 InkUi.Pin(cost.gameObject, 0f, 1f, 34, y - 42, 520, 34, 0f, 1f);
                 Button learn = InkUi.Button(rows, "Learn " + art.Name, open ? (book ? "비급 선택" : "전수") : Reason(block), 23, () => Learn(lesson), open);
@@ -147,7 +147,7 @@ namespace Jianghu.Unity.Game
             return y - 168f;
         }
 
-        private static string Reason(LessonBlock block) => block == LessonBlock.Known ? "익힘" : block == LessonBlock.Grudge ? "원한" : block == LessonBlock.MembersOnly ? "문하생 전용" : block == LessonBlock.SecretFirst ? "비전 먼저" : block == LessonBlock.Merit ? "공적 부족" : "심득 부족";
+        private static string Reason(LessonBlock block) => block == LessonBlock.Known ? "익힘" : block == LessonBlock.Grudge ? "원한" : block == LessonBlock.MembersOnly ? "문하생 전용" : block == LessonBlock.SecretFirst ? "비전 먼저" : block == LessonBlock.Path ? "다른 길" : block == LessonBlock.Merit ? "공적 부족" : "심득 부족";
 
         private void Learn(SectArt lesson)
         {

@@ -3,17 +3,25 @@ using Jianghu.Core.Martial;
 namespace Jianghu.Core.Journey
 {
     /// <summary>
-    /// 적성 — 몸에 밴 길과 무공의 길이 맞는가. 정파의 몸으로 마공을 익히면 더디고, 어느 경지에서 막힌다.
-    /// 강호 무공은 임자를 가리지 않는다.
+    /// 적성 — 몸에 밴 길과 무공의 길이 맞는가. 정파와 마교는 서로의 무공을 아예 배우지 못한다.
+    /// 사파는 둘 다 배우고 둘 다 사파의 것을 배우지만, 더디고 어느 경지에서 막힌다. 강호 무공은 임자를 가리지 않는다.
+    /// 절대비기는 길이 맞는 사람에게만 열린다.
     /// </summary>
     public enum AffinityGrade { Fit = 0, Strange = 1, Clash = 2 }
 
     public static class Affinity
     {
-        /// <summary>이질 · 상극의 심득 배율(%). 상극은 한 성에 거의 두 배가 든다.</summary>
+        /// <summary>이 몸으로 새로 배울 수 있는 무공인가.</summary>
+        public static bool CanLearn(Alignment hero, MartialArt art)
+        {
+            AffinityGrade grade = Of(hero, art);
+            return art.Secret != null ? grade == AffinityGrade.Fit : grade != AffinityGrade.Clash;
+        }
+
+        /// <summary>이질 · 상극의 심득 배율(%). 상극은 이제 배울 수 없고, 옛 저장에 남은 것에만 쓴다.</summary>
         public const int StrangeCost = 130, ClashCost = 180;
 
-        /// <summary>이질 · 상극이 오를 수 있는 끝(성). 글자를 깨치는 7성까지는 누구에게나 열려 있다.</summary>
+        /// <summary>이질 · 상극이 오를 수 있는 끝(성).</summary>
         public const int StrangeStage = 9, ClashStage = 7;
 
         public static AffinityGrade Of(Alignment hero, MartialArt art)

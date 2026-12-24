@@ -325,6 +325,7 @@ namespace Jianghu.Core.Journey
 
         /// <summary>그곳의 문파. 없으면 null.</summary>
         public Sect SectAt(string placeName) => sects.Find(s => s.PlaceName == placeName);
+        public Sect SectNamed(string name) => sects.Find(s => s.Name == name);
 
         public Protagonist HeroOf(Alignment background) => heroes.Find(h => h.Alignment == background) ?? heroes[0];
 

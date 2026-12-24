@@ -76,9 +76,21 @@ namespace Jianghu.Core.Journey
 
         // ─────────────── 실행 ───────────────
 
+        /// <summary>몸이 받지 않는 무공은 읽고 덮는다. 적의 수를 안 만큼 심득이 남는다.</summary>
+        public const int StrangeLore = 4;
+
+        /// <summary>배울 것이 없는 산문의 비급을 읽고 얻는 심득.</summary>
+        public const int StrangeBookLore = 12;
+
         private static void Learn(StoryRunner r, string artName, int stage)
         {
             MartialArt art = StoryLibrary.FindArt(artName);
+            if (!Affinity.CanLearn(r.State.Alignment, art))
+            {
+                r.State.EarnLore(StrangeLore);
+                r.Notify(artName + " — 다른 길의 무공. 심득 +" + StrangeLore);
+                return;
+            }
             Alignment alignment = art.Alignment ?? r.State.Alignment;
             int sessions = AlignmentCurve.SessionsToReach(alignment, MartialStage.ProficiencyForStage(stage));
             if (r.State.Learn(art, sessions) != null) r.Notify("무공을 얻었다 — " + artName);
@@ -101,8 +113,14 @@ namespace Jianghu.Core.Journey
         /// <summary>산문을 꺾고 비급을 빼앗는다. 그 문파는 잊지 않는다.</summary>
         private static void Plunder(StoryRunner r, string sect)
         {
-            r.State.AddMark(Sect.BookMark(sect), 1);
             r.State.SetMark(Sect.GrudgeMark(sect), 1);
+            if (!r.Library.SectNamed(sect).Teaches(r.State))
+            {
+                r.State.EarnLore(StrangeBookLore);
+                r.Notify(sect + "의 비급 한 권 — 읽고 덮음. 심득 +" + StrangeBookLore);
+                return;
+            }
+            r.State.AddMark(Sect.BookMark(sect), 1);
             r.Notify(sect + "의 비급 한 권 — 연무장에서 선택");
         }
 
