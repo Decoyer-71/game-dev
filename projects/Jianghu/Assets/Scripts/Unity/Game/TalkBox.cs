@@ -148,8 +148,6 @@ namespace Jianghu.Unity.Game
             box.SetActive(true);
             // 선택 중에는 직전 말을 왼쪽에 남겨 두고 아래 띠 안에 답을 모은다.
             face.gameObject.SetActive(false);
-            float tall = Mathf.Max(266f, options.Count * 76f + 30f);      // 답이 넷을 넘으면 띠를 높인다
-            InkUi.Place(box, 0, 0, 1, 0, Edge, 22, Edge, -22f - tall);
             InkUi.Pin(platePanel, 0, 1, 32, -10, 302, 62, 0, 0.5f);
             InkUi.Place(body.gameObject, 0, 0, 0.5f, 1, 48, 20, 26, 48);
             more.gameObject.SetActive(false);
@@ -159,8 +157,17 @@ namespace Jianghu.Unity.Game
                 Button button = InkUi.Button(choices, "Choice" + i, options[i], 27, () => chosen = index);
                 button.navigation = new Navigation { mode = Navigation.Mode.None };      // 오르내리는 것은 아래에서 직접 한다
                 buttons.Add(button);
-                float center = 22f + tall * 0.5f + (options.Count - 1 - 2 * i) * 38;
-                InkUi.Place(button.gameObject, 0.5f, 0, 1, 0, 10, center - 33, 56, -center - 33);
+            }
+            // 두 줄이 되는 답은 단추를 높인다. 답이 많거나 길면 띠도 따라 높아진다
+            float room = ((RectTransform)choices).rect.width * 0.5f - 66f - 48f, sum = 0f;
+            var heights = new float[options.Count];
+            for (int i = 0; i < options.Count; i++) sum += heights[i] = buttons[i].GetComponentInChildren<Text>().preferredWidth > room ? 102f : 76f;
+            float tall = Mathf.Max(266f, sum + 30f), top = 22f + (tall + sum) * 0.5f;
+            InkUi.Place(box, 0, 0, 1, 0, Edge, 22, Edge, -22f - tall);
+            for (int i = 0; i < options.Count; i++)
+            {
+                InkUi.Place(buttons[i].gameObject, 0.5f, 0, 1, 0, 10, top - heights[i] + 5f, 56, 5f - top);
+                top -= heights[i];
             }
             int cursor = 0;
             yield return null;                  // 앞의 말을 넘긴 누름이 답까지 고르지 않게

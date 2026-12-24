@@ -38,6 +38,13 @@ namespace Jianghu.Tests
             Assert.IsEmpty(problems, string.Join("\n", problems));
         }
 
+        /// <summary>적의 무공 줄에 공격 무공을 둘 적으면 싸움이 열리는 순간에야 터진다(2026-12-24 밟음). 전부 한 번 세워 본다.</summary>
+        [Test]
+        public void 모든_적이_싸움에_설_수_있다()
+        {
+            foreach (FoeTemplate foe in Load().Foes.Values) Assert.DoesNotThrow(() => foe.Create(foe.Name), foe.Name);
+        }
+
         /// <summary>
         /// 의뢰와 소문은 첫 장면 말고 큰 이야기를 하나도 진행하지 않아도 받아서 끝낼 수 있어야 한다 — 이 게임은 외길이 아니다.
         /// 배경마다 꺼리는 사람이 다르므로, 경계를 풀고 전부 끝낼 수 있는지도 함께 본다.
@@ -129,6 +136,29 @@ namespace Jianghu.Tests
             }
             Assert.GreaterOrEqual(endings.Count, 3, "나온 매듭: " + string.Join(", ", endings));
         }
+
+        /// <summary>1장의 어떤 매듭에서든 2장이 이어지고, 2장의 세 매듭이 모두 나온다.</summary>
+        [TestCase("사파", "사파2_끝")]
+        [TestCase("마교", "마교2_끝")]
+        public void 첫_장을_어떻게_맺었든_둘째_장의_매듭에_닿는다(string background, string last)
+        {
+            StoryLibrary library = Load();
+            var endings = new HashSet<string>();
+            var fights = new SortedDictionary<string, (int won, int all, int left)>(StringComparer.Ordinal);
+            for (int seed = 1; seed <= 150; seed++)
+            {
+                Playthrough run = Playthrough.Random(library, seed, 0.6, background, last);
+                Assert.IsNotNull(run.Ending, "시드 " + seed + " 은 " + run.Steps + "걸음 안에 끝나지 않았다. 마지막: " + run.LastScene);
+                endings.Add(run.Ending);
+                foreach ((string foe, bool won, int left) in run.Fights)
+                {
+                    fights.TryGetValue(foe, out var sum);
+                    fights[foe] = (sum.won + (won ? 1 : 0), sum.all + 1, sum.left + (won ? left : 0));
+                }
+            }
+            foreach (var each in fights) TestContext.WriteLine(each.Key + " — " + each.Value.won + "/" + each.Value.all + " 이김, 이겼을 때 남은 체력 " + each.Value.left / Math.Max(1, each.Value.won) + "%");
+            Assert.AreEqual(3, endings.Count, "나온 매듭: " + string.Join(", ", endings));
+        }
     }
 
     /// <summary>사람 대신 여정을 걷는 손. 선택은 무작위, 싸움은 <see cref="Skill"/> 만큼 잘 읽는다.</summary>
@@ -156,14 +186,21 @@ namespace Jianghu.Tests
             return library.Begin(hero, hero.Name, seed);
         }
 
-        public static Playthrough Random(StoryLibrary library, int seed, double skill = 0.6, string background = "정파")
+        /// <param name="last">이 기억이 남은 뒤의 매듭에서 멈춘다. 비어 있으면 처음 만나는 매듭에서 멈춘다.</param>
+        public static Playthrough Random(StoryLibrary library, int seed, double skill = 0.6, string background = "정파", string last = "")
         {
             var rng = new Jianghu.Core.Rng.XorShiftRandom((uint)seed * 7919u + 13u);
             var run = new Playthrough { State = Begin(library, background, (uint)seed) };
             JourneyState state = run.State;
 
-            while (run.Steps < MaxSteps && run.Ending == null)
+            int limit = last.Length > 0 ? MaxSteps * 2 : MaxSteps;
+            while (run.Steps < limit)
             {
+                if (run.Ending != null)
+                {
+                    if (last.Length == 0 || state.MarkOf(last) > 0) break;
+                    run.Ending = null;
+                }
                 run.Steps++;
                 StoryScene next = library.AutomaticScene(state);
                 if (next == null)

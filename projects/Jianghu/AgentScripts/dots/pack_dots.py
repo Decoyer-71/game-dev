@@ -338,7 +338,7 @@ if __name__ == "__main__":
         single(source, target, int(sys.argv[4]), 96, 1, target.endswith("floor.png"))
     elif kind == "props":           # 한 줄로 늘어놓은 소품을 낱장으로: props <원본> <폴더> <배율> 이름 이름 ...
         a, names = load(source), sys.argv[5:]
-        for name, cut in zip(names, split(a, len(names))):
+        for name, cut in zip(names, split(a, len(names), 0.05)):
             out = regrid(trim(cut), float(sys.argv[4]), 64)
             Image.fromarray(out).save("%s/%s.png" % (target, name))
             print(name, out.shape[1], out.shape[0])

@@ -101,18 +101,25 @@ namespace Jianghu.Unity.Game
                 InkUi.Pin(uses.gameObject, 1f, 1f, -6, -2, 260, 38, 1f, 1f);
 
                 // 자세가 도는 차례. 아래 패는 그 자세에 잘 듣는 형이다.
-                float step = (640f - x) / Mathf.Max(3, foe.Stances.Count);
-                for (int s = 0; s < foe.Stances.Count; s++) Stance(row, foe.Stances[s], x + s * step, -46f, step, tall > 190f);
+                // 차례가 길면 잇달아 같은 자세를 한 번만 적고 몇 번인지 센다
+                var runs = new List<(FoeStance stance, int times)>();
+                foreach (FoeStance stance in foe.Stances)
+                    if (foe.Stances.Count > 3 && runs.Count > 0 && runs[runs.Count - 1].stance == stance) runs[runs.Count - 1] = (stance, runs[runs.Count - 1].times + 1);
+                    else runs.Add((stance, 1));
+                float step = (640f - x) / Mathf.Max(foe.Stances.Count > 3 ? 2 : 3, runs.Count);
+                for (int s = 0; s < runs.Count; s++) Stance(row, runs[s].stance, runs[s].times, x + s * step, -46f, step, tall > 190f);
             }
         }
 
-        private static void Stance(Transform parent, FoeStance stance, float x, float y, float width, bool roomy)
+        private static readonly string[] Times = { "", "", "두 번", "세 번", "네 번", "다섯 번", "여섯 번", "여러 번" };
+
+        private static void Stance(Transform parent, FoeStance stance, int times, float x, float y, float width, bool roomy)
         {
             Color color = StanceLook.ColorOf(stance);
             RawImage icon = InkUi.Icon(parent, StanceLook.GlyphOf(stance));
             icon.color = color;
             InkUi.Pin(icon.gameObject, 0f, 1f, x - 6f, y, 46, 46, 0f, 1f);
-            Text word = InkUi.Label(parent, "Stance", StanceRule.NameOf(stance), width < 130f ? 20 : 23, color, TextAnchor.MiddleLeft, true);
+            Text word = InkUi.Label(parent, "Stance", StanceRule.NameOf(stance) + (times > 1 ? " " + Times[Mathf.Min(times, Times.Length - 1)] : ""), width < 130f ? 20 : 23, color, TextAnchor.MiddleLeft, true);
             word.horizontalOverflow = HorizontalWrapMode.Overflow;
             InkUi.Pin(word.gameObject, 0f, 1f, x + 40f, y - 5f, width - 40f, 36, 0f, 1f);
             IReadOnlyList<string> forms = StanceRule.FormsAgainst(stance);
