@@ -1,8 +1,12 @@
 # -*- coding: utf-8 -*-
 """위지헌 · 강운 흉상의 흰자를 칠한다 — 그림을 도트로 옮길 때 흰자가 살빛에 묻혔다. 칸 번호는 6px 한 칸 기준이다.
 
-python AgentScripts/dots/fix_eye.py   (projects/Jianghu 에서. 여러 번 돌려도 같다)
+python AgentScripts/dots/fix_eye.py                          (projects/Jianghu 에서. 여러 번 돌려도 같다)
+python AgentScripts/dots/fix_eye.py <모습> <원본.png> <강운 | 도경>   원본에서 흰자와 이를 찾아 되살린다. pack_dots.py bust 바로 다음에 한 번
 """
+import sys
+
+import numpy as np
 from PIL import Image
 
 HOME, DOT = "Assets/Resources/Portraits/", 6
@@ -30,6 +34,26 @@ EYES["마교주인공_소교주"] = {
 EYES["마교주인공_천마"] = {WHITE: [(119, 85), (120, 85), (121, 85), (122, 85), (127, 85), (128, 85), (140, 85)], SHADE: [(118, 85), (119, 84), (120, 84), (121, 84)], DEEP: []}
 
 
+# 눈과 입이 있는 자리(왼쪽 위 오른쪽 아래)
+FACES = {"강운": [(104, 88, 126, 100), (132, 88, 144, 99)], "도경": [(112, 92, 130, 106), (106, 110, 128, 121)]}
+
+
+def restore(look, raw, face):
+    im = Image.open(HOME + look + ".png").convert("RGBA")
+    dots = np.array(im.resize((im.width // DOT, im.height // DOT), 0))
+    tall, wide = dots.shape[:2]
+    source = Image.open(raw).convert("RGBA")
+    source = source.crop(source.getbbox()).resize((wide * 3, tall * 3), Image.Resampling.BOX)
+    source = np.array(source).reshape(tall, 3, wide, 3, 4)[:, 1, :, 1, :3].astype(int)
+    for left, top, right, bottom in FACES[face]:
+        for y in range(top, bottom):
+            for x in range(left, right):
+                c = source[y, x]
+                if c.max() > 125 and c[0] - c[2] < 38 and np.ptp(c) < 48:       # 살빛은 붉은 쪽이 훨씬 크다
+                    dots[y, x, :3] = WHITE if c.mean() > 200 else SHADE if c.mean() > 150 else DEEP
+    Image.fromarray(dots).resize((wide * DOT, tall * DOT), 0).save(HOME + look + ".png")
+
+
 def main():
     for who, eye in EYES.items():
         im = Image.open(HOME + who + ".png").convert("RGBA")
@@ -40,4 +64,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    restore(*sys.argv[1:]) if len(sys.argv) > 1 else main()
