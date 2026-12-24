@@ -4,8 +4,7 @@ using System.Collections.Generic;
 namespace Jianghu.Core.Journey
 {
     /// <summary>
-    /// 삼단전(三丹田). 상단전은 신(神) — 무공을 이해하는 힘(오성)과 신법, 중단전은 기(氣) — 힘, 하단전은 정(精) — 몸.
-    /// 하나마다 하는 일이 하나라 화면에서 한 낱말로 말할 수 있다.
+    /// 삼단전(三丹田). 상단전은 신(神) — 무공을 이해하는 힘(오성)과 신법, 중단전은 기(氣) — 힘과 기백, 하단전은 정(精) — 몸과 기력.
     /// </summary>
     public enum Dantian { Upper = 0, Middle = 1, Lower = 2 }
 

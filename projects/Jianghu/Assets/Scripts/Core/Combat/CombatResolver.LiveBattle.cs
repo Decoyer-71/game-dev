@@ -678,7 +678,8 @@ namespace Jianghu.Core.Combat
 
             private void AddMomentum(int amount)
             {
-                Momentum = Clamp(Momentum + amount * (Worn(ArtKind.Internal)?.MomentumPercent ?? 100) / 100, 0, MaxMomentum);
+                int percent = (Worn(ArtKind.Internal)?.MomentumPercent ?? 100) * (100 + hero.Def.Stats.Ardor);
+                Momentum = Clamp(Momentum + (amount * percent + 5000) / 10000, 0, MaxMomentum);
             }
 
             private void Settle(List<CombatLogEntry> log)

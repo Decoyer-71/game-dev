@@ -61,9 +61,12 @@ namespace Jianghu.Tests
             state.Deepen(Dantian.Middle, 50);
             Assert.Greater(state.WholeStats.Attack, before.Attack);
             Assert.AreEqual(before.MaxHealth, state.WholeStats.MaxHealth);
+            Assert.AreEqual(25, state.WholeStats.Ardor, "기백은 중단전의 절반이다.");
+            Assert.AreEqual(before.MaxQi, state.WholeStats.MaxQi);
             state.Deepen(Dantian.Lower, 50);
             Assert.Greater(state.WholeStats.MaxHealth, before.MaxHealth);
             Assert.Greater(state.WholeStats.Defense, before.Defense);
+            Assert.AreEqual(before.MaxQi + 10, state.WholeStats.MaxQi);
         }
 
         [Test]

@@ -26,7 +26,10 @@ namespace Jianghu.Core.Characters
         /// <summary>신법 — 회피와 선공의 기반. 경공 무공이 이를 보강한다.</summary>
         public int Agility { get; }
 
-        public CharacterStats(int maxHealth, int maxQi, int attack, int defense, int agility)
+        /// <summary>기백 — 기세가 더 빨리 차는 몫(%). 싸움의 기세는 주인공 쪽에만 있어 적에게는 뜻이 없다.</summary>
+        public int Ardor { get; }
+
+        public CharacterStats(int maxHealth, int maxQi, int attack, int defense, int agility, int ardor = 0)
         {
             if (maxHealth <= 0) throw new ArgumentOutOfRangeException(nameof(maxHealth), "체력은 1 이상이어야 한다.");
             if (maxQi < 0) throw new ArgumentOutOfRangeException(nameof(maxQi));
@@ -39,6 +42,7 @@ namespace Jianghu.Core.Characters
             Attack = attack;
             Defense = defense;
             Agility = agility;
+            Ardor = ardor;
         }
 
         /// <summary>
@@ -60,6 +64,8 @@ namespace Jianghu.Core.Characters
         ///   갖는 공통 바닥이라 형태소의 상대 비중을 낮추는 역할도 한다.
         /// </summary>
         /// <remarks>
+        /// ⚠⚠ **여정에서는 하단전이 기력을 조금 키운다**(`JourneyState.DantianQi`, 2026-12-24). 여기의 기준값과 적은 그대로 50 이다.
+        ///
         /// ⚠⚠ **기력만 성장하지 않는다 (시작도 만렙도 50).** 처음엔 80 으로 잡았다가 되돌렸다 —
         ///   회복이 턴당 10 이고 3자 무공 소모가 12 였던 시절(상수 4), 최대 기력이 80 이면
         ///   **11턴 전투 동안 기력이 마르지 않는다.** 그러면 두 가지가 한꺼번에 죽는다:

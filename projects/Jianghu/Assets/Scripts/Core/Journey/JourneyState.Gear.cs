@@ -92,7 +92,7 @@ namespace Jianghu.Core.Journey
         }
 
         private static CharacterStats Armed(CharacterStats body, GearItem weapon) => weapon == null ? body
-            : new CharacterStats(body.MaxHealth, body.MaxQi, body.Attack + weapon.Attack, body.Defense + weapon.AmountOf(GearStat.Defense), body.Agility + weapon.AmountOf(GearStat.Agility));
+            : new CharacterStats(body.MaxHealth, body.MaxQi, body.Attack + weapon.Attack, body.Defense + weapon.AmountOf(GearStat.Defense), body.Agility + weapon.AmountOf(GearStat.Agility), body.Ardor);
 
         /// <summary>저장에서 되살린다. 무엇을 차고 있었는지는 저장이 안다.</summary>
         internal void RestoreItem(GearItem item, bool wear)

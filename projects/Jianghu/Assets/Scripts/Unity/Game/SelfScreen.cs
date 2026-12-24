@@ -44,7 +44,7 @@ namespace Jianghu.Unity.Game
             foreach (Dantian each in GrowthView.All) top = Mathf.Max(top, state.DantianOf(each));
             top = top <= 25 ? 25 : top <= 50 ? 50 : top <= 100 ? 100 : Mathf.CeilToInt(top / 100f) * 100;
             CharacterStats body2 = state.WholeStats;
-            string[] gives = { "오성 " + state.Comprehension + "%   대성공 " + state.GreatChance + "%   민첩 " + body2.Agility, "공격 " + body2.Attack, "체력 " + body2.MaxHealth + "   방어 " + body2.Defense };
+            string[] gives = { "오성 " + state.Comprehension + "%   대성공 " + state.GreatChance + "%   민첩 " + body2.Agility, "공격 " + body2.Attack + "   기백 " + body2.Ardor + "%", "체력 " + body2.MaxHealth + "   방어 " + body2.Defense + "   기력 " + body2.MaxQi };
             for (int i = 0; i < GrowthView.All.Length; i++)
             {
                 Dantian which = GrowthView.All[i];

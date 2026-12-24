@@ -25,7 +25,7 @@ namespace Jianghu.Unity.Game
 
         /// <summary>단전에 마우스를 올리면 뜨는 말.</summary>
         public static string MeaningOf(Dantian which) =>
-            which == Dantian.Upper ? "무공을 이해하는 힘. 수련과 전수의 심득 절약, 실전 성취" : which == Dantian.Middle ? "초식에 싣는 힘. 공격" : "버티는 몸. 체력과 방어";
+            which == Dantian.Upper ? "무공을 이해하는 힘. 수련과 전수의 심득 절약, 실전 성취" : which == Dantian.Middle ? "기를 돌리는 심장. 공격, 기백만큼 기세가 빨리 참" : "내공을 담는 그릇. 체력과 방어, 최대 기력";
 
         public static Glyph GlyphOf(Dantian which) => which == Dantian.Upper ? Glyph.Upper : which == Dantian.Middle ? Glyph.Middle : Glyph.Lower;
 

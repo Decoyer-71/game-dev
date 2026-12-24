@@ -217,11 +217,18 @@ namespace Jianghu.Core.Journey
             int Between(int low, int high, Dantian which) => low + (high - low) * ReleasedOf(which) / 100;
             return new CharacterStats(
                 maxHealth: Math.Max(1, (Between(from.MaxHealth, to.MaxHealth, Dantian.Lower) + ArmorOf(GearStat.Health)) * (100 - injury) / 100),
-                maxQi: from.MaxQi,                                  // 기력은 내공 무공의 몫이라 몸으로는 자라지 않는다(CharacterStats)
+                maxQi: from.MaxQi + ReleasedOf(Dantian.Lower) / DantianQi,
                 attack: Between(from.Attack, to.Attack, Dantian.Middle) + ArmorOf(GearStat.Attack),
                 defense: Between(from.Defense, to.Defense, Dantian.Lower) + ArmorOf(GearStat.Defense),
-                agility: Between(from.Agility, to.Agility, Dantian.Upper) + ArmorOf(GearStat.Agility));
+                agility: Between(from.Agility, to.Agility, Dantian.Upper) + ArmorOf(GearStat.Agility),
+                ardor: Math.Min(70, ReleasedOf(Dantian.Middle) / 2));
         }
+
+        /// <summary>
+        /// 하단전이 이만큼 깊어질 때마다 최대 기력이 1 는다 — 내공을 담는 그릇이다. 보통 사람의 끝에서 50 → 70.
+        /// 싸움은 최대 기력의 넷에 하나로 시작하므로 처음 몇 합이 넉넉해질 뿐이고, 기력을 채우는 빠르기는 여전히 내공 무공의 몫이다.
+        /// </summary>
+        private const int DantianQi = 5;
 
         // ─────────────── 무공 ───────────────
 
