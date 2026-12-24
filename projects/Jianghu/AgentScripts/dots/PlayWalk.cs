@@ -78,8 +78,8 @@ public static class PlayWalk
                     finisher.onClick.Invoke();
                     // 하던 동작이 끝나야 나간다. 그 사이 살초가 오면 바깥 고리가 답한다.
                     if (seen.Contains("fin" + finisher.name)) continue;
-                    for (int i = 0; i < 24 && GameObject.Find("Otherworld") == null && GameObject.Find("BackView") == null; i++) await Task.Delay(50);
-                    if (GameObject.Find("Otherworld") == null && GameObject.Find("BackView") == null && seen.Contains("기세")) continue;
+                    for (int i = 0; i < 24 && GameObject.Find("Otherworld") == null && GameObject.Find("BackView") == null && GameObject.Find("DrawView") == null; i++) await Task.Delay(50);
+                    if (GameObject.Find("Otherworld") == null && GameObject.Find("BackView") == null && GameObject.Find("DrawView") == null && seen.Contains("기세")) continue;
                     seen.Add("fin" + finisher.name);
                     for (int i = 0; i < 90; i++) await Shot("절초 " + finisher.name + " " + i, 40);
                     continue;

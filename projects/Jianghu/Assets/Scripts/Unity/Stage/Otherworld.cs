@@ -27,6 +27,7 @@ namespace Jianghu.Unity.Stage
             public MeshRenderer Body;
             public Vector4 Part = new Vector4(1f, 1f, 0f, 0f);
             public Color Color = Color.white;
+            public Reel Film;
         }
 
         private struct Rock { public Board Board; public Vector2 At, Way; public float Turn, Spin, Size; }
@@ -40,15 +41,16 @@ namespace Jianghu.Unity.Stage
         private MaterialPropertyBlock block;
 
         private float worldClock, worldSeconds = 1f, worldFrom = 1f, worldTo = 1f, worldTurn, rush, scroll, drift, drifted;
-        private float faceClock, faceSeconds = 1f, faceTall, faceRatio;
+        private float faceClock, faceSeconds = 1f, faceTall;
         private Vector3 faceFrom, faceTo;      // x · y 는 화면의 배, z 는 크기의 배
-        private float trembling, rockClock, smokeClock = -1f;
+        private float rockClock, smokeClock = -1f;
         private bool cleared;
 
-        /// <summary>무대를 걷고 어둠을 연다. 이 사람의 얼굴 그림이 없으면 null.</summary>
+        /// <summary>무대를 걷고 어둠을 연다. 이 사람의 얼굴 영상이 없으면 null.</summary>
         public static Otherworld Open(WorldStage stage, string look, Color aura)
         {
-            if (Resources.Load<Texture2D>("Cutin/" + look + "_open") == null) return null;
+            Reel film = Reel.Load(look + "_film", Reel.FaceCell);
+            if (film == null) return null;
             var go = new GameObject("Otherworld");
             go.transform.SetParent(stage.Eye.transform, false);
             var made = go.AddComponent<Otherworld>();
@@ -57,7 +59,7 @@ namespace Jianghu.Unity.Stage
             made.look = look;
             made.aura = aura;
             made.block = new MaterialPropertyBlock();
-            made.film = Resources.Load<Texture2D>("Cutin/" + look + "_film");
+            made.film = film;
             made.world = made.NewBoard("World");
             made.face = made.NewBoard("Face");
             made.face.Body.enabled = false;
@@ -74,7 +76,7 @@ namespace Jianghu.Unity.Stage
         /// <param name="from">보이기 시작할 때의 크기, <paramref name="to"/> 는 끝날 때의 크기. 줄면 물러나고 늘면 다가간다.</param>
         /// <param name="glow">기운의 빛깔에 곱하는 밝기.</param>
         public void Scene(string picture, float from, float to, float seconds, float glow = 1f, float turn = 0f) =>
-            Scene(picture, Color.Lerp(aura, Color.white, 0.22f) * glow, from, to, seconds, turn);
+            Scene(picture, Color.Lerp(aura, Color.white, 0.05f) * (glow * 0.62f), from, to, seconds, turn);
 
         /// <summary>빠르게 흐르는 빛줄기.</summary>
         public void Rays(float speed, float glow, float turn = 0f)
@@ -91,57 +93,42 @@ namespace Jianghu.Unity.Stage
             world.Body.material.SetTexture("_BaseMap", drawn);
             world.Color = color;
             world.Part = new Vector4(1f, 1f, 0f, 0f);
-            worldFrom = from; worldTo = to; worldSeconds = Mathf.Max(0.01f, seconds); worldClock = 0f; worldTurn = turn; rush = 0f; filming = false;
+            worldFrom = from; worldTo = to; worldSeconds = Mathf.Max(0.01f, seconds); worldClock = 0f; worldTurn = turn; rush = 0f; world.Film = null;
             if (miasma != null) miasma.Body.enabled = false;
             LateUpdate();
         }
 
-        // ─────────────── 얼굴 ───────────────
+        // ─────────────── 영상 ───────────────
 
-        /// <summary>배경에 얼굴을 띄운다. 이어지는 표정은 자리를 옮기지 않고 바꿔 끼운다.</summary>
-        /// <param name="tall">그림의 키가 화면 높이의 몇 배인가.</param>
-        public void Face(string shot, float tall, Vector3 from, Vector3 to, float seconds, float shiver = 0f)
+        private Reel film;
+
+        /// <summary>얼굴 영상을 배경에 가득, 끊지 않고 튼다. 돌려받은 영상의 자리(<see cref="Reel.At"/>)를 보고 소리와 글씨를 맞춘다.</summary>
+        /// <param name="from">시작하는 자리와 끝나는 자리(영상의 초).</param>
+        public Reel Film(float from, float to, float speed, float sizeFrom = 1.02f, float sizeTo = 1.02f)
         {
-            Texture2D drawn = Resources.Load<Texture2D>("Cutin/" + look + "_" + shot);
-            if (drawn == null) drawn = Resources.Load<Texture2D>("Cutin/" + look + "_open");
-            face.Body.material.SetTexture("_BaseMap", drawn);
-            face.Body.enabled = true;
-            faceRatio = drawn.width / (float)drawn.height;
-            faceTall = tall; faceFrom = from; faceTo = to; faceSeconds = Mathf.Max(0.01f, seconds); faceClock = 0f; trembling = shiver;
+            Scene(null, Color.white, sizeFrom, sizeTo, (to - from) / speed);
+            film.Sheet.filterMode = FilterMode.Bilinear;            // 천천히 다가가는 동안 도트 칸이 자글거리지 않게
+            world.Body.material.SetTexture("_BaseMap", film.Sheet);
+            world.Film = film.Seek(from).Play(to, speed, 0.4f);
+            face.Body.enabled = false;
             LateUpdate();
+            return film;
+        }
+
+        /// <summary>바탕을 뺀 인물의 영상을 배경 앞에 세운다. 없으면 null.</summary>
+        /// <param name="tall">그림의 키가 화면 높이의 몇 배인가.</param>
+        public Reel Figure(string shot, Vector2Int cell, float tall, Vector3 from, Vector3 to, float seconds)
+        {
+            face.Film = Reel.Load(look + "_" + shot + "_film", cell);
+            if (face.Film == null) return null;
+            face.Body.material.SetTexture("_BaseMap", face.Film.Sheet);
+            face.Body.enabled = true;
+            faceTall = tall; faceFrom = from; faceTo = to; faceSeconds = Mathf.Max(0.01f, seconds); faceClock = 0f;
+            LateUpdate();
+            return face.Film;
         }
 
         public void HideFace() => face.Body.enabled = false;
-
-        // ─────────────── 영상 ───────────────
-
-        /// <summary>도트 그림책으로 구운 영상(<c>AgentScripts/dots/film_sheet.py</c>)의 규격.</summary>
-        private const int FilmColumns = 8, FilmRows = 8, FilmRate = 12;
-        private Texture2D film;
-        private float filmAt, filmEnd, filmSpeed;
-        private bool filming;
-
-        /// <summary>이 사람의 얼굴은 멈춘 그림 대신 영상이 있다.</summary>
-        public bool HasFilm => film != null;
-
-        /// <summary>영상의 한 토막을 배경에 가득 튼다. 끝나면 마지막 장에 머문다.</summary>
-        /// <param name="from">토막의 처음과 끝(영상의 초).</param>
-        public void Film(float from, float to, float speed, float sizeFrom = 1.02f, float sizeTo = 1.02f)
-        {
-            Scene(null, Color.white, sizeFrom, sizeTo, (to - from) / speed);
-            world.Body.material.SetTexture("_BaseMap", film);
-            face.Body.enabled = false;
-            filmAt = from; filmEnd = to; filmSpeed = speed; filming = true;
-            LateUpdate();
-        }
-
-        private void Turn()
-        {
-            if (!filming) return;
-            filmAt = Mathf.Min(filmEnd, filmAt + Time.unscaledDeltaTime * filmSpeed);
-            int page = Mathf.Clamp((int)(filmAt * FilmRate), 0, FilmColumns * FilmRows - 4);
-            world.Part = new Vector4(1f / FilmColumns, 1f / FilmRows, page % FilmColumns / (float)FilmColumns, 1f - (page / FilmColumns + 1) / (float)FilmRows);
-        }
 
         // ─────────────── 앞을 지나는 것 ───────────────
 
@@ -183,6 +170,13 @@ namespace Jianghu.Unity.Stage
             smokeClock = 0f;
         }
 
+        /// <summary>연기 없이 그 자리에서 걷힌다.</summary>
+        public void Vanish()
+        {
+            Clear();
+            Destroy(gameObject);
+        }
+
         // ─────────────── 매 프레임 ───────────────
 
         private const float SmokeUp = 0.32f, SmokeDown = 0.75f;
@@ -195,20 +189,20 @@ namespace Jianghu.Unity.Stage
             float far = Mathf.Max(3f, Vector3.Dot(stage.Pivot - view.position, view.forward) + Behind);
             float high = 2f * far * Mathf.Tan(eye.fieldOfView * 0.5f * Mathf.Deg2Rad), wide = high * eye.aspect;
 
-            float w = Out(worldClock / worldSeconds), scale = Mathf.Lerp(worldFrom, worldTo, w) * 1.04f;
+            // 영상은 처음부터 끝까지 고르게 다가간다. 그림은 확 다가갔다가 느려진다.
+            float w = world.Film != null ? Mathf.Clamp01(worldClock / worldSeconds) : Out(worldClock / worldSeconds), scale = Mathf.Lerp(worldFrom, worldTo, w) * 1.04f;
             scroll = (scroll + dt * rush) % 1f;
             if (rush != 0f) world.Part = new Vector4(1f, 1f, scroll, 0f);
-            Turn();
+            float tip = Mathf.Abs(Mathf.Sin(worldTurn * Mathf.Deg2Rad));
+            if (rush == 0f) scale *= Mathf.Lerp(1f, Mathf.Max(wide / high, high / wide), tip);      // 눕힌 그림도 넓은 화면을 다 덮는다
             Lay(world, new Vector3(0f, 0f, far + 0.3f), new Vector2(wide, high) * scale, worldTurn);
 
             if (face.Body.enabled)
             {
-                Vector3 at = Vector3.Lerp(faceFrom, faceTo, Out(faceClock / faceSeconds));
-                Vector2 shiver = trembling > 0f ? Random.insideUnitCircle * trembling : Vector2.zero;
+                Vector3 at = Vector3.Lerp(faceFrom, faceTo, Mathf.Clamp01(faceClock / faceSeconds));
                 float tall = high * faceTall * at.z;
-                // 표정이 바뀌는 순간 하얗게 튄다.
-                face.Color = Color.white * (1.05f + 2.2f * Mathf.Max(0f, 1f - faceClock / 0.12f));
-                Lay(face, new Vector3((at.x + shiver.x) * wide, (at.y + shiver.y) * high, far), new Vector2(tall * faceRatio, tall), 0f);
+                face.Color = Color.white * (1.05f * Mathf.Clamp01(faceClock / 0.25f));          // 어둠 속에서 떠오른다
+                Lay(face, new Vector3(at.x * wide, at.y * high, far), new Vector2(tall * face.Film.Aspect, tall), 0f);
             }
 
             float nearHigh = 2f * Front * Mathf.Tan(eye.fieldOfView * 0.5f * Mathf.Deg2Rad), nearWide = nearHigh * eye.aspect;
@@ -231,7 +225,7 @@ namespace Jianghu.Unity.Stage
             smokeClock += dt;
             if (!cleared && smokeClock >= SmokeUp) Clear();
             float up = Out(smokeClock / SmokeUp), down = Mathf.Clamp01((smokeClock - SmokeUp) / SmokeDown);
-            Lay(smoke, new Vector3(-0.35f * down * nearWide, Mathf.Lerp(-2.2f, 1.05f, up) * nearHigh - down * down * 3f * nearHigh, Front), new Vector2(nearWide * 2.4f, nearHigh * 3.2f), 0f);   // 구름은 그림의 아래 절반에만 차 있다
+            Lay(smoke, new Vector3(-0.35f * down * nearWide, Mathf.Lerp(-2.2f, 1.35f, up) * nearHigh - down * down * 3f * nearHigh, Front), new Vector2(nearWide * 2.4f, nearHigh * 4.2f), 0f);   // 구름은 그림의 아래 절반에만 차 있다
             if (down >= 1f) Destroy(gameObject);
         }
 
@@ -246,6 +240,7 @@ namespace Jianghu.Unity.Stage
 
         private void Lay(Board board, Vector3 at, Vector2 size, float turn)
         {
+            if (board.Film != null) { board.Film.Advance(Time.unscaledDeltaTime); board.Part = board.Film.Part; }
             board.Place.localPosition = at;
             board.Place.localRotation = Quaternion.Euler(0f, 0f, turn);
             board.Place.localScale = new Vector3(size.x, size.y, 1f);
@@ -282,7 +277,7 @@ namespace Jianghu.Unity.Stage
         private static Material spark;
 
         /// <summary>마름모 불티. 그림 없는 네모는 종잇조각이 날리는 것처럼 보인다. 늘이면 양 끝이 뾰족한 바늘이 된다.</summary>
-        private static Material Spark()
+        internal static Material Spark()
         {
             if (spark != null) return spark;
             const int Side = 32;
@@ -299,6 +294,14 @@ namespace Jianghu.Unity.Stage
             return spark;
         }
 
+        /// <summary>입자의 색은 1 에서 잘린다. 1 을 넘는 기운을 그대로 주면 주황이 노랑으로 뜨므로, 빛깔은 두고 밝기만 1 에 맞춘다.</summary>
+        internal static Color Pure(Color tint)
+        {
+            Color pure = tint / Mathf.Max(0.01f, tint.maxColorComponent);
+            pure.a = 1f;
+            return pure;
+        }
+
         /// <summary>한 점에서 사방으로 튀는 기운의 조각.</summary>
         public static void Burst(Vector3 at, Color tint, int count, float speed = 9f)
         {
@@ -311,8 +314,7 @@ namespace Jianghu.Unity.Stage
             ParticleSystem.ShapeModule shape = particles.shape;
             var view = go.GetComponent<ParticleSystemRenderer>();
             view.sharedMaterial = Spark();
-            Color bright = tint * 2.4f, pale = Color.Lerp(tint, Color.white, 0.6f) * 2f;
-            bright.a = pale.a = 1f;
+            Color bright = Pure(tint), pale = Color.Lerp(bright, Color.white, 0.3f);
             main.startColor = new ParticleSystem.MinMaxGradient(bright, pale);
             main.startSize = new ParticleSystem.MinMaxCurve(0.05f, 0.15f);
             main.maxParticles = 600;

@@ -41,6 +41,35 @@ namespace Jianghu.Tests.Combat
         private static readonly string[] FullSet = { "절정검법", "양화신공", "피신보" };
 
         [Test]
+        public void 다음_차례를_미리_보아도_싸움은_달라지지_않는다()
+        {
+            CombatResolver.LiveBattle watched = Start(11, "벌중도법", 99, 2, FullSet), plain = Start(11, "벌중도법", 99, 2, FullSet);
+            while (!watched.IsOver && !plain.IsOver)
+            {
+                IReadOnlyList<int> order = watched.Upcoming(6);
+                Assert.AreEqual(6, order.Count);
+                foreach (int who in order) Assert.IsTrue(who < 0 ? watched.HeroHealth > 0 : watched.FoeHealth(who) > 0, "쓰러진 사람이 차례에 있다");
+                watched.Step();
+                plain.Step();
+                Assert.AreEqual(plain.HeroHealth, watched.HeroHealth);
+                Assert.AreEqual(plain.FoeHealth(0), watched.FoeHealth(0));
+            }
+        }
+
+        [Test]
+        public void 바퀴_안에서는_보인_차례대로_움직인다()
+        {
+            CombatResolver.LiveBattle battle = Start(4, "벌중도법", 99, 2, FullSet);
+            battle.Step();                                   // 첫 바퀴가 짜인다. 남은 둘은 정해져 있다
+            for (int left = 2; left > 0; left--)
+            {
+                int who = battle.Upcoming(1)[0];
+                IReadOnlyList<CombatLogEntry> log = battle.Step();
+                if (log.Count > 0) Assert.AreEqual(who < 0 ? battle.Hero.Name : battle.FoeAt(who).Name, log[0].ActorName);
+            }
+        }
+
+        [Test]
         public void 형마다_좋은_답과_나쁜_답이_하나씩_있다()
         {
             foreach (string name in new[] { "벌중도법", "자쾌창법", "타환권법", "절정검법", "투유표법" })

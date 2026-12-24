@@ -159,6 +159,27 @@ namespace Jianghu.Core.Combat
 
             public bool IsOver => Phase == LiveBattlePhase.Won || Phase == LiveBattlePhase.Lost;
 
+            /// <summary>
+            /// 앞으로 움직일 사람들. 나는 -1, 적은 제 번호다. 난수를 건드리지 않고 보기만 한다.
+            /// 이번 바퀴에 남은 사람은 정해진 순서 그대로이고, 다음 바퀴는 빠른 순서로 어림한다(같은 빠르기의 앞뒤는 그때 가서 정해진다).
+            /// </summary>
+            public IReadOnlyList<int> Upcoming(int count)
+            {
+                var seen = new List<int>();
+                for (int i = next; i < queue.Count && seen.Count < count; i++)
+                    if (!queue[i].Actor.IsDown) seen.Add(Array.IndexOf(foes, queue[i].Actor));
+                var standing = new List<Fighter>();
+                if (!hero.IsDown) standing.Add(hero);
+                foreach (Fighter foe in foes) if (!foe.IsDown) standing.Add(foe);
+                if (standing.Count == 0) return seen;
+                // 정렬은 같은 빠르기의 앞뒤를 지켜야 볼 때마다 뒤바뀌지 않는다.
+                for (int i = 1; i < standing.Count; i++)
+                    for (int k = i; k > 0 && standing[k].Def.Initiative > standing[k - 1].Def.Initiative; k--)
+                        (standing[k], standing[k - 1]) = (standing[k - 1], standing[k]);
+                for (int i = 0; seen.Count < count; i++) seen.Add(Array.IndexOf(foes, standing[i % standing.Count]));
+                return seen;
+            }
+
             // ─────────────── 흐름 ───────────────
 
             /// <summary>

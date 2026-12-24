@@ -10,13 +10,17 @@ using UnityEngine.UI;
 
 namespace Jianghu.Unity.Game
 {
-    /// <summary>전투 아래쪽 — 내 체력·기력·기세와 절초 단추.</summary>
+    /// <summary>
+    /// 싸움의 판 — 왼쪽 위에 차례, 왼쪽 아래에 나, 오른쪽 아래에 절초. 가운데는 비워 둔다.
+    /// 테두리를 두르지 않고 먹 자국 위에 얇은 선과 큰 숫자만 놓는다.
+    /// </summary>
     internal sealed class BattleHud
     {
         private readonly CombatResolver.LiveBattle battle;
         private readonly GameObject controls;
         private readonly Gauge qi, momentum;
-        private readonly Text name, healthText, qiText, momentumText;
+        private readonly Text name, healthText, healthMost, qiText, momentumText;
+        private readonly TurnStrip turns;
         private BrushWord called;
         private readonly List<GameObject> words = new List<GameObject>();
         private readonly List<(ArtKind kind, Button button)> finishers = new List<(ArtKind, Button)>();
@@ -26,18 +30,26 @@ namespace Jianghu.Unity.Game
         public static bool Fast { get; private set; }
         private bool wasFull;
 
-        public BattleHud(Transform parent, CombatResolver.LiveBattle battle, Action<ArtKind> onFinisher, (ArtKind kind, Glyph glyph, string label, string effect, KeyCode key)[] kinds)
+        public BattleHud(Transform parent, CombatResolver.LiveBattle battle, string heroLook, IReadOnlyList<string> foeLooks, Action<ArtKind> onFinisher, (ArtKind kind, Glyph glyph, string label, string effect, KeyCode key)[] kinds)
         {
             this.battle = battle;
             controls = InkUi.Group(parent, "Hud");
 
-            Image panel = InkUi.Panel(controls.transform, "Hero", InkUi.InkSoft);
-            InkUi.Pin(panel.gameObject, 0f, 0f, 28, 24, 432, 156, 0f, 0f);
-            name = InkUi.Label(panel.transform, "Name", battle.Hero.Name, 27, InkUi.Gold, TextAnchor.MiddleLeft, true);
-            InkUi.Pin(name.gameObject, 0f, 1f, 26, -8, 300, 34, 0f, 1f);
-            (Health, healthText) = Line(panel.transform, "체력", InkUi.Blood, -47);
-            (qi, qiText) = Line(panel.transform, "기력", InkUi.Sky, -78);
-            (momentum, momentumText) = Line(panel.transform, "기세", InkUi.Gold, -109);
+            Image panel = InkUi.Fill(controls.transform, "Hero", new Color(1f, 1f, 1f, 0.8f));
+            panel.sprite = InkUi.Frame("Wash");
+            InkUi.Pin(panel.gameObject, 0f, 0f, 12, 14, 464, 140, 0f, 0f);
+            Gem.Set(panel.transform, "Face", heroLook, battle.Hero.Name, 88f, InkUi.Gold, 78f, 74f);
+            name = InkUi.Label(panel.transform, "Name", battle.Hero.Name, 25, InkUi.Gold, TextAnchor.LowerLeft, true).Outlined();
+            InkUi.Pin(name.gameObject, 0f, 0f, 146, 86, 180, 34, 0f, 0f);
+            healthText = InkUi.Label(panel.transform, "체력값", "", 42, InkUi.Paper, TextAnchor.LowerRight, true).Outlined();
+            InkUi.Pin(healthText.gameObject, 0f, 0f, 376, 82, 140, 52, 1f, 0f);
+            healthMost = InkUi.Label(panel.transform, "체력끝", "", 21, InkUi.Faint, TextAnchor.LowerLeft);
+            InkUi.Pin(healthMost.gameObject, 0f, 0f, 382, 88, 70, 30, 0f, 0f);
+            Health = InkUi.Bar(panel.transform, "체력막대", InkUi.Blood);
+            InkUi.Pin(Health.gameObject, 0f, 0f, 146, 70, 296, 14, 0f, 0f);
+            (qi, qiText) = Line(panel.transform, "기력", InkUi.Sky, 42);
+            (momentum, momentumText) = Line(panel.transform, "기세", InkUi.Gold, 16);
+            turns = TurnStrip.Build(controls.transform, battle, heroLook, foeLooks);
 
             for (int i = 0; i < kinds.Length; i++)
             {
@@ -58,11 +70,13 @@ namespace Jianghu.Unity.Game
             }
 
             Button speed = null;
+            Image mark = null;
             speed = InkUi.IconButton(controls.transform, "Speed", Glyph.Fast, "F", "", 58f, () => { Fast = !Fast; Tint(); });
             InkUi.Pin(speed.gameObject, 1f, 1f, -56, -54, 58, 58);
+            mark = InkUi.Fill(speed.transform, "Fast", InkUi.Gold);          // 켜져 있으면 아래에 금줄이 그어진다
+            InkUi.Pin(mark.gameObject, 0.5f, 0f, 0, -8, 46, 3);
             Tint();
-            void Tint() => speed.GetComponent<Image>().color = Fast ? InkUi.Gold : new Color(1f, 1f, 1f, 0.7f);
-
+            void Tint() { if (mark != null) mark.enabled = Fast; }
         }
 
         // 체력 판을 뺀 폭을 세 칸으로 나눠 절초와 살초 대응을 같은 자리에 놓는다.
@@ -75,12 +89,12 @@ namespace Jianghu.Unity.Game
 
         private static (Gauge, Text) Line(Transform parent, string label, Color color, float y)
         {
-            Text title = InkUi.Label(parent, label, label, 22, InkUi.Faint);
-            InkUi.Pin(title.gameObject, 0f, 1f, 26, y, 60, 26, 0f, 1f);
+            Text title = InkUi.Label(parent, label, label, 19, InkUi.Faint);
+            InkUi.Pin(title.gameObject, 0f, 0f, 146, y, 50, 24, 0f, 0f);
             Gauge gauge = InkUi.Bar(parent, label + "막대", color);
-            InkUi.Pin(gauge.gameObject, 0f, 1f, 84, y - 5, 204, 16, 0f, 1f);
-            Text number = InkUi.Label(parent, label + "값", "", 22, InkUi.Paper, TextAnchor.MiddleRight);
-            InkUi.Pin(number.gameObject, 1f, 1f, -22, y, 116, 26, 1f, 1f);
+            InkUi.Pin(gauge.gameObject, 0f, 0f, 192, y + 7, 180, 10, 0f, 0f);
+            Text number = InkUi.Label(parent, label + "값", "", 21, InkUi.Paper, TextAnchor.MiddleLeft, true);
+            InkUi.Pin(number.gameObject, 0f, 0f, 382, y, 70, 24, 0f, 0f);
             return (gauge, number);
         }
 
@@ -89,18 +103,21 @@ namespace Jianghu.Unity.Game
         {
             int max = battle.Hero.Stats.MaxHealth;
             Health.Set(health / (float)max, now);
-            healthText.text = Mathf.Max(0, health) + " / " + max;
+            healthText.text = Mathf.Max(0, health).ToString();
+            healthText.color = health * 4 <= max ? new Color(1f, 0.5f, 0.42f) : InkUi.Paper;       // 넷에 하나 남으면 붉다
+            healthMost.text = "/ " + max;
         }
 
         public void Refresh(bool now)
         {
             int maxQi = battle.Hero.EffectiveMaxQi;
             ShowHealth(battle.HeroHealth, now);
-            qiText.text = battle.HeroQi + " / " + maxQi;
+            qiText.text = battle.HeroQi.ToString();
+            turns.Refresh();
             qi.Set(battle.HeroQi / (float)Mathf.Max(1, maxQi), now);
             momentum.Set(battle.Momentum / (float)CombatResolver.LiveBattle.MaxMomentum, now);
             bool full = battle.Momentum >= CombatResolver.LiveBattle.MaxMomentum;
-            momentumText.text = full ? "절초!" : battle.Momentum + " / " + CombatResolver.LiveBattle.MaxMomentum;
+            momentumText.text = full ? "절초" : battle.Momentum.ToString();
             if (full && !wasFull) Sound.Play("notice", 0.6f);
             wasFull = full;
             name.text = battle.Hero.Name + (battle.HasAfterimage ? "  · 잔영" : "");
@@ -132,6 +149,88 @@ namespace Jianghu.Unity.Game
 
         /// <summary>강한 절초가 화면을 다 쓰는 동안 판을 통째로 치운다.</summary>
         public void ShowControls(bool show) => controls.SetActive(show);
+    }
+
+    /// <summary>마름모 안의 얼굴.</summary>
+    internal static class Gem
+    {
+        /// <param name="x">가운데의 자리(부모의 왼쪽 아래에서).</param>
+        /// <param name="size">마름모의 한쪽 모서리에서 맞은쪽 모서리까지.</param>
+        public static RectTransform Set(Transform parent, string name, string look, string who, float size, Color edge, float x, float y)
+        {
+            float side = size / 1.4142f;
+            Image rim = InkUi.Fill(parent, name, edge);
+            InkUi.Pin(rim.gameObject, 0f, 0f, x, y, side, side);
+            rim.transform.localRotation = Quaternion.Euler(0f, 0f, 45f);
+            Image hole = InkUi.Fill(rim.transform, "Hole", InkUi.Black);
+            InkUi.Place(hole.gameObject, 0, 0, 1, 1, 2.5f, 2.5f, 2.5f, 2.5f);
+            hole.gameObject.AddComponent<Mask>();
+            Texture2D bust = Resources.Load<Texture2D>("Portraits/" + look);
+            GameObject inside;
+            if (bust != null)
+            {
+                RawImage face = InkUi.Picture(hole.transform, "Face", bust);
+                face.uvRect = BattleTally.FaceOf(bust);
+                inside = face.gameObject;
+            }
+            else inside = InkUi.Label(hole.transform, "Letter", who.Substring(0, 1), Mathf.RoundToInt(size * 0.4f), InkUi.Paper, TextAnchor.MiddleCenter, true).gameObject;
+            InkUi.Pin(inside, 0.5f, 0.5f, 0, 0, size, size);
+            inside.transform.localRotation = Quaternion.Euler(0f, 0f, -45f);
+            return rim.rectTransform;
+        }
+    }
+
+    /// <summary>왼쪽 위에 늘어선 차례. 맨 앞이 다음에 움직일 사람이다. 한 사람이 움직이면 줄이 왼쪽으로 당겨진다.</summary>
+    internal sealed class TurnStrip : MonoBehaviour
+    {
+        private const int Shown = 6;
+        private const float First = 72f, Rest = 50f, Step = 48f;
+
+        private CombatResolver.LiveBattle battle;
+        private string heroLook;
+        private IReadOnlyList<string> foeLooks;
+        private RectTransform row;
+        private readonly List<int> order = new List<int>();
+        private float slide;
+
+        public static TurnStrip Build(Transform parent, CombatResolver.LiveBattle battle, string heroLook, IReadOnlyList<string> foeLooks)
+        {
+            var made = InkUi.Group(parent, "Turns").AddComponent<TurnStrip>();
+            InkUi.Pin(made.gameObject, 0f, 1f, 24, -16, 380, 80, 0f, 1f);
+            made.battle = battle;
+            made.heroLook = heroLook;
+            made.foeLooks = foeLooks;
+            Image line = InkUi.Fill(made.transform, "Line", new Color(InkUi.Gold.r, InkUi.Gold.g, InkUi.Gold.b, 0.4f));
+            InkUi.Pin(line.gameObject, 0f, 0.5f, 40, 0, 300, 1.5f, 0f, 0.5f);
+            return made;
+        }
+
+        public void Refresh()
+        {
+            IReadOnlyList<int> now = battle.Upcoming(Shown);
+            bool same = now.Count == order.Count;
+            for (int i = 0; same && i < now.Count; i++) same = now[i] == order[i];
+            if (same) return;
+            order.Clear();
+            order.AddRange(now);
+            if (row != null) Destroy(row.gameObject);
+            row = (RectTransform)InkUi.Group(transform, "Row").transform;
+            for (int i = now.Count - 1; i >= 0; i--)          // 앞사람이 위에 온다
+            {
+                int who = now[i];
+                Color edge = who < 0 ? InkUi.Gold : new Color(0.78f, 0.3f, 0.24f);
+                if (i > 0) edge = Color.Lerp(edge, InkUi.Black, 0.25f);
+                Gem.Set(row, "Turn" + i, who < 0 ? heroLook : foeLooks[who], who < 0 ? battle.Hero.Name : battle.FoeAt(who).Name, i == 0 ? First : Rest, edge, 40f + (i == 0 ? 0f : 14f + i * Step), 40f);
+            }
+            slide = 1f;
+        }
+
+        private void Update()
+        {
+            if (row == null) return;
+            slide = Mathf.MoveTowards(slide, 0f, Time.unscaledDeltaTime * 5f);
+            row.anchoredPosition = new Vector2(Step * slide * slide, 0f);
+        }
     }
 
     /// <summary>적의 머리 위 이름과 체력.</summary>

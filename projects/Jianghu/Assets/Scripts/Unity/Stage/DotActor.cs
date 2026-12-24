@@ -168,6 +168,9 @@ namespace Jianghu.Unity.Stage
             ghostAt = 0f;
         }
 
+        /// <summary>지금 모습 그대로 빛의 허상을 남긴다.</summary>
+        internal void Phantom(Color tint, float seconds) => DotGhost.Leave(body, mesh, block, tint, seconds);
+
         /// <summary>지금 보일 장면. 서 있는 동안에만 쓰인다.</summary>
         internal void Pose(bool walking, int frame)
         {

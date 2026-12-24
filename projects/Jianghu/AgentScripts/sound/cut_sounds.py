@@ -72,6 +72,10 @@ SOURCE = {
     "shore": "WATRWave_Soft Waves Cliffs",
     "storm_eye": "WINDDsgn_EXT, Eye Of The Storm",
     "chimney": "WINDInt_ChimneyWind05",
+    "slow_metal": "METLMisc_Metal, Slow Whoosh",
+    "glass": "GLASMvmt_Whoosh Glass",
+    "liquid": "WATRMisc_Water, Liquid Impact",
+    "submerge": "WATRImpt_Impact Water Deep",
 }
 
 
@@ -89,6 +93,15 @@ SHOTS = {
     "thunder":       (-1, -26, [cut("blast", 0.02, 1.2, speed=0.7, low=50, fade=0.6), cut("boom", 0.262, 2.6, gain=-1, low=40, fade=1.5),
                                 cut("swing_hit", 30.186, 0.55, gain=-2, speed=0.7, low=50, fade=0.3), cut("low_ring", 0.0, 2.4, gain=-7, low=50, fade=1.4),
                                 cut("rush", 0.60, 0.42, gain=-9, at=0.05, speed=0.45, low=100, fade=0.6, rise=0.02)]),
+    # 결마다 다른 절초. 무거운 칼은 점점 커지며 다가와 땅을 부수고, 물길은 감기고, 거짓 칼은 유리처럼 깨지고, 빠른 칼은 칼집에 꽂힌 뒤에 벤다
+    "heft":          (-5, -40, [cut("slow_metal", 0.0, 0.42, speed=0.62, low=60, fade=0.05, rise=0.25), cut("fire_whoosh", 0.35, 0.55, gain=-8, speed=0.8, low=60, high=2500, fade=0.05, rise=0.45)]),
+    "quake":         (-1, -26, [cut("boom", 0.262, 2.0, low=35, fade=1.2), cut("swing_hit", 30.186, 0.55, gain=-1, speed=0.62, low=45, fade=0.3),
+                                cut("punch", 0.278, 0.32, gain=-2, speed=0.75, low=60, fade=0.15), cut("books_fall", 0.886, 0.6, gain=-7, at=0.06, speed=0.7, low=60, fade=0.3)]),
+    "stream":        (-5, -32, [cut("liquid", 0.05, 0.75, low=150, fade=0.4), cut("whoosh", 0.01, 0.20, gain=-6, speed=0.55, low=200, fade=0.1)]),
+    "stream_2":      (-5, -32, [cut("liquid", 0.05, 0.75, speed=1.25, low=150, fade=0.35), cut("whip", 0.13, 0.31, gain=-8, speed=0.6, low=200, fade=0.15)]),
+    "surge":         (-3, -32, [cut("submerge", 0.0, 1.9, low=60, fade=1.2), cut("liquid", 0.05, 0.9, gain=-2, speed=0.7, low=90, fade=0.5)]),
+    "mirage":        (-7, -30, [cut("glass", 1.1, 1.1, low=500, fade=0.6, rise=0.05)]),
+    "sheath":        (-5, -30, [cut("iron", 0.129, 0.18, speed=1.5, low=500, fade=0.08), cut("sword", 4.335, 0.5, gain=-9, speed=1.6, hard=4, low=1200, fade=0.35)]),
     # 휘두름. 때리는 소리가 붙은 녹음에서 맞기 직전까지만 쓴다
     "swish":         (-6, -30, [cut("metal_hit", 0.04, 0.312, speed=1.1, low=120, fade=0.07)]),
     "swish_2":       (-6, -30, [cut("whip", 0.13, 0.31, speed=0.95, low=120, fade=0.08)]),

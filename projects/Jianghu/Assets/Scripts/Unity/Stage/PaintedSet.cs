@@ -158,14 +158,37 @@ namespace Jianghu.Unity.Stage
             var material = new Material(Resources.Load<Material>("Stage/Dot"));
             material.SetTexture(BaseMap, picture);
             material.SetTexture(EmissionMap, picture);
-            Color lit = layer.Tint * (1f - Mathf.Clamp01(layer.SelfLight));
-            lit.a = 1f;                                   // 함께 줄면 알파 자르기에 걸려 그림이 통째로 사라진다
-            material.SetColor(BaseColor, lit);
-            material.SetVector(EmissionColor, layer.Tint * layer.SelfLight);
+            painted.Add((material, layer));
+            Paint(material, layer, 0f, false);
             GameObject go = Piece(root, (mirror ? "Mirror " : "") + layer.Picture, mesh, material);
             go.transform.localPosition = new Vector3(layer.X, 0f, layer.Z);
             if (layer.Z < -3f) near.Add((go.transform, layer.X));
             if (mirror) go.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+
+        private readonly List<(Material body, PaintedLayer layer)> painted = new List<(Material, PaintedLayer)>();
+        private Material floor;
+
+        /// <summary>배경을 가라앉힌다(0~1). 멀수록 더 어둡고 푸르게. 이미 어두운 무대는 덜 내린다.</summary>
+        public void Shade(float amount, bool night)
+        {
+            foreach (var piece in painted) Paint(piece.body, piece.layer, amount, night);
+            if (floor != null) floor.SetColor(BaseColor, Dim(new Color(1f, 1f, 1f, 1f - Wet * 0.45f), night ? 0.12f : 0.42f, amount));
+        }
+
+        private static void Paint(Material material, PaintedLayer layer, float amount, bool night)
+        {
+            float deep = layer.Z > 9f ? 0.68f : layer.Z < -3f ? 0.3f : 0.5f;
+            Color tint = Dim(layer.Tint, night ? deep * 0.4f : deep, amount), lit = tint * (1f - Mathf.Clamp01(layer.SelfLight));
+            lit.a = 1f;                                   // 함께 줄면 알파 자르기에 걸려 그림이 통째로 사라진다
+            material.SetColor(BaseColor, lit);
+            material.SetVector(EmissionColor, tint * layer.SelfLight);
+        }
+
+        private static Color Dim(Color plain, float deep, float amount)
+        {
+            float left = 1f - deep * amount, cool = 0.16f * amount;
+            return new Color(plain.r * left * (1f - cool), plain.g * left * (1f - cool * 0.35f), plain.b * left * (1f + cool), plain.a);
         }
 
         private void LayFloor(Transform root)
@@ -183,6 +206,7 @@ namespace Jianghu.Unity.Stage
             var material = new Material(Resources.Load<Material>(Wet > 0f ? "Stage/WetFloor" : "Stage/Ground"));
             material.SetTexture(BaseMap, picture);
             material.SetColor(BaseColor, new Color(1f, 1f, 1f, 1f - Wet * 0.45f));   // 젖은 만큼 비쳐서 아래의 거울상이 드러난다
+            floor = material;
             Piece(root, "Floor", mesh, material);
         }
 

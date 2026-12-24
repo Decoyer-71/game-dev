@@ -56,7 +56,7 @@ namespace Jianghu.Unity.Game
             chainGroup.alpha = 0f;
             InkUi.Pin(right, 1f, 0.5f, -34, 110, 320, 260, 1f, 0.5f);
             praise = InkUi.Label(right.transform, "Praise", "", 54, InkUi.Gold, TextAnchor.MiddleRight, true).Outlined();
-            InkUi.Pin(praise.gameObject, 1f, 1f, 0, 0, 320, 66, 1f, 1f);
+            InkUi.Pin(praise.gameObject, 1f, 1f, 0, -66, 320, 66, 1f, 0f);           // 위로만 커진다 — 아래의 수를 덮지 않는다
             count = InkUi.Label(right.transform, "Count", "", 40, InkUi.Paper, TextAnchor.MiddleRight, true).Outlined();
             InkUi.Pin(count.gameObject, 1f, 1f, 0, -64, 320, 48, 1f, 1f);
         }
@@ -79,10 +79,10 @@ namespace Jianghu.Unity.Game
         }
 
         /// <summary>흉상에서 얼굴이 있는 네모. 그림마다 다르지 않게 위쪽 가운데로 잡는다.</summary>
-        private static Rect FaceOf(Texture2D bust)
+        internal static Rect FaceOf(Texture2D bust)
         {
-            float tall = 0.44f, wide = tall * bust.height / bust.width;
-            return new Rect(0.5f - wide * 0.5f, 0.52f, wide, tall);
+            float tall = 0.42f, wide = tall * bust.height / bust.width;          // 모두 오른쪽을 보고 있어 눈코는 가운데보다 조금 오른쪽이다
+            return new Rect(0.57f - wide * 0.5f, 0.42f, wide, tall);
         }
 
         /// <summary>한 대 맞혔다.</summary>

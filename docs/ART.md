@@ -100,11 +100,20 @@ GPT 는 **동작마다 그림 한 장**을 낸다. Claude 가 `AgentScripts/dots
 ### 2-1. 절초의 몸짓과 얼굴
 
 - **몸짓** — `ArtDrafts/raw/splendor/<주인공>/{rise,air,dive,dash,spin,land,gather,final}.png` → `pack_dots.py acts <폴더> Resources/Dots/Acts/<시트> <싸움 시트>` → `give_relief.py Acts/<시트>`. 한 줄에 다섯 사람이고 **첫 사람은 늘 「겨눔」**(크기를 재는 자, 버린다). 띄우는 것은 게임이 하므로 공중 동작도 바닥선 바로 위에 그린다. 줄 순서와 장마다 머무는 시간은 `DotActs.cs`
-- **얼굴** — `ArtDrafts/raw/cutin/<주인공>/{gather,open,raise,eyes,shout}` → `AgentScripts/ui/cutin_rays.py dots` → `Resources/Cutin/<주인공>_<이름>.png`. ⚠ **두 팔은 반드시 서로 다른 어깨에서 나온다.** 양손으로 치켜든 3/4 옆모습은 한 어깨에 팔 둘이 붙어 보인다(2026-12-24 사용자가 잡았다) — 한 손으로 들고 빈손은 반대쪽으로 뻗는다
-- **얼굴의 차례** — 강운은 영상. 도경은 `gather`(깔봄) → `open`(비웃음) → `raise` → `eyes` → `shout`(**입은 크게 웃고 눈은 매섭다**). 위지헌은 `gather` 없이 `lord_low`(눈을 내리깖) → `lord_high`(검을 들어 올림) → `shout`, 뒤에는 `abyss`(마기) · 앞에는 `miasma`(흐르는 기운). ⛔ 버린 것 — 도경의 광기 어린 웃음과 눈 감고 웃는 얼굴(*"친구랑 농담따먹는 얼굴"*), 위지헌의 눈가 주름과 이를 악문 얼굴(2026-12-24 사용자)
-- **뒷모습** — `back_ready`(마주 섬) · `back_draw`(당김), 1024×1536 전신, 두 장의 발 자리가 같다 → `cutin_rays.py dots` → `Cutin/<주인공>_back_<ready · draw>.png`. `BackView.cs` 가 세운다. 그림이 없는 사람은 옛 구도로 나온다
+- **컷신 영상** — Kling 4.5 로 뽑은 영상을 `AgentScripts/dots/film_sheet.py <종류> <영상.mp4> Resources/Cutin/<이름>.png` 가 도트 그림책으로 굽는다. 초당 24장이고 규격은 `Stage/Reel.cs` 와 같아야 한다. 원본은 `ArtDrafts/raw/cutin/video/`(커밋 안 함)
+
+| 종류 | 칸 | 가로×세로 | 파일 | 바탕 |
+|---|---|---|---|---|
+| `face` 얼굴 | 384×216 | 10×12 | `<주인공>_film` | 그대로 |
+| `back` 뒷모습 | 288×384 | 9×8 | `사파주인공_back_film` | 초록을 뺀다 |
+| `front` 올려다본 앞모습 | 384×384 | 9×8 | `마교주인공_front_film` | 초록을 뺀다 |
+| `draw` 제 눈으로 본 손 | 480×162 | 8×9 | `주인공_draw_film` | 초록을 뺀다. 위 40% 를 자른다 |
+
+- 영상의 첫 장과 끝 장은 GPT 가 그린 그림을 넣어 얼굴을 지킨다. ⚠ **붉은 옷은 초록 바탕과 섞여 누런 테가 남는다** — `front` 는 가장자리 두 칸의 초록을 낮춘다. ⚠ **두 팔은 반드시 서로 다른 어깨에서 나온다**(2026-12-24 사용자가 잡았다) — 양손으로 치켜든 3/4 옆모습은 한 어깨에 팔 둘이 붙어 보인다
+- **얼굴의 차례** — 셋 모두 5초이고 **이름이 찍힘(2.1초) → 이름이 걷힘(3.05초) → 터짐(3.33초)** 에 맞춘다. 강운은 감은 눈 → 뜬 눈 → 기합, 도경은 깔봄 → 비웃음 → 크게 웃음(**입은 웃고 눈은 매섭다**), 위지헌은 내리깐 눈 → 검을 들어 올림. 다르게 뽑았으면 `BattleScreen.Splendor.cs` 의 숫자를 고친다. ⛔ 버린 것 — 도경의 광기 어린 웃음과 눈 감고 웃는 얼굴(*"친구랑 농담따먹는 얼굴"*), 위지헌의 눈가 주름과 이를 악문 얼굴(2026-12-24 사용자). ⛔ 멈춘 그림을 갈아 끼우던 방식도 버렸다(*"뚝뚝 끊어지는 느낌"*)
+- **여는 장면** — `Game/HeroView.cs` 가 뒷모습(도경)과 손(강운)을 화면에 얹고, 위지헌은 `Otherworld.Figure` 로 `abyss`(마기) 앞에 세우고 `miasma`(흐르는 기운)를 앞에 흘린다
+- **타격의 빛** — `Resources/Stage/Fx/` 의 `burst`(사파 · 보통) · `burst_cold`(정파) · `burst_dark`(마교) · `shatter`(허점) · 결마다 `heavy_quake` · `flow_crest` · `mirage_break` · `swift_cross`. 기운 구름과 빛깔 갈라짐은 셰이더(`Stage/Energy.mat` · `Stage/Split.mat`)이고 `PrepareStage.cs` 가 만든다. ⚠ **1 을 넘는 색은 밝아지지 않고 희어진다** — 붉음은 분홍으로, 입자의 주황은 노랑으로 뜬다. 기운의 색은 어둡게 잡고 심지만 밝힌다
 - **붓글씨** — 글자 그림 `ArtDrafts/raw/brush/sheet_N.png`(256 칸, 6×5) · `burst.png`(먹이 터지는 여섯 순간) → `AgentScripts/ui/brush.py` → `Resources/Ui/brush.png` · `brush_letters.txt` · `brush_burst.png`. ⚠ **새 무공에 없던 글자가 나오면 그 글자만 고딕으로 나온다** — 시트 끝에 더해 다시 묶는다
-- **얼굴 영상** — 있으면 멈춘 얼굴 대신 튼다. `film_sheet.py <영상.mp4> Resources/Cutin/<주인공>_film.png` 가 384×216 칸 · 초당 12장 · 8×8 그림책으로 굽는다(규격은 `Otherworld.Film*`). 원본은 5초이고 **감은 눈 → 뜬 눈(1.2초) → 이를 악묾(2.2초) → 입이 벌어짐(3.33초) → 기합**이 이 시각에 놓여야 `BattleScreen.Splendor.cs` 의 토막과 맞는다. 다르면 거기 숫자를 고친다
 - **기합** — `AgentScripts/sound/cut_voices.py` 가 `ArtDrafts/raw/voice/` 에서 잘라 `Resources/Sound/Voice/<주인공>_<breath · laugh · short · shout · after>.wav` 로 낸다. ⚠ **파일은 소리가 터지는 순간부터 시작해야 한다.** 커지는 앞부분을 남겼더니 입보다 0.3~0.7초 늦게 들렸다(2026-12-24 사용자가 잡았다). ⛔ 효과음 라이브러리에서 고른 기합은 *"짜쳐"* 버렸다 — 사람마다 따로 만든 것만 쓴다. ⭐ **목소리는 언제나 higgsfield 로 뽑는다**(`seed_audio_1_5`, 2026-12-24 사용자 확정). 같은 사람의 새 소리는 먼저 뽑은 파일을 `audio_references` 로 붙여 톤을 맞춘다(웃음 두 벌 = 2.86 크레딧, 요청문이 길수록 비싸다). ⛔ 있는 소리를 느리게 돌리거나 토막을 이어 붙여 지어내지 않는다 — 도경의 웃음을 두 번 그렇게 만들었다가 두 번 다 퇴짜를 맞았다
 - **보통 공격의 몸짓** — `Assets/Scripts/Unity/Game/BattleScreen.Moves.cs` 가 고른다. 올려베기 · 돌려베기는 `Dots/Acts` 시트가 있는 사람만 하고, 나머지는 제 시트의 베기 · 찌르기 줄로 한다. 적에게도 `Acts` 시트를 주면 저절로 여섯 가지를 쓴다.
 - **흐르는 배경** — `rays.png` 의 줄기는 양 끝이 뾰족해야 하고, 튀는 불티는 마름모여야 한다. ⚠ 끝이 잘린 막대와 네모 조각은 *"배경이 직사각형으로 날아다니는"* 것으로 보인다(2026-12-24 사용자가 잡았다)

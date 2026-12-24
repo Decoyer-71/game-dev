@@ -37,6 +37,9 @@ namespace Jianghu.Unity.Stage
         private Light sun, fill;
         private ColorAdjustments grade;
         private DepthOfField focus;
+        private Vignette corner;
+        private GameObject shaft;
+        private float split, dusk, duskTo, duskSpeed;
         private Built current;
         private GameObject weather;
         private Vector3 weatherHome;
@@ -105,15 +108,44 @@ namespace Jianghu.Unity.Stage
             bloom.threshold.Override(1.05f);
             bloom.intensity.Override(0.85f);
             bloom.scatter.Override(0.68f);
-            var vignette = profile.Add<Vignette>(true);
-            vignette.intensity.Override(0.30f);
-            vignette.smoothness.Override(0.55f);
+            corner = profile.Add<Vignette>(true);
+            corner.intensity.Override(PlainCorner);
+            corner.smoothness.Override(0.55f);
             focus = profile.Add<DepthOfField>(true);
             focus.mode.Override(DepthOfFieldMode.Bokeh);
             focus.aperture.Override(2.4f);
             focus.focalLength.Override(130f);
             FitCells();
             ApplyShot(shot);
+        }
+
+        // ─────────────── 싸움의 어둠 ───────────────
+
+        private const float PlainCorner = 0.30f;
+        private static readonly int SplitId = Shader.PropertyToID("_JianghuSplit");
+
+        /// <summary>큰 타격에 화면의 빛깔이 좌우로 갈라졌다 붙는다. 1 이면 절초의 마지막 한 칼.</summary>
+        public void Split(float amount) => split = Mathf.Max(split, amount * 0.012f);
+
+        /// <summary>싸우는 동안 배경을 가라앉힌다. 인물과 이펙트만 밝게 남는다. 0 이면 평소.</summary>
+        public void Dusk(float amount, float seconds)
+        {
+            duskTo = amount;
+            duskSpeed = 1f / Mathf.Max(0.01f, seconds);
+        }
+
+        private void Darken()
+        {
+            if (!Mathf.Approximately(dusk, duskTo))
+            {
+                dusk = Mathf.MoveTowards(dusk, duskTo, Time.unscaledDeltaTime * duskSpeed);
+                current?.Set?.Painted.Shade(dusk, current.Mood.Dark);
+                corner.intensity.value = Mathf.Lerp(PlainCorner, 0.44f, dusk);
+                if (shaft == null && dusk > 0f) shaft = LightShaft.Make(eye.transform);
+                if (shaft != null) shaft.GetComponent<LightShaft>().Show(dusk, current.Mood.Sun);
+            }
+            Shader.SetGlobalFloat(SplitId, split);
+            split = Mathf.MoveTowards(split, 0f, Time.unscaledDeltaTime * (0.016f + split * 5f));
         }
 
         // ─────────────── 도트 칸 ───────────────
@@ -147,6 +179,7 @@ namespace Jianghu.Unity.Stage
         // 에디터에서는 파이프라인 설정이 파일이라 되돌려 놓지 않으면 남는다.
         private void OnDestroy()
         {
+            Shader.SetGlobalFloat(SplitId, 0f);
             if (pipeline == null) return;
             pipeline.renderScale = plainScale;
             pipeline.upscalingFilter = plainFilter;
@@ -174,6 +207,7 @@ namespace Jianghu.Unity.Stage
             current.Root.SetActive(true);
             StageName = stageName;
             ApplyMood(current.Mood);
+            current.Set?.Painted.Shade(dusk, current.Mood.Dark);
         }
 
         /// <summary>걸어 다니는 마을 땅을 편다. 처음 가는 곳은 땅을 그리느라 한순간 멈춘다.</summary>
@@ -307,6 +341,7 @@ namespace Jianghu.Unity.Stage
         {
             current.Root.SetActive(!on);
             if (weather != null) weather.SetActive(!on);
+            if (shaft != null) shaft.SetActive(!on && dusk > 0f);
             Sharp(on);
         }
 
@@ -345,6 +380,7 @@ namespace Jianghu.Unity.Stage
                 eye.transform.position += (Vector3)(Random.insideUnitCircle * shake);
                 shake = Mathf.MoveTowards(shake, 0f, Time.unscaledDeltaTime * 0.9f);
             }
+            Darken();
             FitCells();
             SnapEye();
         }
@@ -407,6 +443,9 @@ namespace Jianghu.Unity.Stage
 
         /// <summary>등 뒤에서 — 앞에 큰 뒷모습이 서고 적은 오른쪽 멀리 작게 보인다.</summary>
         public static StageShot Shoulder(float foeX) => new StageShot { X = foeX - 1.9f, Height = 1.5f, Distance = 11.5f, Pitch = 2f, Fov = 34f };
+
+        /// <summary>제 눈으로 — 아래쪽 앞에 두 손이 놓이고, 적은 그 너머 왼쪽 위에 선다.</summary>
+        public static StageShot Eyes(float foeX) => new StageShot { X = foeX + 1.1f, Height = 1.5f, Distance = 8.2f, Pitch = 7.5f, Fov = 34f };
 
         public static StageShot CloseOn(float x) => new StageShot { X = x * 0.75f, Height = 1.9f, Distance = 6.0f, Pitch = 8f, Fov = 32f };
 

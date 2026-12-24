@@ -15,6 +15,7 @@ using Jianghu.Unity.Stage;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 public static class PrepareStage
 {
@@ -79,8 +80,43 @@ public static class PrepareStage
         spell.SetFloat("_AlphaClip", 1f); spell.SetFloat("_Cutoff", 0.35f); spell.EnableKeyword("_ALPHATEST_ON"); spell.SetOverrideTag("RenderType", "TransparentCutout");
         spell.SetFloat("_Cull", 0f); spell.renderQueue = (int)RenderQueue.AlphaTest + 20;
 
+        // 기운의 구름과 화면 갈라짐. 재질로 남겨야 셰이더가 빌드에서 빠지지 않는다.
+        Mat("Energy", "Jianghu/Energy").renderQueue = (int)RenderQueue.Transparent + 10;
+        Feature("Assets/Settings/Renderer3D.asset", "Split", Mat("Split", "Jianghu/Split"));
+
         AssetDatabase.SaveAssets();
         return log.ToString();
+    }
+
+    /// <summary>렌더러에 화면 전체를 한 번 거치는 단계를 단다. 이미 있으면 재질만 맞춘다.</summary>
+    static void Feature(string path, string name, Material material)
+    {
+        var data = AssetDatabase.LoadMainAssetAtPath(path);
+        var pass = AssetDatabase.LoadAllAssetsAtPath(path).OfType<FullScreenPassRendererFeature>().FirstOrDefault(f => f.name == name);
+        bool fresh = pass == null;
+        if (fresh)
+        {
+            pass = ScriptableObject.CreateInstance<FullScreenPassRendererFeature>();
+            pass.name = name;
+            AssetDatabase.AddObjectToAsset(pass, data);
+        }
+        pass.passMaterial = material;
+        pass.passIndex = 0;
+        pass.fetchColorBuffer = true;
+        pass.requirements = ScriptableRenderPassInput.None;
+        pass.injectionPoint = FullScreenPassRendererFeature.InjectionPoint.BeforeRenderingPostProcessing;       // 갈라진 빛깔도 함께 번진다
+        EditorUtility.SetDirty(pass);
+        if (!fresh) return;
+        AssetDatabase.SaveAssets();
+        AssetDatabase.TryGetGUIDAndLocalFileIdentifier(pass, out string _, out long id);
+        var so = new SerializedObject(data);
+        SerializedProperty list = so.FindProperty("m_RendererFeatures"), map = so.FindProperty("m_RendererFeatureMap");
+        list.arraySize++;
+        list.GetArrayElementAtIndex(list.arraySize - 1).objectReferenceValue = pass;
+        map.arraySize = list.arraySize;
+        map.GetArrayElementAtIndex(list.arraySize - 1).longValue = id;
+        so.ApplyModifiedProperties();
+        EditorUtility.SetDirty(data);
     }
 
     static void Set(string path, string property, int value)
