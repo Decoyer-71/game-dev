@@ -16,6 +16,9 @@ namespace Jianghu.Unity.Game
         private GameObject things;
         private FieldStage land;
 
+        /// <summary>이 땅에 걸린 수수께끼. 없으면 null.</summary>
+        public RiddleSite Riddle { get; }
+
         public Place Place { get; }
         public Field Field => Place.Field;
         public DotActor Hero { get; private set; }
@@ -27,7 +30,12 @@ namespace Jianghu.Unity.Game
         {
             this.app = app;
             Place = place;
+            Riddle riddle = app.Library.RiddleAt(place.Name);
+            if (riddle != null) Riddle = new RiddleSite(app, riddle);
         }
+
+        /// <summary>단전이 깊어지는 자리는 금빛, 배움이 있는 자리는 푸른빛.</summary>
+        private static readonly Color DrillLight = new Color(1f, 0.80f, 0.36f), LessonLight = new Color(0.46f, 0.76f, 1f);
 
         public static Vector3 World(FieldPoint at) => new Vector3((float)at.X, 0f, (float)at.Z);
 
@@ -70,8 +78,10 @@ namespace Jianghu.Unity.Game
                 if (scene.At == null) continue;
                 FieldPoint at = scene.At.Value;
                 for (int i = 0; i < scene.Waiting.Count; i++) bodies[scene.Name + "/" + scene.Waiting[i]] = Person(app.Library.People[scene.Waiting[i]].Look, new FieldPoint(at.X + i * 0.95, at.Z + (i % 2) * 0.3));
+                if (scene.Sort == StoryKind.Drill || scene.Sort == StoryKind.Lesson) Beacon.Raise(things.transform, World(at), scene.Sort == StoryKind.Drill ? DrillLight : LessonLight);
                 if (scene.Prop.Length > 0 && !scene.Hidden) Thing(scene.Prop, at, (float)scene.PropHeight);
             }
+            Riddle?.Raise(things.transform);
             Sect sect = app.Library.SectAt(Place.Name);
             if (sect != null && sect.Prop.Length > 0 && sect.IsOpen(app.State)) Thing(sect.Prop, sect.At, (float)sect.PropHeight);
             Look(true);

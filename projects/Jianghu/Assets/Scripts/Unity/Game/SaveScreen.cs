@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using Jianghu.Core.Journey;
 using UnityEngine;
 using UnityEngine.UI;
@@ -34,13 +35,23 @@ namespace Jianghu.Unity.Game
             UiFactory.Clear(body);
             RectTransform rows = InkUi.Scroll(body, "Rows");
             float y = -10f;
-            for (int slot = 0; slot <= JourneySlots.Count; slot++)
+            List<int> autos = JourneySlots.Autos();
+            if (autos.Count == 0 && JourneySlots.Has(0)) autos.Add(0);          // 자동 저장이 생기기 전의 기록
+            if (autos.Count > 0)
             {
-                if (slot == 0 && !JourneySlots.Has(0)) continue;
-                Row(rows, slot, y);
-                y -= 104f;
+                Head(rows, "자동 저장", ref y);
+                foreach (int slot in autos) { Row(rows, slot, y); y -= 104f; }
             }
+            Head(rows, "직접 저장", ref y);
+            for (int slot = 1; slot <= JourneySlots.Count; slot++) { Row(rows, slot, y); y -= 104f; }
             rows.sizeDelta = new Vector2(0f, -y + 10f);
+        }
+
+        private static void Head(Transform rows, string word, ref float y)
+        {
+            Text head = InkUi.Label(rows, "Head", word, 27, InkUi.Bronze, TextAnchor.MiddleLeft, true);
+            InkUi.Pin(head.gameObject, 0f, 1f, 34, y, 400, 44, 0f, 1f);
+            y -= 50f;
         }
 
         private void Row(Transform parent, int slot, float y)
@@ -48,7 +59,7 @@ namespace Jianghu.Unity.Game
             JourneyState state = JourneySlots.Read(slot, App.Library);
             Image row = InkUi.Panel(parent, "Slot" + slot, 0.94f, Cut.Slab);
             InkUi.Place(row.gameObject, 0, 1, 1, 1, 26, y - 96, 30, -y);
-            Text index = InkUi.Label(row.transform, "Index", slot == 0 ? "자동" : Numbers.Of(slot), 27, InkUi.Gold, TextAnchor.MiddleCenter, true);
+            Text index = InkUi.Label(row.transform, "Index", JourneySlots.IsAuto(slot) ? "자동" : Numbers.Of(slot), 27, InkUi.Gold, TextAnchor.MiddleCenter, true);
             InkUi.Pin(index.gameObject, 0f, 0.5f, 30, 0, 90, 60, 0f, 0.5f);
             if (state == null)
             {
@@ -57,21 +68,21 @@ namespace Jianghu.Unity.Game
             }
             else
             {
-                Gem.Set(row.transform, "Face", App.Library.HeroOf(state.Alignment).Look, state.HeroName, 78f, InkUi.Gold, 170f, 48f);
+                Gem.Set(row.transform, "Face", App.Library.HeroOf(state.Alignment).LookIn(state), state.HeroName, 78f, InkUi.Gold, 170f, 48f);
                 Text name = InkUi.Label(row.transform, "Name", state.HeroName, 28, InkUi.Paper, TextAnchor.MiddleLeft, true);
                 InkUi.Pin(name.gameObject, 0f, 1f, 226, -10, 250, 40, 0f, 1f);
                 Text where = InkUi.Label(row.transform, "Where", state.Place, 24, InkUi.Jade);
                 InkUi.Pin(where.gameObject, 0f, 0f, 226, 8, 330, 38, 0f, 0f);
-                float x = 560f;
-                x = InkUi.Chip(row.transform, "레벨 " + state.Level, x, 32f, InkUi.Gold, 32f);
-                x = InkUi.Chip(row.transform, state.Day + "일째", x, 32f, InkUi.Paper, 32f);
-                InkUi.Chip(row.transform, "은전 " + state.Silver, x, 32f, InkUi.Paper, 32f);
-                Text when = InkUi.Label(row.transform, "When", JourneySlots.WhenOf(slot), 22, InkUi.Faint, TextAnchor.MiddleRight);
-                InkUi.Pin(when.gameObject, 1f, 0.5f, -410, 0, 230, 40, 1f, 0.5f);
+                float x = 540f;
+                x = InkUi.Chip(row.transform, "레벨 " + state.Level, x, 12f, InkUi.Gold, 32f);
+                x = InkUi.Chip(row.transform, state.Day + "일째", x, 12f, InkUi.Paper, 32f);
+                InkUi.Chip(row.transform, "은전 " + state.Silver, x, 12f, InkUi.Paper, 32f);
+                Text when = InkUi.Label(row.transform, "When", JourneySlots.WhenOf(slot), 22, InkUi.Faint, TextAnchor.MiddleLeft);
+                InkUi.Pin(when.gameObject, 0f, 0f, 544, 49, 300, 36, 0f, 0f);
             }
 
             if (state != null) Act(row.transform, "Load" + slot, "불러오기", -30f, () => { Loaded = state; done = true; }, !writing);
-            if (!writing || slot == 0) return;
+            if (!writing || JourneySlots.IsAuto(slot)) return;
             bool asking = sure == slot;
             Act(row.transform, "Write" + slot, asking ? "덮어쓰기" : "저장", state != null ? -214f : -30f, () =>
             {

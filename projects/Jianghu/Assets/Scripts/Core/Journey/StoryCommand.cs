@@ -56,6 +56,7 @@ namespace Jianghu.Core.Journey
             Make("내상", (r, a) => Hurt(r, int.Parse(a[1])), Arg.Number),
             Make("이동", (r, a) => r.State.Place = a[1], Arg.Place),
             Make("장막", (r, a) => r.DropCurtain(a[1], a[2]), Arg.Words, Arg.Words),
+            Make("오프닝", (r, a) => r.ShowFilm()),
             Make("차림", (r, a) => r.PutOn(r.Library.HeroOf(r.State.Alignment).OutfitOf(a[1])), Arg.Outfit),
             Make("매듭", (r, a) => r.Finish(a[1]), Arg.Ending));
 

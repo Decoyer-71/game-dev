@@ -108,6 +108,34 @@ namespace Jianghu.Tests
             return null;
         }
 
+        [Test]
+        public void 때를_여럿_걸면_모두_맞아야_나간다()
+        {
+            CollectionAssert.Contains(Used(With(TacticWhen.FoeGuards, TacticWhen.LoneFoe, TacticWhen.FrontRow), 12), "벌중도법");
+            CollectionAssert.DoesNotContain(Used(With(TacticWhen.FoeGuards, TacticWhen.ManyFoes), 12), "벌중도법");
+            CollectionAssert.DoesNotContain(Used(With(TacticWhen.FoeGuards, TacticWhen.RearRow), 12), "벌중도법");
+            CollectionAssert.DoesNotContain(Used(With(), 12), "절정검법", "때를 하나도 걸지 않으면 언제나 나간다.");
+        }
+
+        private static CombatResolver.LiveBattle With(params TacticWhen[] whens)
+        {
+            var foe = new LiveFoe(new Combatant("적", new CharacterStats(2000, 40, 3, 5, 10), new Loadout(Art("벌중도법"))), stances: new[] { FoeStance.Guard });
+            return new CombatResolver.LiveBattle(Me("절정검법", 4000), new[] { foe }, new XorShiftRandom(5), 0, new[] { new TacticMove(whens, Me("벌중도법", 4000)) });
+        }
+
+        [Test]
+        public void 한_갈래에서는_때를_하나만_고른다()
+        {
+            IReadOnlyList<TacticWhen> whens = TacticRule.Toggle(new[] { TacticWhen.FoeGuards }, TacticWhen.FrontRow);
+            whens = TacticRule.Toggle(whens, TacticWhen.FoeFlows);
+            CollectionAssert.AreEquivalent(new[] { TacticWhen.FoeFlows, TacticWhen.FrontRow }, whens);
+            CollectionAssert.AreEquivalent(new[] { TacticWhen.FrontRow }, TacticRule.Toggle(whens, TacticWhen.FoeFlows));
+            CollectionAssert.AreEqual(whens, TacticRule.Read(TacticRule.Write(whens)));
+            var grouped = new List<TacticWhen>();
+            foreach (var group in TacticRule.Groups) grouped.AddRange(group.whens);
+            CollectionAssert.AreEquivalent(TacticRule.All, grouped, "고를 수 없는 때가 있다.");
+        }
+
         // ─────────────── 여정 ───────────────
 
         private static JourneyState Swordsman()
@@ -125,7 +153,7 @@ namespace Jianghu.Tests
             JourneyState state = Swordsman();
             Assert.AreEqual("절정검법", state.EquippedIn(ArtKind.Attack).Art.Name);
             Assert.AreEqual(1, state.Tactics.Count);
-            Assert.AreEqual(TacticWhen.FoeGuards, state.Tactics[0].When);
+            Assert.AreEqual(TacticWhen.FoeGuards, state.Tactics[0].Whens[0]);
         }
 
         [Test]
@@ -150,7 +178,7 @@ namespace Jianghu.Tests
             Assert.AreEqual(2, back.Tactics.Count);
             for (int i = 0; i < 2; i++)
             {
-                Assert.AreEqual(state.Tactics[i].When, back.Tactics[i].When);
+                CollectionAssert.AreEqual(state.Tactics[i].Whens, back.Tactics[i].Whens);
                 Assert.AreEqual(state.Tactics[i].Art.Art.Name, back.Tactics[i].Art.Art.Name);
             }
             back.ClearTactic(0);

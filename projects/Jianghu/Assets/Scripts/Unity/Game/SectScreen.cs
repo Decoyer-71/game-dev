@@ -70,11 +70,11 @@ namespace Jianghu.Unity.Game
             List<string> friends = sect.FriendsOf(state);
             Fact("벗", friends.Count > 0 ? string.Join(" · ", friends) : "없음", friends.Count > 0 ? InkUi.Moss : InkUi.Ash, 3);
 
-            string note = grudge ? "이 문파는 다시는 가르치지 않는다."
-                : who.Mate != null ? who.Name + "의 사문. 공적은 내가 쌓고 심득은 " + who.Name + "의 것이 든다."
-                : !state.BelongsTo(sect.Name) ? "제 문파의 무공만 배운다. 이곳의 동료가 있으면 데려와 가르칠 수 있다."
-                : member ? "문하생은 공적이 절반만 든다."
-                : sect.Friends.Count > 0 ? "공적은 부탁과 대련으로 쌓인다. 벗이 있으면 덜 든다." : "공적은 부탁과 대련으로 쌓인다.";
+            string note = grudge ? "원한 관계. 전수 불가"
+                : who.Mate != null ? who.Name + "의 사문. 공적은 내 것, 심득은 " + who.Name + "의 것을 사용"
+                : !state.BelongsTo(sect.Name) ? "해당 문파에 소속된 사람만 배울 수 있음. 이 문파의 동료가 있으면 전수 가능"
+                : member ? "문하생은 필요 공적 절반"
+                : sect.Friends.Count > 0 ? "공적은 부탁과 대련으로 획득. 벗이 있으면 필요 공적 감소" : "공적은 부탁과 대련으로 획득";
             Text line = InkUi.Label(about, "Note", note, 21, InkUi.Ash, TextAnchor.UpperLeft);
             InkUi.Place(line.gameObject, 0, 1, 1, 1, 34, -450, 30, 384);
 
@@ -130,7 +130,7 @@ namespace Jianghu.Unity.Game
                 Text kind = InkUi.Label(rows, "Kind", (lesson.Secret ? "비전 · " : "") + Describe.Weapon(art.Discipline) + (art.Kind == ArtKind.Attack ? "법" : "") + " · " + (block == LessonBlock.Path ? "다른 문파" : Affinity.NameOf(fit)), 21,
                     fit == AffinityGrade.Fit ? InkUi.Moss : fit == AffinityGrade.Strange ? InkUi.Ash : InkUi.Crimson);
                 InkUi.Pin(kind.gameObject, 0f, 1f, 226, y - 4, 300, 42, 0f, 1f);
-                Text cost = InkUi.Label(rows, "Cost", block == LessonBlock.Known ? "이미 익힌 무공" : block == LessonBlock.Path ? "이 문파 사람에게만 전한다"
+                Text cost = InkUi.Label(rows, "Cost", block == LessonBlock.Known ? "이미 익힌 무공" : block == LessonBlock.Path ? "해당 문파 소속만 전수 가능"
                     : "공적 " + sect.NeedOf(state, who.Body, lesson) + "   ·   심득 " + sect.LoreOf(who.Body, lesson) + "   ·   " + Sect.LessonDays + "일", 21, InkUi.Ash);
                 InkUi.Pin(cost.gameObject, 0f, 1f, 34, y - 42, 520, 34, 0f, 1f);
                 Button learn = InkUi.Button(rows, "Learn " + art.Name, open ? "전수" : Reason(block), 23, () => Learn(lesson), open);
@@ -168,7 +168,7 @@ namespace Jianghu.Unity.Game
             return y - 168f;
         }
 
-        private static string Reason(LessonBlock block) => block == LessonBlock.Known ? "익힘" : block == LessonBlock.Grudge ? "원한" : block == LessonBlock.MembersOnly ? "문하생 전용" : block == LessonBlock.SecretFirst ? "비전 먼저" : block == LessonBlock.Path ? "다른 문파" : block == LessonBlock.Depth ? Sect.UltimateStage + "성 먼저" : block == LessonBlock.Merit ? "공적 부족" : "심득 부족";
+        private static string Reason(LessonBlock block) => block == LessonBlock.Known ? "익힘" : block == LessonBlock.Grudge ? "원한" : block == LessonBlock.MembersOnly ? "문하생 전용" : block == LessonBlock.SecretFirst ? "비전 먼저" : block == LessonBlock.Path ? "소속 전용" : block == LessonBlock.Depth ? Sect.UltimateStage + "성 먼저" : block == LessonBlock.Merit ? "공적 부족" : "심득 부족";
 
         private void Learn(SectArt lesson)
         {

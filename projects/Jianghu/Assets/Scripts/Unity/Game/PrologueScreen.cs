@@ -10,6 +10,7 @@ namespace Jianghu.Unity.Game
     /// <summary>
     /// 여정이 시작되기 직전까지를 보여 주는 오프닝. <c>Resources/Opening/배경/</c> 의 대본을 따른다.
     /// 영상(<c>film</c>)이 있으면 틀고, 없으면 원화를 천천히 밀고 당긴다. 폴더가 없는 주인공은 바로 이야기로 들어간다.
+    /// 대본에 「이야기 도중」 이라고 적힌 주인공은 떠날 때가 아니라 첫 장면을 겪은 뒤에 본다(<c>> 오프닝</c>).
     /// 두 번 누르면 건너뛴다.
     /// </summary>
     internal sealed class PrologueScreen : GameScreen
@@ -55,6 +56,9 @@ namespace Jianghu.Unity.Game
 
         public bool Empty => cuts.Count == 0;
 
+        /// <summary>떠날 때 틀지 않고 이야기가 부를 때 튼다.</summary>
+        public bool Midway { get; private set; }
+
         private RawImage Picture(string name)
         {
             RawImage picture = InkUi.Picture(Root, name, null);
@@ -66,6 +70,7 @@ namespace Jianghu.Unity.Game
         private void Read(string line)
         {
             if (line.Length == 0 || line.StartsWith("//")) return;
+            if (line == "이야기 도중") { Midway = true; return; }
             string[] part = line.Split('|');
             string[] way = part[2].Split('>');
             cuts.Add(new Cut { Picture = part[0].Trim(), Seconds = Number(part[1]), From = Spot(way[0]), To = Spot(way[1]), Words = Lines(part[3]), Sounds = Cues(part.Length > 4 ? part[4] : "") });

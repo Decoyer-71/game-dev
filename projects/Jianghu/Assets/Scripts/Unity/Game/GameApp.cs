@@ -163,7 +163,7 @@ namespace Jianghu.Unity.Game
                     if (heroes.Chosen == null) continue;
                     State = Library.Begin(heroes.Chosen, heroes.HeroName, (uint)System.Environment.TickCount | 1u);
                     yield return Cover();
-                    yield return Prologue(heroes.Chosen.Background);
+                    yield return Prologue(heroes.Chosen.Background, false);
                 }
                 yield return Cover();
                 do
@@ -180,15 +180,17 @@ namespace Jianghu.Unity.Game
             }
         }
 
-        /// <summary>새로 떠날 때만 본다. 막이 걷힌 채 시작하고 어두워지며 끝난다.</summary>
-        private IEnumerator Prologue(string background)
+        /// <summary>주인공의 오프닝. 새로 떠날 때나, 대본이 정했으면 첫 장면 뒤에 본다. 막이 내린 채 시작하고 내린 채 끝난다.</summary>
+        internal IEnumerator Prologue(string background, bool midway)
         {
             var prologue = new PrologueScreen(this, background);
-            if (!prologue.Empty)
+            if (!prologue.Empty && prologue.Midway == midway)
             {
+                toast.Hush(true);
                 yield return Uncover(0f);
                 yield return prologue.Run();
                 yield return Cover(0f);
+                toast.Hush(false);
             }
             prologue.Close();
         }
@@ -244,7 +246,26 @@ namespace Jianghu.Unity.Game
             ending.Close();
         }
 
-        public void Save() => JourneySlots.Write(0, State);
+        /// <summary>자동 저장 한 장을 새로 넘기는 간격(초). 땅을 옮기면 그 전이라도 넘긴다.</summary>
+        private const float AutoEvery = 180f;
+        private float autoAt = -1f;
+        private string autoPlace;
+
+        /// <summary>이어하기를 적고, 때가 되면 자동 저장 한 장을 더 남긴다.</summary>
+        public void Save()
+        {
+            JourneySlots.Write(0, State);
+            if (autoAt >= 0f && Time.realtimeSinceStartup - autoAt < AutoEvery && autoPlace == State.Place) return;
+            KeepBehind();
+        }
+
+        /// <summary>지금 여정을 자동 저장 한 장으로 남긴다. 다른 기록을 불러오기 전에도 부른다 — 하던 것이 날아가지 않게.</summary>
+        public void KeepBehind()
+        {
+            JourneySlots.WriteAuto(State);
+            autoAt = Time.realtimeSinceStartup;
+            autoPlace = State.Place;
+        }
 
         // ─────────────── 화면 사이 ───────────────
 
@@ -293,6 +314,11 @@ namespace Jianghu.Unity.Game
     {
         private const float Seconds = 3.4f;
 
+        private bool hushed;
+
+        /// <summary>영상이 도는 동안에는 알림을 감추고 시계도 멈춘다. 끝나면 이어서 보인다.</summary>
+        public void Hush(bool on) => hushed = on;
+
         public static ToastLine Build(Transform parent)
         {
             GameObject go = InkUi.Group(parent, "Toasts");
@@ -313,10 +339,11 @@ namespace Jianghu.Unity.Game
             StartCoroutine(Leave(back.gameObject.AddComponent<CanvasGroup>()));
         }
 
-        private static IEnumerator Leave(CanvasGroup group)
+        private IEnumerator Leave(CanvasGroup group)
         {
             for (float t = 0f; t < Seconds; t += Tick.Step)
             {
+                while (hushed) { group.alpha = 0f; yield return null; }
                 group.alpha = Mathf.Min(1f, t / 0.25f, (Seconds - t) / 0.6f);
                 yield return null;
             }

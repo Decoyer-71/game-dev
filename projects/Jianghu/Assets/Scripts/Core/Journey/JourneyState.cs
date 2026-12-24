@@ -129,13 +129,14 @@ namespace Jianghu.Core.Journey
             Silver += goods.SellPrice;
         }
 
-        public bool CanUse(Goods goods) => goods.Heals > 0 && Injury > 0 && CountOf(goods) > 0;
+        public bool CanUse(Goods goods) => goods.Heals > 0 && (Injury > 0 || Vigor < 100) && CountOf(goods) > 0;
 
         public void Use(Goods goods)
         {
             if (!CanUse(goods)) throw new InvalidOperationException("지금은 쓸 수 없다: " + goods.Name);
             Spend(goods, 1);
             Heal(goods.Heals);
+            Refresh(goods.Heals * VigorPerHeal);
         }
 
         // ─────────────── 시간과 몸 ───────────────
@@ -144,6 +145,7 @@ namespace Jianghu.Core.Journey
         {
             if (days < 0) throw new ArgumentOutOfRangeException(nameof(days));
             Day += days;
+            Refresh(days * VigorPerDay);
         }
 
         /// <summary>한뎃잠. 돈이 들지 않지만 더디게 낫는다.</summary>
@@ -151,6 +153,8 @@ namespace Jianghu.Core.Journey
         {
             PassDays(days);
             Heal(days * InjuryHealedPerDay);
+            Refresh(days * (VigorAtCamp - VigorPerDay));
+            Wake();
         }
 
         /// <summary>객잔에서 하루 묵는다. 빨리 낫고, 다음 싸움을 기세를 품고 시작한다.</summary>
@@ -160,6 +164,8 @@ namespace Jianghu.Core.Journey
             Silver -= price;
             PassDays(1);
             Heal(InjuryHealedAtInn);
+            Refresh(100);
+            Wake();
             Fresh = true;
         }
 
@@ -197,12 +203,17 @@ namespace Jianghu.Core.Journey
         public void Deepen(Dantian which, int amount) => AddMark(Growth.BonusMark(which), amount);
 
         /// <summary>벗과 겨룬 비무에서 졌다. 날은 가지 않고 멍만 든다.</summary>
-        public void SufferSpar() => Hurt(SparInjury);
+        public void SufferSpar()
+        {
+            Hurt(SparInjury);
+            SetVigor(Math.Min(Vigor, VigorAfterSpar));
+        }
 
         public void SufferDefeat()
         {
             PassDays(DefeatDays);
             Hurt(DefeatInjury);
+            SetVigor(VigorAfterDefeat);
         }
 
         /// <summary>지금의 몸. 내상만큼 체력이 깎여 있다.</summary>
@@ -258,7 +269,7 @@ namespace Jianghu.Core.Journey
 
             // 순서에 있던 초식을 기본으로 올리면 둘이 자리를 바꾼다.
             int at = tactics.FindIndex(t => t.Art == art);
-            if (at >= 0) tactics[at] = new Tactic(tactics[at].When, equipped[art.Art.Kind]);
+            if (at >= 0) tactics[at] = new Tactic(tactics[at].Whens, equipped[art.Art.Kind]);
             equipped[art.Art.Kind] = art;
         }
 
@@ -269,7 +280,7 @@ namespace Jianghu.Core.Journey
             if (!equipped.ContainsKey(art.Art.Kind)) { equipped[art.Art.Kind] = art; return; }
             if (art.Art.Kind != ArtKind.Attack || tactics.Count >= MaxTactics) return;
             TacticWhen? when = TacticRule.Against(StanceRule.StrongAgainst(art.Art));
-            if (when.HasValue && !tactics.Exists(t => t.When == when.Value)) tactics.Add(new Tactic(when.Value, art));
+            if (when.HasValue && !tactics.Exists(t => t.Aims(when.Value))) tactics.Add(new Tactic(when.Value, art));
         }
 
         // ─────────────── 초식 순서 ───────────────
@@ -281,7 +292,9 @@ namespace Jianghu.Core.Journey
         public IReadOnlyList<Tactic> Tactics => tactics;
 
         /// <summary>순서의 한 줄을 정한다. 기본 초식이나 다른 줄에 있던 것이면 서로 자리를 바꾼다. 줄 수와 같은 번호면 새로 더한다.</summary>
-        public void SetTactic(int index, TacticWhen when, LearnedArt art)
+        public void SetTactic(int index, TacticWhen when, LearnedArt art) => SetTactic(index, new[] { when }, art);
+
+        public void SetTactic(int index, IReadOnlyList<TacticWhen> whens, LearnedArt art)
         {
             if (index < 0 || index > tactics.Count || index >= MaxTactics) throw new ArgumentOutOfRangeException(nameof(index));
             if (!arts.Contains(art) || art.Art.Kind != ArtKind.Attack) throw new ArgumentException("순서에 넣을 수 없는 무공이다.", nameof(art));
@@ -296,9 +309,9 @@ namespace Jianghu.Core.Journey
             if (at >= 0 && at != index)
             {
                 if (old == null) throw new InvalidOperationException("이미 순서에 있는 무공이다.");
-                tactics[at] = new Tactic(tactics[at].When, old);
+                tactics[at] = new Tactic(tactics[at].Whens, old);
             }
-            var line = new Tactic(when, art);
+            var line = new Tactic(whens, art);
             if (index < tactics.Count) tactics[index] = line; else tactics.Add(line);
         }
 
@@ -371,6 +384,13 @@ namespace Jianghu.Core.Journey
             Deepen(DantianUsedBy(art.Art.Kind), 1);
         }
 
+        /// <summary>수련을 마치면 몇 성인가. 대성공은 두 성이다.</summary>
+        public int StageAfterTraining(LearnedArt art, bool great)
+        {
+            int peak = Math.Min(MartialStage.MaxStage, Affinity.MaxStage(Affinity.Of(Alignment, art.Art)));
+            return Math.Max(art.Stage, Math.Min(peak, art.Stage + (great ? 2 : 1)));
+        }
+
         /// <summary>내공은 하단전, 초식은 중단전, 경공은 상단전으로 한다.</summary>
         public static Dantian DantianUsedBy(ArtKind kind) => kind == ArtKind.Internal ? Dantian.Lower : kind == ArtKind.Movement ? Dantian.Upper : Dantian.Middle;
 
@@ -388,11 +408,19 @@ namespace Jianghu.Core.Journey
             foreach (Tactic line in tactics) Practice(line.Art, sessions);
         }
 
+        private static readonly int[] LetterSteps = { Invention.InsightStage }, OwnSteps = { Invention.InsightStage, Invention.MasteryStage };
+
         private void Practice(LearnedArt art, int sessions)
         {
-            bool before = art.Stage >= Invention.InsightStage;
+            int before = art.Stage;
             if (!IsAtPeak(art)) art.Train(sessions);
-            if (!before && art.Stage >= Invention.InsightStage) insights.Add(art);
+            bool own = Invention.IsOwn(art.Art);
+            foreach (int step in own ? OwnSteps : LetterSteps)
+            {
+                if (before >= step || art.Stage < step) continue;
+                insights.Add(art);
+                if (own) Deepen(DantianUsedBy(art.Art.Kind), Invention.OwnInsight);
+            }
             if (!art.Art.Discipline.IsSupport()) MasteryIn(art.Art.Discipline).Train(sessions);
         }
 
@@ -431,7 +459,7 @@ namespace Jianghu.Core.Journey
         public IReadOnlyList<TacticMove> ToMoves()
         {
             var moves = new List<TacticMove>();
-            foreach (Tactic line in tactics) moves.Add(new TacticMove(line.When, Holding(line.Art)));
+            foreach (Tactic line in tactics) moves.Add(new TacticMove(line.Whens, Holding(line.Art)));
             return moves;
         }
 
@@ -452,8 +480,13 @@ namespace Jianghu.Core.Journey
             return fresh ? FreshMomentum : 0;
         }
 
-        /// <summary>이긴 싸움도 몸에 남는다 — 잃은 체력의 십분의 일이 내상이 된다.</summary>
-        public void BearWounds(int healthLeft, int maxHealth) => Hurt((maxHealth - healthLeft) * 10 / maxHealth);
+        /// <summary>이긴 싸움도 몸에 남는다 — 잃은 체력의 십분의 일이 내상이 되고, 한숨 돌려 되찾은 만큼을 뺀 나머지가 빈 채로 남는다.</summary>
+        public void BearWounds(int healthLeft, int maxHealth)
+        {
+            int start = Vigor, left = Clamp(healthLeft * 100 / maxHealth, 1, 100);
+            Hurt(Math.Max(0, start - left) / 10);
+            SetVigor(left + Math.Max(0, start - left) * BreathBack / 100);
+        }
 
         // ─────────────── 저장에서 되살리기 ───────────────
 

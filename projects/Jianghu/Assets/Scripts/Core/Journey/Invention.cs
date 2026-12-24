@@ -7,12 +7,24 @@ namespace Jianghu.Core.Journey
 {
     /// <summary>
     /// 창안(創案) — 익힌 무공에서 **글자를 깨치고**, 깨친 글자를 이어 새 무공을 짓는다.
-    /// 수치는 여기서 정하지 않는다. 이름이 정한다(<see cref="MartialArtFactory"/>).
+    /// 수치는 이름이 정한다(<see cref="MartialArtFactory"/>). 다만 스스로 지은 무공은 **앞에 둔 글자일수록 짙다**(<see cref="Lean"/>) — 참중과 중참은 다른 무공이다.
+    /// 옛 무공 138종은 이 규칙을 타지 않는다.
     /// </summary>
     public static class Invention
     {
         /// <summary>이 경지에 이르면 그 무공 이름의 글자를 깨친다.</summary>
         public const int InsightStage = 5;
+
+        /// <summary>첫 글자는 제 힘의 이만큼(%)을 더 내고, 끝 글자는 이만큼 덜 낸다. 이득도 대가도 함께 짙어진다.</summary>
+        public const int Lean = 30;
+
+        /// <summary>
+        /// 스스로 지은 무공이 <see cref="InsightStage"/> 성과 <see cref="MasteryStage"/> 성에 이르면 그 무공이 쓰는 단전이 이만큼 깊어진다.
+        /// 옛 무공은 5성에 새 글자를 주지만, 지은 무공의 글자는 이미 아는 것이라 대신 몸이 깊어진다.
+        /// </summary>
+        public const int OwnInsight = 3;
+
+        public const int MasteryStage = 10;
 
         /// <summary>무공 하나를 짓는 데 드는 날.</summary>
         public const int Days = 7;
@@ -65,7 +77,7 @@ namespace Jianghu.Core.Journey
 
             List<Morpheme> known = KnownLetters(state);
             foreach (Morpheme letter in letters)
-                if (!known.Contains(letter)) { problem = letter.Korean + "(" + letter.Hanja + ")은 아직 깨치지 못한 글자다."; return null; }
+                if (!known.Contains(letter)) { problem = letter.Korean + "(" + letter.Hanja + ") — 아직 습득하지 못한 구결"; return null; }
             if (kind == ArtKind.Attack && !Weapons(state).Contains(weapon)) { problem = "그 무기는 아직 손에 익지 않았다."; return null; }
 
             string name = NameOf(letters, kind);
@@ -74,7 +86,7 @@ namespace Jianghu.Core.Journey
             MartialArt old = MartialArtCatalog.ByName(name);
             if (old != null)
             {
-                problem = Affinity.CanLearn(state, old) ? null : old.School + "의 무공이다. 그 문파 사람이 아니면 익히지 않는 것이 강호의 법도다.";
+                problem = Affinity.CanLearn(state, old) ? null : "이미 있는 " + old.School + "의 무공. 해당 문파에 소속된 사람만 배울 수 있음.";
                 return problem == null ? old : null;
             }
 
@@ -145,20 +157,28 @@ namespace Jianghu.Core.Journey
             return state.Learn(art);
         }
 
+        /// <summary>그 자리의 글자가 제 힘의 몇 %를 내는가. 옛사람이 지은 이름은 자리를 타지 않는다.</summary>
+        public static int ShareAt(int index, int count) => count < 2 ? 100 : index == 0 ? 100 + Lean : index == count - 1 ? 100 - Lean : 100;
+
         /// <summary>이름과 종류만으로 지은 무공을 다시 만든다. 저장에서 되살릴 때 쓴다.</summary>
         public static MartialArt Rebuild(string name, ArtKind kind, Discipline weapon)
         {
             Discipline discipline = kind == ArtKind.Internal ? Discipline.InnerArt : kind == ArtKind.Movement ? Discipline.Movement : weapon;
             // 계층은 문파무학과 같다 — 범위 글자까지 쓸 수 있고, 극한·절대경지의 글자는 쓸 수 없다.
-            return MartialArtFactory.Create(IdPrefix + name, name, kind, ArtTier.Major, discipline, alignment: null);
+            MartialArt plain = MartialArtFactory.Create(IdPrefix + name, name, kind, ArtTier.Major, discipline, alignment: null);
+            ParsedArtName parsed = MartialArtFactory.Decompose(plain);
+            ArtStatDelta lean = parsed.Body[0].Delta * (Lean / 100.0) + parsed.Body[parsed.Body.Count - 1].Delta * (-Lean / 100.0);
+            return MartialArt.FromMorphemes(plain.Id, name, null, discipline, null, parsed.Delta + lean, parsed.QiCost, ArtTier.Major, 1,
+                parsed.CounterTargets, parsed.Rule, parsed.Scope, parsed.PreferredRow, parsed.Kind);
         }
 
         /// <summary>글자를 깨친 순간의 한 줄.</summary>
         public static string InsightLine(LearnedArt art)
         {
+            if (IsOwn(art.Art)) return art.Art.Name + " " + art.Stage + "성 — 몸에 밴 나의 무공. " + Growth.Names[(int)JourneyState.DantianUsedBy(art.Art.Kind)] + " +" + OwnInsight;
             var names = new List<string>();
             foreach (Morpheme letter in LettersOf(art.Art)) names.Add(letter.Korean + "(" + letter.Hanja + ")");
-            return art.Art.Name + " " + art.Stage + "성 — 글자를 깨쳤다: " + string.Join(" · ", names);
+            return art.Art.Name + " " + art.Stage + "성 — 구결 습득: " + string.Join(" · ", names);
         }
 
         public static bool IsOwn(MartialArt art) => art.Id.StartsWith(IdPrefix, StringComparison.Ordinal);

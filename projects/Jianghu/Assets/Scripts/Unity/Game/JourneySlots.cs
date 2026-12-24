@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Jianghu.Unity.Game
 {
     /// <summary>
-    /// 여정이 적힌 파일들. 저절로 적히는 하나와 사람이 골라 적는 스무 칸이다.
+    /// 여정이 적힌 파일들. 이어하기 하나, 주인공마다 네 장씩 돌려 적는 자동 저장, 사람이 골라 적는 스무 칸이다.
     /// 점검 스크립트는 <see cref="GameApp.SaveName"/> 을 바꿔 사람의 여정을 건드리지 않는다.
     /// </summary>
     internal static class JourneySlots
@@ -16,9 +16,35 @@ namespace Jianghu.Unity.Game
         /// <summary>저절로 적히는 파일의 이름. 칸들은 이 이름 뒤에 번호가 붙는다.</summary>
         private static string Name => GameApp.SaveName;
 
-        /// <summary>0 이면 저절로 적히는 것, 1 부터는 사람이 고른 칸.</summary>
+        /// <summary>자동 저장의 첫 번호와, 주인공 하나가 돌려 쓰는 장수. 주인공마다 자리가 따로라 다른 여정을 덮지 않는다.</summary>
+        private const int AutoFrom = 101, AutoPerHero = 4;
+
+        /// <summary>0 이면 이어하기, 1 부터는 사람이 고른 칸, 101 부터는 자동 저장.</summary>
         public static string PathOf(int slot) =>
-            Path.Combine(Application.persistentDataPath, slot == 0 ? Name : Path.GetFileNameWithoutExtension(Name) + "-" + slot.ToString("00") + Path.GetExtension(Name));
+            Path.Combine(Application.persistentDataPath, slot == 0 ? Name : Path.GetFileNameWithoutExtension(Name) + (slot >= AutoFrom ? "-auto" + (slot - AutoFrom + 1).ToString("00") : "-" + slot.ToString("00")) + Path.GetExtension(Name));
+
+        public static bool IsAuto(int slot) => slot == 0 || slot >= AutoFrom;
+
+        /// <summary>적혀 있는 자동 저장. 새것부터.</summary>
+        public static List<int> Autos()
+        {
+            var found = new List<int>();
+            for (int i = 0; i < AutoPerHero * 3; i++) if (Has(AutoFrom + i)) found.Add(AutoFrom + i);
+            found.Sort((a, b) => File.GetLastWriteTimeUtc(PathOf(b)).CompareTo(File.GetLastWriteTimeUtc(PathOf(a))));
+            return found;
+        }
+
+        /// <summary>그 주인공의 네 장 가운데 빈 것, 없으면 가장 오래된 것에 적는다.</summary>
+        public static void WriteAuto(JourneyState state)
+        {
+            int first = AutoFrom + (int)state.Alignment * AutoPerHero, oldest = first;
+            for (int slot = first; slot < first + AutoPerHero; slot++)
+            {
+                if (!Has(slot)) { oldest = slot; break; }
+                if (File.GetLastWriteTimeUtc(PathOf(slot)) < File.GetLastWriteTimeUtc(PathOf(oldest))) oldest = slot;
+            }
+            Write(oldest, state);
+        }
 
         public static bool Has(int slot) => File.Exists(PathOf(slot));
 
@@ -27,7 +53,7 @@ namespace Jianghu.Unity.Game
             get
             {
                 for (int slot = 0; slot <= Count; slot++) if (Has(slot)) return true;
-                return false;
+                return Autos().Count > 0;
             }
         }
 

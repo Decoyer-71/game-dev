@@ -17,6 +17,8 @@ namespace Jianghu.Unity.Game
         /// <summary>동료. 나면 null.</summary>
         public Companion Mate { get; private set; }
 
+        public bool Woman => Mate != null && Mate.Woman;
+
         public static Trainee Me(GameApp app) => new Trainee { Name = app.State.HeroName, Look = app.HeroFace, Body = app.State };
 
         public static Trainee Of(GameApp app, Companion who) => new Trainee { Name = who.Name, Look = who.Look, Body = who.BodyIn(app.State), Mate = who };

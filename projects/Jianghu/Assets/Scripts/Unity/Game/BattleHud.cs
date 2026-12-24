@@ -74,10 +74,11 @@ namespace Jianghu.Unity.Game
 
             Button speed = null;
             Image mark = null;
-            speed = InkUi.IconButton(controls.transform, "Speed", Glyph.Fast, "F", "", 58f, () => { Fast = !Fast; Tint(); });
-            InkUi.Pin(speed.gameObject, 1f, 1f, -56, -54, 58, 58);
+            speed = InkUi.Button(controls.transform, "Speed", "2배속", 23, () => { Fast = !Fast; Tint(); });
+            InkUi.Pin(speed.gameObject, 1f, 1f, -24, -24, 150, 50, 1f, 1f);
+            InkUi.Pin(InkUi.Key(speed.transform, "F", 22f), 1f, 0f, 2, -6, 24, 22, 1f, 0f);
             mark = InkUi.Fill(speed.transform, "Fast", InkUi.Gold);          // 켜져 있으면 아래에 금줄이 그어진다
-            InkUi.Pin(mark.gameObject, 0.5f, 0f, 0, -8, 46, 3);
+            InkUi.Pin(mark.gameObject, 0.5f, 0f, -8, 4, 76, 3);
             Tint();
             void Tint() { if (mark != null) mark.enabled = Fast; }
         }
@@ -398,7 +399,13 @@ namespace Jianghu.Unity.Game
 
             Morpheme form = CrisisRule.FormOf(art);
             IReadOnlyList<Morpheme> letters = art.IsMorphemeDerived ? MartialArtFactory.Decompose(art).Body : new Morpheme[0];
-            for (int i = 0; i < letters.Count; i++)
+            // 절대비기는 세상이 부르는 이름이라 글자와 다르다. 이름의 한자를 모두 잿빛으로 적는다.
+            for (int i = 0; art.Secret != null && i < art.Name.Length; i++)
+            {
+                Text small = InkUi.Label(sky.transform, "Hanja" + i, SecretArts.HanjaOf(art)[i].ToString(), 24, InkUi.Faint, TextAnchor.MiddleCenter, true).Outlined();
+                InkUi.Pin(small.gameObject, 0.5f, 1, (i - (art.Name.Length - 1) * 0.5f) * Big * 0.86f, -226, 140, 36);
+            }
+            for (int i = 0; art.Secret == null && i < letters.Count; i++)
             {
                 Morpheme letter = letters[i];
                 int at = art.Name.IndexOf(letter.Korean);
@@ -408,7 +415,7 @@ namespace Jianghu.Unity.Game
                 Text small = InkUi.Label(sky.transform, "Hanja" + i, letter.Hanja + (known ? " " + letter.Meaning : ""), 24, known ? InkUi.Gold : InkUi.Faint, TextAnchor.MiddleCenter, true).Outlined();
                 InkUi.Pin(small.gameObject, 0.5f, 1, (at - (art.Name.Length - 1) * 0.5f) * Big * 0.86f, -226, 140, 36);
             }
-            Text tell = InkUi.Label(sky.transform, "Tell", CrisisRule.TellOf(art), 28, InkUi.Paper, TextAnchor.MiddleCenter, true).Outlined();
+            Text tell = InkUi.Label(sky.transform, "Tell", (art.Secret != null && form != null && state.MarkOf(LetterMark(form)) > 0 ? form.Meaning + " · " : "") + CrisisRule.TellOf(art), 28, InkUi.Paper, TextAnchor.MiddleCenter, true).Outlined();
             InkUi.Place(tell.gameObject, 0, 1, 1, 1, 20, -300, 20, 250);
 
             // 넷이면 칸이 좁다. 그림과 글자를 한 치수씩 줄인다.
@@ -442,6 +449,52 @@ namespace Jianghu.Unity.Game
                 if (backing == null) InkUi.Chip(button.transform, "위력 반감", at, 34f, Missing, 32f);
                 else foreach (string kind in CrisisRule.StrongForms(answer)) at = InkUi.Chip(button.transform, kind, at, 34f, InkUi.Jade, 32f);
             }
+        }
+
+        /// <summary>답할 수 있는 시간(초). 다 돌면 그대로 맞는다.</summary>
+        public const float Limit = 7f;
+
+        private Image ring;
+        private Text count;
+        private int shownCount;
+
+        /// <summary>화면 가운데에서 한 바퀴 도는 시간. 가운데 숫자는 남은 초다.</summary>
+        public void Remain(float left)
+        {
+            if (ring == null)
+            {
+                GameObject dial = InkUi.Group(root.transform, "Clock");
+                InkUi.Pin(dial, 0.5f, 0.5f, 0, -20, 132, 132);
+                Disc(dial.transform, "Rim", new Color(0f, 0f, 0f, 0.55f), 0f);
+                ring = Disc(dial.transform, "Left", InkUi.Gold, 5f);
+                ring.type = Image.Type.Filled;
+                ring.fillMethod = Image.FillMethod.Radial360;
+                ring.fillOrigin = (int)Image.Origin360.Top;
+                ring.fillClockwise = false;
+                Disc(dial.transform, "Core", new Color(0.04f, 0.035f, 0.035f, 1f), 16f);
+                count = InkUi.Label(dial.transform, "Count", "", 62, InkUi.Paper, TextAnchor.MiddleCenter, true);
+                InkUi.Place(count.gameObject, 0, 0, 1, 1, 0, 4, 0, 0);
+            }
+            bool hurry = left <= 3f;
+            ring.fillAmount = Mathf.Clamp01(left / Limit);
+            ring.color = count.color = hurry ? new Color(1f, 0.36f, 0.26f) : InkUi.Gold;
+            int now = Mathf.CeilToInt(left);
+            if (now != shownCount)
+            {
+                shownCount = now;
+                count.text = now.ToString();
+                if (now > 0) Sound.Play(hurry ? "notice" : "cursor", hurry ? 0.6f : 0.4f, hurry ? 1.25f : 0.9f, 0f);
+            }
+            float beat = 1f - (now - left);          // 초가 바뀌는 순간 커졌다 돌아온다
+            count.transform.localScale = Vector3.one * (1f + (hurry ? 0.5f : 0.2f) * Mathf.Clamp01((beat - 0.75f) * 4f));
+        }
+
+        private static Image Disc(Transform parent, string name, Color color, float inset)
+        {
+            Image disc = InkUi.Fill(parent, name, color);
+            disc.sprite = InkUi.Frame("disc");
+            InkUi.Place(disc.gameObject, 0, 0, 1, 1, inset, inset, inset, inset);
+            return disc;
         }
 
         public void Choose(int index) => Chosen = index;

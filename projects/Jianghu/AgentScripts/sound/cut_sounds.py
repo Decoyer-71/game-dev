@@ -135,6 +135,11 @@ SHOTS = {
     "parry":         (-2, -26, [cut("iron", 0.129, 0.32, speed=1.2, fade=0.12), cut("sword", 4.335, 0.60, gain=-3, speed=1.1, hard=4, fade=0.3),
                                 cut("metal_hit", 0.357, 1.50, gain=-5, speed=1.15, low=180, fade=0.9),
                                 cut("scrape", 0.52, 1.75, gain=-7, at=0.01, speed=1.3, low=900, fade=0.8, rise=0.004)]),
+    # 노린 자세에 제 초식이 맞은 순간 = 살을 가르는 첫 타격 + 맑게 튀는 쇠 + 잘게 부서지는 유리빛
+    "hit_true":      (-1, -26, [cut("swing_hit", 42.200, 0.26, low=70, fade=0.12), cut("iron", 0.129, 0.30, gain=-2, speed=1.7, low=900, fade=0.12),
+                                cut("metal_hit", 0.357, 0.90, gain=-5, speed=1.55, low=700, fade=0.6), cut("glass", 1.1, 0.7, gain=-9, at=0.03, speed=1.25, low=1500, fade=0.45)]),
+    "hit_true_2":    (-1, -26, [cut("swing_hit", 42.200, 0.26, speed=1.1, low=70, fade=0.12), cut("iron", 0.129, 0.30, gain=-2, speed=1.9, low=900, fade=0.12),
+                                cut("metal_hit", 0.357, 0.90, gain=-5, speed=1.74, low=700, fade=0.6), cut("glass", 1.1, 0.7, gain=-9, at=0.03, speed=1.4, low=1500, fade=0.45)]),
     "crisis":        (-4, -30, [cut("downer", 0.0, 2.05, low=110, speed=1.15, fade=0.8),
                                 cut("low_ring", 0.0, 2.6, gain=-4, speed=1.4, low=120, fade=1.2)]),
     "finisher":      (-1, -26, [cut("boom", 0.262, 1.7, gain=-3, low=60, fade=0.9), cut("blast", 0.02, 1.2, low=100, fade=0.6),

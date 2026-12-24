@@ -52,13 +52,33 @@ namespace Jianghu.Unity.Stage
                 if (piece.Flat) Lay(piece);
                 else Stand(piece.Picture, (float)piece.At.X, (float)piece.At.Z, (float)piece.Height * (BeforeGate(piece) ? 0.3f : 1f), piece.Flip);
             }
+            Kindle();
             ContactShade.Spread(root, soles);
+            CloudDrift.Spread(root, field);
             foreach (string[] w in field.Looks)
             {
                 if (Mood.Read(w)) continue;
                 if (w[0] == "등불") PaintedSet.Hang(root, PaintedSet.ReadLamp(w));
                 else if (w[0] == "둘레") Surround(w[1].Split('|'), Number(w[2]));
                 else Debug.LogError("[Stage] 모르는 말 " + w[0]);
+            }
+        }
+
+        /// <summary>사람이 사는 집. 해가 지면 문 앞에 불이 켜진다.</summary>
+        private static readonly HashSet<string> Homes = new HashSet<string>
+        {
+            "inn", "smithy", "greenshop", "redshop", "silkshop", "tilehouse", "smalltile", "thatch", "strawhut", "hut", "house", "teahut", "tavern", "restaurant", "warehouse", "watermill",
+            "taohouse", "taohall", "mainhall", "dorm", "nunnery", "chiefhouse", "armory", "culthouse", "culthall", "belltower", "shrine", "tent", "fisher", "boat1", "lamp",
+        };
+
+        private void Kindle()
+        {
+            foreach (FieldPiece piece in field.Pieces)
+            {
+                if (!Homes.Contains(piece.Picture)) continue;
+                bool post = piece.Picture == "lamp";
+                float tall = (float)piece.Height;
+                NightLamp.Hang(root, new Vector3((float)piece.At.X, post ? tall * 0.8f : Mathf.Clamp(tall * 0.42f, 1.5f, 2.6f), (float)piece.At.Z - (post ? 0.3f : 1.3f)), post ? 5f : 7f, post ? 6f : 5f + tall * 0.7f);
             }
         }
 

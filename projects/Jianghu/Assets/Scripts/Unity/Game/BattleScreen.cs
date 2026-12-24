@@ -550,13 +550,18 @@ namespace Jianghu.Unity.Game
             string note = PlainNote(strike.Note);
             if (note.Length > 0 && last) Pop(target.Actor.Chest, note, InkUi.Jade, 24);
             bool strong = strike.Note != null && strike.Note.Contains("[허점]"), dull = IsDull(strike), blocked = last && Blocks(target, strike);
-            if (last && strong) Splash(target.Actor.OverHead + Vector3.up * 0.75f, "허점", InkUi.Gold, 84f);
+            if (last && strong)
+            {
+                // 짜 둔 초식이 적의 자세에 맞아떨어졌다. 누구의 무엇이 통했는지 한눈에 보이게 한다.
+                Splash(target.Actor.OverHead + Vector3.up * 0.75f, target.Ours ? "허점" : "허점 적중", target.Ours ? InkUi.Blood : InkUi.Gold, target.Ours ? 72f : 96f);
+                if (!target.Ours) App.StartCoroutine(Glitter(target.Actor.Chest, right));
+            }
             else if (last && dull) Splash(target.Actor.OverHead + Vector3.up * 0.75f, "막힘", InkUi.Faint, 62f);
             ShowHealth(target, healthLeft);
             if (lastShare == 0 && !guarded)
                 Slash.Spray(target.Actor.Chest, last ? heavy ? 5 : 3 : 1, heavy && last ? 7f : 4.2f, heavy && last ? 0.075f : 0.045f,
                     target.Ours ? new Color(1.1f, 0.24f, 0.2f) : AuraOf(App.State.Alignment), last ? 0.32f : 0.2f);
-            Sound.Play(guarded || blocked ? "clang" : strike.Note != null && strike.Note.StartsWith("[파훼]") ? "parry" : heavy && last ? "hit_heavy" : last ? tempo.Hit : "hit", last ? 1f : 0.65f);
+            if (!(last && strong && !target.Ours)) Sound.Play(guarded || blocked ? "clang" : strike.Note != null && strike.Note.StartsWith("[파훼]") ? "parry" : heavy && last ? "hit_heavy" : last ? tempo.Hit : "hit", last ? 1f : 0.65f);
             App.Stage.Shake(last ? tempo.Shake + (heavy ? 0.05f : 0f) : 0.025f);
             if (last) App.Stage.Punch(tempo.Punch);
 
@@ -586,6 +591,21 @@ namespace Jianghu.Unity.Game
             if (heavy || crit) { App.StartCoroutine(Thrown(target, right)); return; }
             target.FreeAt = Time.time + 0.32f;
             App.StartCoroutine(target.Actor.Recoil(tempo.Knock));
+        }
+
+        /// <summary>허점을 찌른 자리에서 금빛이 두 번에 걸쳐 튀어 오른다.</summary>
+        private IEnumerator Glitter(Vector3 at, bool right)
+        {
+            var gold = new Color(1.6f, 1.15f, 0.4f);
+            Sound.Play("hit_true", 1f, 1f, 0.03f);
+            App.Stage.Punch(2.4f);
+            DotSpell.Cast("hit", at, 3.6f, right, new Color(2f, 1.7f, 0.9f), 0.45f);
+            Slash.Spray(at, 9, 8.5f, 0.06f, gold, 0.4f, 0.008f);
+            Slash.Halo(at, 2.3f, 0.06f, gold, 0.5f);
+            Impact.Embers(at, gold, 46, 11f);
+            yield return Wait(0.09f);
+            Slash.Spray(at + Vector3.up * 0.3f, 6, 5.5f, 0.045f, Color.white * 1.3f, 0.3f, 0.01f);
+            Impact.Embers(at + Vector3.up * 0.3f, gold, 28, 7f);
         }
 
         /// <summary>큰 타격의 불꽃. 정파는 차고, 사파와 적은 뜨겁고, 마교는 검붉다.</summary>
@@ -648,28 +668,32 @@ namespace Jianghu.Unity.Game
             yield return App.Stage.Mute(1f, 0.35f);
 
             yield return GuideCard.Once(App, "살초", "살초 대응",
-                (Glyph.Guard, "방어", "빠른 초식의 답. 내공이 받쳐 준다"),
-                (Glyph.Dodge, "회피", "무겁거나 곧은 초식의 답. 경공이 받쳐 준다"),
-                (Glyph.Parry, "반격", "속이거나 휘어 오는 초식의 답. 손에 든 초식이 받쳐 준다"),
-                (Glyph.Look, "이름 읽기", "무공 이름의 글자가 어떤 초식인지 말해 준다. 겪은 글자는 금빛으로 뜻이 보인다"));
+                (Glyph.Guard, "방어", "빠른 초식의 답. 내공을 익혔어야 온전한 효과"),
+                (Glyph.Dodge, "회피", "무겁거나 곧은 초식의 답. 경공을 익혔어야 온전한 효과"),
+                (Glyph.Parry, "반격", "속이거나 휘어 오는 초식의 답. 내 초식으로 되받아치기"),
+                (Glyph.Look, "이름 읽기", "무공 이름의 글자가 곧 단서. 한 번 겪은 글자는 금빛으로 뜻 표시"),
+                (Glyph.Day, "제한 시간", "가운데 원이 한 바퀴 돌 때까지. 고르지 못하면 그대로 피격"));
             ShowTags(false);
             var panel = new CrisisPanel(Root, App.State, battle, foe.Actor.Look, Answers);
             int threatened = battle.CrisisAllyIndex, choices = Answers.Length + (threatened >= 0 ? 1 : 0);
-            while (panel.Chosen < 0)
+            float left = CrisisPanel.Limit;
+            while (panel.Chosen < 0 && left > 0f)
             {
+                panel.Remain(left);
                 for (int i = 0; i < choices; i++) if (Press.Down(KeyCode.Alpha1 + i)) panel.Choose(i);
                 yield return null;
+                left -= Tick.Step;
             }
-            bool entrusted = panel.Chosen == Answers.Length;          // 나서지 않고 노려진 동료에게 맡긴다
+            bool late = panel.Chosen < 0, entrusted = late ? threatened >= 0 : panel.Chosen == Answers.Length;          // 나서지 않으면 노려진 동료가 제 버릇대로 받는다
             Side stands = entrusted ? mates[threatened] : hero;
-            CrisisAnswer answer = entrusted ? battle.AllyAt(threatened).Knack : Answers[panel.Chosen].answer;
+            CrisisAnswer? answer = entrusted ? battle.AllyAt(threatened).Knack : late ? (CrisisAnswer?)null : Answers[panel.Chosen].answer;
             panel.Close();
             if (menace != null) Object.Destroy(menace.gameObject);
             hud.ShowFinishers(true);
             tally.Show(true);
             if (back != null) back.Draw(1.1f);
-            CrisisGrade grade = entrusted ? battle.GradeOfAlly() : battle.GradeOf(answer);
-            IReadOnlyList<CombatLogEntry> log = entrusted ? battle.Entrust() : battle.Answer(answer);
+            CrisisGrade grade = entrusted ? battle.GradeOfAlly() : late ? CrisisGrade.Bad : battle.GradeOf(answer.Value);
+            IReadOnlyList<CombatLogEntry> log = entrusted ? battle.Entrust() : late ? battle.Miss() : battle.Answer(answer.Value);
 
             string word = grade == CrisisGrade.Good ? "완벽 대응" : grade == CrisisGrade.Fair ? "피해 감소" : "대응 실패";
             Color ink = grade == CrisisGrade.Good ? InkUi.Gold : grade == CrisisGrade.Fair ? InkUi.Paper : InkUi.Blood;
@@ -698,7 +722,7 @@ namespace Jianghu.Unity.Game
         }
 
         /// <summary>무엇이 왔고 왜 그 답인지 한 줄로 말한다. 한 번 겪은 글자는 기억해 다음부터 뜻이 함께 보인다.</summary>
-        private string Lesson(MartialArt art, CrisisAnswer answer, CrisisGrade grade)
+        private string Lesson(MartialArt art, CrisisAnswer? answer, CrisisGrade grade)
         {
             Morpheme form = CrisisRule.FormOf(art);
             CrisisAnswer? best = CrisisRule.BestAnswer(art);
@@ -707,7 +731,7 @@ namespace Jianghu.Unity.Game
             string right = "", needs = "";
             foreach (var entry in Answers) if (entry.answer == best.Value) { right = entry.label; needs = Describe.Weapon(entry.needs == ArtKind.Internal ? Discipline.InnerArt : Discipline.Movement); }
             if (answer == best.Value) return grade == CrisisGrade.Good ? "" : (answer == CrisisAnswer.Clash ? "받아칠 초식" : "받쳐 줄 " + needs) + "이 없어 다 막지 못한 " + right;
-            return CrisisRule.WhyOf(art) + "  " + right + (right == "반격" ? "이" : "가") + " 정답";
+            return (answer == null ? "시간 초과  " : "") + CrisisRule.WhyOf(art) + "  " + right + (right == "반격" ? "이" : "가") + " 정답";
         }
 
         // ─────────────── 절초 ───────────────

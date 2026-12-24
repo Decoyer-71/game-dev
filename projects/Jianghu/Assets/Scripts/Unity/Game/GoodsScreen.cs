@@ -42,7 +42,7 @@ namespace Jianghu.Unity.Game
         private void Refresh()
         {
             JourneyState hero = App.State;
-            state.text = "내상 " + hero.Injury + "%   ·   은전 " + hero.Silver;
+            state.text = "체력 " + hero.Vigor + "%   ·   내상 " + hero.Injury + "%   ·   은전 " + hero.Silver;
             UiFactory.Clear(panel);
             RectTransform rows = InkUi.Scroll(panel, "Goods");
             float y = -12f;
@@ -66,7 +66,7 @@ namespace Jianghu.Unity.Game
 
         internal static void Line(Transform rows, Goods goods, int count, float y)
         {
-            Text name = InkUi.Label(rows, "Name", goods.Name + (count > 0 ? "  ×" + count : "") + (goods.Heals > 0 ? "   내상 -" + goods.Heals + "%" : ""), 27, InkUi.Black, TextAnchor.MiddleLeft, true);
+            Text name = InkUi.Label(rows, "Name", goods.Name + (count > 0 ? "  ×" + count : "") + (goods.Heals > 0 ? "   내상 -" + goods.Heals + "%  ·  체력 +" + Mathf.Min(99, goods.Heals * JourneyState.VigorPerHeal) + "%" : ""), 27, InkUi.Black, TextAnchor.MiddleLeft, true);
             InkUi.Pin(name.gameObject, 0f, 1f, 36, y - 6, 640, 38, 0f, 1f);
             Text about = InkUi.Label(rows, "About", goods.About, 21, InkUi.Ash, TextAnchor.UpperLeft);
             InkUi.Pin(about.gameObject, 0f, 1f, 36, y - 48, 760, 44, 0f, 1f);

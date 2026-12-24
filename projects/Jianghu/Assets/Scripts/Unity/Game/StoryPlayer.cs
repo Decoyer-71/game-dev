@@ -119,6 +119,20 @@ namespace Jianghu.Unity.Game
                         yield return app.Uncover();
                         break;
 
+                    case StoryBeat.Film:
+                        yield return app.Cover(0.9f);
+                        talk.Show(false);
+                        yield return app.Prologue(app.Library.HeroOf(app.State.Alignment).Background, true);
+                        runner.Next();
+                        if (runner.Beat == StoryBeat.Done) break;       // 영상으로 끝나는 장면은 어두운 채로 다음으로 넘어간다
+                        talk.Show(true);
+                        talk.Hush();
+                        SetStage();
+                        yield return Pose(false);
+                        Score.Tell(runner.SceneName);
+                        yield return app.Uncover();
+                        break;
+
                     case StoryBeat.Fishing:
                         talk.Hush();
                         var fishing = new FishingScreen(app, runner.Bite, cast[Me]);
@@ -165,6 +179,7 @@ namespace Jianghu.Unity.Game
                 yield break;
             }
             yield return app.Cover();
+            ClearSeats();                       // 남겨 두면 다음 싸움터에 빈 의자가 서 있다
             talk.Close();
             if (view == null || Ending != null) yield break;
             view.Raise();                       // 무대로 옮겨 갔던 이야기가 마을로 돌아온다

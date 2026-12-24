@@ -187,6 +187,9 @@ namespace Jianghu.Unity.Game
             Select(buttons[0].gameObject);
             while (chosen < 0)
             {
+                // 마우스가 다른 답 위로 갔으면 자판도 거기서부터 오르내린다
+                GameObject on = UnityEngine.EventSystems.EventSystem.current?.currentSelectedGameObject;
+                for (int i = 0; i < buttons.Count; i++) if (buttons[i].gameObject == on) cursor = i;
                 int step = Press.Step();
                 if (step != 0) Select(buttons[cursor = (cursor + step + buttons.Count) % buttons.Count].gameObject);
                 for (int i = 0; i < options.Count; i++) if (Press.Down(KeyCode.Alpha1 + i)) chosen = i;

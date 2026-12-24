@@ -17,12 +17,12 @@ internal sealed class DotImport : AssetPostprocessor
 
     private static readonly string[] Folders =
     {
-        "Assets/Resources/Dots/", "Assets/Resources/Stage/Sets/", "Assets/Resources/Stage/Fx/", "Assets/Resources/Stage/Seats/", "Assets/Resources/Stage/Fields/", "Assets/Resources/Stage/Models/", Tiles, Relief, "Assets/Resources/Map/", "Assets/Resources/Ui/", "Assets/Resources/Fishing/", "Assets/Resources/Cutin/", "Assets/Resources/Gear/", "Assets/Resources/Traits/",
+        "Assets/Resources/Dots/", "Assets/Resources/Stage/Sets/", "Assets/Resources/Stage/Fx/", "Assets/Resources/Stage/Seats/", "Assets/Resources/Stage/Fields/", "Assets/Resources/Stage/Models/", Tiles, Relief, "Assets/Resources/Map/", "Assets/Resources/Ui/", "Assets/Resources/Fishing/", "Assets/Resources/Cutin/", "Assets/Resources/Gear/", "Assets/Resources/Traits/", "Assets/Resources/Rest/",
     };
 
     /// <summary>붓으로 그린 것(지도 · 화면 틀)과 큰 그림을 줄여 쓰는 장비 아이콘 · 특성 문양. 매끈하게 줄인다. 승패의 인장만 도트다.</summary>
     private static bool Brushed(string path) =>
-        path.StartsWith("Assets/Resources/Map/") || path.StartsWith("Assets/Resources/Gear/") || path.StartsWith("Assets/Resources/Traits/") || path.EndsWith("/ring.png") || path.EndsWith("/rays.png") || path.StartsWith("Assets/Resources/Ui/") && !path.EndsWith("/win.png") && !path.EndsWith("/lose.png");
+        path.StartsWith("Assets/Resources/Map/") || path.StartsWith("Assets/Resources/Gear/") || path.StartsWith("Assets/Resources/Traits/") || path.StartsWith("Assets/Resources/Rest/") || path.EndsWith("/ring.png") || path.EndsWith("/rays.png") || path.StartsWith("Assets/Resources/Ui/") && !path.EndsWith("/win.png") && !path.EndsWith("/lose.png");
 
     private void OnPreprocessTexture()
     {

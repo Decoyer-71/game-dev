@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Globalization;
+using Jianghu.Core.Journey;
 using UnityEngine;
 
 namespace Jianghu.Unity.Stage
@@ -21,6 +22,9 @@ namespace Jianghu.Unity.Stage
         public float Exposure = 0.35f;
         public StageWeather Weather = StageWeather.Clear;
         public bool Dark;
+
+        /// <summary>집집의 불이 얼마나 밝은가. 낮 0, 밤 1.</summary>
+        public float Kindled;
 
         /// <summary>바탕 소리. 정하지 않으면 날씨와 때를 따른다.</summary>
         public string Air;
@@ -56,11 +60,40 @@ namespace Jianghu.Unity.Stage
 
         private static float Number(string word) => float.Parse(word, CultureInfo.InvariantCulture);
 
-        internal static Color Hex(string word)
+        public static Color Hex(string word)
         {
             int rgb = int.Parse(word, NumberStyles.HexNumber, CultureInfo.InvariantCulture);
             return new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255);
         }
+
+        private static StageMood Dawn() => new StageMood
+        {
+            Sun = new Color(1f, 0.84f, 0.70f), SunPower = 1.3f, SunAngle = new Vector3(28f, -46f, 0f),
+            Fill = new Color(0.60f, 0.62f, 0.92f), FillPower = 0.72f,
+            Sky = new Color(0.52f, 0.52f, 0.70f), Ground = new Color(0.25f, 0.23f, 0.26f),
+            Haze = new Color(0.80f, 0.72f, 0.80f), Exposure = 0.38f,
+        };
+
+        /// <summary>같은 자리의 다른 때. 굴이나 밤 무대처럼 본디 어두운 곳은 때를 타지 않는다.</summary>
+        public StageMood At(DayPart part)
+        {
+            if (Dark || part == DayPart.Noon) return this;
+            StageMood made = Blend(this, part == DayPart.Dawn ? Dawn() : part == DayPart.Dusk ? Dusk() : Late(), part == DayPart.Dawn ? 0.55f : part == DayPart.Dusk ? 0.85f : 0.96f);
+            if (part != DayPart.Night) made.Exposure = Mathf.Max(made.Exposure, Exposure);
+            made.Kindled = part == DayPart.Dawn ? 0.25f : part == DayPart.Dusk ? 0.6f : 1f;
+            if (part == DayPart.Night && (Air == null || Air == "town" || Air == "wind")) made.Air = "night";
+            return made;
+        }
+
+        public static StageMood Blend(StageMood a, StageMood b, float t) => new StageMood
+        {
+            Sun = Color.Lerp(a.Sun, b.Sun, t), SunPower = Mathf.Lerp(a.SunPower, b.SunPower, t),
+            SunAngle = Quaternion.Slerp(Quaternion.Euler(a.SunAngle), Quaternion.Euler(b.SunAngle), t).eulerAngles,
+            Fill = Color.Lerp(a.Fill, b.Fill, t), FillPower = Mathf.Lerp(a.FillPower, b.FillPower, t),
+            Sky = Color.Lerp(a.Sky, b.Sky, t), Ground = Color.Lerp(a.Ground, b.Ground, t), Haze = Color.Lerp(a.Haze, b.Haze, t),
+            HazeStart = a.HazeStart, HazeEnd = a.HazeEnd, Exposure = Mathf.Lerp(a.Exposure, b.Exposure, t),
+            Weather = a.Weather, Dark = a.Dark, Air = a.Air, Kindled = Mathf.Lerp(a.Kindled, b.Kindled, t),
+        };
 
         public static StageMood Day() => new StageMood();
 
@@ -70,6 +103,15 @@ namespace Jianghu.Unity.Stage
             Fill = new Color(0.46f, 0.52f, 0.86f), FillPower = 0.7f,
             Sky = new Color(0.44f, 0.40f, 0.56f), Ground = new Color(0.22f, 0.18f, 0.20f),
             Haze = new Color(0.82f, 0.50f, 0.40f), Exposure = 0.4f,
+        };
+
+        /// <summary>마을의 밤. 달빛은 푸르고 어둡다 — 밝은 것은 집집의 불이다. 길은 보여야 하므로 캄캄하지는 않다.</summary>
+        private static StageMood Late() => new StageMood
+        {
+            Sun = new Color(0.46f, 0.60f, 1f), SunPower = 0.72f, SunAngle = new Vector3(52f, -34f, 0f),
+            Fill = new Color(0.34f, 0.42f, 0.86f), FillPower = 0.34f,
+            Sky = new Color(0.17f, 0.21f, 0.42f), Ground = new Color(0.08f, 0.09f, 0.19f),
+            Haze = new Color(0.06f, 0.09f, 0.20f), Exposure = 0.12f,
         };
 
         public static StageMood Night() => new StageMood

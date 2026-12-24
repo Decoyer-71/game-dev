@@ -18,6 +18,7 @@ namespace Jianghu.Unity.Game
     /// </summary>
     internal sealed partial class BattleScreen
     {
+        private static readonly int DotRound = Shader.PropertyToID("_DotRound");
         private int splendors;
         private bool skipping;
 
@@ -44,6 +45,7 @@ namespace Jianghu.Unity.Game
         {
             bool full = splendors++ == 0, heals = kind == ArtKind.Internal;
             skipping = false;
+            Shader.SetGlobalFloat(DotRound, 1f);          // 크게 비추는 동안은 도트의 계단을 깎는다
             hud.HideCallout();
             Bare(true);
             SchoolFilm emblem = SchoolFilm.Load(Root, used.Art.School);
@@ -169,6 +171,7 @@ namespace Jianghu.Unity.Game
             if (heals) Do(DotAct.Land, 0.5f, hero.Actor.Home, hero.Actor.Home, true);
             else Do(DotAct.Land, 0.62f, hero.Actor.Home + new Vector3(1.5f, 1.9f, 0f), hero.Actor.Home, true, 0.36f);
             hero.FreeAt = Time.time + 0.66f;
+            Shader.SetGlobalFloat(DotRound, 0f);
             Bare(false);
             hud.Refresh(false);
             skipping = false;

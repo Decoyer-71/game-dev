@@ -59,6 +59,12 @@ namespace Jianghu.Unity.Stage
         /// <summary>걸음의 빠르기. 1 이 걷기, 2 안팎이 달리기다.</summary>
         public float Hurry { get; set; } = 1f;
 
+        /// <summary>달리는 한 바퀴(두 발)에 드는 시간.</summary>
+        private const float RunSeconds = 0.46f;
+
+        /// <summary>달리는 중인가. 달리는 그림이 있는 사람만 바뀌고, 없으면 걸음을 재촉한다.</summary>
+        public bool Running { get; set; }
+
         /// <summary>쉬는 동작. 싸울 때는 겨눔, 이야기할 때는 서기.</summary>
         public DotMotion Rest { get; set; } = DotMotion.Guard;
 
@@ -379,6 +385,9 @@ namespace Jianghu.Unity.Stage
             bool living = life != null && !playing && shown == DotMotion.Stand;
             // 마을에서 걷는 그림이 있는 사람은 싸움터에도 그 걸음으로 들어선다. 싸움 시트의 걷기 줄은 다리가 멎어 있다.
             Texture2D stroll = shown == DotMotion.Walk && !playing ? DotSheet.Stroll(Look) : null;
+            Texture2D dash = Running && !playing && !acting && held == null && Rest == DotMotion.Walk ? DotSheet.Run(Look) : null;
+            if (dash != null) stroll = null;
+            if (dash != null) frame = (int)(clock / RunSeconds * DotSheet.LifeFrames) % DotSheet.LifeFrames;
             if (stroll != null) frame = (int)(clock * Hurry / WalkSeconds * DotSheet.LifeFrames) % DotSheet.LifeFrames;
             if (living && (strolling || lifeFrame > 0)) sink = 0;      // 움직이는 동안에는 그림이 숨을 쉰다
             if (held != null || acting) sink = 0;
@@ -387,9 +396,9 @@ namespace Jianghu.Unity.Stage
             if (lit != facingRight) { lit = facingRight; mesh.tangents = Along(lit); }
             if (shade != null) shade.localPosition = new Vector3(0f, 0.012f - transform.position.y / transform.localScale.y, 0.04f);      // 뛰어올라도 그림자는 땅에 남는다
 
-            Rect uv = acting ? DotActs.Uv(act, DotActs.FrameAt(act, clock / actLength)) : held != null ? new Rect(heldFrame / (float)heldFrames, 0f, 1f / heldFrames, 1f) : living ? DotSheet.LifeUv(strolling, lifeFrame) : stroll != null ? DotSheet.LifeUv(true, frame) : DotSheet.CellUv(sheet, shown, frame);
+            Rect uv = acting ? DotActs.Uv(act, DotActs.FrameAt(act, clock / actLength)) : held != null ? new Rect(heldFrame / (float)heldFrames, 0f, 1f / heldFrames, 1f) : living ? DotSheet.LifeUv(strolling, lifeFrame) : stroll != null ? DotSheet.LifeUv(true, frame) : dash != null ? DotSheet.RunUv(toward, frame) : DotSheet.CellUv(sheet, shown, frame);
             Repertoire part = acting ? Of(act) : null;
-            Texture2D now = acting ? part.Sheet : held != null ? held : living ? life : stroll != null ? stroll : sheet, bump = acting ? part.Relief : held != null ? null : living ? lifeRelief : stroll != null ? DotSheet.Relief("Life/" + Look) : relief;
+            Texture2D now = acting ? part.Sheet : held != null ? held : living ? life : stroll != null ? stroll : dash != null ? dash : sheet, bump = acting ? part.Relief : held != null ? null : living ? lifeRelief : stroll != null ? DotSheet.Relief("Life/" + Look) : dash != null ? DotSheet.Relief("Run/" + dash.name) : relief;
             block.SetTexture(BaseMap, now);
             block.SetTexture(EmissionMap, now);
             block.SetTexture(BumpMap, bump != null ? bump : Texture2D.normalTexture);

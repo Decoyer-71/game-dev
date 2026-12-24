@@ -43,7 +43,7 @@ namespace Jianghu.Unity.Game
             body = InkUi.Picture(Root, "Body", strip != null ? strip : still);
             body.enabled = body.texture != null;
             if (still != null) InkUi.Pin(body.gameObject, 0.5f, 0.5f, 0, 0, Tall * still.width / still.height, Tall);
-            if (strip != null) InkUi.Pin(body.gameObject, 0.5f, 0.5f, 0, 0, Tall * strip.width / Frames / strip.height * 1.6f, Tall * 1.6f);
+            if (strip != null) InkUi.Pin(body.gameObject, 0.5f, 0.5f, 0, -Tall * 0.8f, Tall * strip.width / Frames / strip.height * 1.6f, Tall * 1.6f, 0.5f, 0f);
             for (int i = 0; i < Motes; i++)
             {
                 RawImage mote = InkUi.Picture(Root, "Mote", Soft);
@@ -52,14 +52,16 @@ namespace Jianghu.Unity.Game
             }
             for (int i = 0; i < gates.Length; i++)
             {
-                gates[i] = InkUi.Icon(Root, i == 0 ? Glyph.Lower : i == 1 ? Glyph.Middle : Glyph.Upper);
+                gates[i] = GrowthView.Icon(Root, (Dantian)(2 - i), who.Woman);
                 InkUi.Pin(gates[i].gameObject, 0.5f, 0.5f, 330, -150 + i * 150, 110, 110);
             }
             word = InkUi.Label(Root, "Art", art.Art.Name, 34, InkUi.Paper, TextAnchor.MiddleCenter, true).Outlined();
             InkUi.Pin(word.gameObject, 0.5f, 1f, 0, -60, 700, 60, 0.5f, 1f);
             stage = InkUi.Label(Root, "Stage", "", 30, InkUi.Gold, TextAnchor.MiddleCenter, true).Outlined();
-            InkUi.Pin(stage.gameObject, 0.5f, 1f, 0, -116, 700, 50, 0.5f, 1f);
-            next = art.Stage + "성 → " + Mathf.Min(MartialStage.MaxStage, art.Stage + 1) + "성";
+            InkUi.Pin(stage.gameObject, 0.5f, 1f, 0, -112, 700, 96, 0.5f, 1f);
+            int after = who.Body.StageAfterTraining(art, great);
+            string gate = Growth.Names[(int)JourneyState.DantianUsedBy(art.Art.Kind)];
+            next = art.Stage + "성  →  " + after + "성" + (!great ? "" : after - art.Stage >= 2 ? "\n한 번에 두 성 · " + gate + " +1" : "\n심득 절반 환급 · " + gate + " +1");
             veil = InkUi.Fill(Root, "Flash", new Color(1f, 1f, 1f, 0f));
             InkUi.Place(veil.gameObject, 0, 0, 1, 1);
         }
@@ -67,7 +69,7 @@ namespace Jianghu.Unity.Game
         private static Texture2D soft;
 
         /// <summary>가장자리로 갈수록 스러지는 빛 한 점.</summary>
-        private static Texture2D Soft
+        internal static Texture2D Soft
         {
             get
             {
@@ -88,7 +90,7 @@ namespace Jianghu.Unity.Game
 
         public IEnumerator Run()
         {
-            const float circle = 2.6f;
+            const float circle = 3.4f;
             Sound.Play("heal", 0.7f, 0.8f);
             int lit = 0;
             for (float t = 0f; t < circle && !hurry; t += Tick.Step)
@@ -125,12 +127,14 @@ namespace Jianghu.Unity.Game
 
         private void Draw(float clock, float force)
         {
-            if (still == null) body.uvRect = new Rect((int)(clock * 7f) % Frames / (float)Frames, 0f, 1f / Frames, 1f);
-            body.rectTransform.anchoredPosition = new Vector2(0f, Mathf.Sin(clock * 2.2f) * 7f * force);
+            // 두 손을 모으고 앉은 채 숨만 고른다. 들이쉬면 가슴이 차오르고 내쉬면 가라앉는다. 손을 휘젓지 않는다.
+            float breath = Mathf.Sin(clock * Mathf.PI * 2f / 1.7f - 0.9f);
+            if (still == null) body.uvRect = new Rect(1f / Frames, 0f, 1f / Frames, 1f);
+            body.transform.localScale = new Vector3(1f - 0.007f * breath, 1f + 0.014f * breath, 1f);
             for (int i = 0; i < halo.Length; i++)
             {
                 float beat = (clock * 0.5f + i / (float)halo.Length) % 1f;
-                float size = Mathf.Lerp(360f, 1150f, beat) * Mathf.Lerp(0.7f, 1.2f, force - 0.35f);
+                float size = Mathf.Lerp(360f, 1150f, beat) * Mathf.Lerp(0.7f, 1.2f, force - 0.35f) * (1f + 0.08f * breath);
                 halo[i].rectTransform.sizeDelta = new Vector2(size, size);
                 halo[i].color = new Color(tint.r, tint.g, tint.b, 0.42f * Mathf.Sin(beat * Mathf.PI) * Mathf.Min(1.3f, force));
             }

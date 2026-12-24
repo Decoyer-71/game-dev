@@ -61,9 +61,31 @@ namespace Jianghu.Unity.Stage
         public static Texture2D Life(string look) => Resources.Load<Texture2D>("Dots/Life/" + look);
 
         /// <summary>싸움터에서도 마을의 걸음을 쓰는 적. 나머지 적은 싸움 시트에 걷기 줄이 따로 있다(<c>pack_dots.py stride</c>).</summary>
-        private static readonly HashSet<string> Strollers = new HashSet<string> { "노인", "맹무사", "무승", "산적", "화산여협", "사공", "하연", "원정" };
+        private static readonly HashSet<string> Strollers = new HashSet<string> { "노인", "맹무사", "무승", "산적", "화산여협", "사공", "하연", "원정",
+            "서리", "곰치", "객잔주인", "대장장이", "동자승", "비단상인", "아낙", "약초꾼", "여자아이", "유생", "장꾼", "향여인" };
 
         public static Texture2D Stroll(string look) => Strollers.Contains(look) ? Life(look) : null;
+
+        private static readonly Dictionary<string, Texture2D> Runs = new Dictionary<string, Texture2D>();
+
+        /// <summary>달리는 그림(<c>pack_dots.py run</c>) — 여섯 칸 다섯 줄. 위에서부터 옆 · 앞 · 뒤 · 비낀 앞 · 비낀 뒤. 차림마다 그리지 못했으면 바탕 옷으로, 그것도 없으면 null.</summary>
+        public static Texture2D Run(string look)
+        {
+            if (Runs.TryGetValue(look, out Texture2D found)) return found;
+            int variant = look.IndexOf('_');
+            found = Resources.Load<Texture2D>("Dots/Run/" + look);
+            if (found == null && variant > 0) found = Resources.Load<Texture2D>("Dots/Run/" + look.Substring(0, variant));
+            return Runs[look] = found;
+        }
+
+        private const int RunRows = 5;
+
+        /// <param name="toward">걷는 방향의 동작. 달리기는 그 방향의 줄을 쓴다.</param>
+        public static Rect RunUv(DotMotion toward, int frame)
+        {
+            int row = toward < DotMotion.WalkFront ? 0 : (int)toward - (int)DotMotion.WalkFront + 1;
+            return new Rect(frame / (float)LifeFrames, (RunRows - 1 - row) / (float)RunRows, 1f / LifeFrames, 1f / RunRows);
+        }
 
         public const int LifeFrames = 6;
 

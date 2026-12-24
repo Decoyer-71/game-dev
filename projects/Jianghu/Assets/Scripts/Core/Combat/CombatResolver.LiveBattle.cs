@@ -138,9 +138,10 @@ namespace Jianghu.Core.Combat
             private Fighter crisisMark;
 
             /// <param name="momentum">싸움을 시작하는 기세.</param>
+            /// <param name="vigor">싸움을 시작하는 주인공의 체력(최대의 %).</param>
             /// <param name="moves">초식 순서. 위에서부터 보고 때가 맞는 첫 초식을 낸다. 맞는 것이 없으면 <paramref name="hero"/> 가 쥔 기본 초식이다.</param>
             public LiveBattle(Combatant hero, IReadOnlyList<LiveFoe> foes, IRandomSource rng, int momentum = 0, IReadOnlyList<TacticMove> moves = null,
-                IReadOnlyList<LiveAlly> allies = null)
+                IReadOnlyList<LiveAlly> allies = null, int vigor = 100)
             {
                 Momentum = Clamp(momentum, 0, MaxMomentum);
                 if (hero == null) throw new ArgumentNullException(nameof(hero));
@@ -149,6 +150,7 @@ namespace Jianghu.Core.Combat
                 this.rng = rng ?? throw new ArgumentNullException(nameof(rng));
                 this.hero = NewFighter(hero);
                 this.hero.Team = TeamSideA;
+                if (vigor < 100) this.hero.Health = Math.Max(1, this.hero.Health * Math.Max(1, vigor) / 100);
                 allyInfo = new LiveAlly[allies?.Count ?? 0];
                 heroSide = new Fighter[allyInfo.Length + 1];
                 heroSide[0] = this.hero;
@@ -301,7 +303,7 @@ namespace Jianghu.Core.Combat
                 {
                     LearnedArt art = move.Fighter.Loadout.Attack;
                     if (EffectiveQiCost(art.Art, move.Fighter.MasteryOf(art.Art.Discipline), move.Fighter) > me.Qi) continue;
-                    Fighter[] fitting = Fitting(move.When, me);
+                    Fighter[] fitting = Fitting(move.Whens, me);
                     if (fitting.Length == 0) continue;
                     me.Def = move.Fighter;
                     // 여럿을 치는 초식은 때가 맞은 적만으로 모자라면 나머지도 함께 친다.
@@ -315,7 +317,12 @@ namespace Jianghu.Core.Combat
             }
 
             /// <summary>그 때에 들어맞는 살아 있는 적들. 나를 보는 조건이면 모두이거나 아무도 아니다.</summary>
-            private Fighter[] Fitting(TacticWhen when, Fighter me) => Array.FindAll(foes, foe => !foe.IsDown && Fits(when, foe, me));
+            private Fighter[] Fitting(IReadOnlyList<TacticWhen> whens, Fighter me) => Array.FindAll(foes, foe =>
+            {
+                if (foe.IsDown) return false;
+                foreach (TacticWhen when in whens) if (!Fits(when, foe, me)) return false;
+                return true;
+            });
 
             private bool Fits(TacticWhen when, Fighter foe, Fighter me)
             {
@@ -327,6 +334,11 @@ namespace Jianghu.Core.Combat
                     case TacticWhen.ManyFoes: return LivingFoes() >= 2;
                     case TacticWhen.FoeWorn: return foe.Health * 100 <= foe.Def.Stats.MaxHealth * TacticRule.WornPercent;
                     case TacticWhen.FoeUntouched: return foe.Statuses.Count == 0 && foe.ParalyzeTurns <= 0;
+                    case TacticWhen.FewFoes: return LivingFoes() <= 2;
+                    case TacticWhen.LoneFoe: return LivingFoes() == 1;
+                    case TacticWhen.FrontRow: return foe.Row == BattleRow.Front;
+                    case TacticWhen.RearRow: return foe.Row == BattleRow.Rear;
+                    case TacticWhen.FoeAiling: return foe.Statuses.Count > 0 || foe.ParalyzeTurns > 0;
                     case TacticWhen.KillingBlowNear: return IsCrisisDue(foe);
                     case TacticWhen.SelfWorn: return me.Health * 100 <= me.Def.Stats.MaxHealth * TacticRule.WornPercent;
                     case TacticWhen.QiAmple: return me.Qi * 100 >= me.Def.EffectiveMaxQi * TacticRule.AmpleQiPercent;
@@ -436,6 +448,13 @@ namespace Jianghu.Core.Combat
             /// <summary>살초에 답한다. 답의 결과를 기록으로 돌려주고 전투가 다시 흐른다. 동료를 노린 살초면 내가 나서서 대신 받는다.</summary>
             public IReadOnlyList<CombatLogEntry> Answer(CrisisAnswer answer) => Meet(hero, answer, GradeOf(answer));
 
+            /// <summary>때를 놓쳤다. 아무 대비 없이 살초를 그대로 맞고, 기세도 오르지 않는다. 동료를 노린 살초면 그 동료가 제 버릇대로 받는다.</summary>
+            public IReadOnlyList<CombatLogEntry> Miss()
+            {
+                if (Phase != LiveBattlePhase.Crisis) throw new InvalidOperationException("살초 앞이 아니다.");
+                return CrisisAllyIndex >= 0 ? Entrust() : Meet(hero, null, CrisisGrade.Bad);
+            }
+
             /// <summary>동료에게 맡겼을 때의 결과. 제 버릇대로 받는다 — 버릇이 맞으면 더할 나위 없고, 아니어도 제 몸은 지킨다.</summary>
             public CrisisGrade GradeOfAlly()
             {
@@ -451,7 +470,8 @@ namespace Jianghu.Core.Combat
             }
 
             /// <param name="who">살초를 받는 사람.</param>
-            private IReadOnlyList<CombatLogEntry> Meet(Fighter who, CrisisAnswer answer, CrisisGrade grade)
+            /// <param name="answer">아무것도 고르지 못했으면 null.</param>
+            private IReadOnlyList<CombatLogEntry> Meet(Fighter who, CrisisAnswer? answer, CrisisGrade grade)
             {
                 Fighter foe = crisisFoe;
                 LearnedArt art = crisisArt;
@@ -492,7 +512,7 @@ namespace Jianghu.Core.Combat
             }
 
             /// <summary>답이 살초 피해를 몇 %로 만드는가.</summary>
-            private static int TakenPercent(CrisisAnswer answer, CrisisGrade grade)
+            private static int TakenPercent(CrisisAnswer? answer, CrisisGrade grade)
             {
                 if (grade == CrisisGrade.Bad) return 120;
                 if (grade == CrisisGrade.Fair) return answer == CrisisAnswer.Clash ? 75 : 60;

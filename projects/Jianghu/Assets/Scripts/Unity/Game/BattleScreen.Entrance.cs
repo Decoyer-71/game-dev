@@ -39,11 +39,15 @@ namespace Jianghu.Unity.Game
         /// <summary>마주 서 있던 사람은 그 자리에, 나머지는 화면 밖에 둔다. 막이 걷히기 전에 부른다.</summary>
         private void Withdraw(IReadOnlyDictionary<string, Vector3> present, bool here)
         {
+            // 무대를 새로 여는 싸움에서 적이 한 사람이라도 새로 온다면 모두 함께 들어선다. 혼자만 먼저 서 있지 않게.
+            bool gather = false;
+            var left = present == null ? new List<string>() : new List<string>(present.Keys);
+            foreach (Side side in sides.Values) if (!side.Ours && !left.Remove(side.Actor.Look)) gather = !here;
             var seen = new HashSet<string>();        // 같은 모습의 졸개가 여럿이면 하나만 서 있던 사람이다
             foreach (Side side in sides.Values)
             {
                 if (side.Tag != null) side.Tag.SetActive(false);
-                if (present != null && present.TryGetValue(side.Actor.Look, out Vector3 stood) && seen.Add(side.Actor.Look))
+                if (present != null && !(gather && !side.Ours) && present.TryGetValue(side.Actor.Look, out Vector3 stood) && seen.Add(side.Actor.Look))
                 {
                     facing.Add(side);
                     side.Actor.transform.position = here ? stood : side.Actor.Home;
@@ -118,10 +122,12 @@ namespace Jianghu.Unity.Game
                 Vector3 from = actor.transform.position;
                 float stop = run ? 1.1f : 0f, pace = run ? RunSpeed : WalkSpeed, seconds = (Mathf.Abs(actor.Home.x - from.x) - stop) / pace;
                 actor.Rest = DotMotion.Walk;
+                actor.Running = run;
                 actor.Hurry = pace / (run ? RunStride : WalkStride) * DotActor.WalkSeconds;
                 if (run) App.StartCoroutine(Steps(actor, right, seconds));
                 yield return Carry(actor, from, seconds, false, actor.Home - Vector3.right * way * stop);
                 actor.Hurry = 1f;
+                actor.Running = false;
                 actor.Rest = DotMotion.Guard;
                 if (run && arriving > 0)
                 {

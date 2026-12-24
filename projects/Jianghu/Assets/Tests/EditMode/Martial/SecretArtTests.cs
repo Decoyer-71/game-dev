@@ -230,6 +230,7 @@ namespace Jianghu.Tests.Martial
             {
                 JourneyState state = Playthrough.Random(library, seed, 0.6, background).State;
                 state.Heal(100);
+                state.Refresh(100);
                 levels += state.Level;
                 if (state.Find(secret) == null) state.Learn(MartialArtCatalog.ByName(secret));
                 LearnedArt art = state.Find(secret);

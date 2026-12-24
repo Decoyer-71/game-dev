@@ -40,7 +40,7 @@ namespace Jianghu.Core.Journey
                     state.EquippedIn(art.Art.Kind) == art ? 1 : 0);
             }
             var order = new List<object>();
-            foreach (Tactic line in state.Tactics) { order.Add((int)line.When); order.Add(line.Art.Art.Name); }
+            foreach (Tactic line in state.Tactics) { order.Add(TacticRule.Write(line.Whens)); order.Add(line.Art.Art.Name); }
             Line("순서", order.ToArray());
             foreach (DisciplineMastery mastery in state.Masteries) Line("숙달", (int)mastery.Discipline, mastery.TrainingSessions);
             foreach (KeyValuePair<string, int> mark in state.Marks) Line("기억", mark.Key, mark.Value);
@@ -112,7 +112,7 @@ namespace Jianghu.Core.Journey
                     {
                         var order = new List<Tactic>();
                         for (int i = 1; i + 1 < f.Length; i += 2)
-                            if (Enum.IsDefined(typeof(TacticWhen), int.Parse(f[i])) && state.Find(f[i + 1]) != null) order.Add(new Tactic((TacticWhen)int.Parse(f[i]), state.Find(f[i + 1])));
+                            if (TacticRule.Read(f[i]) is IReadOnlyList<TacticWhen> whens && state.Find(f[i + 1]) != null) order.Add(new Tactic(whens, state.Find(f[i + 1])));
                         state.RestoreTactics(order);
                         break;
                     }

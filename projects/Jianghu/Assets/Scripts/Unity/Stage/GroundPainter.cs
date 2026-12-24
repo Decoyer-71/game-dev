@@ -74,8 +74,8 @@ namespace Jianghu.Unity.Stage
                     if (here == Water || here == Cloud)
                     {
                         // 북쪽 기슭 아래로 흙벽이 보이고, 그 밑에 물결이 희게 부서진다
-                        int bank = Reach(what, wide, deep, x, y, 1, 15, here);
-                        if (here == Cloud) { if (bank > 0) c = Shade(c, bank < 12 ? 0.62f : 0.86f); }
+                        int bank = Reach(what, wide, deep, x, y, 1, here == Cloud ? CliffFall : 15, here);
+                        if (here == Cloud) c = Abyss(c, bank, noise, x, y, Reach(what, wide, deep, x, y, -1, 3, here) > 0);
                         else if (bank > 0 && bank <= 9) c = what[(y + bank) * wide + x] == Deck ? Shade(c, 0.45f) : new Color32((byte)(96 - bank * 4), (byte)(74 - bank * 3), (byte)(56 - bank * 2), 255);
                         else if (bank > 9 && bank <= 11) c = new Color32(214, 236, 240, 255);
                         else if (Reach(what, wide, deep, x, y, -1, 2, here) > 0) c = new Color32(196, 224, 232, 255);
@@ -103,6 +103,30 @@ namespace Jianghu.Unity.Stage
             made.SetPixels32(paint);
             made.Apply(true, true);
             return made;
+        }
+
+        /// <summary>벼랑이 내려다보이는 길이(점).</summary>
+        private const int CliffFall = 70;
+
+        /// <summary>
+        /// 낭떠러지 아래. 발밑 땅의 북쪽 끝에서 바위벽이 떨어져 어둠에 잠기고, 그 너머는 깊은 골짜기에 구름이 드문드문 떠 있다.
+        /// 온통 희면 물이나 눈으로 보인다.
+        /// </summary>
+        private static Color32 Abyss(Color32 cloud, int bank, float[] noise, int x, int y, bool edge)
+        {
+            float patch = At(noise, x + 31, y * 2 + 401, 190) * 0.9f + At(noise, x + 87, y * 2 + 77, 60) * 0.45f + At(noise, x, y * 2, 18) * 0.12f;
+            float mist = Mathf.Round(Mathf.Clamp01((patch - 0.02f) * 3.4f) * 5f) / 5f;
+            float r = Mathf.Lerp(30f, cloud.r * 0.86f, mist), g = Mathf.Lerp(44f, cloud.g * 0.88f, mist), b = Mathf.Lerp(66f, cloud.b * 0.92f, mist);
+            if (bank > 0)
+            {
+                // 세로로 갈라진 바위. 아래로 갈수록 골짜기의 빛에 잠긴다
+                float crack = At(noise, x * 3 + 11, y / 3 + 9, 22) + At(noise, x * 5 + 57, y / 2, 13) * 0.6f, rock = 96f + Mathf.Round(crack * 6f) / 6f * 74f;
+                if (bank <= 3) rock *= 1.35f;
+                float sink = Mathf.Clamp01((bank - 12f) / (CliffFall - 12f));
+                r = Mathf.Lerp(rock, r, sink); g = Mathf.Lerp(rock * 0.97f, g, sink); b = Mathf.Lerp(rock * 1.02f, b, sink);
+            }
+            else if (edge) { r *= 0.6f; g *= 0.6f; b *= 0.65f; }
+            return new Color32((byte)Mathf.Clamp(r, 0f, 255f), (byte)Mathf.Clamp(g, 0f, 255f), (byte)Mathf.Clamp(b, 0f, 255f), 255);
         }
 
         /// <summary>위(+1)나 아래(-1)로 몇 점 안에 다른 땅이 있는가. 없으면 0.</summary>

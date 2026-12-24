@@ -256,16 +256,17 @@ namespace Jianghu.Unity.Game
             MartialArt of = art.Art;
             var lines = new List<(Glyph glyph, string word, Color ink)>();
             Dantian used = JourneyState.DantianUsedBy(of.Kind);
-            lines.Add((GrowthView.GlyphOf(used), Growth.Names[(int)used], InkUi.Black));
+            lines.Add((Glyph.Middle, Growth.Names[(int)used], InkUi.Black));
             foreach (StatusApplication each in of.Effects) lines.Add((Glyph.Strike, StatusApplication.NameOf(each.Kind) + " " + each.ChancePercent + "%", InkUi.Crimson));
             lines.Add(of.Kind == ArtKind.Attack ? (Glyph.Duel, "절초  필중의 강공", InkUi.Black) : of.Kind == ArtKind.Internal ? (Glyph.Guard, "절초  회복과 막기", InkUi.Black) : (Glyph.Dodge, "절초  모두 베기와 잔영", InkUi.Black));
-            lines.Add((Glyph.Arts, art.Stage >= Invention.InsightStage ? "깨친 글자" : Invention.InsightStage + "성에 글자 깨침", art.Stage >= Invention.InsightStage ? InkUi.Moss : InkUi.Ash));
+            lines.Add((Glyph.Arts, Invention.IsOwn(of) ? art.Stage >= Invention.MasteryStage ? "몸에 밴 나의 무공" : (art.Stage >= Invention.InsightStage ? Invention.MasteryStage : Invention.InsightStage) + "성에 " + Growth.Names[(int)used] + " +" + Invention.OwnInsight
+                : art.Stage >= Invention.InsightStage ? "습득 구결" : Invention.InsightStage + "성에 구결 습득", art.Stage >= Invention.InsightStage ? InkUi.Moss : InkUi.Ash));
             AffinityGrade fit = Affinity.Of(Mine.Alignment, of);
             if (fit != AffinityGrade.Fit) lines.Add((Glyph.Sealed, Affinity.NameOf(fit) + "  " + Affinity.MaxStage(fit) + "성이 끝", InkUi.Crimson));
             float y = -362f;
             foreach ((Glyph glyph, string word, Color ink) in lines)
             {
-                RawImage icon = InkUi.Icon(detail, glyph);
+                RawImage icon = y > -363f ? GrowthView.Icon(detail, used, who.Woman) : InkUi.Icon(detail, glyph);          // 첫 줄은 단전이다
                 InkUi.Pin(icon.gameObject, 1f, 1f, -232, y, 38, 38, 1f, 1f);
                 Text text = InkUi.Label(detail, "Trait", word, 22, ink, TextAnchor.MiddleLeft, true);
                 text.horizontalOverflow = HorizontalWrapMode.Overflow;
@@ -296,7 +297,6 @@ namespace Jianghu.Unity.Game
             Mine.Train(art, great);
             Refresh();
             trance.Close();
-            if (great) App.Announce(new[] { Growth.Names[(int)JourneyState.DantianUsedBy(art.Art.Kind)] + " +1" });          // 몇 성이 되었는지는 화면에 이미 보인다
             foreach (LearnedArt fresh in Mine.TakeInsights()) App.Announce(new[] { Invention.InsightLine(fresh) });
             training = false;
         }

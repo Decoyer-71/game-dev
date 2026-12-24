@@ -15,7 +15,7 @@ namespace Jianghu.Unity.Game
     {
         private const float IconSize = 52f, Speed = 5.0f, RunSpeed = 8.0f, Reach = 1.8f, StandOff = 1.15f, NameWithin = 7.5f, GlintWithin = 6f;
 
-        private enum Kind { Story, Side, Folk, House, Gate, Hidden, Board, Echo }
+        private enum Kind { Story, Side, Folk, House, Gate, Hidden, Board, Echo, Sign, Riddle }
 
         private sealed class Spot
         {
@@ -47,8 +47,14 @@ namespace Jianghu.Unity.Game
             public Image Glint;
         }
 
-        private readonly Text day, silver, lore, injury, level, trackLine;
-        private readonly Tooltip levelTip, injuryTip;
+        /// <summary>걸어 다니면 이만큼(초)마다 한 시진이 간다.</summary>
+        private const float WalkPerHour = 100f;
+        private static float walked;
+
+        private readonly DayDial dial;
+        private readonly Gauge vigorBar;
+        private readonly Text vigor, silver, lore, injury, level, trackLine;
+        private readonly Tooltip levelTip, injuryTip, vigorTip;
         private readonly RawImage injuryIcon, trackIcon;
         private readonly GameObject track;
         private readonly CanvasGroup banner, hint;
@@ -63,6 +69,9 @@ namespace Jianghu.Unity.Game
         private Spot heading, speaking;
         private float speakLeft, stepLeft;
         private bool done, busy;
+
+        /// <summary>먼 길을 눌러서 뛰어가는 중. 다 와서도 걸음을 늦추지 않는다.</summary>
+        private bool hasty;
 
         /// <summary>고른 이야기. 길을 떠났거나 나갔으면 null.</summary>
         public StoryScene Chosen { get; private set; }
@@ -95,12 +104,15 @@ namespace Jianghu.Unity.Game
             Shard band = Shard.Make(hud, "Band", Cut.Blade, 0.9f, true);
             band.raycastTarget = false;
             InkUi.Pin(band.gameObject, 0f, 1f, -40, -12, 690, 56, 0f, 1f);
-            day = Figure(0, "Day", Glyph.Day, InkUi.Paper, out _);
+            vigor = Figure(0, "Vigor", Glyph.Breathe, InkUi.Jade, out _);
+            vigorBar = InkUi.Bar(hud, "VigorBar", VigorGreen);
+            InkUi.Pin(vigorBar.gameObject, 0f, 1f, 20, -70, 300, 15, 0f, 1f);
+            dial = DayDial.Build(hud);
             silver = Figure(1, "Silver", Glyph.Silver, InkUi.Gold, out _);
             lore = Figure(2, "Lore", Glyph.Lore, InkUi.Sky, out _);
             level = Figure(3, "Level", Glyph.Meditate, InkUi.Paper, out _);
             injury = Figure(4, "Injury", Glyph.Fresh, InkUi.Jade, out injuryIcon);
-            Tooltip.Under(Over(0), "날짜");
+            vigorTip = Tooltip.Under(Over(0), "체력");
             Tooltip.Under(Over(1), "자금");
             Tooltip.Under(Over(2), "심득");
             levelTip = Tooltip.Under(Over(3), "레벨");
@@ -183,7 +195,9 @@ namespace Jianghu.Unity.Game
         private void Refresh()
         {
             JourneyState state = App.State;
-            day.text = state.Day + "일";
+            App.Stage.Daylight(state.Part, 0.01f);
+            dial.Show(state);
+            ShowVigor();
             silver.text = state.Silver.ToString();
             lore.text = state.Lore.ToString();
             level.text = state.Level.ToString();
@@ -239,16 +253,57 @@ namespace Jianghu.Unity.Game
             foreach (FieldPiece piece in view.Field.Pieces)
             {
                 if (piece.Picture == "echostele") Add(Kind.Echo, "Echo", "만상비", view.Field.Nearest(new FieldPoint(piece.At.X, piece.At.Z - 0.9)), FaceEcho).Lift = (float)piece.Height * FieldStage.Stretch + 0.3f;
+                if (piece.Picture == "signpost")
+                {
+                    FieldPoint post = piece.At;
+                    Add(Kind.Sign, "Sign", "표지판", view.Field.Nearest(new FieldPoint(post.X, post.Z - 0.9)), () => ReadSign(post)).Lift = (float)piece.Height * FieldStage.Stretch + 0.3f;
+                }
                 if (piece.Picture != "board") continue;
                 Spot board = Add(Kind.Board, "Board", "게시판", view.Field.Nearest(new FieldPoint(piece.At.X, piece.At.Z - 0.9)), () => Visit(new BoardScreen(App)));
                 board.Lift = (float)piece.Height * FieldStage.Stretch + 0.3f;
                 board.News = App.Library.NoticesAt(state).Count > 0;
             }
+            if (view.Riddle != null)
+            {
+                Riddle riddle = view.Riddle.Riddle;
+                Spot clue = null;
+                clue = Add(Kind.Riddle, "Clue", riddle.ClueName, riddle.ClueAt, () => Say(clue, riddle.Clue));
+                clue.Lift = 2.3f;
+                for (int i = 0; i < riddle.Stones.Count && !riddle.IsSolved(state); i++)
+                {
+                    int pick = i;
+                    Spot stone = null;
+                    stone = Add(Kind.Riddle, "Stone" + i, riddle.Stones[i].Name, riddle.Stones[i].At, () => Kindle(stone, pick));
+                    stone.Lift = 2.4f;
+                }
+            }
             foreach (FieldGate gate in view.Field.Gates)
             {
                 string to = gate.To;
+                if (App.Library.IsSealed(state, to)) continue;
                 Add(Kind.Gate, "Gate " + to, to + " 방면", gate.At, () => Depart(to)).Lift = 1.7f;
             }
+        }
+
+        private static readonly Color VigorGreen = new Color(0.38f, 0.72f, 0.45f);
+
+        /// <summary>남은 체력. 다음 싸움은 이 몸으로 시작하므로 낮으면 붉게 알린다.</summary>
+        private void ShowVigor()
+        {
+            JourneyState state = App.State;
+            vigor.text = state.Vigor + "%";
+            vigor.color = state.Weary ? new Color(1f, 0.45f, 0.38f) : state.Vigor < 70 ? InkUi.Gold : InkUi.Jade;
+            vigorBar.Tint(state.Weary ? new Color(0.82f, 0.22f, 0.18f) : state.Vigor < 70 ? new Color(0.86f, 0.62f, 0.22f) : VigorGreen);
+            vigorBar.Set(state.Vigor / 100f);
+            vigorTip.Say(state.Weary ? "체력   이대로 싸우면 위험. 휴식이나 약 필요" : "체력   전투는 남은 체력으로 시작");
+        }
+
+        /// <summary>시진이 흐른다. 하늘과 빛이 따라간다.</summary>
+        private void Pass(int hours)
+        {
+            App.State.PassHours(hours);
+            dial.Show(App.State);
+            App.Stage.Daylight(App.State.Part, 6f);
         }
 
         private Spot Add(Kind kind, string name, string title, FieldPoint at, System.Func<IEnumerator> act)
@@ -287,6 +342,8 @@ namespace Jianghu.Unity.Game
                 case Kind.Story: return Glyph.Story;
                 case Kind.Gate: return Glyph.Gate;
                 case Kind.Board: return Glyph.Notice;
+                case Kind.Sign: return Glyph.Map;
+                case Kind.Riddle: return name == "Clue" ? Glyph.Look : Glyph.Fresh;
                 case Kind.Echo: return Glyph.Afterimage;
                 case Kind.Hidden: return Glyph.Look;
                 case Kind.House: return name == "Inn" ? Glyph.Inn : name == "Sect" ? Glyph.Duel : title == "대장간" ? Glyph.Smith : Glyph.Shop;
@@ -308,6 +365,7 @@ namespace Jianghu.Unity.Game
         private void WalkTo(FieldPoint to, Spot spot)
         {
             path.Clear();
+            hasty = false;
             heading = spot;
             if (spot != null)
             {
@@ -331,8 +389,8 @@ namespace Jianghu.Unity.Game
         {
             var push = new Vector2(Held(KeyCode.RightArrow, KeyCode.D) - Held(KeyCode.LeftArrow, KeyCode.A), Held(KeyCode.UpArrow, KeyCode.W) - Held(KeyCode.DownArrow, KeyCode.S));
             if (push != Vector2.zero) { path.Clear(); heading = null; }
-            bool running = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
-            float step = (running || path.Count > 0 && Left() > 14f ? RunSpeed : Speed) * Time.deltaTime;
+            bool running = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift) || path.Count > 0 && (hasty |= Left() > 14f);
+            float step = (running ? RunSpeed : Speed) * Time.deltaTime;
             FieldPoint before = App.At;
             if (push != Vector2.zero)
             {
@@ -355,6 +413,8 @@ namespace Jianghu.Unity.Game
             if (push.sqrMagnitude > 0.0001f && (moving || path.Count == 0)) { App.Way = push; view.Hero.Turn(push); }
             view.Hero.transform.position = FieldView.World(App.At);
             view.Hero.Rest = moving ? DotMotion.Walk : DotMotion.Stand;
+            view.Hero.Running = moving && running;
+            if (moving && (walked += Time.deltaTime) >= WalkPerHour) { walked = 0f; Pass(1); }
             stepLeft -= moving ? Time.deltaTime : 0f;
             if (moving && stepLeft <= 0f) { stepLeft = running ? 0.26f : 0.36f; Sound.Play("step", 0.55f, 1f, 0.15f); }
 
@@ -411,7 +471,7 @@ namespace Jianghu.Unity.Game
                 }
                 bool underHud = at.x < -half.x + 130f && at.y > half.y - 690f || at.x < -half.x + 640f && at.y > half.y - 80f;       // 왼쪽 위 단추 자리에는 아이콘을 띄우지 않는다
                 off |= underHud;
-                bool show = spot == near || pointing && (!off || banner.alpha < 0.3f) || !off && (spot.News || spot.Kind == Kind.House || spot.Kind == Kind.Gate || spot.Kind == Kind.Board || spot.Kind != Kind.Hidden && !spot.Beside && far < NameWithin);
+                bool show = spot == near || pointing && (!off || banner.alpha < 0.3f) || !off && (spot.News || spot.Kind == Kind.House || spot.Kind == Kind.Gate || spot.Kind == Kind.Board || spot.Kind == Kind.Sign || spot.Kind != Kind.Hidden && !spot.Beside && far < NameWithin);
                 if (spot.Tag.gameObject.activeSelf != show) spot.Tag.gameObject.SetActive(show);
                 if (!show) continue;
 
@@ -464,8 +524,10 @@ namespace Jianghu.Unity.Game
         {
             if (!scene.InPlace) { Chosen = scene; done = true; yield break; }
             var story = new StoryPlayer(App, scene, view);
+            int today = App.State.Day, hour = App.State.Hour;
             yield return story.Run();
             Ending = story.Ending;
+            if (App.State.Day == today && App.State.Hour == hour) App.State.PassHours(1);       // 이야기 하나, 싸움 한 번에 한 시진
             if (Ending == null && App.State.Place == Here.Name)
             {
                 string before = App.HeroFace;
@@ -502,6 +564,30 @@ namespace Jianghu.Unity.Game
             var hall = new SectScreen(App, sect);
             yield return Visit(hall);
             if (hall.Chosen != null) yield return Begin(hall.Chosen);
+        }
+
+        /// <summary>표지판을 읽고, 팔을 골랐으면 그 길목으로 걸어간다.</summary>
+        private IEnumerator ReadSign(FieldPoint at)
+        {
+            var sign = new SignScreen(App, Here, at);
+            yield return Visit(sign);
+            toward = sign.Toward?.To;
+        }
+
+        /// <summary>표지판에서 고른 길목. 화면이 돌아오면 그리로 걷는다.</summary>
+        private string toward;
+
+        private IEnumerator Say(Spot spot, string line)
+        {
+            Speak(spot, line);
+            speaking = spot;
+            yield break;
+        }
+
+        /// <summary>돌등에 불을 붙인다. 다 풀리면 숨은 길목이 나타난다.</summary>
+        private IEnumerator Kindle(Spot spot, int stone)
+        {
+            yield return view.Riddle.Touch(stone, line => { Speak(spot, line); speaking = spot; });
         }
 
         private void Speak(Spot spot, string line)
@@ -588,8 +674,11 @@ namespace Jianghu.Unity.Game
             shownFor = Mathf.Max(shownFor, 10f);
             if (speaking != null) yield break;          // 말풍선만 띄웠다. 바뀐 것이 없다
             App.Save();
-            if (App.Library.AutomaticScene(App.State) != null) done = true;
-            else Refresh();
+            if (App.Library.AutomaticScene(App.State) != null) { done = true; yield break; }
+            Refresh();
+            Spot gate = toward == null ? null : spots.Find(s => s.Kind == Kind.Gate && s.Tag.name == "Gate " + toward);
+            toward = null;
+            if (gate != null) WalkTo(gate.At, gate);
         }
 
         private void Shown(bool visible)
@@ -655,6 +744,7 @@ namespace Jianghu.Unity.Game
             var saves = new SaveScreen(App, true);
             yield return Visit(saves);
             if (saves.Loaded == null) yield break;
+            App.KeepBehind();
             App.Reloading = saves.Loaded;
             done = true;
         }

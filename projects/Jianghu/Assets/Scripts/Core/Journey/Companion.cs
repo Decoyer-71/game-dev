@@ -34,6 +34,8 @@ namespace Jianghu.Core.Journey
 
         /// <summary>살초를 맡겼을 때의 버릇.</summary>
         public CrisisAnswer Knack { get; private set; }
+
+        public bool Woman { get; private set; }
         public BattleRow Row { get; private set; }
 
         /// <summary>몸담은 문파. 이 문파의 무공만 새로 배운다.</summary>
@@ -47,7 +49,7 @@ namespace Jianghu.Core.Journey
 
         /// <summary>처음 익히고 있는 무공. 맨 앞이 기본 초식이다.</summary>
         internal IReadOnlyList<MartialArt> Arts { get; private set; }
-        private IReadOnlyList<(TacticWhen when, MartialArt art)> moves;
+        private IReadOnlyList<(IReadOnlyList<TacticWhen> whens, MartialArt art)> moves;
         private int stage;
 
         /// <summary>처음부터 아는 절대비기. 한 성에서 시작한다. 없으면 null.</summary>
@@ -104,7 +106,7 @@ namespace Jianghu.Core.Journey
             }
             if (ultimate != null) body.LearnAt(ultimate, 1);
             var order = new List<Tactic>();
-            foreach ((TacticWhen when, MartialArt art) in moves) order.Add(new Tactic(when, body.Find(art.Name)));
+            foreach ((IReadOnlyList<TacticWhen> whens, MartialArt art) in moves) order.Add(new Tactic(whens, body.Find(art.Name)));
             body.RestoreTactics(order);
             return body;
         }
@@ -142,13 +144,14 @@ namespace Jianghu.Core.Journey
             MartialArt Art(string name) => StoryLibrary.FindArt(name) ?? throw new FormatException(b.Name + ": 없는 무공이다 — " + name);
             var arts = new List<MartialArt> { Art(b.Get("초식")) };
             foreach (string name in b.GetList("몸가짐")) arts.Add(Art(name));
-            var moves = new List<(TacticWhen, MartialArt)>();
+            var moves = new List<(IReadOnlyList<TacticWhen>, MartialArt)>();
             foreach (string line in b.GetAll("순서"))
             {
                 string[] parts = line.Split('/');
-                TacticWhen? when = TacticRule.Parse(parts[0].Trim());
-                if (when == null || parts.Length != 2) throw new FormatException(b.Name + ": 순서는 '때 / 초식' 이다 — " + line);
-                moves.Add((when.Value, Art(parts[1].Trim())));
+                if (parts.Length != 2) throw new FormatException(b.Name + ": 순서는 '때, 때 / 초식' 이다 — " + line);
+                var whens = new List<TacticWhen>();
+                foreach (string name in parts[0].Split(',')) whens.Add(TacticRule.Parse(name.Trim()) ?? throw new FormatException(b.Name + ": 없는 때다 — " + name));
+                moves.Add((whens, Art(parts[1].Trim())));
                 arts.Add(moves[moves.Count - 1].Item2);
             }
             var arsenal = new List<Gear>();
@@ -172,7 +175,7 @@ namespace Jianghu.Core.Journey
             string knack = b.Get("살초");
             return new Companion
             {
-                Name = b.Name, Look = b.Get("모습", b.Name), About = string.Join("\n", b.Body), Style = b.Get("싸움법"),
+                Name = b.Name, Look = b.Get("모습", b.Name), Woman = b.Get("성별") == "여", About = string.Join("\n", b.Body), Style = b.Get("싸움법"),
                 Knack = knack == "방어" ? CrisisAnswer.Block : knack == "회피" ? CrisisAnswer.Dodge : knack == "반격" ? CrisisAnswer.Clash
                     : throw new FormatException(b.Name + ": 살초는 방어 · 회피 · 반격 가운데 하나다 — " + knack),
                 Row = b.Get("열", "앞") == "뒤" ? BattleRow.Rear : BattleRow.Front,

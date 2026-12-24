@@ -1,6 +1,6 @@
 """이미 구운 도트 인물에게 새 옷을 입힌다. 자세는 그대로 두고 옷만 갈아입히므로 동작을 새로 짜지 않는다.
 
-  python AgentScripts/dots/redress.py page <모습> <폴더>              모든 시트에서 서로 다른 장을 골라 큰 그림 몇 장(page_1.png …)에 늘어놓는다
+  python AgentScripts/dots/redress.py page <모습> <폴더> [시트 …]       모든 시트에서 서로 다른 장을 골라 큰 그림 몇 장(page_1.png …)에 늘어놓는다. 시트(Run · Acts …)를 적으면 그것만
   python AgentScripts/dots/redress.py fold <폴더> <새 옷 폴더> <새 모습>   GPT 가 옷을 갈아입힌 그림(같은 이름)을 도트로 되돌려 시트마다 제자리에 넣는다
 
 (projects/Jianghu 에서) 자리는 <폴더>/pages.json 이 기억한다. 새 그림의 사람이 조금 밀려 있으면 본래 몸에 맞춰 끌어온다.
@@ -16,7 +16,7 @@ from PIL import Image
 from scipy import ndimage
 
 R = "Assets/Resources/"
-SHEETS = ["Dots/%s", "Dots/Talk/%s", "Dots/Acts/%s", "Dots/Defend/%s", "Dots/Lotus/%s", "Fishing/%s"]
+SHEETS = ["Dots/%s", "Dots/Talk/%s", "Dots/Acts/%s", "Dots/Defend/%s", "Dots/Lotus/%s", "Fishing/%s", "Dots/Run/%s"]
 CELL_W, CELL_H = 256, 176
 BIG, PAGE_W, PAGE_H, GAP = 3, 512, 340, 16       # 도트 하나를 세 배로. 한 장이 1536×1020 이다
 GREEN = (0, 255, 0)
@@ -29,12 +29,12 @@ def cells(sheet):
                 yield y, x, sheet[y:y + CELL_H, x:x + CELL_W]
 
 
-def page(look, folder):
+def page(look, folder, *only):
     os.makedirs(folder, exist_ok=True)
     seen, frames = {}, []
     for pattern in SHEETS:
         name = pattern % look
-        if not os.path.exists(R + name + ".png"):
+        if only and not any("/%s/" % each in pattern for each in only) or not os.path.exists(R + name + ".png"):
             continue
         for y, x, cell in cells(np.array(Image.open(R + name + ".png").convert("RGBA"))):
             key = hashlib.md5(cell.tobytes()).hexdigest()

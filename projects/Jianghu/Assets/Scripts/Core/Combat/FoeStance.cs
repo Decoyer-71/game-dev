@@ -67,6 +67,14 @@ namespace Jianghu.Core.Combat
             return form != null && Table.TryGetValue(form.Meaning, out var read) ? read.strong : FoeStance.None;
         }
 
+        /// <summary>이 자세에 막히는 형들.</summary>
+        public static IReadOnlyList<string> FormsStoppedBy(FoeStance stance)
+        {
+            var forms = new List<string>();
+            foreach (var each in Table) if (each.Value.weak == stance) forms.Add(each.Key);
+            return forms;
+        }
+
         /// <summary>이 자세에 잘 듣는 형들.</summary>
         public static IReadOnlyList<string> FormsAgainst(FoeStance stance)
         {

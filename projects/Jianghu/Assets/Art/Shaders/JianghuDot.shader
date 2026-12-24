@@ -13,6 +13,7 @@ Shader "Jianghu/Dot"
         [HDR] _EmissionColor("Emission", Color) = (0,0,0)
         _EmissionMap("Emission Map", 2D) = "white" {}
         [Toggle(_SNAP_ON)] _Snap("Snap", Float) = 0.0
+        [Toggle(_ROUND_ON)] _Round("Round", Float) = 0.0      // 켠 재질은 _DotRound 가 1 일 때(절초) 계단진 도트의 모서리를 빗금으로 깎아 매끈하게 그린다
         [HideInInspector] _Smoothness("Smoothness", Float) = 0.0
         [HideInInspector] _Metallic("Metallic", Float) = 0.0
         [HideInInspector] _Surface("__surface", Float) = 0.0
@@ -55,6 +56,7 @@ Shader "Jianghu/Dot"
             #pragma fragment DotFragment
             #pragma shader_feature_local _NORMALMAP
             #pragma shader_feature_local_vertex _SNAP_ON
+            #pragma shader_feature_local_fragment _ROUND_ON
             #pragma shader_feature_local_fragment _ALPHATEST_ON
             #pragma shader_feature_local_fragment _SURFACE_TYPE_TRANSPARENT
             #pragma shader_feature_local_fragment _EMISSION
@@ -83,10 +85,59 @@ Shader "Jianghu/Dot"
 
             half Stair(half value, half steps) { return round(value * steps) / steps; }
 
+            #if defined(_ROUND_ON)
+            float _DotRound;
+
+            // 저장된 그림은 도트 하나가 두 점이다. 도트의 자리로 읽는다.
+            half4 DotAt(int2 at, int2 size)
+            {
+                half4 c = LOAD_TEXTURE2D(_BaseMap, clamp(at, 0, size - 1) * 2);
+                c.rgb *= c.a;
+                return c;
+            }
+
+            half Alike(half4 a, half4 b) { return step(dot(abs(a - b), half4(1, 1, 1, 1.5)), 0.17h); }
+
+            // 모서리를 낀 두 이웃이 같고 나와 다르면, 그 귀퉁이를 이웃의 색으로 비스듬히 깎는다.
+            half4 Rounded(float2 uv)
+            {
+                uint w, h;
+                _BaseMap.GetDimensions(w, h);
+                int2 size = int2(w, h) / 2;
+                float2 p = uv * size, f = frac(p);
+                int2 cell = int2(floor(p)), side = int2(f.x > 0.5 ? 1 : -1, f.y > 0.5 ? 1 : -1);
+                float2 d = abs(f - 0.5) * 2.0;
+                half4 me = DotAt(cell, size), across = DotAt(cell + int2(side.x, 0), size), over = DotAt(cell + int2(0, side.y), size);
+                half4 back = DotAt(cell - int2(side.x, 0), size), under = DotAt(cell - int2(0, side.y), size);
+                half cutting = Alike(across, over) * (1 - Alike(me, across)) * (1 - Alike(across, back) * Alike(over, under));
+                // 완만한 비탈은 귀퉁이를 길게 깎는다
+                half4 a2 = DotAt(cell + int2(side.x, -side.y), size), o2 = DotAt(cell + int2(-side.x, side.y), size);
+                half longX = Alike(over, o2) * (1 - Alike(across, a2)), longY = Alike(across, a2) * (1 - Alike(over, o2));
+                float along = d.x * lerp(1.0, 0.5, longX) + d.y * lerp(1.0, 0.5, longY), from = lerp(1.0, 0.75, max(longX, longY));
+                float soft = max(fwidth(p.x) + fwidth(p.y), 0.02);
+                half4 c = lerp(me, over, cutting * smoothstep(from - soft, from + soft, along));
+                c.rgb /= max(c.a, 0.001h);
+                return c;
+            }
+            #endif
+
             half4 DotFragment(Varyings input) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(input);
                 SurfaceData surface;
+                #if defined(_ROUND_ON)
+                if (_DotRound > 0.5)
+                {
+                    half4 dotted = Rounded(input.uv);
+                    surface = (SurfaceData)0;
+                    surface.alpha = Alpha(dotted.a, _BaseColor, _Cutoff);
+                    surface.albedo = dotted.rgb * _BaseColor.rgb;
+                    surface.emission = dotted.rgb * _EmissionColor.rgb;
+                    surface.normalTS = SampleNormal(input.uv, TEXTURE2D_ARGS(_BumpMap, sampler_BumpMap), _BumpScale);
+                    surface.occlusion = 1;
+                }
+                else
+                #endif
                 InitializeStandardLitSurfaceData(input.uv, surface);
                 InputData at;
                 InitializeInputData(input, surface.normalTS, at);

@@ -60,6 +60,8 @@ def order(line):
         return '`' + condition.replace('**', '') + {'얻음': '얻음', '건넴': '건넴'}[verb] + ' — ' + name + ' ×' + (count or '1') + '`'
     words = {'심득': '심득 %s', '인연': '인연 — %s', '시간': '%s일이 지난다', '은전': '은전 %s', '치료': '내상 %s 회복', '무공': '무공 — %s', '물건': '얻은 물건 — %s',
              '깨달음': '깨달음 +%s', '기록': '%s', '깃발': '기록 — %s'}
+    if verb == '오프닝':
+        return '*(오프닝 영상)*'
     if verb == '무공':
         rest = rest.replace(' / ', ' ') + '성'
     text = words.get(verb, verb + ' %s') % rest.replace(' / ', ' +').replace('_', ' ')

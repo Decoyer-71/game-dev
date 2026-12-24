@@ -343,7 +343,7 @@ namespace Jianghu.Tests.Journey
                 for (int seed = 1; seed <= 60; seed++)
                 {
                     JourneyState state = Playthrough.Random(library, seed, 0.6, background).State;
-                    state.Heal(100); levels += state.Level;
+                    state.Heal(100); state.Refresh(100); levels += state.Level;
                     for (int i = 0; i < names.Length; i++)
                     {
                         state.SetMark(Bond.MarkOf(names[i]), 8);

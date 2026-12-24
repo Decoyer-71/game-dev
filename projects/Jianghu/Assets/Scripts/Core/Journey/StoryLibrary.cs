@@ -413,6 +413,7 @@ namespace Jianghu.Core.Journey
             foreach (TextBlock b in TextBlock.Parse(read("quests"))) library.quests.Add(Quest.Read(b));
             foreach (TextBlock b in TextBlock.Parse(read("atlas"))) library.landmarks.Add(ReadLandmark(b));
             foreach (TextBlock b in TextBlock.Parse(read("places"))) library.places.Add(b.Name, library.ReadPlace(b, read("field/" + b.Name)));
+            foreach (TextBlock b in TextBlock.Parse(read("riddles"))) library.riddles.Add(library.ReadRiddle(b));
             foreach (TextBlock b in TextBlock.Parse(read("folk"))) library.folk.Add(library.ReadPasserby(b));
             foreach (TextBlock b in TextBlock.Parse(read("people")))
             {
@@ -692,6 +693,7 @@ namespace Jianghu.Core.Journey
                 }
             }
 
+            CheckRiddles(found);
             foreach (Sect sect in sects)
             {
                 if (!places.ContainsKey(sect.PlaceName)) found.Add(sect.Name + ": 없는 곳에 있다 — " + sect.PlaceName);
@@ -824,6 +826,12 @@ namespace Jianghu.Core.Journey
             foreach (FieldGate gate in field.Gates) Reach("길목 " + gate.To, gate.At);
             if (place.InnPrice > 0) Reach("객잔", place.InnAt);
             if (place.HasShop) Reach(place.ShopName, place.ShopAt);
+            foreach (Riddle riddle in riddles)
+            {
+                if (riddle.PlaceName != place.Name) continue;
+                Reach(riddle.ClueName, riddle.ClueAt);
+                foreach (Riddle.Stone stone in riddle.Stones) Reach(stone.Name, stone.At);
+            }
             foreach (Sect sect in sects) if (sect.PlaceName == place.Name) Reach(sect.Name + " 연무장", sect.At);
             foreach (Passerby each in folk) if (each.PlaceName == place.Name) Reach(each.Name, each.At);
             foreach (StoryScene scene in sceneOrder) if (scene.PlaceName == place.Name && scene.At != null) Reach(scene.Name, scene.At.Value);

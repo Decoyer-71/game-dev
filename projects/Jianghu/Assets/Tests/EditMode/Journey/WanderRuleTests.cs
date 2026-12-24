@@ -90,7 +90,7 @@ namespace Jianghu.Tests
             state.EarnSilver(4);
             state.Buy(herb);
             Assert.AreEqual(0, state.Silver);
-            Assert.IsFalse(state.CanUse(herb), "안 다쳤으면 쓰지 않는다.");
+            Assert.IsFalse(state.CanUse(herb), "안 다치고 안 지쳤으면 쓰지 않는다.");
             state.Hurt(20);
             state.Use(herb);
             Assert.AreEqual(12, state.Injury);

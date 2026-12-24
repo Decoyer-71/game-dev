@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Globalization;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -78,11 +79,23 @@ namespace Jianghu.Unity.Game
             foeGroup.alpha = 1f;
         }
 
-        /// <summary>흉상에서 얼굴이 있는 네모. 그림마다 다르지 않게 위쪽 가운데로 잡는다.</summary>
+        private static Dictionary<string, Vector2> faces;
+
+        /// <summary>흉상에서 얼굴이 있는 네모. 얼굴의 자리는 AgentScripts/dots/find_faces.py 가 재어 <c>Resources/Ui/faces.txt</c> 에 적는다.</summary>
         internal static Rect FaceOf(Texture2D bust)
         {
-            float tall = 0.42f, wide = tall * bust.height / bust.width;          // 모두 오른쪽을 보고 있어 눈코는 가운데보다 조금 오른쪽이다
-            return new Rect(0.57f - wide * 0.5f, 0.42f, wide, tall);
+            if (faces == null)
+            {
+                faces = new Dictionary<string, Vector2>();
+                foreach (string line in Resources.Load<TextAsset>("Ui/faces").text.Split('\n'))
+                {
+                    string[] f = line.Trim().Split(' ');
+                    if (f.Length == 3) faces[f[0]] = new Vector2(float.Parse(f[1], CultureInfo.InvariantCulture), float.Parse(f[2], CultureInfo.InvariantCulture));
+                }
+            }
+            Vector2 at = faces.TryGetValue(bust.name, out Vector2 found) ? found : new Vector2(0.6f, 0.61f);
+            float tall = 0.46f, wide = tall * bust.height / bust.width;
+            return new Rect(at.x - wide * 0.5f, at.y - tall * 0.5f, wide, tall);
         }
 
         /// <summary>한 대 맞혔다.</summary>

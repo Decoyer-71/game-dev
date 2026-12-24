@@ -31,6 +31,9 @@ namespace Jianghu.Core.Journey
 
         /// <summary>새 차림을 입는다. 화면이 <see cref="StoryRunner.Dress"/> 를 보이고 <c>Next</c> 로 넘긴다.</summary>
         Outfit = 7,
+
+        /// <summary>주인공의 오프닝 영상. 다 보면 <c>Next</c> 로 넘긴다.</summary>
+        Film = 8,
     }
 
     /// <summary>무대에 선 사람의 자세.</summary>
@@ -145,7 +148,7 @@ namespace Jianghu.Core.Journey
                 if (swelling && party.Count > 0)
                     for (int i = 0; i < foes.Count; i++) foes[i] = foeTemplates[i].Create(foes[i].Fighter.Name, State.Level, depth, party.Count);
                 battle = new CombatResolver.LiveBattle(State.ToCombatant(), foes, new XorShiftRandom(State.NextBattleSeed()), State.SpendFreshness(), State.ToMoves(),
-                    party.Count > 0 ? party.ConvertAll(c => c.ToAlly(State)) : null);
+                    party.Count > 0 ? party.ConvertAll(c => c.ToAlly(State)) : null, State.Vigor);
                 return battle;
             }
         }
@@ -223,7 +226,7 @@ namespace Jianghu.Core.Journey
 
         public void Next()
         {
-            if (Beat != StoryBeat.Curtain && Beat != StoryBeat.Outfit) Require(StoryBeat.Say);
+            if (Beat != StoryBeat.Curtain && Beat != StoryBeat.Outfit && Beat != StoryBeat.Film) Require(StoryBeat.Say);
             Advance();
         }
 
@@ -349,6 +352,16 @@ namespace Jianghu.Core.Journey
         internal void Notify(string text) => notices.Add(text);
 
         internal void GoTo(string sceneName) => Enter(library.SceneOf(sceneName));
+
+        /// <summary>지금 장면의 이름.</summary>
+        public string SceneName => scene.Name;
+
+        /// <summary>주인공의 오프닝을 여기서 튼다.</summary>
+        internal void ShowFilm()
+        {
+            Beat = StoryBeat.Film;
+            stop = true;
+        }
 
         internal void DropCurtain(string title, string line)
         {

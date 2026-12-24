@@ -40,37 +40,32 @@ namespace Jianghu.Unity.Game
             Stripe.Draw(sheet, "Exp", 210, -40, 450, 18, peak ? 1f : state.Exp / (float)state.ExpNeeded, 0f, InkUi.Moss, Color.clear);
             Word(sheet, peak ? "더 오를 데 없음" : "경험 " + state.Exp + " / " + state.ExpNeeded, 676, -30, 240, 23, InkUi.Ash, false);
 
-            // 막대의 끝은 셋이 같다. 그래야 어느 단전이 깊은지 길이로 견준다.
+            // 고리의 끝은 셋이 같다. 그래야 어느 단전이 깊은지 눈으로 견준다.
             int top = 25;
             foreach (Dantian each in GrowthView.All) top = Mathf.Max(top, state.DantianOf(each));
             top = top <= 25 ? 25 : top <= 50 ? 50 : top <= 100 ? 100 : Mathf.CeilToInt(top / 100f) * 100;
             CharacterStats body2 = state.WholeStats;
-            string[] gives = { "오성 " + state.Comprehension + "%   대성공 " + state.GreatChance + "%   민첩 " + body2.Agility, "공격 " + body2.Attack + "   기백 " + body2.Ardor + "%", "체력 " + body2.MaxHealth + "   방어 " + body2.Defense + "   기력 " + body2.MaxQi };
+            (string, string)[][] gives =
+            {
+                new[] { ("오성", state.Comprehension + "%"), ("대성공", state.GreatChance + "%"), ("민첩", body2.Agility.ToString()) },
+                new[] { ("공격", body2.Attack.ToString()), ("기백", body2.Ardor + "%") },
+                new[] { ("체력", body2.MaxHealth.ToString()), ("방어", body2.Defense.ToString()), ("기력", body2.MaxQi.ToString()) },
+            };
+            Transform bed = InkUi.Panel(sheet, "Meridian", 1f, Cut.Slab).transform;
+            InkUi.Place(bed.gameObject, 0, 1, 1, 1, 26, -442, 26, 82);
+            QiFlow.Draw(bed, 96f, 96f + 2f * GrowthView.Step, -92f);
             for (int i = 0; i < GrowthView.All.Length; i++)
             {
                 Dantian which = GrowthView.All[i];
-                float y = -104f - i * 112f;
-                RawImage icon = InkUi.Icon(sheet, GrowthView.GlyphOf(which));
-                InkUi.Pin(icon.gameObject, 0f, 1f, 36, y + 4, 96, 96, 0f, 1f);
-                Word(sheet, Growth.Names[i], 144, y - 4, 120, 28, InkUi.Black, true);
-                Word(sheet, gives[i], 262, y - 4, 420, 24, InkUi.Slate, true);
-                Stripe.Draw(sheet, "Depth" + i, 144, y - 48, 650, 22, state.ReleasedOf(which) / (float)top, state.DantianOf(which) / (float)top, GrowthView.ColorOf(which), new Color(0.3f, 0.27f, 0.25f, 0.42f));
-                Word(sheet, "성장 " + state.Growth.RateOf(which) + "%", 686, y - 4, 120, 20, InkUi.Ash, false);
-                Word(sheet, state.ReleasedOf(which).ToString(), 810, y - 40, 90, 30, GrowthView.ColorOf(which), true);
-            }
-            if (state.Growth.ReleaseIn(state) < 100)
-            {
-                RawImage seal = InkUi.Icon(sheet, Glyph.Sealed);
-                InkUi.Pin(seal.gameObject, 0f, 1f, 660, -92, 52, 52, 0f, 1f);
-                Word(sheet, "봉인된 몫", 716, -100, 140, 23, InkUi.Ash, true);
+                GrowthView.Gate(bed, which, who.Woman, 24f + i * GrowthView.Step, state.ReleasedOf(which), state.DantianOf(which), top, state.Growth.RateOf(which), gives[i]);
             }
             GrowthView.Traits(InkUi.Pin(InkUi.Group(sheet, "Traits"), 0f, 1f, 44, -456, 840, 260, 0f, 1f), state.Growth.TraitsIn(state), 840f);
 
             // 뜻풀이는 맨 나중에 얹는다. 먼저 얹으면 아래 줄에 가려진다.
             for (int i = 0; i < GrowthView.All.Length; i++)
             {
-                Image spot = InkUi.Fill(sheet, "About " + Growth.Names[i], Color.clear, true);
-                InkUi.Pin(spot.gameObject, 0f, 1f, 36, -100f - i * 112f, 860, 96, 0f, 1f);
+                Image spot = InkUi.Fill(bed, "About " + Growth.Names[i], Color.clear, true);
+                InkUi.Pin(spot.gameObject, 0f, 1f, 16f + i * GrowthView.Step, -14f, GrowthView.Step - 12f, 320, 0f, 1f);
                 Tooltip.Under(spot.gameObject, GrowthView.MeaningOf(GrowthView.All[i]));
             }
         }

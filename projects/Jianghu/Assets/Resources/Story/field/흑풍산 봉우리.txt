@@ -17,11 +17,22 @@
 세움 cave 7 14.6 5 발판 5.88 1.6
 세움 cairn 24 23.4 1.5 발판 1.18 0.6
 세움 boulder 32.4 13 1.8 발판 2.13 0.8
+세움 sealstone 33.4 18 1.5 발판 0.90 0.5
+세움 sealstone 23.6 6.6 1.5 발판 0.90 0.5
+세움 sealstone 5 8.6 1.5 발판 0.90 0.5
+세움 sealstone 16.4 21 1.5 발판 0.90 0.5
+세움 stele 11.4 11 1.9 발판 0.90 0.5
 길목 흑풍산 18 1.4
 자리 동굴 앞 7.4 12.6
 자리 봉우리 끝 21 22.4
 자리 바람받이 바위 32 11.6
 자리 솔가지 틈 32 5
+자리 동쪽 돌등 33.4 17
+자리 남쪽 돌등 23.6 5.6
+자리 서쪽 돌등 5 7.6
+자리 북쪽 돌등 16.4 20
+자리 이끼 낀 비석 11.4 10
+길목 곰굴 석실 7 14
 
 지도
 @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
@@ -34,23 +45,23 @@
 @@@@@@@@@@@ffffPfffffffffffG@@@@@@@@@@@@
 @@@@@@@@@@@fffffffQfffffffffff@@@@@@@@@@
 @@@@@@@@@ffffffffffffffffffffff@@@@@@@@@
-PfPPPffQfPPfffffQffffffGfGfffffffffGfPPP
+PfPPPffQfPPffffffffffffGfGfffffffffGfPPP
 PPfPfffffGfffffffffffffffffPfffffffffffP
-fPPGfffQfPffffPPffffffffffffffffffffffPP
-PPffffffffPfffffffffffffffQffGffPffGffPf
-PPffGfGffffffffffffffffGffPfffffPffffPfP
+fPPGfffQfPffffffffffffffffffffffffffffPP
+PPffffffffPfffffffffffffffQffGfffffGffPf
+PPffGfGffffffffffffffffGfffffffffffffPfP
 fPPffffffffffffffff,,ffffffffffffGfffPPf
 fPfffffffffffffffG,,,fffffffffffffffQfPf
 PPQfffffffffffffff,,,fffffffGfffGffffPPf
 PPPffffffffffffGff,,,ffGffffGfffffffffPf
 PPPfffffffffffffff,,,fffffffffffffPfffPP
-PPffffffffffPfffff,,,fffffffGfffffffffPf
-PfPPfffffffGGffffP,,,ffffffffffffGffPfPP
-PfPPfPffffffffPfff,,,fffffGfffffffffffff
-fPGPfffffGfffPffff,,GfQffffffffffffffPPP
+PPffffffffffffffff,,,fffffffGfffffffffPf
+PfPPffffffffGffffP,,,ffffffffffffGffPfPP
+PfPfffffffffffPfff,,,fffffGfffffffffffff
+fPGffffffGfffPffff,,GffffffffffffffffPPP
 Pfffffffffffffffff,,fffffffffffGffffPfPP
 fffffffffffGfffff,,,ffffffffffffffQffGPf
-PPPffGfPfffffffff,,,ffffQffffffffffffPPf
+PPPffGfPfffffffff,,,fffffffffffffffffPPf
 PPfffffffffffffff,,,fffffffffffffffffPPf
 PPffffffffffffQff,,,fffffffffffffffGffPP
 fPfPPfPPPPfffPfff,,,fffPffPPPPPfPPffPffP

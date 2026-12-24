@@ -127,7 +127,7 @@ namespace Jianghu.Core.Journey
                 foreach (string school in schools)
                 {
                     // 남의 문파 무공이다. 옮겨 적은 것은 무공 명령이 그 문파의 동료에게 건네거나 맡아 둔다
-                    var copied = new List<StoryLine> { new StoryLine { Kind = StoryLineKind.Say, Speaker = "", Text = school + "의 무공이었다. 그 문파 사람이 아니면 익히지 않는 것이 강호의 법도다. 초식의 그림만 옮겨 적었다." } };
+                    var copied = new List<StoryLine> { new StoryLine { Kind = StoryLineKind.Say, Speaker = "", Text = school + "의 무공이었다. 해당 문파에 소속된 사람만 배울 수 있어, 초식의 그림만 옮겨 적었다." } };
                     copied.AddRange(rewards);
                     copied.Add(Command("깃발", StoryRunner.SeenMark(b.Name + ":익힘")));
                     Scene(b.Name + ":옮김", copied);

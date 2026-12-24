@@ -76,7 +76,7 @@ namespace Jianghu.Tests
                     foreach (StoryScene topic in library.TopicsOf(person, state)) run.Tell(library, topic, rng);
                 }
                 foreach (StoryScene scene in library.OpenScenes(state)) if (scene.Side && library.IsOpen(scene, state)) run.Tell(library, scene, rng);
-                var ways = new List<string>(library.Places[state.Place].Roads.Keys);
+                List<string> ways = new List<string>(library.Places[state.Place].Roads.Keys).FindAll(to => !library.IsSealed(state, to));
                 library.Travel(state, ways[(int)(rng.NextUInt() % (uint)ways.Count)]);
             }
 
@@ -250,7 +250,7 @@ namespace Jianghu.Tests
         private void Wander(StoryLibrary library, Jianghu.Core.Rng.IRandomSource rng)
         {
             // 본줄기 사건이 있는 이웃이 보이면 대개 그리 간다. 사람도 지도의 표시를 보고 고른다.
-            var ways = new List<string>(library.Places[State.Place].Roads.Keys);
+            List<string> ways = new List<string>(library.Places[State.Place].Roads.Keys).FindAll(to => !library.IsSealed(State, to));
             List<string> called = ways.FindAll(to => library.HasStory(State, to, false));
             if (called.Count > 0 && rng.NextUInt() % 10 < 7) ways = called;
             library.Travel(State, ways[(int)(rng.NextUInt() % (uint)ways.Count)]);
@@ -267,7 +267,7 @@ namespace Jianghu.Tests
                 Steps++;
                 switch (runner.Beat)
                 {
-                    case StoryBeat.Say: case StoryBeat.Curtain: case StoryBeat.Outfit: runner.Next(); break;
+                    case StoryBeat.Say: case StoryBeat.Curtain: case StoryBeat.Outfit: case StoryBeat.Film: runner.Next(); break;
                     case StoryBeat.Choice: runner.Choose((int)(rng.NextUInt() % (uint)runner.Options.Count)); break;
                     case StoryBeat.Battle:
                         string foe = runner.Battle.FoeAt(0).Name + (runner.Battle.FoeCount > 1 ? " 외 " + (runner.Battle.FoeCount - 1) : "");

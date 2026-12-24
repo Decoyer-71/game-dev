@@ -342,6 +342,22 @@ namespace Jianghu.Unity.Game
     {
         private bool lit;
 
+        /// <summary>불은 하나만 켜진다. 마우스가 올라온 단추가 자판이 짚고 있던 자리를 넘겨받는다.</summary>
+        public override void OnPointerEnter(UnityEngine.EventSystems.PointerEventData eventData)
+        {
+            base.OnPointerEnter(eventData);
+            var events = UnityEngine.EventSystems.EventSystem.current;
+            if (events != null && IsInteractable() && events.currentSelectedGameObject != null && events.currentSelectedGameObject != gameObject)
+                events.SetSelectedGameObject(events.currentSelectedGameObject.transform.parent == transform.parent ? gameObject : null);
+        }
+
+        /// <summary>자판이 다른 단추로 옮겨 갔으면 마우스가 아직 올라와 있어도 불을 끈다.</summary>
+        public override void OnDeselect(UnityEngine.EventSystems.BaseEventData eventData)
+        {
+            base.OnDeselect(eventData);
+            if (IsHighlighted()) DoStateTransition(SelectionState.Normal, false);
+        }
+
         protected override void DoStateTransition(SelectionState state, bool instant)
         {
             if (!(image is Shard shard)) return;
@@ -363,6 +379,8 @@ namespace Jianghu.Unity.Game
         private float shown = 1f, target = 1f;
 
         public void Bind(RectTransform fillRect, RectTransform lateRect) { fill = fillRect; late = lateRect; }
+
+        public void Tint(Color color) => fill.GetComponent<Image>().color = color;
 
         public void Set(float ratio, bool now = false)
         {

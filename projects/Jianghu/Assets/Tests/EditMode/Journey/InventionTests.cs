@@ -50,7 +50,9 @@ namespace Jianghu.Tests
             int before = state.Day;
             LearnedArt made = Invention.Create(state, Letters("화정절"), ArtKind.Attack, Discipline.Sword);
             Assert.AreEqual("화정절", made.Art.Name);
-            Assert.AreEqual(MorphemeParser.Parse("화정절", ArtKind.Attack).Delta.Attack, made.Art.Delta.Attack, 1e-9);
+            ParsedArtName plain = MorphemeParser.Parse("화정절", ArtKind.Attack);
+            double leaned = plain.Delta.Attack + (plain.Body[0].Delta.Attack - plain.Body[plain.Body.Count - 1].Delta.Attack) * Invention.Lean / 100.0;
+            Assert.AreEqual(leaned, made.Art.Delta.Attack, 1e-9, "첫 글자는 세지고 끝 글자는 약해진다.");
             Assert.AreEqual(before + Invention.Days, state.Day);
             Assert.AreEqual(1, made.Stage);
             Assert.IsNotNull(CrisisRule.FormOf(made.Art), "지은 초식도 살초를 읽을 형이 있어야 한다.");

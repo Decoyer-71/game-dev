@@ -1,0 +1,62 @@
+// draw_fields.py 가 지은 지도다. 고칠 때는 AgentScripts/fields/draw_fields.py 를 고치고 다시 돌린다.
+
+글자 @ 구름 막힘
+글자 a 자갈
+글자 k 검은돌
+
+공기 밤 반딧불
+해 0.7 58 -24 A8B4D8
+안개 16 46 141A28
+노출 1.0
+소리 night
+하늘빛 4C5C74 1E2430
+등불 16 2.4 14.4 7 9 7FC8FF
+등불 8.6 2.4 12.6 5 7 7FC8FF
+등불 23.4 2.4 12.6 5 7 7FC8FF
+등불 16 2.4 3.6 4 6 7FC8FF
+
+세움 cliffwall 6.4 17 5.4 발판 5.99 1.2
+세움 cliffwall 11.2 17.8 5.4 발판 5.99 1.2
+세움 cliff 16 18 6.2 발판 16.39 1.2
+세움 cliffwall 20.8 17.8 5.4 발판 5.99 1.2
+세움 cliffwall 25.6 17 5.4 발판 5.99 1.2
+세움 cavepillar 7 13.8 3.8 발판 1.00 0.7
+세움 cavepillar 25 13.8 3.8 발판 1.00 0.7
+세움 cavepillar 8.4 6.6 3.8 발판 1.00 0.7
+세움 cavepillar 23.6 6.6 3.8 발판 1.00 0.7
+세움 stalagmite 5.2 10.6 1.6 발판 0.80 0.4
+세움 stalagmite 27 10.2 1.9 발판 0.80 0.4
+세움 stalagmite 12.6 5 1.2 발판 0.80 0.4
+세움 stalagmite 20.4 4.8 1.4 발판 0.80 0.4
+세움 swordmound 16 15 2.2 발판 1.94 0.8
+세움 steles 10.6 14.4 1.6 발판 1.24 0.4
+세움 steles 21.6 14.4 1.6 발판 1.24 0.4
+길목 북망산 뒷비탈 16 1.4
+자리 석실 한가운데 16 12
+자리 석실 왼쪽 10.4 11
+자리 석실 오른쪽 21.6 11
+자리 석실 입구 13.4 7.6
+
+지도
+@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+@@@@@@@@@@@@@@@@a@@@@@@@@@@@@@@@
+@@@@@@@@@@@@aaaaaa@a@@@@@@@@@@@@
+@@@@@@@@a@aaaakkkakkaaaa@@@@@@@@
+@@@@@@aaakkkkkkkkkkkkkkaa@@@@@@@
+@@@@@aaaakkkkkkkkkkkkkkkaaaa@@@@
+@@@@aakkkkkkkkkkkkkkkkkkkaa@@@@@
+@@@@akkkkkkkkkkkkkkkkkkkkkaaa@@@
+@@@aakkkkkkkkkkkkkkkkkkkkkka@@@@
+@@@aakkkkkkkkkkkkkkkkkkkkkka@a@@
+@@@@aakkkkkkkkkkkkkkkkkkkkaa@@@@
+@@@@aakkkkkkkkkkkkkkkkkkkkk@a@@@
+@@@@@akkkkkkkkkkkkkkkkkkkaa@@@@@
+@@@@@aaakkkkkkkkkkkkkkkkaa@@@@@@
+@@@@@@aaakkkkkkkkkkkkkaa@@@@@@@@
+@@@@@@@a@aakakkakkaakaaa@@@@@@@@
+@@@@@@@@@@@aaaaaaaaaa@@@@@@@@@@@
+@@@@@@@@@@@@@@aaaa@@@@@@@@@@@@@@
+@@@@@@@@@@@@@@aaaa@@@@@@@@@@@@@@
+@@@@@@@@@@@@@@aaaa@@@@@@@@@@@@@@
+@@@@@@@@@@@@@@aaaa@@@@@@@@@@@@@@

@@ -4,6 +4,7 @@
   python pack_dots.py life  <원본 폴더> <시트.png>       마을에서 사는 모습 두 줄 (work 일하기 · walk 거닐기, 여섯 장씩)
   python pack_dots.py beast <원본 폴더> <시트.png> <키>  짐승 세 줄 (rest · walk · fly, 정사각 칸, 키 = 서 있는 몸의 도트 수 = 칸의 절반)
   python pack_dots.py strip <원본.png> <결과.png> <장 수> <키> <재는 장>   한 줄짜리 동작(낚시). 재는 장의 키로 크기를 맞춘다
+  python pack_dots.py run   <원본 폴더> <결과.png> <싸움 시트.png>   달리기 다섯 줄(side · front · back · front34 · back34, 여섯 장씩)
   python pack_dots.py talk  <원본.png> <결과.png> <싸움 시트.png>   이야기 몸짓 여섯(앉음 · 찻잔 · 포권 · 가리킴 · 생각 · 놀람). 셋째 장이 선 키를 재는 자다
   python pack_dots.py defend <원본 폴더> <시트.png> <싸움 시트.png>   막기 · 회피 두 줄. 그림의 짜임은 acts 와 같다
   python pack_dots.py acts  <원본 폴더> <시트.png> <싸움 시트.png>   절초 몸짓 여덟 줄(DotActs.cs). 줄마다 다섯 사람 — 첫 사람(겨눔)은 크기를 재는 자다
@@ -253,6 +254,22 @@ def stride(source, target):
     Image.fromarray(out).save(target)
 
 
+RUNS = (("side", 0.94), ("front", 1.0), ("back", 1.0), ("front34", 0.97), ("back34", 0.97))      # 몸을 숙인 만큼 선 키보다 낮다
+
+
+def run(folder, target, fighting):
+    """달리는 다섯 방향. 줄에서 가장 큰 장을 선 키에 맞추고, 두 발이 뜬 장은 뜬 채로 둔다."""
+    top, bottom = rows_of(load(fighting)[5 * CELL_H:6 * CELL_H, :CELL_W])
+    out = np.zeros((CELL_H * len(RUNS), CELL_W * 6, 4), "uint8")
+    for row, (name, much) in enumerate(RUNS):
+        a = load("%s/%s.png" % (folder, name))
+        cuts, floor = split(a, 6, 0.1), rows_of(a)[1]
+        tall = max(np.ptp(rows_of(cut)) for cut in cuts)
+        for i, cut in enumerate(cuts):
+            place(out[row * CELL_H:(row + 1) * CELL_H, i * CELL_W:(i + 1) * CELL_W], regrid(cut[:floor], (bottom - top) * much / float(tall), 40), FOOT)
+    Image.fromarray(out).save(target)
+
+
 ACTS = ("rise", "air", "dive", "dash", "spin", "land", "gather", "final")
 DEFENDS = ("block", "evade")
 
@@ -322,6 +339,8 @@ if __name__ == "__main__":
         life(source, target)
     elif kind == "stride":
         stride(source, target)
+    elif kind == "run":
+        run(source, target, sys.argv[4])
     elif kind == "talk":
         talk(source, target, sys.argv[4])
     elif kind == "acts":

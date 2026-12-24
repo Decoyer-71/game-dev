@@ -30,7 +30,7 @@ class Wild:
         for line in looks:
             self.a.look(line)
         self.hub = (wide / 2.0, deep / 2.0)
-        self.doors, self.trails = [], []
+        self.doors, self.trails, self.sealed = [], [], []
 
     def grow(self):
         """숲을 두르고 흩뿌린다. 물이나 밭을 먼저 깔고 부른다."""
@@ -61,6 +61,16 @@ class Wild:
         self.doors.append((to, x, z))
         return self
 
+    def secret(self, to, x, z):
+        """숨은 석실로 드는 길목. riddles.txt 의 수수께끼를 풀어야 나타난다."""
+        self.sealed.append((to, x, z))
+        return self
+
+    def stone(self, word, x, z, picture="sealstone", height=1.5):
+        """수수께끼의 돌등이나 비석. 그 앞에 서는 자리에 이름이 붙는다."""
+        self.a.stand(picture, x, z, height, solid=0.5, foot=0.9)
+        return self.spot(word, x, z - 1)
+
     def spot(self, word, x, z, trail=True):
         self.trails.append((word, x, z, trail))
         return self
@@ -75,6 +85,8 @@ class Wild:
             if trail:
                 self.thread(x, z)
             a.name_spot(word, x, z)
+        for to, x, z in self.sealed:
+            a.gate(to, x, z)
         return a
 
     def open_front(self, x, z):
@@ -157,6 +169,7 @@ def all_lands(M):
     a.rect(0, 22, 40, 32, "@"); a.blob(20, 20, 12, 6, "f", "@"); w.grow(); w.door("흑풍산", 18, 1.4)
     a.stand("cave", 7, 14.6, 5, solid=1.6); a.stand("cairn", 24, 23.4, 1.5, solid=0.6); a.stand("boulder", 32.4, 13, 1.8, solid=0.8)
     w.spot("동굴 앞", 7.4, 12.6).spot("봉우리 끝", 21, 22.4).spot("바람받이 바위", 32, 11.6).spot("솔가지 틈", 32, 5)
+    w.stone("동쪽 돌등", 33.4, 18).stone("남쪽 돌등", 23.6, 6.6).stone("서쪽 돌등", 5, 8.6).stone("북쪽 돌등", 16.4, 21).stone("이끼 낀 비석", 11.4, 11, "stele", 1.9).secret("곰굴 석실", 7, 14)
 
     # ─────────────── 낙수나루 ───────────────
     w = new("낙수나루 어시장", 46, 30, "밤강"); a = w.a
@@ -209,6 +222,7 @@ def all_lands(M):
         a.stand("mound_big" if h > 2.3 else "mound_small", x, z, h, solid=h * 0.7)
     a.stand("tombgate", 22, 26, 5, solid=2); a.stand("turtle", 27, 13.4, 2, solid=0.7); a.stand("steles", 12, 14, 1.7, solid=0.4); a.stand("lamp", 25, 22, 2.4, solid=0.3); a.look("등불 25 2.1 21.6 9 7 7FC8FF")
     w.spot("무너진 석실", 22, 24).spot("파인 봉분", 9.4, 19.6).spot("까마귀 나무", 38, 26).spot("돌거북 옆", 28.6, 12.6).spot("도깨비불", 6, 6)
+    w.stone("매화 돌등", 28, 19.4).stone("난초 돌등", 16.6, 18.4).stone("국화 돌등", 34.4, 15).stone("대나무 돌등", 15.6, 24).stone("기운 묘비", 15, 11, "stele", 1.9).secret("이름 없는 석실", 22, 25.4)
 
     w = new("소림사 탑림", 44, 32, "절산"); a = w.a
     w.grow(); w.door("소림사", 42.6, 16)
@@ -221,6 +235,7 @@ def all_lands(M):
     w.grow(); a.rect(14, 12, 30, 20, "h"); w.door("소림사", 24, 1.4)
     a.stand("dummy", 16.4, 18.6, 1.9, solid=0.4); a.stand("dummy", 19.4, 19, 1.9, solid=0.4); a.stand("dummy", 22.4, 18.6, 1.9, solid=0.4); a.stand("cave", 35, 22, 4.6, solid=1.5); a.stand("firewood", 11, 15, 1.2, solid=0.5); a.stand("well", 28, 18.6, 1.3, solid=0.7)
     w.spot("목인 앞", 19.4, 17).spot("면벽 동굴", 35, 20.4).spot("물 긷는 길", 9, 7).spot("장작더미", 11, 13.6).spot("뒷산 마루", 21, 27)
+    w.stone("첫째 돌등", 31, 16.6).stone("둘째 돌등", 33.4, 16.6).stone("셋째 돌등", 35.8, 16.6).stone("넷째 돌등", 38.2, 16.6).stone("다섯째 돌등", 40.6, 16.6).stone("닳은 게송비", 30.6, 20.8, "stele", 1.9).secret("면벽 석실", 34, 21.3)
 
     w = new("화산 잔도", 44, 28, "벼랑"); a = w.a
     a.rect(0, 0, 44, 28, "@"); a.blob(34, 16, 9, 7, ".", "@"); a.blob(8, 15, 8, 7, ".", "@"); a.path([(8, 14), (34, 15)], 4, "."); a.blob(21, 21, 5, 4, ".", "@"); a.path([(21, 21), (21, 14)], 3, "."); a.path([(24, 8), (23, 14)], 3, "."); a.blob(24, 6, 4, 3, ".", "@"); a.scatter("V", 14, "@"); w.grow()
@@ -333,5 +348,6 @@ def all_lands(M):
     w.grow(); pave(w)
     a.stand("snow_peak", 20, 24, 8, solid=1); a.stand("snow_peak", 58, 24.6, 9, solid=1); a.stand("cairnflag", 32, 17.4, 2.2, solid=0.5); a.stand("cave", 46, 20, 4.4, solid=1.4); a.stand("tent", 68, 15.4, 2.6, solid=1); a.stand("campfire", 71.4, 14.4, 1.4, solid=0.4)
     w.spot("오색 돌탑", 33, 15.6).spot("얼음굴", 46, 18.4).spot("순례자 천막", 69, 13).spot("늑대 길목", 56, 9).spot("눈구덩이", 14, 6).spot("고개 끝", 81, 17)
+    w.stone("푸른 천 돌등", 37.6, 20).stone("붉은 천 돌등", 52, 20).stone("누런 천 돌등", 42, 10).stone("흰 천 돌등", 50, 10.4).stone("검은 천 돌등", 55.4, 16.8).stone("눈 덮인 비석", 41.4, 21, "stele", 1.9).secret("얼음 석실", 46, 19.3)
 
     return [w.done() for w in made]

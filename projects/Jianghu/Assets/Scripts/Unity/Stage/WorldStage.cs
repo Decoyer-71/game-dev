@@ -233,7 +233,7 @@ namespace Jianghu.Unity.Stage
             }
             current.Root.SetActive(true);
             StageName = key;
-            ApplyMood(current.Mood);
+            ApplyMood(current.Mood.At(hour));
             return current.Land;
         }
 
@@ -251,8 +251,39 @@ namespace Jianghu.Unity.Stage
             return new Built { Root = root, Set = set, Mood = set.Mood };
         }
 
+        private DayPart hour = DayPart.Noon;
+        private StageMood lit, before, after;
+        private float turning = 1f, turnSeconds = 1f;
+
+        /// <summary>마을의 때를 바꾼다. 걷는 동안 바뀌면 빛이 서서히 넘어간다. 그림 무대는 제 때가 따로 있다.</summary>
+        public void Daylight(DayPart part, float seconds = 3f)
+        {
+            if (hour == part) return;
+            hour = part;
+            if (current?.Land == null) return;
+            before = lit;
+            after = current.Mood.At(part);
+            turning = 0f;
+            turnSeconds = seconds;
+            Sound.Ambience(AirOf(after));
+        }
+
+        private static string AirOf(StageMood mood) => mood.Air ?? (mood.Weather == StageWeather.Rain ? "rain" : mood.Dark ? "night" : "wind");
+
         private void ApplyMood(StageMood mood)
         {
+            turning = 1f;
+            Light(mood);
+            Sound.Ambience(AirOf(mood));
+            if (weather != null) Destroy(weather);
+            weather = StageWeatherMaker.Make(mood.Weather, transform);
+            if (weather != null) weatherHome = weather.transform.position;
+        }
+
+        private void Light(StageMood mood)
+        {
+            lit = mood;
+            NightLamp.Kindled = mood.Kindled;
             sun.color = mood.Sun; sun.intensity = mood.SunPower; sun.transform.rotation = Quaternion.Euler(mood.SunAngle);
             fill.color = mood.Fill; fill.intensity = mood.FillPower;
             RenderSettings.ambientMode = AmbientMode.Trilight;
@@ -266,10 +297,6 @@ namespace Jianghu.Unity.Stage
             RenderSettings.fogEndDistance = mood.HazeEnd;
             eye.backgroundColor = mood.Haze;
             grade.postExposure.Override(mood.Exposure);
-            Sound.Ambience(mood.Air ?? (mood.Weather == StageWeather.Rain ? "rain" : mood.Dark ? "night" : "wind"));
-            if (weather != null) Destroy(weather);
-            weather = StageWeatherMaker.Make(mood.Weather, transform);
-            if (weather != null) weatherHome = weather.transform.position;
         }
 
         // ─────────────── 인물 ───────────────
@@ -356,7 +383,7 @@ namespace Jianghu.Unity.Stage
         public IEnumerator Mute(float amount, float seconds)
         {
             float fromSat = grade.saturation.value, toSat = Mathf.Lerp(12f, -46f, amount);
-            float fromExp = grade.postExposure.value, toExp = current.Mood.Exposure - amount * 0.85f;
+            float fromExp = grade.postExposure.value, toExp = lit.Exposure - amount * 0.85f;
             for (float t = 0f; t < seconds; t += Tick.Step)
             {
                 grade.saturation.value = Mathf.Lerp(fromSat, toSat, t / seconds);
@@ -373,6 +400,11 @@ namespace Jianghu.Unity.Stage
         {
             shotClock = Mathf.Min(shotSeconds, shotClock + Tick.Step);
             ApplyShot(Current());
+            if (turning < 1f)
+            {
+                turning = Mathf.Min(1f, turning + Tick.Step / turnSeconds);
+                Light(turning < 1f ? StageMood.Blend(before, after, turning) : after);
+            }
 
             if (punch > 0f)
             {
