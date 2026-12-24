@@ -246,26 +246,8 @@ namespace Jianghu.Unity.Game
             ending.Close();
         }
 
-        /// <summary>자동 저장 한 장을 새로 넘기는 간격(초). 땅을 옮기면 그 전이라도 넘긴다.</summary>
-        private const float AutoEvery = 180f;
-        private float autoAt = -1f;
-        private string autoPlace;
-
-        /// <summary>이어하기를 적고, 때가 되면 자동 저장 한 장을 더 남긴다.</summary>
-        public void Save()
-        {
-            JourneySlots.Write(0, State);
-            if (autoAt >= 0f && Time.realtimeSinceStartup - autoAt < AutoEvery && autoPlace == State.Place) return;
-            KeepBehind();
-        }
-
-        /// <summary>지금 여정을 자동 저장 한 장으로 남긴다. 다른 기록을 불러오기 전에도 부른다 — 하던 것이 날아가지 않게.</summary>
-        public void KeepBehind()
-        {
-            JourneySlots.WriteAuto(State);
-            autoAt = Time.realtimeSinceStartup;
-            autoPlace = State.Place;
-        }
+        /// <summary>자동 저장. 한 칸을 계속 새로 적는다(2026-12-25 사용자 지시).</summary>
+        public void Save() => JourneySlots.Write(0, State);
 
         // ─────────────── 화면 사이 ───────────────
 

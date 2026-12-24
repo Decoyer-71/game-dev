@@ -29,8 +29,32 @@ namespace Jianghu.Unity.Game
         private readonly HashSet<string> throned = new HashSet<string>();
         private readonly Dictionary<string, GameObject> seats = new Dictionary<string, GameObject>();
 
-        /// <summary>잠깐 한 몸짓. 그 사람이 다음 말을 하면 풀린다.</summary>
-        private readonly HashSet<string> gesturing = new HashSet<string>();
+        /// <summary>잠깐 한 몸짓. 바로 다음 한 마디 동안 보이고 그다음 말에서 풀린다. 값은 한 마디를 지났는가.</summary>
+        private readonly Dictionary<string, bool> gesturing = new Dictionary<string, bool>();
+
+        /// <summary>앉아 있다가 몸짓하러 일어난 사람. 몸짓이 풀리면 도로 앉는다.</summary>
+        private readonly Dictionary<string, string> risen = new Dictionary<string, string>();
+
+        /// <summary>일어난 뒤에 남은 빈 의자. 사람이 떠나도 그 자리에 있다.</summary>
+        private readonly Dictionary<string, GameObject> vacant = new Dictionary<string, GameObject>();
+        private readonly Dictionary<string, string> seatKinds = new Dictionary<string, string>();
+
+        /// <summary>오른쪽을 보고 선 사람. 의자와 상을 어느 쪽에 놓을지, 누구를 돌려세울지를 여기서 안다.</summary>
+        private readonly HashSet<DotActor> eastward = new HashSet<DotActor>();
+
+        /// <summary>이야기가 '바라봄' 으로 고개를 돌려 둔 사람. 이 장면이 끝나거나 자리를 옮길 때까지 말을 따라 돌지 않는다.</summary>
+        private readonly HashSet<string> steady = new HashSet<string>();
+        private string steadyScene;
+
+        /// <summary>주인공의 등 뒤에 같은 편으로 선 사람.</summary>
+        private readonly HashSet<string> beside = new HashSet<string>();
+
+        /// <summary>막이 오른 뒤에 보여 줄 걸음과 몸짓.</summary>
+        private readonly List<StoryCue> late = new List<StoryCue>();
+
+        /// <summary>주인공이 마지막으로 말을 들은 사람.</summary>
+        private string heard;
+        private int cut;
 
         /// <summary>결말에 닿았으면 그 이름.</summary>
         public string Ending { get; private set; }
@@ -46,6 +70,7 @@ namespace Jianghu.Unity.Game
             this.view = view;
             inField = view != null;
             home = runner.Stage;
+            cut = runner.Cuts;
             this.scene = scene;
         }
 
@@ -57,7 +82,7 @@ namespace Jianghu.Unity.Game
             var talk = new TalkBox(app);
             SetStage();
             if (!inField) foreach (string who in waiting) Join(who, app.Library.People[who].Look);     // 거리에서 보고 다가간 사람은 이미 거기 있다
-            yield return Pose(false);
+            yield return Open();
             Score.Tell(scene.Name);
             if (inField && scene.Prop.Length > 0)
             {
@@ -70,13 +95,13 @@ namespace Jianghu.Unity.Game
             while (runner.Beat != StoryBeat.Done && runner.Beat != StoryBeat.Ending)
             {
                 app.Announce(runner.TakeNotices());
-                if (inField ? runner.Stage != home : app.Stage.StageName != runner.Stage)
+                if (cut != runner.Cuts || (inField ? runner.Stage != home : app.Stage.StageName != runner.Stage))
                 {
                     yield return app.Cover();
                     talk.Hush();
                     inField = false;
                     SetStage();
-                    yield return Pose(false);
+                    yield return Open();
                     yield return app.Uncover();
                 }
                 yield return Pose(!talk.Skipping && !talk.Rushing, talk);
@@ -104,7 +129,7 @@ namespace Jianghu.Unity.Game
                         talk.Show(true);
                         talk.Hush();
                         SetStage();
-                        yield return Pose(false);
+                        yield return Open();
                         yield return app.Uncover();
                         break;
 
@@ -116,7 +141,7 @@ namespace Jianghu.Unity.Game
                         talk.Show(true);
                         talk.Hush();
                         SetStage();
-                        yield return Pose(false);
+                        yield return Open();
                         yield return app.Uncover();
                         break;
 
@@ -129,7 +154,7 @@ namespace Jianghu.Unity.Game
                         talk.Show(true);
                         talk.Hush();
                         SetStage();
-                        yield return Pose(false);
+                        yield return Open();
                         Score.Tell(runner.SceneName);
                         yield return app.Uncover();
                         break;
@@ -152,18 +177,20 @@ namespace Jianghu.Unity.Game
                         Dictionary<string, Vector3> present = Present();
                         bool here = present != null && !inField && app.Stage.StageName == runner.Stage;
                         if (!here) yield return app.Cover();
-                        if (!here) app.Stage.Show(runner.Stage);
+                        if (!here) { view?.Clear(); app.Stage.Show(runner.Stage); }
                         ClearSeats();
                         var battle = new BattleScreen(app, runner.Battle, runner.FoeLooks, runner.Spoils, present, here, runner.AllyLooks, () => runner.Loot);
                         yield return battle.Run();
                         yield return app.Cover();
                         battle.Close();
                         Score.Back();
+                        var fought = new List<string>(cast.Keys);
+                        string field = app.Stage.StageName;
                         runner.FinishBattle();
                         talk.Show(true);
                         talk.Hush();
                         SetStage();
-                        yield return Pose(false);
+                        yield return Open(runner.Stage == field ? fought : null);        // 싸우던 상대는 걸어 들어오지 않는다. 이미 거기 있다
                         yield return app.Uncover();
                         break;
                 }
@@ -175,6 +202,7 @@ namespace Jianghu.Unity.Game
             if (inField && Ending == null)
             {
                 foreach (KeyValuePair<string, DotActor> one in cast) if (one.Value != null && seats.ContainsKey(one.Key)) Stand(one.Key, one.Value);
+                ClearSeats();                   // 거리에 빈 의자를 남기지 않는다
                 talk.Close();
                 view.Close = 0f;
                 Score.Back();
@@ -207,6 +235,13 @@ namespace Jianghu.Unity.Game
 
         private void SetStage()
         {
+            cut = runner.Cuts;
+            late.Clear();
+            steady.Clear();
+            beside.Clear();
+            risen.Clear();
+            eastward.Clear();
+            heard = null;
             if (inField)
             {
                 dressed = app.HeroFace;
@@ -217,10 +252,9 @@ namespace Jianghu.Unity.Game
                 view.Close = 1f;
                 return;
             }
+            view?.Clear();                      // 마을의 짐승과 불빛을 두고 가면 무대의 하늘에 말이 비친다
             app.Stage.ClearActors();
             ClearSeats();
-            foreach (GameObject thing in props) if (thing != null) Object.Destroy(thing);
-            props.Clear();
             throned.Clear();
             gesturing.Clear();
             cast.Clear();
@@ -232,43 +266,197 @@ namespace Jianghu.Unity.Game
         }
 
         /// <summary>
-        /// 이야기가 정한 몸짓을 무대에 옮긴다. 막이 내려 있을 때(<paramref name="seen"/> 이 거짓)는 끝난 모습으로 바로 놓고,
-        /// 보고 있을 때는 걸어 들어오고 걸어 나간다. 아직 나오지 않은 사람은 그 자세로 나온다.
+        /// 막 뒤에서 자리를 잡는다. 앉을 사람은 앉아 있고 이미 있던 사람은 서 있다. 걸어 들어오기로 한 사람은 막이 오른 뒤에 들어온다.
         /// </summary>
+        /// <param name="before">방금까지 이 자리에 있던 사람들.</param>
+        private IEnumerator Open(List<string> before = null)
+        {
+            List<StoryCue> cues = runner.TakeCues();
+            var walkers = new HashSet<string>();
+            bool arriving = cues.Exists(c => c.Act == StoryAct.Enter && c.Who == Me);        // 주인공이 걸어 들어오면 곁의 사람도 함께 들어온다
+            if (!inField)
+                foreach (StoryCue cue in cues)
+                    if (cue.Act == StoryAct.Enter && (cue.Detail != "곁" || arriving) && (cue.Who == Me || !cast.ContainsKey(cue.Who))) walkers.Add(cue.Who);
+            if (!inField)
+                foreach (string who in runner.Soon(before))
+                    if (!walkers.Contains(who) && !gone.Contains(who) && !cues.Exists(c => c.Act == StoryAct.Enter && c.Who == who)) Join(who, LookOf(who));
+            foreach (StoryCue cue in cues)
+            {
+                if (walkers.Contains(cue.Who) || walkers.Contains(cue.Detail) || (cue.Act == StoryAct.Stroll && walkers.Count > 0)) late.Add(cue);
+                else yield return Act(cue, false);
+            }
+            if (walkers.Contains(Me) && cast.TryGetValue(Me, out DotActor hero) && hero != null) hero.transform.position += Vector3.left * Offstage;
+        }
+
+        /// <summary>이야기가 정한 몸짓을 무대에 옮긴다. 보고 있을 때(<paramref name="seen"/>)는 걸어 들어오고 걸어 나가며, 자리를 차리는 일은 화면을 잠깐 닫고 한다.</summary>
         private IEnumerator Pose(bool seen, TalkBox talk = null)
         {
-            foreach (StoryCue cue in runner.TakeCues())
+            var cues = new List<StoryCue>(late);
+            late.Clear();
+            cues.AddRange(runner.TakeCues());
+            bool dark = false;
+            for (int i = 0; i < cues.Count; i++)
             {
-                bool moving = seen && (cue.Act == StoryAct.Enter || cue.Act == StoryAct.Leave || cue.Act == StoryAct.Approach || cue.Act == StoryAct.Stroll || cue.Pose == StoryPose.Gone);
-                if (moving && talk != null) talk.Hush();
-                switch (cue.Act)
+                StoryCue cue = cues[i];
+                if (!seen) { yield return Act(cue, false); continue; }
+                if (talk != null && Moves(cue)) talk.Hush();
+                bool setting = Sets(cue);
+                if (setting && !dark) { yield return app.Cover(0.2f); dark = true; }
+                else if (!setting && dark) { yield return app.Uncover(0.28f); dark = false; }
+
+                int last = i;                                   // 함께 들고 나는 사람들은 조금씩 뒤처져 함께 걷는다
+                while ((cue.Act == StoryAct.Enter || cue.Act == StoryAct.Leave) && last + 1 < cues.Count && cues[last + 1].Act == cue.Act) last++;
+                if (last == i)
                 {
-                    case StoryAct.Enter: yield return Enter(cue, seen); break;
-                    case StoryAct.Leave: yield return Leave(cue.Who, cue.Detail, seen); break;
-                    case StoryAct.Sit: Sit(cue.Who, cue.Detail); break;
-                    case StoryAct.Gesture: if (Blow(cue.Who, cue.Detail)) { if (seen) yield return new WaitForSeconds(0.55f); } else Gesture(cue.Who, cue.Detail); break;
-                    case StoryAct.Place: Lay(cue.Who, cue.Detail); break;
-                    case StoryAct.Approach: yield return Approach(cue.Who, cue.Detail, seen); break;
-                    case StoryAct.Stroll: yield return Stroll(cue.Detail != "왼쪽", seen); break;
-                    case StoryAct.Face: if (Placed(cue.Who) is DotActor turning) turning.Face(cue.Detail != "왼쪽"); break;
-                    default:
-                        if (cue.Pose == StoryPose.Gone) { yield return Leave(cue.Who, null, seen); break; }
-                        gone.Remove(cue.Who);
-                        if (Placed(cue.Who) is DotActor actor)
-                        {
-                            Stand(cue.Who, actor);
-                            actor.Settle(cue.Pose == StoryPose.Kneel ? DotMotion.Kneel : cue.Pose == StoryPose.Down ? DotMotion.Down : DotMotion.Stand);
-                        }
-                        break;
+                    struck = i + 1 < cues.Count && cue.Detail == "베기" && cues[i + 1].Who != cue.Who && (cues[i + 1].Detail == "맞음" || cues[i + 1].Pose == StoryPose.Down);
+                    bool cut = struck;
+                    yield return Act(cue, true);
+                    if (cut && cues[i + 1].Pose == StoryPose.Down) { yield return Act(cues[++i], true); yield return Fling(cues[i].Who, cue.Who); }   // 칼이 닿을 때 쓰러지고, 휘두른 몸짓은 끝까지 간다
+                    continue;
                 }
+                int walking = last - i + 1;
+                if (cue.Act == StoryAct.Leave) cues.Sort(i, walking, Comparer<StoryCue>.Create((a, b) => ToExit(a).CompareTo(ToExit(b))));   // 문에서 가까운 사람부터 나가야 겹치지 않는다
+                IEnumerator Follow(StoryCue one, float wait) { yield return new WaitForSeconds(wait); yield return Act(one, true); walking--; }
+                for (int j = i; j <= last; j++) app.StartCoroutine(Follow(cues[j], (j - i) * 0.4f));
+                while (walking > 0) yield return null;
+                i = last;
             }
+            if (dark) yield return app.Uncover(0.28f);
+        }
+
+        /// <summary>곧바로 맞는 사람이 있다. 칼이 닿는 순간에 맞게 한다.</summary>
+        private bool struck;
+
+        /// <summary>칼에 맞은 사람이 뒤로 밀려나 쓰러진다. 벤 사람의 발밑에 몸이 깔리지 않게 한다.</summary>
+        private IEnumerator Fling(string fallen, string by)
+        {
+            const float Span = 0.35f;
+            if (inField || !(Placed(fallen) is DotActor body) || !(Placed(by) is DotActor cutter)) { yield return new WaitForSeconds(Span); yield break; }
+            Vector3 from = body.transform.position, to = from;
+            float side = from.x < cutter.transform.position.x ? -1f : 1f;
+            to.x = cutter.transform.position.x + side * Mathf.Max(1.6f, Mathf.Abs(from.x - cutter.transform.position.x));
+            for (float t = 0f; t < Span && body != null; t += Time.deltaTime)
+            {
+                float k = 1f - (1f - t / Span) * (1f - t / Span);
+                body.transform.position = body.Home = Vector3.Lerp(from, to, k);
+                yield return null;
+            }
+            if (body != null) body.transform.position = body.Home = to;
+        }
+
+        /// <summary>나갈 데까지 남은 길.</summary>
+        private float ToExit(StoryCue cue)
+        {
+            if (!cast.TryGetValue(cue.Who, out DotActor actor) || actor == null) return 0f;
+            Vector3 from = actor.transform.position;
+            return Vector3.Distance(from, Beyond(from, cue.Detail, cue.Who != Me));
+        }
+
+        private static bool Moves(StoryCue cue) =>
+            cue.Act == StoryAct.Enter || cue.Act == StoryAct.Leave || cue.Act == StoryAct.Approach || cue.Act == StoryAct.Stroll || cue.Pose == StoryPose.Gone;
+
+        /// <summary>의자와 상이 갑자기 나타나는 일인가. 이미 앉은 사람의 손짓은 아니다.</summary>
+        private bool Sets(StoryCue cue)
+        {
+            if (cue.Act == StoryAct.Place || cue.Act == StoryAct.Clear) return true;
+            if (seats.ContainsKey(cue.Who) || throned.Contains(cue.Who)) return false;
+            return (cue.Act == StoryAct.Sit && Own(cue) == null) || (cue.Act == StoryAct.Gesture && (cue.Detail == "찻잔" || cue.Detail == "앉음" || cue.Detail == "식사" || cue.Detail == "좌선"));
+        }
+
+        /// <summary>일어나 비워 둔 제 의자. 다른 것에 앉으라고 했으면 null.</summary>
+        private GameObject Own(StoryCue cue) =>
+            !inField && vacant.TryGetValue(cue.Who, out GameObject left) && left != null && (string.IsNullOrEmpty(cue.Detail) || (seatKinds.TryGetValue(cue.Who, out string kind) && kind == cue.Detail)) ? left : null;
+
+        private IEnumerator Act(StoryCue cue, bool seen)
+        {
+            if (cue.Act != StoryAct.Face && cue.Who.Length > 0) { risen.Remove(cue.Who); if (cue.Act != StoryAct.Gesture && cue.Act != StoryAct.Place) steady.Remove(cue.Who); }
+            switch (cue.Act)
+            {
+                case StoryAct.Enter: yield return Enter(cue, seen); break;
+                case StoryAct.Leave: yield return Leave(cue.Who, cue.Detail, seen); break;
+                case StoryAct.Sit:
+                    if (Own(cue) is GameObject chair && Placed(cue.Who) is DotActor going)       // 비워 둔 제 의자로 걸어가 앉는다
+                    {
+                        Vector3 spot = new Vector3(chair.transform.position.x, 0f, going.transform.position.z);
+                        if (seen && Mathf.Abs(spot.x - going.transform.position.x) > 0.3f) { Stand(cue.Who, going); yield return Walk(going, spot); }
+                        else going.transform.position = going.Home = spot;
+                    }
+                    Sit(cue.Who, cue.Detail);
+                    break;
+                case StoryAct.Gesture: if (Blow(cue.Who, cue.Detail)) { float hold = struck ? 0.28f : 0.6f; struck = false; if (seen) yield return new WaitForSeconds(hold); } else Gesture(cue.Who, cue.Detail); break;
+                case StoryAct.Place: Lay(cue.Who, cue.Detail); break;
+                case StoryAct.Clear: ClearProps(cue.Who); break;
+                case StoryAct.Approach: yield return Approach(cue.Who, cue.Detail, seen); break;
+                case StoryAct.Stroll: yield return Stroll(cue.Detail != "왼쪽", seen); break;
+                case StoryAct.Face:
+                    if (Placed(cue.Who) is DotActor turning) { Face(turning, cue.Detail != "왼쪽"); steady.Add(cue.Who); steadyScene = runner.SceneName; }
+                    break;
+                default:
+                    if (cue.Pose == StoryPose.Gone) { yield return Leave(cue.Who, null, seen); break; }
+                    gone.Remove(cue.Who);
+                    if (Placed(cue.Who) is DotActor actor)
+                    {
+                        Stand(cue.Who, actor);
+                        actor.Settle(cue.Pose == StoryPose.Kneel ? DotMotion.Kneel : cue.Pose == StoryPose.Down ? DotMotion.Down : DotMotion.Stand);
+                    }
+                    break;
+            }
+        }
+
+        // ─────────────── 바라보기 ───────────────
+
+        private void Face(DotActor actor, bool right)
+        {
+            actor.Face(right);
+            if (right) eastward.Add(actor); else eastward.Remove(actor);
+        }
+
+        private bool East(string who, DotActor actor) => inField ? who == Me : eastward.Contains(actor);
+
+        /// <summary>말하는 사람과 듣는 사람이 서로 본다. 남은 주인공에게, 주인공은 방금 말을 들은 사람에게 말한다.</summary>
+        private void Heed(string speaker)
+        {
+            if (inField) return;
+            if (steadyScene != runner.SceneName) steady.Clear();
+            bool facing = false;                                            // 마주 선 사람이 있는가
+            foreach (string who in cast.Keys) facing |= who != Me && !beside.Contains(who);
+            if (speaker != Me && !(facing && beside.Contains(speaker))) heard = speaker;
+            if (facing && beside.Contains(speaker)) return;                  // 등 뒤의 사람이 말한다고 상대에게 등을 돌리지 않는다
+            string other = speaker == Me ? Listener() : Me;
+            if (other == null) return;
+            Toward(speaker, other);
+            Toward(other, speaker);
+        }
+
+        private string Listener()
+        {
+            if (heard != null && cast.TryGetValue(heard, out DotActor still) && still != null) return heard;
+            if (!cast.TryGetValue(Me, out DotActor hero) || hero == null) return null;
+            string nearest = null;
+            float gap = float.MaxValue;
+            foreach (KeyValuePair<string, DotActor> one in cast)
+            {
+                if (one.Key == Me || one.Value == null) continue;
+                float far = Mathf.Abs(one.Value.transform.position.x - hero.transform.position.x) + (beside.Contains(one.Key) ? 100f : 0f);
+                if (far < gap) { gap = far; nearest = one.Key; }
+            }
+            return nearest;
+        }
+
+        private void Toward(string who, string to)
+        {
+            if (steady.Contains(who) || seats.ContainsKey(who) || throned.Contains(who)) return;
+            if (!cast.TryGetValue(who, out DotActor actor) || actor == null || !cast.TryGetValue(to, out DotActor other) || other == null) return;
+            if (actor.Rest == DotMotion.Down || actor.Rest == DotMotion.Walk) return;
+            float way = other.transform.position.x - actor.transform.position.x;
+            if (Mathf.Abs(way) > 0.2f) Face(actor, way > 0f);
         }
 
         // ─────────────── 드나듦과 몸짓 ───────────────
 
         /// <summary>무대 밖의 자리. 화면에서 완전히 벗어난 곳이다.</summary>
-        private const float Offstage = 7.2f;
-        private const float WalkSpeed = 2.3f;
+        private const float Offstage = 6.5f;
+        private const float WalkSpeed = 2.6f;
 
         /// <summary>몸짓 띠(<c>Dots/Talk</c>)의 칸.</summary>
         private static readonly Dictionary<string, int> TalkFrames = new Dictionary<string, int> { { "앉음", 0 }, { "찻잔", 1 }, { "포권", 2 }, { "가리킴", 3 }, { "생각", 4 }, { "놀람", 5 } };
@@ -282,11 +470,11 @@ namespace Jianghu.Unity.Game
 
         private string LookOf(string who) => who == Me ? app.HeroLook : app.Library.People[who].Look;
 
-        private static IEnumerator Walk(DotActor actor, Vector3 to)
+        private IEnumerator Walk(DotActor actor, Vector3 to)
         {
             Vector3 way = to - actor.transform.position;
             if (way.magnitude < 0.05f) yield break;
-            if (Mathf.Abs(way.x) > 0.05f) actor.Face(way.x > 0f);
+            if (Mathf.Abs(way.x) > 0.05f) Face(actor, way.x > 0f);
             DotMotion before = actor.Rest;
             actor.Rest = DotMotion.Walk;
             yield return actor.MoveTo(to, Mathf.Max(0.35f, way.magnitude / WalkSpeed));
@@ -311,11 +499,14 @@ namespace Jianghu.Unity.Game
             bool ours = cue.Who == Me || cue.Detail == "곁";
             if (cue.Detail == "곁" && cue.Who != Me)              // 주인공의 등 뒤에 서서 같은 쪽을 본다
             {
-                spot = new Vector3(HeroX - 1.15f, 0f, WorldStage.ActorZ + 0.45f);
+                spot = Clear(HeroX - 1.15f, WorldStage.ActorZ + 0.45f, actor);
                 taken.Remove(cue.Who);
+                beside.Add(cue.Who);
             }
             bool behind = cue.Detail == "왼쪽" && cue.Who != Me;      // 주인공의 왼쪽에서 와서 그쪽에 선다. 주인공을 지나쳐 가면 서로 등지게 된다
-            if (behind) { spot = new Vector3(HeroX - 1.5f, 0f, WorldStage.ActorZ); taken.Remove(cue.Who); ours = true; }
+            if (behind) { spot = Clear(HeroX - 1.5f, WorldStage.ActorZ, actor); taken.Remove(cue.Who); ours = true; }
+            if (!ours) foreach (DotActor one in cast.Values)              // 쓰러진 사람을 밟고 서지 않는다
+                if (one != null && one != actor && one.Rest == DotMotion.Down && Mathf.Abs(one.Home.x - spot.x) < 1.4f) spot.x = one.Home.x + 1.4f;
             if (seen)
             {
                 actor.transform.position = Beyond(spot, cue.Detail, !ours);
@@ -323,14 +514,27 @@ namespace Jianghu.Unity.Game
                 if (actor == null) yield break;
             }
             actor.transform.position = actor.Home = spot;
-            actor.Face(ours);
-            if (cue.Who != Me && cue.Detail != "곁") Turn(Me, !behind);
+            Face(actor, ours);
+            if (cue.Who != Me && cue.Detail != "곁" && !steady.Contains(Me)) Turn(Me, !behind);
+        }
+
+        /// <summary>왼쪽의 빈자리. 먼저 와서 선 사람이 있으면 그 뒤에 선다.</summary>
+        private Vector3 Clear(float x, float z, DotActor self)
+        {
+            var spot = new Vector3(x, 0f, z);
+            for (bool crowded = true; crowded;)
+            {
+                crowded = false;
+                foreach (DotActor one in cast.Values)
+                    if (one != null && one != self && Mathf.Abs(one.Home.x - spot.x) < 0.7f) { spot.x -= 1.05f; crowded = true; }
+            }
+            return spot;
         }
 
         /// <summary>서 있는 사람을 돌려세운다. 앉거나 쓰러진 사람은 그대로 둔다.</summary>
         private void Turn(string who, bool right)
         {
-            if (cast.TryGetValue(who, out DotActor actor) && actor != null && !seats.ContainsKey(who) && !throned.Contains(who) && actor.Rest == DotMotion.Stand) actor.Face(right);
+            if (cast.TryGetValue(who, out DotActor actor) && actor != null && !seats.ContainsKey(who) && !throned.Contains(who) && actor.Rest == DotMotion.Stand) Face(actor, right);
         }
 
         private IEnumerator Leave(string who, string side, bool seen)
@@ -343,16 +547,18 @@ namespace Jianghu.Unity.Game
             if (seen && !inField && actor.Rest != DotMotion.Down && actor.Rest != DotMotion.Hurt)
             {
                 actor.Settle(DotMotion.Stand);
-                if (high)                                        // 단 위를 걸어 기둥 뒤로 사라진다
+                if (high)                                        // 계단을 내려와 단 앞을 지나 나간다
                 {
-                    Vector3 pillar = actor.transform.position + Vector3.left * 1.6f;
-                    yield return Walk(actor, pillar);
-                    if (actor != null) yield return Walk(actor, pillar + new Vector3(-0.7f, 0f, 0.6f));
+                    Vector3 foot = actor.transform.position + new Vector3(-0.5f, -actor.transform.position.y, -0.5f);
+                    yield return Walk(actor, foot);
+                    if (actor != null) yield return Walk(actor, new Vector3(side == "오른쪽" ? Offstage : -Offstage, 0f, foot.z));
                 }
                 else yield return Walk(actor, Beyond(actor.transform.position, side, who != Me));
             }
             cast.Remove(who);
             taken.Remove(who);
+            beside.Remove(who);
+            if (heard == who) heard = null;
             if (!inField && actor != null) Object.Destroy(actor.gameObject);
         }
 
@@ -367,7 +573,7 @@ namespace Jianghu.Unity.Game
                 taken.Remove(who);                               // 아래 자리는 다른 사람이 쓴다
                 actor.transform.position = actor.Home = high;
                 actor.Settle(DotMotion.Stand);
-                actor.Face(true);
+                Face(actor, true);
                 actor.Hold(Strip(who), TalkFrames.Count, TalkFrames["앉음"]);
                 return;
             }
@@ -377,7 +583,10 @@ namespace Jianghu.Unity.Game
             if (strip == null) return;                 // 앉은 그림이 없으면 서서 듣는다
             Stand(who, actor);
             if (string.IsNullOrEmpty(seat) || seat == "바닥") seat = PlainSeat;      // 앉은 그림은 걸터앉은 몸이라 깔고 앉을 것이 꼭 있어야 한다
-            seats[who] = Chair(actor.transform, Seats[seat].model, Seats[seat].tall, who == Me);
+            if (!inField) Toward(who, who == Me ? Listener() ?? Me : Me);
+            if (vacant.TryGetValue(who, out GameObject old)) { Object.Destroy(old); vacant.Remove(who); }
+            seatKinds[who] = seat;
+            seats[who] = Chair(actor.transform, Seats[seat].model, Seats[seat].tall, East(who, actor));
             actor.Settle(DotMotion.Stand);
             actor.Hold(strip, TalkFrames.Count, TalkFrames["앉음"]);
             gesturing.Remove(who);
@@ -385,21 +594,37 @@ namespace Jianghu.Unity.Game
 
         private void ClearSeats()
         {
+            abed.Clear();
             foreach (GameObject seat in seats.Values) if (seat != null) Object.Destroy(seat);
             seats.Clear();
-            foreach (GameObject thing in props) if (thing != null) Object.Destroy(thing);          // 상과 장부가 싸움터에 남지 않는다
-            props.Clear();
+            foreach (GameObject seat in vacant.Values) if (seat != null) Object.Destroy(seat);
+            vacant.Clear();
+            ClearProps("");                                     // 상과 장부가 싸움터에 남지 않는다
+        }
+
+        /// <summary>그 사람 앞의 상을 치운다. 이름이 없으면 모두 치운다.</summary>
+        private void ClearProps(string who)
+        {
+            for (int i = props.Count - 1; i >= 0; i--)
+            {
+                if (who.Length > 0 && props[i].who != who) continue;
+                if (props[i].thing != null) Object.Destroy(props[i].thing);
+                props.RemoveAt(i);
+            }
+            if (props.Count > 0) return;
+            foreach (GameObject own in stowed) if (own != null) own.SetActive(true);
+            stowed.Clear();
         }
 
         /// <summary>깔고 앉는 것 — 이야기의 말, 블렌더로 지은 모델, 높이(m).</summary>
         private static readonly Dictionary<string, (string model, float tall)> Seats = new Dictionary<string, (string, float)>
         {
             { "의자", ("chair_red", 1.31f) }, { "낮은 의자", ("chair_low", 0.93f) }, { "걸상", ("stool_red", 0.65f) }, { "밝은 의자", ("chair_pale", 1.09f) },
-            { "밝은 걸상", ("stool_pale", 0.63f) }, { "궤짝", ("crate_seat", 0.6f) }, { "방석", ("flower_cushions", 0.6f) },
+            { "밝은 걸상", ("stool_pale", 0.63f) }, { "궤짝", ("crate_seat", 0.6f) }, { "비석", ("broken_tablet", 1.35f) }, { "방석", ("flower_cushions", 0.6f) },
         };
 
         /// <summary>이야기가 정해 주지 않았을 때 앉는 것. 배와 나루에서는 궤짝이다.</summary>
-        private string PlainSeat => runner.Stage.StartsWith("수채") || runner.Stage.StartsWith("나루") || runner.Stage.StartsWith("부두") ? "궤짝" : "걸상";
+        private string PlainSeat => runner.Stage.StartsWith("수채") || runner.Stage.StartsWith("나루") || runner.Stage.StartsWith("부두") || runner.Stage == "배" ? "궤짝" : "걸상";
 
         /// <summary>이야기가 놓는 물건 — 말, 모델, 높이(m).</summary>
         private static readonly Dictionary<string, (string model, float tall)> Props = new Dictionary<string, (string, float)>
@@ -407,18 +632,50 @@ namespace Jianghu.Unity.Game
             { "밥상", ("feast_table", 1.05f) }, { "찻상", ("tea_table", 0.95f) }, { "술상", ("wine_table", 1.05f) }, { "낮은 찻상", ("low_tea_table", 0.6f) }, { "장부", ("ledgers", 0.5f) }, { "모닥불", ("campfire", 1.2f) },
         };
 
-        private readonly List<GameObject> props = new List<GameObject>();
+        /// <summary>눕는 자리 — 말, 모델, 높이(m), 등이 닿는 높이(m). 사람의 바로 뒤에 놓이고 그 사람이 그 위에 눕는다.</summary>
+        private static readonly Dictionary<string, (string model, float tall, float top)> Beds = new Dictionary<string, (string, float, float)>
+        {
+            { "침상", ("inn_bed", 0.58f, 0.52f) }, { "짚자리", ("straw_mat", 0.14f, 0.05f) },
+        };
+
+        /// <summary>누운 사람이 일어나면 내려설 바닥.</summary>
+        private readonly Dictionary<string, Vector3> abed = new Dictionary<string, Vector3>();
+
+        private readonly List<(string who, string what, GameObject thing)> props = new List<(string, string, GameObject)>();
+
+        /// <summary>배경에 본디 있던 찻상. 이야기가 찻상을 놓으면 치워 두 벌이 되지 않게 한다.</summary>
+        private readonly List<GameObject> stowed = new List<GameObject>();
 
         /// <summary>그 사람의 앞에 물건을 놓는다. 배경이 바뀔 때까지 있다.</summary>
         private void Lay(string who, string what)
         {
-            if (!(Placed(who) is DotActor actor) || !Props.TryGetValue(what, out (string model, float tall) prop)) return;
+            if (!(Placed(who) is DotActor actor)) return;
+            if (Beds.TryGetValue(what, out (string model, float tall, float top) bed)) { Bed(who, what, actor, bed); return; }
+            if (!Props.TryGetValue(what, out (string model, float tall) prop)) return;
             Mesh shape = FieldShape.Load(prop.model);
             if (shape == null) return;
+            for (int i = props.Count - 1; i >= 0; i--)           // 같은 것을 다시 놓으면 자리만 고친다
+                if (props[i].who == who && props[i].what == what) { if (props[i].thing != null) Object.Destroy(props[i].thing); props.RemoveAt(i); }
+            if (what.EndsWith("찻상"))
+                foreach (string name in new[] { "tea_table", "Mirror tea_table" })
+                    if (GameObject.Find(name) is GameObject own && !props.Exists(p => p.thing == own)) { own.SetActive(false); stowed.Add(own); }
             float ahead = shape.bounds.extents.x * prop.tall + 0.22f;
             GameObject go = PaintedSet.Model(actor.transform.parent, prop.model, prop.tall, false);
-            go.transform.position = actor.transform.position + new Vector3(who == Me ? ahead : -ahead, 0f, -0.12f);
-            props.Add(go);
+            go.transform.position = actor.transform.position + new Vector3(East(who, actor) ? ahead : -ahead, 0f, -0.12f);
+            props.Add((who, what, go));
+        }
+
+        private void Bed(string who, string what, DotActor actor, (string model, float tall, float top) bed)
+        {
+            Mesh shape = FieldShape.Load(bed.model);
+            if (inField || shape == null || abed.ContainsKey(who)) return;
+            Vector3 floor = actor.transform.position;
+            GameObject go = PaintedSet.Model(actor.transform.parent, bed.model, bed.tall, !East(who, actor));
+            go.transform.position = floor + Vector3.forward * 0.1f;
+            props.Add((who, what, go));
+            abed[who] = floor;
+            actor.transform.position = actor.Home = floor + new Vector3(0f, bed.top, 0.1f + shape.bounds.size.z * bed.tall * 0.45f);
+            actor.Settle(DotMotion.Down);
         }
 
         /// <summary>때리고 맞는 몸짓. 벌을 내리는 장면처럼 싸움이 아닌 자리에서 한 번 휘두르고 한 번 움츠린다.</summary>
@@ -449,8 +706,9 @@ namespace Jianghu.Unity.Game
             gesturing.Remove(who);
             if (!posing) actor.Hold(null);
             throned.Remove(who);
+            if (abed.TryGetValue(who, out Vector3 floor)) { actor.transform.position = actor.Home = floor; abed.Remove(who); }
             if (!seats.TryGetValue(who, out GameObject seat)) return;
-            Object.Destroy(seat);
+            vacant[who] = seat;                                  // 일어나도 의자는 그 자리에 남는다
             seats.Remove(who);
         }
 
@@ -496,8 +754,18 @@ namespace Jianghu.Unity.Game
                 return;
             }
             actor.Hold(strip, TalkFrames.Count, frame);
-            if (seats.ContainsKey(who)) Stand(who, actor, true);                          // 나머지 몸짓은 서서 한다
-            gesturing.Add(who);
+            if (seats.ContainsKey(who)) { Stand(who, actor, true); risen[who] = seatKinds[who]; }      // 나머지 몸짓은 서서 하고 도로 앉는다
+            gesturing[who] = false;
+        }
+
+        /// <summary>몸짓을 풀고 하던 자세로 돌아온다.</summary>
+        private void Ease(string who)
+        {
+            gesturing.Remove(who);
+            if (!cast.TryGetValue(who, out DotActor actor) || actor == null) return;
+            if (throned.Contains(who)) actor.Hold(Strip(who), TalkFrames.Count, TalkFrames["앉음"]);
+            else if (risen.TryGetValue(who, out string seat)) { risen.Remove(who); Sit(who, seat); }
+            else actor.Hold(null);
         }
 
         /// <summary>상대의 코앞까지 다가선다.</summary>
@@ -506,10 +774,34 @@ namespace Jianghu.Unity.Game
             DotActor actor = Placed(who), other = Placed(to);
             if (actor == null || other == null || inField) yield break;
             Stand(who, actor);
+            beside.Remove(who);
             float side = actor.transform.position.x < other.transform.position.x ? -1f : 1f;
-            Vector3 spot = new Vector3(other.transform.position.x + side * 0.95f, 0f, actor.transform.position.z);
+            Vector3 spot = new Vector3(other.transform.position.x + side * (other.Rest == DotMotion.Down ? 1.6f : 0.95f), 0f, actor.transform.position.z);
+            GiveWay(actor, other, spot.x, side, seen);
             if (seen) yield return Walk(actor, spot); else actor.transform.position = actor.Home = spot;
-            if (actor != null) actor.Face(side < 0f);
+            if (actor != null) Face(actor, side < 0f);
+        }
+
+        /// <summary>두 사람 사이로 누가 들어서면 그 자리에 서 있던 사람은 마주 본 채로 물러난다. 겹쳐 서지 않는다.</summary>
+        private void GiveWay(DotActor comer, DotActor other, float x, float side, bool seen)
+        {
+            foreach (KeyValuePair<string, DotActor> one in cast)
+            {
+                DotActor actor = one.Value;
+                if (actor == null || actor == comer || actor == other || actor.Rest != DotMotion.Stand || seats.ContainsKey(one.Key) || throned.Contains(one.Key)) continue;
+                float gap = (actor.Home.x - x) * side;
+                if (gap < -0.3f || gap > 0.6f) continue;
+                Vector3 back = new Vector3(x + side * 1.05f, 0f, actor.Home.z);
+                if (seen) app.StartCoroutine(StepBack(actor, back)); else actor.transform.position = actor.Home = back;
+            }
+        }
+
+        private static IEnumerator StepBack(DotActor actor, Vector3 to)
+        {
+            actor.Home = to;
+            actor.Rest = DotMotion.Walk;
+            yield return actor.MoveTo(to, 0.55f);
+            if (actor != null && actor.Rest == DotMotion.Walk) actor.Rest = DotMotion.Stand;
         }
 
         /// <summary>무대에 선 사람들이 나란히 걸으며 이야기한다. 막이 내리거나 배경이 바뀔 때까지 걷는다.</summary>
@@ -517,16 +809,23 @@ namespace Jianghu.Unity.Game
         {
             if (inField) yield break;
             float way = right ? 1f : -1f, reach = 2.6f;
-            var walkers = new List<DotActor>(cast.Values);
+            var walkers = new List<KeyValuePair<string, DotActor>>();
+            foreach (KeyValuePair<string, DotActor> one in cast) if (one.Value != null) walkers.Add(one);
+            if (walkers.Count == 0) yield break;
+            // 서 있던 차례를 지킨다. 걷기 시작하는 순간 두 사람의 자리가 뒤바뀌지 않는다.
+            walkers.Sort((a, b) => a.Value.transform.position.x.CompareTo(b.Value.transform.position.x));
+            float lead = right ? walkers[walkers.Count - 1].Value.transform.position.x : walkers[0].Value.transform.position.x;
+            float room = reach + (walkers.Count - 1) * 0.6f - lead * way;     // 앞선 사람이 화면 안에서 더 걸을 수 있는 길이
             for (int i = 0; i < walkers.Count; i++)
             {
-                DotActor actor = walkers[i];
-                if (actor == null) continue;
-                actor.Face(right);
+                DotActor actor = walkers[i].Value;
+                Stand(walkers[i].Key, actor);
+                Face(actor, right);
                 actor.Rest = DotMotion.Walk;
-                Vector3 from = new Vector3((i - (walkers.Count - 1) * 0.5f) * 1.15f - way * reach, 0f, WorldStage.ActorZ + (i % 2) * 0.55f);
+                Vector3 from = actor.transform.position;
+                if (!seen || room < 1.5f) from = new Vector3((i - (walkers.Count - 1) * 0.5f) * 1.15f - way * reach, 0f, WorldStage.ActorZ + (i % 2) * 0.55f);
                 actor.transform.position = from;
-                app.StartCoroutine(Amble(actor, from, from + Vector3.right * way * reach * 2f));
+                app.StartCoroutine(Amble(actor, from, from + Vector3.right * way * (!seen || room < 1.5f ? reach * 2f : room)));
             }
             app.Stage.Aim(StageShot.Talk, 0.6f);
             if (seen) yield return new WaitForSeconds(0.7f);
@@ -552,6 +851,7 @@ namespace Jianghu.Unity.Game
         {
             string speaker = runner.Speaker;
             string look = null;
+            foreach (string who in new List<string>(gesturing.Keys)) if (gesturing[who]) Ease(who); else gesturing[who] = true;
             if (!string.IsNullOrEmpty(speaker) && app.Library.People.TryGetValue(speaker, out Person person))
             {
                 look = speaker == Me ? app.HeroFace : person.Look;
@@ -559,16 +859,15 @@ namespace Jianghu.Unity.Game
                 if (!gone.Contains(speaker))                           // 떠난 사람의 목소리는 무대에 서지 않는다
                 {
                     Join(speaker, look);
-                    if (!standing && !inField && speaker != Me && cast.TryGetValue(speaker, out DotActor fresh))
+                    if (!standing && !inField && speaker != Me && !talk.Skipping && !talk.Rushing && cast.TryGetValue(speaker, out DotActor fresh))
                     {
-                        Vector3 spot = fresh.transform.position;
-                        fresh.transform.position = spot + Vector3.right * 2.4f;      // 처음 입을 여는 사람은 곁에서 걸어 들어온다
+                        Vector3 spot = fresh.transform.position;                // 처음 입을 여는 사람은 화면 밖에서 걸어 들어온다
+                        talk.Hush();
+                        fresh.transform.position = Beyond(spot, "오른쪽", true);
+                        Turn(Me, true);
                         yield return Walk(fresh, spot);
                     }
-                }
-                if (gesturing.Remove(speaker) && cast.TryGetValue(speaker, out DotActor eased))
-                {
-                    if (throned.Contains(speaker)) eased.Hold(Strip(speaker), TalkFrames.Count, TalkFrames["앉음"]); else eased.Hold(null);
+                    Heed(speaker);
                 }
             }
             string shown = speaker == Me ? app.State.HeroName : speaker;
@@ -593,6 +892,7 @@ namespace Jianghu.Unity.Game
                 : app.Stage.Enter(look, 1.1f + others * 1.15f, false, others % 2 == 0 ? 0f : 0.7f);
             actor.Rest = DotMotion.Stand;
             cast[name] = actor;
+            Face(actor, name == Me);
         }
     }
 }

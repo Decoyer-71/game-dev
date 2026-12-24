@@ -1,5 +1,6 @@
 using System.Collections;
 using Jianghu.Core.Journey;
+using Jianghu.Core.Martial;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -36,7 +37,7 @@ namespace Jianghu.Unity.Game
         public static bool Any(GameApp app)
         {
             foreach (Goods each in app.Library.Goods.Values) if (app.State.CountOf(each) > 0) return true;
-            return false;
+            return app.State.KeptBooks().Count > 0;
         }
 
         private void Refresh()
@@ -54,6 +55,14 @@ namespace Jianghu.Unity.Game
                 Line(rows, goods, count, y);
                 if (friend != null) Act(rows, "Give " + goods.Name, "선물", y, true, () => Give(goods));
                 else if (goods.Heals > 0) Act(rows, "Use " + goods.Name, "사용", y, hero.CanUse(goods), () => Use(goods));
+                y -= 104f;
+            }
+            if (friend == null) foreach ((MartialArt art, int stage) in hero.KeptBooks())
+            {
+                Text name = InkUi.Label(rows, "Book", art.Name + " 서책   " + stage + "성", 27, InkUi.Black, TextAnchor.MiddleLeft, true);
+                InkUi.Pin(name.gameObject, 0f, 1f, 36, y - 6, 640, 38, 0f, 1f);
+                Text about = InkUi.Label(rows, "About", art.School + "의 무공. 그 문파의 동료를 영입하면 바로 습득", 21, InkUi.Ash, TextAnchor.UpperLeft);
+                InkUi.Pin(about.gameObject, 0f, 1f, 36, y - 48, 760, 44, 0f, 1f);
                 y -= 104f;
             }
             if (y > -20f)

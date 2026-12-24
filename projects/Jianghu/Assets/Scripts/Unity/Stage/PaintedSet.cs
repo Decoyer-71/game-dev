@@ -121,6 +121,7 @@ namespace Jianghu.Unity.Stage
             }
             LayFloor(root);
             foreach (StageLamp lamp in Lamps) Hang(root, lamp);
+            WaterSheet.Behind(root, System.IO.Path.GetFileName(Folder));      // 뒤에 그려진 강도 흐른다
         }
 
         /// <summary>제 폴더의 그림. 없으면 본디 무대의 것을 쓴다 — '신교_꺼짐' 은 '신교' 의 그림을 빌린다.</summary>

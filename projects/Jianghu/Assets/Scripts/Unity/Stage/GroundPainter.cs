@@ -8,6 +8,7 @@ namespace Jianghu.Unity.Stage
     /// <summary>
     /// 마을 지도의 땅을 그림 한 장으로 칠한다. 바닥 타일(<c>Resources/Stage/Tiles</c>)을 칸마다 깔고, 경계를 흐트러뜨리고,
     /// 물가와 풀 끝에 그늘을 넣는다. 지도를 고치면 바로 바뀌도록 미리 굽지 않고 그 자리에서 그린다.
+    /// 물은 여기서 바닥만 칠하고 그 자리를 투명도 0 으로 남긴다. 물낯은 <see cref="WaterSheet"/> 가 그 위에 편다.
     /// </summary>
     internal static class GroundPainter
     {
@@ -24,10 +25,12 @@ namespace Jianghu.Unity.Stage
             { "이끼", "moss" }, { "마른풀", "drygrass" }, { "풀", "grass" }, { "숲", "forest" }, { "널", "deck" },
         };
 
-        private const int Water = 0, Cloud = 1, Deck = 15;
+        private const int Water = 0, Cloud = 1, Sand = 2, Deck = 15;
         private static readonly HashSet<int> Leafy = new HashSet<int> { 10, 11, 12, 13, 14 };
 
-        public static Texture2D Paint(Field field)
+        /// <param name="fine">물 자리를 1m 에 몇 칸으로 적어 줄 것인가. <see cref="PixelsPerMeter"/> 를 나누는 수여야 한다.</param>
+        /// <param name="water">칸마다 0 뭍 · 1 물낯 · 2 물 위에 놓인 널.</param>
+        public static Texture2D Paint(Field field, int fine, out byte[] water)
         {
             int cellsX = field.Width + Side * 2, cellsZ = field.Depth + North + South;
             int wide = cellsX * PixelsPerMeter, deep = cellsZ * PixelsPerMeter;
@@ -47,6 +50,12 @@ namespace Jianghu.Unity.Stage
                 if (tile == null) { Debug.LogWarning("[Stage] 바닥 타일이 없다: " + Tiles[i, 1]); tiles[i] = new[] { new Color32(200, 205, 210, 255) }; sizes[i] = 1; continue; }
                 tiles[i] = tile.GetPixels32();
                 sizes[i] = tile.width;
+            }
+            if (need.Contains(Water))
+            {
+                // 물 밑에는 모래가 깔려 있다. 얕은 데서 비친다
+                Texture2D bed = Resources.Load<Texture2D>("Stage/Tiles/" + Tiles[Sand, 1]);
+                if (bed != null) { tiles[Water] = bed.GetPixels32(); sizes[Water] = bed.width; }
             }
 
             float[] noise = Noise();
@@ -77,10 +86,7 @@ namespace Jianghu.Unity.Stage
                         int bank = Reach(what, wide, deep, x, y, 1, here == Cloud ? CliffFall : 15, here);
                         if (here == Cloud) c = Abyss(c, bank, noise, x, y, Reach(what, wide, deep, x, y, -1, 3, here) > 0);
                         else if (bank > 0 && bank <= 9) c = what[(y + bank) * wide + x] == Deck ? Shade(c, 0.45f) : new Color32((byte)(96 - bank * 4), (byte)(74 - bank * 3), (byte)(56 - bank * 2), 255);
-                        else if (bank > 9 && bank <= 11) c = new Color32(214, 236, 240, 255);
-                        else if (Reach(what, wide, deep, x, y, -1, 2, here) > 0) c = new Color32(196, 224, 232, 255);
-                        // 깊은 곳은 가라앉은 빛
-                        else if (here == Water) c = Shade(c, 0.94f);
+                        else { Color32 bed = Shade(c, 0.62f + At(noise, x + 9, y + 71, 26) * 0.3f); paint[y * wide + x] = new Color32(bed.r, bed.g, bed.b, 0); continue; }
                     }
                     else if (Leafy.Contains(here))
                     {
@@ -98,6 +104,15 @@ namespace Jianghu.Unity.Stage
                     paint[y * wide + x] = Shade(c, 1f + broad * 0.22f);
                 }
             });
+
+            int skip = PixelsPerMeter / fine, across = cellsX * fine;
+            water = new byte[across * cellsZ * fine];
+            for (int i = 0; i < water.Length; i++)
+            {
+                int x = i % across * skip + skip / 2, y = i / across * skip + skip / 2, at = y * wide + x;
+                int above = what[at] == Water ? Reach(what, wide, deep, x, y, 1, 9, Water) : 0;
+                water[i] = paint[at].a == 0 ? (byte)1 : what[at] == Deck || (above > 0 && what[(y + above) * wide + x] == Deck) ? (byte)2 : (byte)0;
+            }
 
             var made = new Texture2D(wide, deep, TextureFormat.RGBA32, true) { name = "ground", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
             made.SetPixels32(paint);

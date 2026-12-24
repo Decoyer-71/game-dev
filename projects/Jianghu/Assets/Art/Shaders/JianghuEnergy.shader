@@ -21,6 +21,8 @@ Shader "Jianghu/Energy"
             #pragma fragment Frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
+            #include "JianghuFooting.hlsl"
+
             CBUFFER_START(UnityPerMaterial)
                 float4 _Tint;
                 float _Age, _Seed, _Cells, _Rise;
@@ -32,7 +34,7 @@ Shader "Jianghu/Energy"
             Varyings Vert(Attributes input)
             {
                 Varyings output;
-                output.positionCS = TransformObjectToHClip(input.positionOS.xyz);
+                output.positionCS = AboveGround(TransformObjectToWorld(input.positionOS.xyz));
                 output.uv = input.uv;
                 return output;
             }

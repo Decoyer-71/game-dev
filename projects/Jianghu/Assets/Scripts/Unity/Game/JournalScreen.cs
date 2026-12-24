@@ -148,7 +148,7 @@ namespace Jianghu.Unity.Game
             InkUi.Place(kindLine.gameObject, 0, 0, 1, 1, 44, 0, 40, 84);
             Text about = InkUi.Label(detail, "About", open.About, 26, InkUi.Black, TextAnchor.UpperLeft);
             InkUi.Place(about.gameObject, 0, 0, 1, 1, 44, 0, 40, 134);
-            if (!going) return;
+            if (!going) { ShowRewards(state); return; }
             Quest.Step step = open.Now(state);
             if (step != null)
             {
@@ -158,6 +158,17 @@ namespace Jianghu.Unity.Game
             Button follow = InkUi.Button(detail, "Follow", open == tracked ? "추적 중" : "추적", 26, () => { Follow(App, open); Refresh(); }, true);
             InkUi.Pin(follow.gameObject, 1f, 0f, -36, 30, 270, 62, 1f, 0f);
             follow.interactable = open != tracked;
+        }
+
+        /// <summary>끝낸 의뢰에서 받은 것.</summary>
+        private void ShowRewards(JourneyState state)
+        {
+            Text head = InkUi.Label(detail, "RewardHead", "받은 보상", 28, InkUi.Moss, TextAnchor.UpperLeft, true);
+            InkUi.Place(head.gameObject, 0, 0, 1, 1, 44, 0, 40, 320);
+            System.Collections.Generic.IReadOnlyList<string> got = App.Library.RewardsOf(state, open);
+            Text list = InkUi.Label(detail, "Rewards", got.Count == 0 ? "이야기 진행" : string.Join("\n", got), 26, InkUi.Black, TextAnchor.UpperLeft);
+            list.lineSpacing = 1.25f;
+            InkUi.Place(list.gameObject, 0, 0, 1, 1, 64, 0, 40, 368);
         }
 
         private void ShowJob(string title, string text, string placeName)

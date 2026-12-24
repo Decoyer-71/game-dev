@@ -63,9 +63,18 @@ namespace Jianghu.Unity.Game
         }
 
         /// <summary>칼이 지나간 자국. 휘두른 쪽을 따라 눕히고 뒤집는다.</summary>
-        private static void Mark(ArtLook look, Move move, Vector3 chest, float height, bool right, float seconds)
+        /// <summary>빛의 색. 기운의 색을 짙게 하고 흰 심이 남게 조금 섞는다.</summary>
+        private static Color RayInk(Color tint) => Color.Lerp(Otherworld.Pure(tint), Color.white, 0.18f) * 1.15f;
+
+        private static void Mark(ArtLook look, Move move, Vector3 chest, float height, bool right, float seconds, bool bright = false)
         {
             Vector3 at = chest;
+            // 도트 자국 위에 같은 꼴의 빛을 더한다. 가운데는 희게 타고 가장자리에 기운의 색이 남는다.
+            if (bright)
+            {
+                DotSpell ray = DotSpell.Shine(move == Move.Thrust ? "thrust" : look.Ray, at, height * 1.25f, move == Move.Rise ? !right : right, RayInk(look.Tint), seconds * 0.9f);
+                if (move == Move.Rise && ray != null) ray.transform.Rotate(0f, 0f, 180f);
+            }
             switch (move)
             {
                 case Move.Rise: DotSpell.Cast(look.Slash, at, height, !right, look.Tint, seconds).transform.Rotate(0f, 0f, 180f); break;      // 거꾸로 돌리고 좌우를 바꾸면 아래에서 위로 벤 자국이다

@@ -13,7 +13,7 @@ namespace Jianghu.Core.Combat
         // ─────────────────────────── 상태이상 ───────────────────────────
 
         /// <summary>전투 중에만 존재하는 상태이상 하나.</summary>
-        private sealed class ActiveStatus
+        internal sealed class ActiveStatus
         {
             public StatusEffectKind Kind;
             public int Potency;

@@ -55,6 +55,7 @@
 | **L11** | **표본 몇 개로 전수 결론을 내지 않는다.** 전수라고 쓰려면 전수로 세라 | §5 |
 | **L12** | **기획은 `docs/GAME.md` 가 정본이다.** 옛 문서는 참고만 하고 되묻는 근거로 쓰지 않는다(2026-12-23) | 맨 위 |
 | **L13** | (권고) 기획·구조를 정할 때 **SOLID 다섯 물음**을 먼저 본다 | 맨 위 |
+| **L14** | 그림·무대·이야기를 만들 때는 **맞는 스킬(`make-*`·`stage-scene`)을 먼저 열고**, 됐다고 말하기 전에 **`check-game`** 을 따른다(2026-12-25) | §1 표 |
 
 ---
 
@@ -74,11 +75,15 @@ D:\GameDev\                          ← 이 폴더 (작업공간 루트)
 │   ├── settings.json                ← 훅 등록 + 권한 규칙
 │   ├── agents\                      ← 위임용 sub-agent 4종
 │   │                                   diagnosis / docs-lookup / game-research / verify
-│   ├── skills\                      ← confirm-sync (§5-A) · commit-audit · **balance-audit (§5-D)**
+│   ├── skills\                      ← confirm-sync (§5-A) · commit-audit · **balance-audit (§5-D)** ·
+│   │                                   **제작** make-prop(물건) · make-person(사람) · make-fx(이펙트·소리) ·
+│   │                                   make-cutscene(원화·영상) · stage-scene(이야기 연출) ·
+│   │                                   **check-game(고친 뒤 확인·보고)**
 │   ├── hooks\                       ← 세션 배너(**docs/ 스캔 → 문서 인덱스 주입**, §10) ·
 │   │                                   **커밋 검사(guard_docdel — L10 사라진 줄 · L3 밸런스 파일)** ·
 │   │                                   대용량 로그 가드 · 밸런스 가드 ·
-│   │                                   **브랜치 가드(main 직접 커밋 차단, §5-B)**
+│   │                                   **브랜치 가드(main 직접 커밋 차단, §5-B)** ·
+│   │                                   **제작 가드(guard_audit — 커밋 전 전수 검사 audit.py)**
 │   └── memory\                      ← ⚠ **이동용 사본이다.** Claude 가 실제로 읽는 곳은
 │                                       저장소 밖(`%USERPROFILE%\.claude\projects\...`)이라
 │                                       새 PC 에서는 직접 복사해 넣어야 한다 → `docs/SETUP.md` §4

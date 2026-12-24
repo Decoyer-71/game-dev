@@ -40,6 +40,7 @@ namespace Jianghu.Unity.Stage
         private Vignette corner;
         private GameObject shaft;
         private float split, dusk, duskTo, duskSpeed;
+        private float hush;
         private Built current;
 
         /// <summary>지금 무대의 옥좌. 없는 무대면 null.</summary>
@@ -138,12 +139,21 @@ namespace Jianghu.Unity.Stage
             duskSpeed = 1f / Mathf.Max(0.01f, seconds);
         }
 
+        private static readonly int FootingId = Shader.PropertyToID("_JianghuFooting");
+
+        /// <summary>싸우는 땅의 높이. 큰 이펙트의 아랫자락이 땅에 잘리지 않게 한다.</summary>
+        public static void Footing(float height) => Shader.SetGlobalFloat(FootingId, height);
+
+        /// <summary>큰 타격의 순간, 배경만 잠깐 더 꺼진다. 맞은 자리의 빛이 그만큼 세 보인다. 1 이면 절초의 마지막 한 칼.</summary>
+        public void Hush(float amount) => hush = Mathf.Max(hush, amount * 0.42f);
+
         private void Darken()
         {
-            if (!Mathf.Approximately(dusk, duskTo))
+            if (!Mathf.Approximately(dusk, duskTo) || hush > 0f)
             {
                 dusk = Mathf.MoveTowards(dusk, duskTo, Tick.Step * duskSpeed);
-                current?.Set?.Painted.Shade(dusk, current.Mood.Dark);
+                hush = Mathf.MoveTowards(hush, 0f, Tick.Step * 0.75f);
+                current?.Set?.Painted.Shade(dusk + hush, current.Mood.Dark);
                 corner.intensity.value = Mathf.Lerp(PlainCorner, 0.44f, dusk);
                 if (shaft == null && dusk > 0f) shaft = LightShaft.Make(eye.transform);
                 if (shaft != null) shaft.GetComponent<LightShaft>().Show(dusk, current.Mood.Sun);

@@ -17,7 +17,7 @@ namespace Jianghu.Unity.Game
     {
         private const float Melt = 0.55f, Bar = 60f, Lower = 36f, Late = 0.25f;
 
-        private struct Cut
+        private sealed class Cut
         {
             public string Picture;
             public List<KeyValuePair<float, string>> Words;          // 몇 초부터 무슨 말
@@ -161,25 +161,37 @@ namespace Jianghu.Unity.Game
             player.targetTexture = screen;
             player.audioOutputMode = VideoAudioOutputMode.None;       // 말과 곡은 게임이 튼다
             player.Prepare();
+            Cut shown = null;
             for (float wait = 0f; !player.isPrepared && wait < 3f; wait += Tick.Step) yield return null;
             front.texture = screen;
             front.color = Color.white;
             front.rectTransform.anchoredPosition = new Vector2(0f, -Lower);       // 머리가 위쪽 띠에 물리지 않게
             player.Play();
             for (float wait = 0f; player.frame < 1 && wait < 1f; wait += Tick.Step) yield return null;      // 말과 소리가 그림보다 앞서지 않게
-            float t = 0f, start = 0f, seen = 0f;
+            float t = 0f, start = 0f, seen = 0f, idle = player.frame < 1 ? Frozen : 0f;
             for (int i = 0; i < cuts.Count && !done; start += cuts[i].Seconds, i++)
             {
                 for (; t < start + cuts[i].Seconds && !done; t += Tick.Step)
                 {
                     // 말은 영상의 시계를 따른다. 영상이 멎었으면 제 시계로 흘러 갇히지 않는다
-                    if ((float)player.time > seen) t = seen = (float)player.time;
+                    if (idle < Frozen && (float)player.time > seen) { t = seen = (float)player.time; idle = 0f; }
+                    else idle += Tick.Step;
+                    if (idle >= Frozen && shown != cuts[i]) Still(shown = cuts[i]);
                     veil.alpha = Mathf.Clamp01(t / 0.8f);
                     Pass(t - start, cuts[i]);
                     yield return null;
                 }
             }
             player.Pause();
+        }
+
+        /// <summary>영상이 이만큼(초) 멎어 있으면 다시 돌아오지 않는다고 본다. 남은 컷은 원화로 잇는다 — 까만 화면에 말만 흐르지 않게.</summary>
+        private const float Frozen = 1.2f;
+
+        private void Still(Cut cut)
+        {
+            front.texture = Resources.Load<Texture2D>(folder + cut.Picture);
+            front.color = Color.white;
         }
 
         // ─────────────── 말 ───────────────

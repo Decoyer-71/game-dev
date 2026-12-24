@@ -36,7 +36,7 @@ namespace Jianghu.Unity.Stage
         public void Raise(Transform root)
         {
             this.root = root;
-            LayGround();
+            Texture2D ground = LayGround(out byte[] water);
             foreach (FieldPiece piece in field.Pieces)
             {
                 if (piece.Flat && FieldShape.Load(piece.Picture) == null) Lay(piece);          // 지은 것은 제 깊이를 가지고 눕는다
@@ -52,6 +52,7 @@ namespace Jianghu.Unity.Stage
                 else if (w[0] == "둘레") Surround(w[1].Split('|'), Number(w[2]));
                 else Debug.LogError("[Stage] 모르는 말 " + w[0]);
             }
+            WaterSheet.Spread(root, field, ground, water, Mood.Weather == StageWeather.Rain);
         }
 
         /// <summary>사람이 사는 집. 해가 지면 문 앞에 불이 켜진다.</summary>
@@ -86,12 +87,14 @@ namespace Jianghu.Unity.Stage
 
         // ─────────────── 땅 ───────────────
 
-        private void LayGround()
+        private Texture2D LayGround(out byte[] water)
         {
             float left = -GroundPainter.Side, right = field.Width + GroundPainter.Side, near = -GroundPainter.South, far = field.Depth + GroundPainter.North;
             var material = new Material(Resources.Load<Material>("Stage/Ground"));
-            material.SetTexture(BaseMap, GroundPainter.Paint(field));
+            Texture2D ground = GroundPainter.Paint(field, WaterSheet.Fine, out water);
+            material.SetTexture(BaseMap, ground);
             PaintedSet.Piece(root, "Ground", Flat(left, near, right, far, 0f), material);
+            return ground;
         }
 
         private void Lay(FieldPiece piece)

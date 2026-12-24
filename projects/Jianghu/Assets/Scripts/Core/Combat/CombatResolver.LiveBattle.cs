@@ -48,8 +48,17 @@ namespace Jianghu.Core.Combat
         /// <summary>합공에 싣는 제 절초. 아직 마음을 다 터놓지 않았으면 null 이고, 그때는 기본 초식으로 친다.</summary>
         public LearnedArt Signature { get; }
 
-        public LiveAlly(Combatant fighter, IReadOnlyList<TacticMove> moves = null, BattleRow row = BattleRow.Front, CrisisAnswer knack = CrisisAnswer.Block, LearnedArt signature = null)
+        /// <summary>편성에서 맡은 구실.</summary>
+        public FormationRole Role { get; }
+
+        /// <summary>이 사람이 낀 편성. 함께 나선 동료들이 같은 것을 든다. null 이면 자리와 세트의 규칙이 없는 싸움이다.</summary>
+        public Formation Formation { get; }
+
+        public LiveAlly(Combatant fighter, IReadOnlyList<TacticMove> moves = null, BattleRow row = BattleRow.Front, CrisisAnswer knack = CrisisAnswer.Block, LearnedArt signature = null,
+            FormationRole role = FormationRole.None, Formation formation = null)
         {
+            Role = role;
+            Formation = formation;
             Fighter = fighter ?? throw new ArgumentNullException(nameof(fighter));
             Moves = moves ?? new TacticMove[0];
             Row = row;
@@ -84,7 +93,7 @@ namespace Jianghu.Core.Combat
         /// 한 사람의 차례는 <see cref="TakeTurn"/> 을 그대로 쓴다. 그래서 측정으로 맞춘 무공 균형이
         /// 여기서도 유지되고, 이 클래스에는 **끼어드는 규칙만** 있다.
         /// </summary>
-        public sealed class LiveBattle
+        public sealed partial class LiveBattle
         {
             public const int MaxMomentum = 100;
 
@@ -178,6 +187,7 @@ namespace Jianghu.Core.Combat
                     this.foes[i].Row = foes[i].Row;
                     if (foes[i].Stances.Count > 0) this.foes[i].Stance = foes[i].Stances[0];
                 }
+                TakeFormation(foes);
             }
 
             public LiveBattlePhase Phase { get; private set; } = LiveBattlePhase.Fighting;
@@ -202,6 +212,21 @@ namespace Jianghu.Core.Combat
             public LiveAlly AllyAt(int index) => allyInfo[index];
             public int AllyHealth(int index) => heroSide[index + 1].Health;
 
+            /// <summary>적에게 지금 걸려 있는 것들. 몸을 묶는 마비가 맨 앞이다.</summary>
+            public IReadOnlyList<StatusEffectKind> FoeAilments(int index) => AilmentsOf(foes[index]);
+
+            /// <summary>내 편에게 걸려 있는 것들. 0 이 나, 그 뒤가 동료다.</summary>
+            public IReadOnlyList<StatusEffectKind> OurAilments(int index) => AilmentsOf(heroSide[index]);
+
+            private static List<StatusEffectKind> AilmentsOf(Fighter who)
+            {
+                var found = new List<StatusEffectKind>();
+                if (who.Health <= 0) return found;
+                if (who.ParalyzeTurns > 0) found.Add(StatusEffectKind.Paralysis);
+                foreach (ActiveStatus status in who.Statuses) if (!found.Contains(status.Kind)) found.Add(status.Kind);
+                return found;
+            }
+
             /// <summary>초식마다 한 일. 처음 낸 순서다. 동료는 사람마다 한 줄이다.</summary>
             public IReadOnlyList<MoveTally> Tallies => tallies;
 
@@ -223,6 +248,7 @@ namespace Jianghu.Core.Combat
             public IReadOnlyList<int> Upcoming(int count)
             {
                 var seen = new List<int>();
+                foreach (Fighter opener in openers) if (!opener.IsDown && seen.Count < count) seen.Add(NumberOf(opener));
                 for (int i = next; i < queue.Count && seen.Count < count; i++)
                     if (!queue[i].Actor.IsDown) seen.Add(NumberOf(queue[i].Actor));
                 var standing = new List<Fighter>();
@@ -259,7 +285,8 @@ namespace Jianghu.Core.Combat
 
                 if (actor.Team == TeamSideA)
                 {
-                    TakeOwnTurn(actor, log);
+                    if (!Open(actor, log)) TakeOwnTurn(actor, log);
+                    Support(actor, log);
                 }
                 else if (IsCrisisDue(actor))
                 {
@@ -285,6 +312,7 @@ namespace Jianghu.Core.Combat
                     turnsSinceCrisis[Array.IndexOf(foes, actor)]++;
                     TakeTurn(Round, actor, heroSide, rng, targets, log);
                     ShiftStance(actor);
+                    Avenge(actor, log);
                 }
 
                 GainMomentum(log);
@@ -385,6 +413,7 @@ namespace Jianghu.Core.Combat
             {
                 while (true)
                 {
+                    if (Round > 0 && NextOpener() is Fighter opener) return opener;
                     while (next < queue.Count)
                     {
                         Fighter actor = queue[next++].Actor;
@@ -397,6 +426,7 @@ namespace Jianghu.Core.Combat
                     for (int i = 0; i < foes.Length; i++) Regenerate(foes[i]);
                     BuildQueue(queue, heroSide, foes, rng);
                     next = 0;
+                    OpenRound();
                 }
             }
 
@@ -414,6 +444,7 @@ namespace Jianghu.Core.Combat
             private Fighter PickMark()
             {
                 Fighter[] standing = Array.FindAll(heroSide, f => !f.IsDown);
+                if (StandIn() is Fighter instead) return instead;
                 return standing.Length == 1 ? standing[0] : standing[rng.Range(0, standing.Length)];
             }
 
@@ -487,10 +518,11 @@ namespace Jianghu.Core.Combat
                 bool broke = answer == CrisisAnswer.Clash && grade == CrisisGrade.Good;
                 if (broke) Strike(who, foe, mine, 260, "[파훼]", log);        // 제대로 읽은 반격은 먼저 닿는다. 살초는 나오지 못한다
                 else if (TakenPercent(answer, grade) == 0) log.Add(Missed(foe, art, "[살초] 회피", who));
-                else Strike(foe, who, art, CrisisPowerPercent * TakenPercent(answer, grade) / 100, "[살초]", log);
+                else Strike(foe, who, art, CrisisPowerPercent * TakenPercent(answer, grade) / 100 * BracedPercent(who) / 100, "[살초]", log);
 
                 if (!who.IsDown)
                 {
+                    if (BracedPercent(who) < 100) AddMomentum(FormationRule.StandInMomentum);
                     if (answer == CrisisAnswer.Clash)
                     {
                         if (!broke) Strike(who, foe, mine, grade == CrisisGrade.Fair ? 110 : 30, "[반격]", log);
@@ -504,6 +536,7 @@ namespace Jianghu.Core.Combat
 
                     if (grade == CrisisGrade.Good) AddMomentum(answer == CrisisAnswer.Dodge ? MomentumOnGoodDodge : MomentumOnGood);
                     else if (grade == CrisisGrade.Fair) AddMomentum(MomentumOnFair);
+                    if (grade == CrisisGrade.Good) Rebound(foe, log);
                 }
 
                 ShiftStance(foe);
@@ -638,7 +671,7 @@ namespace Jianghu.Core.Combat
 
             /// <summary>합공을 할 수 있는가. 기세가 차고, 그 동료가 서 있어야 한다.</summary>
             public bool CanUseUnison(int ally) =>
-                Phase == LiveBattlePhase.Fighting && Momentum >= MaxMomentum && ally >= 0 && ally < allyInfo.Length && !heroSide[ally + 1].IsDown;
+                Phase == LiveBattlePhase.Fighting && ally >= 0 && ally < allyInfo.Length && Momentum >= UnisonNeed(ally) && !heroSide[ally + 1].IsDown;
 
             /// <summary>합공 — 나와 동료가 한 사람을 잇달아 친다. 어떤 자세로도 막히지 않는다. 먼저 쓰러지면 동료는 다음 적을 찾는다.</summary>
             public IReadOnlyList<CombatLogEntry> UseUnison(int ally)
@@ -672,11 +705,17 @@ namespace Jianghu.Core.Combat
                 StanceMatch match = StanceRule.Of(art.Art, to.Stance);
                 if (through && match == StanceMatch.Weak) match = StanceMatch.Even;
                 if (exposes) match = StanceMatch.Strong;
+                if (field != null)
+                {
+                    match = Read(from, to, match);
+                    powerPercent = powerPercent * PercentBetween(from, to, art.Art, note == "[합공]") / 100;
+                }
                 int damage = (int)Math.Round(full * powerPercent / 100.0 * StanceRule.Percent(match) / 100.0, MidpointRounding.AwayFromZero);
                 if (match == StanceMatch.Strong) note += " [허점]";
                 else if (match == StanceMatch.Weak) note += " [막힘]";
 
                 to.Health = Math.Max(0, to.Health - damage);
+                if (field != null && HoldOn(to)) note += " " + FormationRule.Tag(FormationRule.NameOf(SetRule.HoldOn));
                 string applied = damage > 0 && !to.IsDown
                     ? ApplyEffects(Round, from, to, art.Art, mastery, art.Proficiency, rng, log)
                     : null;
@@ -692,7 +731,7 @@ namespace Jianghu.Core.Combat
                 {
                     CombatLogEntry e = log[i];
                     if (e.Kind != CombatLogKind.Action || e.LandedHits <= 0) continue;
-                    AddMomentum(e.ActorName == hero.Def.Name ? MomentumPerHitLanded : e.TargetName == hero.Def.Name ? MomentumPerHitTaken : MomentumPerAllyHit);
+                    AddMomentum(e.ActorName == hero.Def.Name ? MomentumOfMine : e.TargetName == hero.Def.Name ? MomentumPerHitTaken : MomentumOfAlly(e.ActorName));
                 }
             }
 
@@ -704,6 +743,7 @@ namespace Jianghu.Core.Combat
 
             private void Settle(List<CombatLogEntry> log)
             {
+                if (!hero.IsDown) Pursue(log);
                 int rises = Worn(ArtKind.Internal)?.RisesAt ?? 0;
                 if (hero.IsDown && rises > 0 && !risen)
                 {

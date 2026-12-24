@@ -302,6 +302,114 @@ namespace Jianghu.Unity.Game
         public void Hide(bool hidden) => root.SetActive(!hidden);
     }
 
+    /// <summary>상태이상마다의 빛깔과 아이콘. 그림은 Resources/Ui/status — 가로 4칸 × 세로 2줄, StatusEffectKind 의 차례다.</summary>
+    internal static class AilmentLook
+    {
+        public static Color ColorOf(StatusEffectKind kind)
+        {
+            switch (kind)
+            {
+                case StatusEffectKind.Bleed: return new Color(0.95f, 0.16f, 0.14f);
+                case StatusEffectKind.Poison: return new Color(0.46f, 0.92f, 0.16f);
+                case StatusEffectKind.QiDrain: return new Color(0.35f, 0.75f, 1f);
+                case StatusEffectKind.Paralysis: return new Color(1f, 0.86f, 0.18f);
+                case StatusEffectKind.Stagger: return new Color(0.92f, 0.66f, 0.26f);
+                case StatusEffectKind.Burn: return new Color(1f, 0.45f, 0.10f);
+                default: return new Color(0.66f, 0.86f, 1f);
+            }
+        }
+
+        public static RawImage Icon(Transform parent, StatusEffectKind kind)
+        {
+            RawImage icon = new GameObject("Ailment " + kind, typeof(RectTransform)).AddComponent<RawImage>();
+            icon.transform.SetParent(parent, false);
+            icon.texture = Resources.Load<Texture2D>("Ui/status");
+            icon.uvRect = new Rect((int)kind % 4 * 0.25f, (int)kind < 4 ? 0.5f : 0f, 0.25f, 0.5f);
+            icon.raycastTarget = false;
+            return icon;
+        }
+    }
+
+    /// <summary>
+    /// 한 사람에게 걸린 상태이상을 보인다 — 머리 위 아이콘, 걸린 빛깔로 깜박이는 몸, 마비면 머리 위를 도는 별.
+    /// </summary>
+    internal sealed class Ailing : MonoBehaviour
+    {
+        private const float Size = 38f, Beat = 1.05f;
+        private GameApp app;
+        private DotActor actor;
+        private RectTransform rect;
+        private RectTransform label;
+        private float lift;
+        private readonly List<StatusEffectKind> shown = new List<StatusEffectKind>();
+        private DotSpell stars;
+        private float beat, changed = -9f;
+        private int turn;
+
+        /// <param name="lift">머리에서 이만큼 위(화면 기준).</param>
+        /// <param name="tag">이름표. 있으면 체력 줄 끝에 붙어 다닌다 — 이름표가 위로 밀려나도 떨어지지 않는다.</param>
+        public static Ailing Build(Transform parent, GameApp app, DotActor actor, float lift, RectTransform tag)
+        {
+            var made = InkUi.Group(parent, "Ailing").AddComponent<Ailing>();
+            made.app = app;
+            made.actor = actor;
+            made.lift = lift;
+            made.label = tag;
+            made.rect = InkUi.Pin(made.gameObject, 0.5f, 0.5f, 0, 0, 10, Size, 0f, 0.5f);
+            return made;
+        }
+
+        public void Show(IReadOnlyList<StatusEffectKind> now)
+        {
+            bool same = now.Count == shown.Count;
+            for (int i = 0; same && i < now.Count; i++) same = now[i] == shown[i];
+            if (same) return;
+            bool grew = now.Count > shown.Count;
+            shown.Clear();
+            shown.AddRange(now);
+            UiFactory.Clear(transform);
+            for (int i = 0; i < shown.Count; i++) InkUi.Pin(AilmentLook.Icon(transform, shown[i]).gameObject, 0f, 0.5f, i * (Size - 2f), 0, Size, Size, 0f, 0.5f);
+            if (grew) Sound.Play("ailment", 0.75f);
+            if (grew) { changed = Time.time; beat = 0f; turn = shown.Count - 1; }
+
+            bool dizzy = shown.Contains(StatusEffectKind.Paralysis);
+            if (dizzy && stars == null) stars = DotSpell.Cast("stars", Crown, 1.6f, true, new Color(1.3f, 1.3f, 1.3f), 1f, true, 0.4f);
+            if (!dizzy && stars != null) { Destroy(stars.gameObject); stars = null; }
+        }
+
+        private Vector3 Crown => actor.OverHead + Vector3.down * 0.16f;
+
+        private void LateUpdate()
+        {
+            if (shown.Count == 0) return;
+            rect.anchoredPosition = label != null
+                ? label.anchoredPosition + new Vector2(76f, 10f)
+                : app.ToScreen(actor.Home + (actor.OverHead - actor.transform.position)) + new Vector2(-(shown.Count * (Size - 2f)) * 0.5f, 22f + lift);
+            rect.localScale = Vector3.one * (1f + 0.7f * Mathf.Clamp01(1f - (Time.time - changed) / 0.3f));
+            if (stars != null) stars.Move(Crown);
+            beat -= Time.deltaTime;
+            if (beat > 0f) return;
+            beat = Beat;
+            turn = (turn + 1) % shown.Count;
+            actor.Flash(AilmentLook.ColorOf(shown[turn]), 0.55f);
+        }
+
+        private void OnEnable()
+        {
+            if (stars != null) stars.gameObject.SetActive(true);
+        }
+
+        private void OnDisable()
+        {
+            if (stars != null) stars.gameObject.SetActive(false);
+        }
+
+        private void OnDestroy()
+        {
+            if (stars != null) Destroy(stars.gameObject);
+        }
+    }
+
     /// <summary>적의 머리 위 이름과 체력.</summary>
     internal sealed class FoeTag : MonoBehaviour
     {

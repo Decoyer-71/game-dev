@@ -46,6 +46,10 @@ namespace Jianghu.Core.Journey
         public string Mark => "석실:" + Name;
         public bool IsSolved(JourneyState state) => state.MarkOf(Mark) > 0;
 
+        /// <summary>실마리를 읽었는가.</summary>
+        public bool IsRead(JourneyState state) => state.MarkOf("실마리:" + Name) > 0;
+        public void Study(JourneyState state) => state.SetMark("실마리:" + Name, 1);
+
         /// <summary>지금 불이 붙는가.</summary>
         public bool Takes(JourneyState state) => !NightOnly || state.Part == DayPart.Night;
 

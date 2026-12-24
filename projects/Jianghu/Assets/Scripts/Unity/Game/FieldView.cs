@@ -79,7 +79,11 @@ namespace Jianghu.Unity.Game
                 FieldPoint at = scene.At.Value;
                 for (int i = 0; i < scene.Waiting.Count; i++) bodies[scene.Name + "/" + scene.Waiting[i]] = Person(app.Library.People[scene.Waiting[i]].Look, new FieldPoint(at.X + i * 0.95, at.Z + (i % 2) * 0.3));
                 if (scene.Sort == StoryKind.Drill || scene.Sort == StoryKind.Lesson) Beacon.Raise(things.transform, World(at), scene.Sort == StoryKind.Drill ? DrillLight : LessonLight);
-                if (scene.Prop.Length > 0 && !scene.Hidden) Thing(scene.Prop, at, (float)scene.PropHeight);
+                if (scene.Prop.Length > 0 && !scene.Hidden)
+                {
+                    if (Critter.Knows(scene.Prop)) Critter.Release(things.transform, scene.Prop, World(at), (float)scene.PropHeight, 0.5f, Open);      // 달아난 닭
+                    else Thing(scene.Prop, at, (float)scene.PropHeight);
+                }
             }
             Riddle?.Raise(things.transform);
             Sect sect = app.Library.SectAt(Place.Name);

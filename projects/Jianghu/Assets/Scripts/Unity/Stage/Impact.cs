@@ -48,7 +48,12 @@ namespace Jianghu.Unity.Stage
         {
             for (int i = 0; i < 4; i++)
                 Slash.Whirl(feet + new Vector3(0f, 0.25f + i * 0.5f, 0f), new Vector2(1.05f + 0.12f * i, 0.26f), 40f + i * 95f, i % 2 == 0 ? 420f : -420f, i % 2 == 0 ? 5f : -5f, 0.055f, tint, seconds * 0.8f, i * seconds * 0.09f);
-            Flood(feet + new Vector3(0f, 0.8f, -0.9f), tint, 20f, 7f, seconds);
+            // 발밑에서 빛기둥이 솟고, 허리를 빛 고리 둘이 돈다
+            Color light = Color.Lerp(Otherworld.Pure(tint), Color.white, 0.12f) * 1.35f;
+            DotSpell.Shine("pillar", feet + Vector3.up * 1.25f, 3.4f, true, light, seconds * 0.9f, false, -0.3f);
+            DotSpell.Shine("ring", feet + Vector3.up * 0.95f, 3.2f, true, light, seconds, false, 0.5f);
+            DotSpell.Shine("ring", feet + Vector3.up * 0.55f, 2.5f, false, light * 0.8f, seconds * 0.8f, false, 0.6f);
+            Flood(feet + new Vector3(0f, 0.8f, -0.9f), tint, 34f, 8f, seconds);
             Slash.Ring(feet + Vector3.up * 0.06f, 1.9f, 0.05f, tint, seconds * 0.7f);
             Motes(feet + Vector3.up * 0.8f, tint, 26, 0.9f);
         }

@@ -39,6 +39,12 @@
             "command": "python \"D:/GameDev/.claude/hooks/guard_docdel.py\"",
             "timeout": 20,
             "statusMessage": "L10·L3 검사: 사라지는 위험 줄과 밸런스 파일"
+          },
+          {
+            "type": "command",
+            "command": "python \"D:/GameDev/.claude/hooks/guard_audit.py\"",
+            "timeout": 60,
+            "statusMessage": "전수 검사: 이야기 · 그림 · 무대의 어긋남"
           }
         ]
       },

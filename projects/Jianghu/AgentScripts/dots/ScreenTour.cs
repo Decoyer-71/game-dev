@@ -3,6 +3,7 @@ using Jianghu.Core.Martial;
 // 실행:  unity command script run --file AgentScripts/dots/ScreenTour.cs --entry ScreenTour.Run --args '["<폴더>","Continue|~2|Arts|#무공|Back"]' --timeout 100
 // 걸음:  단추 이름(앞부분만 맞아도 된다) 누르기 · "#이름" 찍기 · "~초" 기다리기 · "@x z" 그 자리로 옮겨 서기 · "?이름" 있으면 누르기 · "^" 이야기를 넘겨 마을로 · "!이름 초" 0.25초마다 이어 찍기
 //        "*기세" 는 싸우는 중에 기세를 가득 채운다(절초를 바로 찍는다).
+//        "*걸기 3,1" 은 적마다 상태이상을 건다(번호는 StatusEffectKind).
 //        "&이름 초" 는 초당 30장과 소리(이름.wav)를 받아 적기 시작하고, 뒤에 오는 "&" 가 다 적을 때까지 기다린다. ffmpeg 으로 묶는다. 화면이 느려져도 그림과 소리는 제때 맞는다.
 //        "*코드이름 값" 은 JourneyState 에 심득 등을 준다(심득 · 깨달음 · 은전).
 using System.Collections.Generic;
@@ -21,9 +22,39 @@ public static class ScreenTour
     /// <summary>절초 단추가 쥐고 있는 싸움을 찾아 기세를 채운다.</summary>
     private static void Brim()
     {
+        object battle = Battle();
+        if (battle != null) battle.GetType().GetProperty("Momentum").SetValue(battle, 100);
+    }
+
+    /// <summary>적마다 상태이상을 하나씩 건다. 번호는 StatusEffectKind 다(3 은 마비). 화면 표시를 보려는 것이다.</summary>
+    private static void Ail(string kinds)
+    {
+        const BindingFlags All = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+        object battle = Battle() ?? throw new System.Exception("싸우는 중이 아니다");
+        var foes = (System.Array)battle.GetType().GetField("foes", All).GetValue(battle);
+        string[] each = kinds.Split(',');
+        for (int i = 0; i < foes.Length && i < each.Length; i++)
+        {
+            object foe = foes.GetValue(i);
+            int kind = int.Parse(each[i]);
+            if (kind == 3) { foe.GetType().GetField("ParalyzeTurns", All).SetValue(foe, 3); continue; }
+            var list = (System.Collections.IList)foe.GetType().GetField("Statuses", All).GetValue(foe);
+            System.Type type = list.GetType().GetGenericArguments()[0];
+            object status = System.Activator.CreateInstance(type, true);
+            FieldInfo kindField = type.GetField("Kind");
+            kindField.SetValue(status, System.Enum.ToObject(kindField.FieldType, kind));
+            type.GetField("Potency").SetValue(status, 8);
+            type.GetField("RemainingTurns").SetValue(status, 6);
+            type.GetField("Stacks").SetValue(status, 3);
+            list.Add(status);
+        }
+    }
+
+    private static object Battle()
+    {
         const BindingFlags All = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
         Button button = Object.FindObjectsByType<Button>(FindObjectsInactive.Include, FindObjectsSortMode.None).FirstOrDefault(b => b.name.StartsWith("Finisher"));
-        if (button == null) return;          // 아직 싸움이 아니다
+        if (button == null) return null;     // 아직 싸움이 아니다
         var seen = new HashSet<object>();
         var next = new Queue<(object item, int depth)>();
         next.Enqueue((button.onClick, 0));
@@ -31,7 +62,7 @@ public static class ScreenTour
         {
             (object item, int depth) = next.Dequeue();
             if (item == null || depth > 10 || item is string || item.GetType().IsPrimitive || !seen.Add(item)) continue;
-            if (item.GetType().Name == "LiveBattle") { item.GetType().GetProperty("Momentum").SetValue(item, 100); return; }
+            if (item.GetType().Name == "LiveBattle") return item;
             if (item is System.Delegate call) { next.Enqueue((call.Target, depth + 1)); continue; }
             if (item is System.Collections.IList list) { foreach (object one in list) next.Enqueue((one, depth + 1)); continue; }
             if (item is Object && !(item is MonoBehaviour)) continue;
@@ -175,6 +206,7 @@ public static class ScreenTour
                 MonoBehaviour app = Object.FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None).First(m => m.GetType().Name == "GameApp");
                 string[] w = rest.Split(' ');
                 if (w[0] == "기세") { Brim(); continue; }
+                if (w[0] == "걸기") { Ail(w[1]); continue; }
                 if (step[0] == '@') app.GetType().GetProperty("At").SetValue(app, new FieldPoint(double.Parse(w[0]), double.Parse(w[1])));
                 else
                 {

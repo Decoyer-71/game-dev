@@ -25,6 +25,9 @@ namespace Jianghu.Unity.Stage
         private MaterialPropertyBlock block;
         private System.Func<Vector3, bool> open;       // 갈 수 있는 자리인가
 
+        /// <summary>그 이름의 짐승 그림이 있는가.</summary>
+        public static bool Knows(string kind) => Resources.Load<Texture2D>("Dots/Beasts/" + kind) != null;
+
         public static Critter Release(Transform parent, string kind, Vector3 at, float height, float roams, System.Func<Vector3, bool> open)
         {
             var go = new GameObject("Beast " + kind);

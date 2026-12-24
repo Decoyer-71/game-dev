@@ -30,7 +30,7 @@ namespace Jianghu.Unity.Game
             for (int i = 0; i < battle.AllyCount; i++)
             {
                 Combatant who = battle.AllyAt(i).Fighter;
-                Vector2 spot = spots[i % spots.Length];
+                Vector2 spot = FormationBanner.SpotOf(battle, i + 1, spots[i % spots.Length]);
                 var side = new Side { Name = who.Name, Ours = true, Actor = App.Stage.Enter(looks[i], spot.x, true, spot.y), MaxHealth = who.Stats.MaxHealth, Weapon = WeaponOf(who) };
                 mates.Add(side);
                 sides[side.Name] = side;
@@ -50,7 +50,7 @@ namespace Jianghu.Unity.Game
             Unskip();
             Bare(true);
             tally.Show(false);
-            App.Stage.Aim(StageShot.CloseOn(HeroX), 0.35f);
+            App.Stage.Aim(StageShot.CloseOn(hero.Actor.Home.x), 0.35f);
             App.StartCoroutine(App.Stage.Mute(0.55f, 0.25f));
             Color aura = AuraOf(App.State.Alignment);
             hero.Actor.Flash(aura, 1.1f);

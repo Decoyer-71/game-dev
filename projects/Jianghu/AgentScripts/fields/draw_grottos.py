@@ -42,7 +42,7 @@ def grottos():
         grotto("곰굴 석실", "흑풍산 봉우리", "%", "a", "5A5668 241E1C", "FFA24A", ("cliffwall", "cliff"), [("brazier", 13, 14.6, 1.6, 0.4), ("brazier", 19, 14.6, 1.6, 0.4), ("logs", 25.6, 9, 1.1, 0.5)]),
         grotto("이름 없는 석실", "북망산 뒷비탈", "k", "a", "4C5C74 1E2430", "7FC8FF", ("cliffwall", "cliffwall", "cliff"), [("swordmound", 16, 15, 2.2, 0.8), ("steles", 10.6, 14.4, 1.6, 0.4), ("steles", 21.6, 14.4, 1.6, 0.4)]),
         grotto("면벽 석실", "소림사 뒷산", "h", "%", "6A6458 2A241C", "FFD078", ("cliff", "cliffwall"), [("stonebuddha", 16, 14.8, 3, 0.9), ("censer", 12.4, 14, 1.3, 0.4), ("censer", 19.6, 14, 1.3, 0.4)]),
-        grotto("얼음 석실", "서역 눈길", "s", "a", "6C80A8 28303E", "9FD4FF", ("snow_wall", "cliff"), [("cairnflag", 11.6, 14.6, 2, 0.5), ("cairnflag", 20.4, 14.6, 2, 0.5)]),
+        grotto("얼음 석실", "서역 눈길", "s", "a", "6C80A8 28303E", "9FD4FF", ("ice_cliff", "cliff"), [("cairnflag", 11.6, 14.6, 2, 0.5), ("cairnflag", 20.4, 14.6, 2, 0.5)]),
     ]
 
 

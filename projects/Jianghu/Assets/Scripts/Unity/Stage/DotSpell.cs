@@ -22,7 +22,7 @@ namespace Jianghu.Unity.Stage
         private MaterialPropertyBlock block;
         private Color tint;
         private float seconds, clock;
-        private bool right, loop;
+        private bool right, loop, shining;
         private Vector3 at;
         private float near;
         private Quaternion lean;
@@ -38,7 +38,23 @@ namespace Jianghu.Unity.Stage
         /// <param name="near">몸보다 이만큼 눈 쪽에 그린다(m). 음수면 몸 뒤다. 자리는 언제나 몸 위의 한 점을 그대로 넘긴다.</param>
         public static DotSpell Cast(string name, Vector3 chest, float height, bool towardRight, Color tint, float seconds, bool loop = false, float near = 0.5f)
         {
-            Texture2D sheet = Resources.Load<Texture2D>("Stage/Fx/" + name);
+            return Cast(name, "Stage/Fx/", "Stage/Spell", chest, height, towardRight, tint, seconds, loop, near);
+        }
+
+        /// <summary>
+        /// 빛으로만 된 이펙트 한 번. 그림은 <c>Resources/Stage/Light/&lt;이름&gt;.png</c> — 검은 바탕에 그린 여덟 장이고, 뒤의 그림에 빛을 더한다.
+        /// 도트 이펙트 위에 얹어 번지는 빛을 맡는다.
+        /// </summary>
+        public static DotSpell Shine(string name, Vector3 at, float height, bool towardRight, Color tint, float seconds, bool loop = false, float near = 0.6f)
+        {
+            DotSpell made = Cast(name, "Stage/Light/", "Stage/Shine", at, height, towardRight, tint, seconds, loop, near);
+            if (made != null) made.shining = true;
+            return made;
+        }
+
+        private static DotSpell Cast(string name, string folder, string material, Vector3 chest, float height, bool towardRight, Color tint, float seconds, bool loop, float near)
+        {
+            Texture2D sheet = Resources.Load<Texture2D>(folder + name);
             if (sheet == null) { Debug.LogWarning("[DotSpell] 없는 이펙트다: " + name); return null; }
 
             var go = new GameObject("Spell " + name, typeof(MeshFilter), typeof(MeshRenderer));
@@ -51,7 +67,7 @@ namespace Jianghu.Unity.Stage
             spell.body = go.GetComponent<MeshRenderer>();
             spell.body.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             spell.body.receiveShadows = false;
-            spell.body.material = new Material(Resources.Load<Material>("Stage/Spell"));
+            spell.body.material = new Material(Resources.Load<Material>(material));
             spell.body.material.SetTexture("_BaseMap", sheet);
             spell.block = new MaterialPropertyBlock();
             spell.tint = tint;
@@ -62,6 +78,12 @@ namespace Jianghu.Unity.Stage
             spell.near = near;
             spell.Draw();
             return spell;
+        }
+
+        /// <summary>따라다니는 이펙트의 자리를 옮긴다.</summary>
+        public void Move(Vector3 to)
+        {
+            at = to;
         }
 
         private static Mesh Quad()
@@ -105,7 +127,8 @@ namespace Jianghu.Unity.Stage
 
             float w = 1f / Columns, h = 1f / Rows, x = frame % Columns * w, y = 1f - (frame / Columns + 1) * h;
             block.SetVector(BaseMapSt, right ? new Vector4(w, h, x, y) : new Vector4(-w, h, x + w, y));
-            Color now = tint;
+            // 빛은 닿는 장에서 가장 세고, 흩어지는 동안 스러진다.
+            Color now = shining && !loop ? tint * Mathf.Clamp01((1f - p) * 2.2f) : tint;
             now.a = 1f;                       // 알파 자르기가 이 값을 곱한다
             block.SetVector(BaseColor, now);  // SetColor 는 1 을 넘는 색을 거듭제곱해 누렇게 만든다
             body.SetPropertyBlock(block);

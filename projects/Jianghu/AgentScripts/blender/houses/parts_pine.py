@@ -56,7 +56,7 @@ class Tree:
         faces = self.m.faces[self.first:]
         points = np.array([p for corners, *_ in faces for p in corners])
         offset = ((points[:, 0].min() + points[:, 0].max()) / 2, 0, points[:, 2].min())
-        # ??? ? ??? ??? ?? ??? ??? ?? ? ?? ??? ?? ???.
+        # 도면의 폭과 높이에 맞춘다. 높이는 게임의 눈(위에서 비스듬히)에 보이는 값으로 잰다.
         seen = points[:, 1] * kit.COS + points[:, 2] * kit.SIN
         vertical = self.height * self.scale / np.ptp(seen)
         scale = (width * self.scale / np.ptp(points[:, 0]), vertical, vertical)

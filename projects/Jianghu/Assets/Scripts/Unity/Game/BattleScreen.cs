@@ -51,6 +51,16 @@ namespace Jianghu.Unity.Game
             public DotActor Actor;
             public Gauge Health;
             public GameObject Tag;
+
+            /// <summary>걸린 상태이상을 보이는 것.</summary>
+            public Ailing Ailing;
+
+            /// <summary>머리 위의 글자(이름표 · 상태이상)를 보이거나 감춘다.</summary>
+            public void Label(bool on)
+            {
+                if (Tag != null) Tag.SetActive(on);
+                if (Ailing != null) Ailing.gameObject.SetActive(on);
+            }
             public int MaxHealth;
 
             /// <summary>지금 막대에 보이는 체력. 아직 한 번도 바뀌지 않았으면 -1.</summary>
@@ -102,19 +112,25 @@ namespace Jianghu.Unity.Game
             stage.ClearActors();
             if (!here) stage.Aim(StageShot.Wide, 0f);
 
-            hero = new Side { Name = battle.Hero.Name, Ours = true, Actor = stage.Enter(app.HeroLook, HeroX, true), MaxHealth = battle.Hero.Stats.MaxHealth, Weapon = WeaponOf(battle.Hero) };
+            Vector2 place = FormationBanner.SpotOf(battle, 0, new Vector2(HeroX, 0f));
+            hero = new Side { Name = battle.Hero.Name, Ours = true, Actor = stage.Enter(app.HeroLook, place.x, true, place.y), MaxHealth = battle.Hero.Stats.MaxHealth, Weapon = WeaponOf(battle.Hero) };
             sides[battle.Hero.Name] = hero;
+            WorldStage.Footing(hero.Actor.Home.y);
             Muster(allyLooks);
             Vector2[] spots = FoeSpots[Mathf.Min(battle.FoeCount, FoeSpots.Length) - 1];
             for (int i = 0; i < battle.FoeCount; i++)
             {
                 Vector2 spot = spots[i % spots.Length] + new Vector2(0.9f, 0f) * (i / spots.Length);
-                var side = new Side { Name = battle.FoeAt(i).Name, Actor = stage.Enter(foeLooks[i], spot.x, false, spot.y), MaxHealth = battle.FoeAt(i).Stats.MaxHealth, Weapon = WeaponOf(battle.FoeAt(i)) };
+                var side = new Side { Name = battle.FoeAt(i).Name, Actor = stage.Enter(foeLooks[i], spot.x + FormationBanner.FoeStep(battle, i), false, spot.y), MaxHealth = battle.FoeAt(i).Stats.MaxHealth, Weapon = WeaponOf(battle.FoeAt(i)) };
                 (side.Tag, side.Health) = FoeTag.Build(Root, app, side.Actor, battle.FoeAt(i).Name, i);
                 sides[side.Name] = side;
             }
 
-            foreach (Side side in sides.Values) side.Numbers = HitNumbers.Build(Root, app);
+            foreach (Side side in sides.Values)
+            {
+                side.Numbers = HitNumbers.Build(Root, app);
+                side.Ailing = Ailing.Build(Root, app, side.Actor, 10f, side.Ours ? null : (RectTransform)side.Tag.transform);
+            }
             tally = BattleTally.Build(Root);
             Score.Fight(sides.Keys, SchoolOf(battle));
             Reel.Rehearse(app.HeroSelf);
@@ -162,6 +178,7 @@ namespace Jianghu.Unity.Game
             yield return App.Uncover(0.3f);
             while (arriving > 0) yield return null;
             yield return Wait(0.2f);
+            FormationBanner.Show(Root, battle);       // 켜진 세트를 알린다. 첫 초식의 이름과 겹치지 않게 먼저 부른다
             App.StartCoroutine(Listen());
 
             while (!battle.IsOver)
@@ -204,7 +221,7 @@ namespace Jianghu.Unity.Game
         private IEnumerator Triumph()
         {
             hero.Actor.Rest = DotMotion.Stand;
-            App.Stage.Aim(StageShot.CloseOn(HeroX), 0.9f);
+            App.Stage.Aim(StageShot.CloseOn(hero.Actor.Home.x), 0.9f);
             Sound.Play("win", 0.95f, 1f, 0f);
             yield return Wait(StampAt);
             (Transform seal, CanvasGroup group) = Seal("win", 0.66f, 1f);
@@ -234,7 +251,7 @@ namespace Jianghu.Unity.Game
         /// <summary>졌다. 색이 빠지고 소리가 가라앉은 뒤에야 글자가 번져 나온다.</summary>
         private IEnumerator Ruin()
         {
-            App.Stage.Aim(StageShot.CloseOn(HeroX), 2.6f);
+            App.Stage.Aim(StageShot.CloseOn(hero.Actor.Home.x), 2.6f);
             Sound.Play("lose", 0.95f, 1f, 0f);
             yield return App.Stage.Mute(1f, 1.0f);
             (Transform seal, CanvasGroup group) = Seal("lose", 0.5f, 0f);
@@ -320,7 +337,10 @@ namespace Jianghu.Unity.Game
                 Side foe = sides[battle.FoeAt(i).Name];
                 foe.Health.Set(battle.FoeHealth(i) / (float)foe.MaxHealth, now);
                 foe.Tag.GetComponent<FoeTag>().Show(battle.FoeStanceAt(i));
+                foe.Ailing.Show(battle.FoeAilments(i));
             }
+            hero.Ailing.Show(battle.OurAilments(0));
+            for (int i = 0; i < mates.Count; i++) mates[i].Ailing.Show(battle.OurAilments(i + 1));
             hud.Refresh(now);
         }
 
@@ -491,7 +511,8 @@ namespace Jianghu.Unity.Game
                         DotSpell.Cast(look.Energy, chest, size * burst, right, ArtLook.Glow, spell * 1.3f);
                         Impact.Cloud(chest + Vector3.forward * 0.3f, look.Tint, size * 0.9f, spell * 1.5f, 0f, lead);
                     }
-                    Mark(look, move, chest, Mathf.Min(size, CrisisSize) * (last ? 1f : 0.8f), right, spell);
+                    Mark(look, move, chest, Mathf.Min(size, CrisisSize) * (last ? 1f : 0.8f), right, spell, !blocked);
+                    if (last && !blocked && look.Burst != null) DotSpell.Shine(look.Burst, chest, size * 1.1f, right, new Color(1.25f, 1.25f, 1.25f), spell * 1.6f);
                 }
                 yield return Wait(lead);
                 if (last && way != Way.Straight) Flourish(way, target.Actor.Chest, target.Actor.Home, right);
@@ -504,6 +525,7 @@ namespace Jianghu.Unity.Game
                     landed |= strike.LandedHits > 0;
                     killed |= last && strike.LandedHits > 0 && strike.TargetHealthAfter <= 0;
                 }
+                if (landed && last) Kindle(look);
                 if (killed)
                 {
                     App.Stage.Punch(4.5f);
@@ -574,7 +596,14 @@ namespace Jianghu.Unity.Game
             Impact.Strike(target.Actor.Chest, ink, heft);
             if (heft >= 1f) DotSpell.Cast(BurstOf(!target.Ours), target.Actor.Chest, heft > 1f ? 7.2f : 4.4f, right, new Color(1.5f, 1.5f, 1.5f), heft > 1f ? 0.8f : 0.6f);
             else if (!blocked) DotSpell.Cast("hit", target.Actor.Chest, last ? 2.4f : 1.7f, right, ArtLook.Glow, 0.4f);
-            if (heft >= 1f) App.Stage.Split(heft > 1f ? 1f : 0.45f);
+            if (heft >= 1f)
+            {
+                App.Stage.Split(heft > 1f ? 1f : 0.45f);
+                App.Stage.Hush(heft > 1f ? 1f : 0.7f);
+                // 맞은 자리에서 터진 빛이 땅과 사람을 하얗게 비춘다
+                DotSpell.Shine("burst", target.Actor.Chest, heft > 1f ? 6.4f : 3.9f, right, RayInk(ink) * 0.7f, heft > 1f ? 0.75f : 0.5f);
+                Impact.Flood(target.Actor.Home + new Vector3(0f, 0.7f, -0.7f), Color.Lerp(ink, Color.white, 0.4f), heft > 1f ? 120f : 70f, heft > 1f ? 15f : 10f, heft > 1f ? 0.6f : 0.36f);
+            }
             if (heft > 1f) Impact.Cloud(target.Actor.Chest + Vector3.forward * 0.4f, ink, 6.4f, 1.1f);
             if (last && strong || strike.Note != null && strike.Note.StartsWith("[파훼]")) Impact.Shatter(target.Actor.Chest);
             if (last && strike.TargetHealthAfter <= 0)
@@ -592,6 +621,12 @@ namespace Jianghu.Unity.Game
             if (heavy || crit) { App.StartCoroutine(Thrown(target, right)); return; }
             target.FreeAt = Time.time + 0.32f;
             App.StartCoroutine(target.Actor.Recoil(tempo.Knock));
+        }
+
+        /// <summary>기운이 실린 초식은 맞는 순간 제 소리가 겹친다 — 불은 타고 얼음은 깨진다.</summary>
+        private static void Kindle(ArtLook look)
+        {
+            if (look.Energy != null) Sound.Play("element_" + look.Energy, 0.7f);
         }
 
         /// <summary>허점을 찌른 자리에서 금빛이 두 번에 걸쳐 튀어 오른다.</summary>
@@ -616,6 +651,7 @@ namespace Jianghu.Unity.Game
         private static string Remark(string note)
         {
             if (string.IsNullOrEmpty(note)) return null;
+            if (FormationRule.WordOf(note) is string word) return word;
             if (note.StartsWith("[파훼]")) return "파훼!";
             if (note.Contains("치명")) return "급소!";
             if (note.Contains("속공")) return "속공";
@@ -626,8 +662,9 @@ namespace Jianghu.Unity.Game
         {
             if (entry.Damage > 0)
             {
-                Pop(who.Actor.OverHead, entry.ArtName + " " + entry.Damage, new Color(0.78f, 0.58f, 0.95f), 28);
-                who.Actor.Flash(new Color(0.6f, 0.3f, 0.9f), 0.6f);
+                Color hue = TickColor(entry.ArtName);
+                Pop(who.Actor.OverHead, entry.ArtName + " " + entry.Damage, Color.Lerp(hue, Color.white, 0.25f), 30);
+                who.Actor.Flash(hue, 1f);
                 ShowHealth(who, entry.TargetHealthAfter);
                 if (entry.TargetHealthAfter > 0) return;
                 App.StartCoroutine(who.Actor.Fall());
@@ -638,6 +675,14 @@ namespace Jianghu.Unity.Game
             {
                 Pop(who.Actor.OverHead, entry.ArtName, InkUi.Jade, 28);
             }
+        }
+
+        /// <summary>출혈 · 중독 · 화상이 깎는 숫자의 빛깔.</summary>
+        private static Color TickColor(string name)
+        {
+            foreach (StatusEffectKind kind in System.Enum.GetValues(typeof(StatusEffectKind)))
+                if (name.Contains(StatusApplication.NameOf(kind))) return AilmentLook.ColorOf(kind);
+            return new Color(0.78f, 0.58f, 0.95f);
         }
 
         /// <summary>규칙이 붙인 꼬리표([살초] 등)를 떼고 걸린 상태만 남긴다.</summary>
@@ -751,7 +796,7 @@ namespace Jianghu.Unity.Game
             App.StartCoroutine(Banner(name, InkUi.Paper, 1.25f, null, kind == ArtKind.Internal ? 0f : 0.36f));
             if (kind == ArtKind.Internal)
             {
-                App.Stage.Aim(StageShot.CloseOn(HeroX), 0.35f);
+                App.Stage.Aim(StageShot.CloseOn(hero.Actor.Home.x), 0.35f);
                 hero.Actor.Flash(InkUi.Gold, 1.2f);
                 App.StartCoroutine(App.Stage.Mute(0.55f, 0.25f));
                 yield return Beat(1.05f);
@@ -817,7 +862,7 @@ namespace Jianghu.Unity.Game
 
         private void ShowTags(bool show)
         {
-            foreach (Side side in sides.Values) if (side.Tag != null) side.Tag.SetActive(show && side.Standing);
+            foreach (Side side in sides.Values) side.Label(show && side.Standing);
         }
 
         /// <summary>인물 위에 터지는 짧은 붓글씨.</summary>

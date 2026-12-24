@@ -29,6 +29,20 @@ namespace Jianghu.Tests.Journey
         }
 
         [Test]
+        public void 실마리는_읽은_뒤에만_읽은_것으로_남는다()
+        {
+            StoryLibrary library = StoryContentTests.Load();
+            JourneyState state = Begin(library);
+            foreach (Riddle riddle in library.Riddles)
+            {
+                Assert.IsFalse(riddle.IsRead(state), riddle.Name);
+                Assert.IsNotEmpty(riddle.Clue, riddle.Name);
+                riddle.Study(state);
+                Assert.IsTrue(riddle.IsRead(state), riddle.Name);
+            }
+        }
+
+        [Test]
         public void 이웃이_함께_바뀌는_돌등은_반드시_풀_수_있다()
         {
             StoryLibrary library = StoryContentTests.Load();

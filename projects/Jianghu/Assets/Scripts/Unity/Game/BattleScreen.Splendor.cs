@@ -39,7 +39,7 @@ namespace Jianghu.Unity.Game
         private void Bare(bool bare)
         {
             hud.ShowControls(!bare);
-            foreach (Side side in sides.Values) if (side.Tag != null) side.Tag.SetActive(!bare && side.Standing);
+            foreach (Side side in sides.Values) side.Label(!bare && side.Standing);
         }
 
         private IEnumerator Splendor(LearnedArt used, ArtKind kind, Color aura)
@@ -92,6 +92,7 @@ namespace Jianghu.Unity.Game
                     Land(struck, strike, cut, cuts, Tempo.Grand, true, LastCutShare);
                 }
                 cut++;
+                if (cut == cuts && strikes.Exists(strike => strike.LandedHits > 0)) Kindle(ArtLook.Of(used.Art));
                 App.Stage.Shake(0.05f + heft * 0.06f);
                 App.Stage.Punch(1f + heft * 2f);
             }
@@ -118,7 +119,7 @@ namespace Jianghu.Unity.Game
                 App.Stage.Aim(StageShot.Orbit(hero.Actor.Home + Vector3.up * 1.2f, turn * -34f, -9f, 5.6f), 0f);
                 App.Stage.Aim(StageShot.Orbit(hero.Actor.Home + Vector3.up * 1.4f, turn * 16f, -3f, 8.2f), 1.0f);
                 Vector3 tip = hero.Actor.Chest + new Vector3(0.1f, 0.9f, -0.2f);
-                Sound.Play("finisher", 0.55f, 0.72f, 0f);
+                Sound.Play("gather", 0.9f, 1f, 0f);               // 1초 동안 모이다 뚝 끊긴다
                 for (int i = 0; i < 5; i++) Slash.Line(tip + Vector3.up * (1.4f + i * 0.25f), 90f, 3.4f + i * 1.3f, 0.10f + i * 0.045f, aura, 0.75f, i * 0.12f);
                 Slash.Line(tip, 0f, 2.4f, 0.05f, aura, 0.8f, 0.2f);
                 Impact.Cloud(hero.Actor.Home + new Vector3(0f, 1.7f, 0.5f), aura, 4.2f, 1.2f, 1f);          // 발밑에서 기운이 솟구친다
@@ -145,6 +146,7 @@ namespace Jianghu.Unity.Game
                 DotSpell.Cast(ArtLook.Of(used.Art).Bloom ?? "finisher_qi", hero.Actor.Chest + Vector3.up * 0.4f, GrandSize, true, ArtLook.Glow, 1.5f);
                 App.StartCoroutine(Blaze(1f, 0.4f));
                 Sound.Play("heal", 1f, 1f, 0f);
+                Sound.Play("jade_flow", 0.7f, 1f, 0f);
                 Impact.Embrace(hero.Actor.Home, HealInk, 2f);
                 yield return Beat(0.5f);
                 DotSpell.Cast("heal", hero.Actor.Chest, 4.6f, true, ArtLook.Glow, 1.1f);
@@ -229,6 +231,7 @@ namespace Jianghu.Unity.Game
 
             // 터진 기운이 그대로 얼굴로 몰려든다. 입이 벌어지고, 칼이 따라 나간다.
             App.StartCoroutine(Blaze(1f, 0.22f));
+            Sound.Play("gather", 0.75f, 1f, 0f);
             yield return Shouted(world.Film(full ? 2.5f : 2.8f, 5f, (full ? 1.12f : 1.4f) * Pace, 1.1f, 1.2f), () => emblem.Leave());
             if (!skipping) yield return Beat(Mocking ? 0.5f : 0.3f);
             if (emblem.Last != null) world.Still(emblem.Last);          // 마지막 한 칼은 문파의 상징을 등지고 떨어진다

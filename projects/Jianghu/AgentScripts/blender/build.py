@@ -206,6 +206,7 @@ def grow(name, design):
                 lit = np.maximum(level[cut], 0.25)[..., None]
                 art[cut][..., :3] *= np.array((0.50, 0.45, 0.58)) * (1 - lit) + lit
         bpy.data.objects.remove(lone)
+    art[..., :3] *= getattr(design, 'DUSK', (1, 1, 1))            # 화면 맨 앞에 걸리는 것은 어둡게 가라앉힌다(parts_near.py)
     for folder in ('Assets/Resources/Stage/Models', 'ArtDrafts/models'):
         os.makedirs(folder, exist_ok=True)
     image = write_png(os.path.abspath(f'Assets/Resources/Stage/Models/{name}.png'), art)

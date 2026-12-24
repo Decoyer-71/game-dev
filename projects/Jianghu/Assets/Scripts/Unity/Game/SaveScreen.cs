@@ -35,12 +35,11 @@ namespace Jianghu.Unity.Game
             UiFactory.Clear(body);
             RectTransform rows = InkUi.Scroll(body, "Rows");
             float y = -10f;
-            List<int> autos = JourneySlots.Autos();
-            if (autos.Count == 0 && JourneySlots.Has(0)) autos.Add(0);          // 자동 저장이 생기기 전의 기록
-            if (autos.Count > 0)
+            if (JourneySlots.Has(0))
             {
                 Head(rows, "자동 저장", ref y);
-                foreach (int slot in autos) { Row(rows, slot, y); y -= 104f; }
+                Row(rows, 0, y);
+                y -= 104f;
             }
             Head(rows, "직접 저장", ref y);
             for (int slot = 1; slot <= JourneySlots.Count; slot++) { Row(rows, slot, y); y -= 104f; }

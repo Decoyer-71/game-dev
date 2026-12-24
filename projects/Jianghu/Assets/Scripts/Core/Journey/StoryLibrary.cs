@@ -342,6 +342,11 @@ namespace Jianghu.Core.Journey
         public IReadOnlyList<Passerby> Folk => folk;
         public IReadOnlyList<Quest> Quests => quests;
         public IReadOnlyList<Companion> Companions => companions;
+
+        private readonly List<FormationSet> sets = new List<FormationSet>();
+
+        /// <summary>함께 서면 켜지는 세트들(sets.txt).</summary>
+        public IReadOnlyList<FormationSet> Sets => sets;
         public IReadOnlyList<Protagonist> Heroes => heroes;
         public IReadOnlyList<Sect> Sects => sects;
         public IReadOnlyDictionary<string, FishingWater> Waters => waters;
@@ -399,7 +404,7 @@ namespace Jianghu.Core.Journey
 
         // ─────────────── 읽기 ───────────────
 
-        /// <param name="read">heroes · companions · sects · waters · places · people · foes · items · goods · folk · quests · atlas · field/장소 를 이름으로 읽는 법. 없는 것은 빈 글이다.</param>
+        /// <param name="read">heroes · companions · sets · sects · waters · places · people · foes · items · goods · folk · quests · atlas · field/장소 를 이름으로 읽는 법. 없는 것은 빈 글이다.</param>
         /// <param name="sceneTexts">장(章) 파일들. 앞 장이 먼저다.</param>
         public static StoryLibrary Load(Func<string, string> read, IEnumerable<string> sceneTexts)
         {
@@ -420,7 +425,8 @@ namespace Jianghu.Core.Journey
                 library.people.Add(b.Name, new Person { Name = b.Name, Look = b.Get("모습", b.Name), Title = b.Get("소개") });
             }
             foreach (TextBlock b in TextBlock.Parse(read("foes"))) library.foes.Add(b.Name, library.ReadFoe(b));
-            foreach (TextBlock b in TextBlock.Parse(read("companions"))) library.companions.Add(Companion.Read(b, library.gears));
+            foreach (TextBlock b in TextBlock.Parse(read("companions"))) library.companions.Add(Companion.Read(b, library.gears, library));
+            foreach (TextBlock b in TextBlock.Parse(read("sets"))) foreach (string line in b.GetAll("세트")) library.sets.Add(FormationSet.Read(line));
             library.SortGears();
             foreach (TextBlock b in TextBlock.Parse(read("wilds"))) library.AddWild(b);
             foreach (string text in sceneTexts)
@@ -731,6 +737,9 @@ namespace Jianghu.Core.Journey
                 if (!people.ContainsKey(each.Name)) found.Add(each.Name + ": 인물에 없는 사람이 동료다.");
                 foreach ((StoryCondition when, _) in each.Partings) foreach (string mark in when.MarksRead) read.Add((each.Name, mark));
             }
+            foreach (FormationSet set in sets)
+                foreach (FormationSet.Seat seat in set.Seats)
+                    if (seat.Side == null && !companions.Exists(c => c.Name == seat.Who) && !heroes.Exists(h => h.Name == seat.Who)) found.Add(set.Name + ": 없는 사람의 세트다 — " + seat.Who);
 
             if (scenes.ContainsKey(EchoScene)) foreach (string echo in new[] { EchoScene, EchoWon, EchoLost }) reached.Add(echo);       // 화면이 직접 연다
             foreach (StoryScene scene in sceneOrder)

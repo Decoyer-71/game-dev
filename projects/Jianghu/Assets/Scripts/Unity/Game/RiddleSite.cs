@@ -31,6 +31,19 @@ namespace Jianghu.Unity.Game
         {
             root = under;
             for (int i = 0; i < fires.Length; i++) Show(i, true);
+            if (!Riddle.IsSolved(app.State) && !Riddle.IsRead(app.State)) clue = Beacon.Raise(root, FieldView.World(Riddle.ClueAt) + new Vector3(0f, 0f, 1.05f), new Color(0.55f, 0.95f, 0.85f), 3.4f, 0.5f);
+        }
+
+        /// <summary>실마리 위의 빛. 읽고 나면 걷힌다.</summary>
+        private Beacon clue;
+
+        /// <summary>실마리를 읽는다.</summary>
+        public string Read()
+        {
+            Riddle.Study(app.State);
+            if (clue != null) Object.Destroy(clue.gameObject);
+            clue = null;
+            return Riddle.Clue;
         }
 
         private void Show(int i, bool anew = false)
@@ -54,12 +67,16 @@ namespace Jianghu.Unity.Game
                 Sound.Play("cancel", 0.9f);
                 for (int i = 0; i < fires.Length; i++) Show(i);
                 app.Stage.Shake(0.04f);
-                say("바람도 없는데 불이 모두 꺼졌다. 차례가 틀렸다.");
+                say(Riddle.IsRead(app.State) ? "불이 모두 꺼졌다. 차례가 틀렸다. " + Riddle.ClueName + "의 글을 다시 떠올렸다.\n" + Riddle.Clue : "불이 모두 꺼졌다. 정해진 차례가 있는 모양이다. 근처의 " + Riddle.ClueName + "에 실마리가 있을 듯하다.");
                 yield break;
             }
             Sound.Play("surge", 0.5f, 1.2f + lit.Count * 0.08f);
             for (int i = 0; i < fires.Length; i++) Show(i);
-            if (turn != RiddleTurn.Solved) yield break;
+            if (turn != RiddleTurn.Solved)
+            {
+                if (!Riddle.IsRead(app.State) && lit.Count == 1) say("돌등에 불이 붙었다. 등 밑에 작은 글씨가 있다. '" + Riddle.ClueName + "에 새긴 뜻대로 밝히라.'");
+                yield break;
+            }
 
             yield return new WaitForSeconds(0.7f);
             Sound.Play("stone_gate", 1f);

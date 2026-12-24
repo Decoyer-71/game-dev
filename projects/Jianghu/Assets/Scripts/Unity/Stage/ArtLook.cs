@@ -20,11 +20,16 @@ namespace Jianghu.Unity.Stage
         /// <summary>그 문파만의 무늬. 칼끝에서 터지는 것과, 절초와 살초에서 크게 피는 것. 문파가 없으면 강호의 것이다. 아직 그리지 않았으면 null.</summary>
         public readonly string Edge, Bloom;
 
+        /// <summary>칼자국 위에 얹는 빛(<see cref="DotSpell.Shine"/>). 병기의 것은 희게 그려져 기운의 색으로 물들고, 기운과 꽃잎은 제 색이 있다.</summary>
+        public readonly string Ray, Burst;
+
         /// <summary>절초를 감싸는 기운의 빛깔. 강호의 무공이면 null 이고 쓰는 사람의 빛깔을 따른다.</summary>
         public readonly Color? Aura;
 
         private ArtLook((string slash, string thrust) mark, string energy, Color tint, string school)
         {
+            Ray = mark.slash == "dagger" ? "twin" : mark.slash == "fist" ? "burst" : mark.slash == "spear_thrust" ? "thrust" : "slash";
+            Burst = energy != null && Lights.TryGetValue(energy, out string light) ? light : school == "화산파" ? "petals" : null;
             Slash = mark.slash; Thrust = mark.thrust; Energy = energy; Tint = tint;
             Edge = Drawn(string.IsNullOrEmpty(school) ? "강호" : school, "베기");
             Bloom = Drawn(string.IsNullOrEmpty(school) ? "강호" : school, "피어남");
@@ -40,6 +45,12 @@ namespace Jianghu.Unity.Stage
             string name = "sect_" + school + "_" + kind;
             return Resources.Load<Texture2D>("Stage/Fx/" + name) != null ? name : null;
         }
+
+        /// <summary>기운마다의 빛 그림. 없는 기운은 병기의 빛만 쓴다.</summary>
+        private static readonly Dictionary<string, string> Lights = new Dictionary<string, string>
+        {
+            { "ice", "frost" }, { "water", "shards" }, { "thunder", "bolt" }, { "poison", "venom" }, { "blood", "bloom_red" },
+        };
 
         /// <summary>문파의 빛깔.</summary>
         private static readonly Dictionary<string, Color> Schools = new Dictionary<string, Color>

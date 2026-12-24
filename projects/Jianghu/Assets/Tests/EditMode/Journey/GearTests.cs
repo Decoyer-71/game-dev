@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Jianghu.Core.Combat;
 using Jianghu.Core.Journey;
 using Jianghu.Core.Martial;
@@ -74,8 +76,11 @@ namespace Jianghu.Tests
                     Assert.AreEqual(0, treasure.Gear.Price, treasure.Gear.Name);
                     Assert.That(treasure.Percent, Is.InRange(1, 12), "여러 번 겨뤄야 나온다 — " + treasure.Gear.Name);
                 }
+            var given = new HashSet<string>();      // 이야기와 궤짝이 건네는 것 — '> 물건 이름' 과 들판의 '얻음: 병기 이름'
+            foreach (string file in Directory.GetFiles(Path.Combine(StoryContentTests.Resources(), "Story"), "*.txt", SearchOption.AllDirectories))
+                foreach (Match m in Regex.Matches(File.ReadAllText(file), @"(?:^> 물건 |^얻음: (?:.*, )?병기 )([^,\r\n]+)", RegexOptions.Multiline)) given.Add(m.Groups[1].Value.Trim());
             foreach (Gear gear in Library.Gears.Values)
-                if (gear.Slot != GearSlot.Weapon) Assert.IsTrue(gear.Everywhere || owners.ContainsKey(gear), "얻을 길이 없다 — " + gear.Name);
+                if (gear.Slot != GearSlot.Weapon) Assert.IsTrue(gear.Everywhere || owners.ContainsKey(gear) || given.Contains(gear.Name), "얻을 길이 없다 — " + gear.Name);
         }
 
         [Test]

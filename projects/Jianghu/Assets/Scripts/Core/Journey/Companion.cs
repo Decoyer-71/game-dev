@@ -35,8 +35,15 @@ namespace Jianghu.Core.Journey
         /// <summary>살초를 맡겼을 때의 버릇.</summary>
         public CrisisAnswer Knack { get; private set; }
 
+        /// <summary>함께 설 때 저절로 끼어드는 일.</summary>
+        public FormationRole Role { get; private set; }
+
         public bool Woman { get; private set; }
+
+        /// <summary>처음 서는 줄. 고른 줄은 <see cref="Formations.RowOf"/> 가 안다.</summary>
         public BattleRow Row { get; private set; }
+
+        private StoryLibrary library;
 
         /// <summary>몸담은 문파. 이 문파의 무공만 새로 배운다.</summary>
         public string School { get; private set; }
@@ -130,7 +137,7 @@ namespace Jianghu.Core.Journey
         public LiveAlly ToAlly(JourneyState state)
         {
             JourneyState body = BodyIn(state);
-            return new LiveAlly(body.ToCombatant(), body.ToMoves(), Row, Knack, KnowsUnison(state) ? body.BestAttack : null);
+            return new LiveAlly(body.ToCombatant(), body.ToMoves(), Formations.RowOf(state, this), Knack, KnowsUnison(state) ? body.BestAttack : null, Role, Formations.Of(library, state));
         }
 
         private static bool Contains(IReadOnlyList<string> names, string name)
@@ -139,8 +146,10 @@ namespace Jianghu.Core.Journey
             return false;
         }
 
-        internal static Companion Read(TextBlock b, IReadOnlyDictionary<string, Gear> gears)
+        internal static Companion Read(TextBlock b, IReadOnlyDictionary<string, Gear> gears, StoryLibrary library)
         {
+            FormationRole role = FormationRule.ParseRole(b.Get("구실"));
+            if (role == FormationRole.None) throw new FormatException(b.Name + ": 없는 구실이다 — " + b.Get("구실"));
             MartialArt Art(string name) => StoryLibrary.FindArt(name) ?? throw new FormatException(b.Name + ": 없는 무공이다 — " + name);
             var arts = new List<MartialArt> { Art(b.Get("초식")) };
             foreach (string name in b.GetList("몸가짐")) arts.Add(Art(name));
@@ -178,7 +187,7 @@ namespace Jianghu.Core.Journey
                 Name = b.Name, Look = b.Get("모습", b.Name), Woman = b.Get("성별") == "여", About = string.Join("\n", b.Body), Style = b.Get("싸움법"),
                 Knack = knack == "방어" ? CrisisAnswer.Block : knack == "회피" ? CrisisAnswer.Dodge : knack == "반격" ? CrisisAnswer.Clash
                     : throw new FormatException(b.Name + ": 살초는 방어 · 회피 · 반격 가운데 하나다 — " + knack),
-                Row = b.Get("열", "앞") == "뒤" ? BattleRow.Rear : BattleRow.Front,
+                Role = role, library = library, Row = b.Get("열").Length == 0 ? FormationRule.RowOf(role) : b.Get("열") == "뒤" ? BattleRow.Rear : BattleRow.Front,
                 School = school, Growth = Growth.Read(b), Arsenal = arsenal, Arts = arts, moves = moves, Partings = partings, stage = b.GetInt("경지", 3), ultimate = ultimate,
             };
         }

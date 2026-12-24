@@ -36,6 +36,9 @@ namespace Jianghu.Unity.Game
         private readonly JourneyState Mine;
         private bool done, picking, asking;
 
+        /// <summary>오른쪽에 편성을 펴 두었는가. 아니면 초식 순서다. 동료와 나서는 싸움은 편성부터 본다.</summary>
+        private bool lining;
+
         private bool Fighting => foes != null;
 
         /// <param name="of">누구의 순서인가. 비우면 나다.</param>
@@ -44,6 +47,7 @@ namespace Jianghu.Unity.Game
         public OrderScreen(GameApp app, IReadOnlyList<LiveFoe> foes = null, IReadOnlyList<string> looks = null, bool together = false, Trainee of = null) : base(app, "Order")
         {
             this.together = together;
+            lining = together && foes != null;
             Mine = (of ?? Trainee.Me(app)).Body;
             this.foes = foes;
             this.looks = looks;
@@ -74,7 +78,19 @@ namespace Jianghu.Unity.Game
             UiFactory.Clear(left);
             UiFactory.Clear(right);
             if (Fighting) ShowFoes(); else ShowChart();
-            ShowOrder();
+            ShowRight();
+        }
+
+        private void ShowRight()
+        {
+            if (lining) FormationPanel.Show(right, App, foes, Refresh); else ShowOrder();
+            if (!together || !Fighting) return;
+            for (int i = 0; i < 2; i++)
+            {
+                bool line = i == 0;
+                Button tab = InkUi.Button(right, line ? "TabLine" : "TabOrder", line ? "편성" : "초식 순서", 25, () => { lining = line; Refresh(); }, lining == line);
+                InkUi.Pin(tab.gameObject, 0f, 1f, line ? 0 : 158, 8, line ? 150 : 190, 50, 0f, 1f);
+            }
         }
 
         private static Text Head(Transform parent, string text)
@@ -96,8 +112,8 @@ namespace Jianghu.Unity.Game
             InkUi.Pin(legend.gameObject, 1f, 1f, -6, 0, 420, 38, 1f, 1f);
             ready.Clear();
             foreach (LearnedArt art in Mine.Arts) if (Mine.IsWorn(art) && CrisisRule.FormOf(art.Art) is Morpheme form) ready.Add(form.Meaning);
-            if (together) ShowMates();
-            float tall = Mathf.Min(224f, (together ? 444f : 640f) / foes.Count);
+            float tall = Mathf.Min(224f, 640f / foes.Count);
+            BattleRow[] rows = together ? FormationRule.RowsOf(foes) : null;
             for (int i = 0; i < foes.Count; i++)
             {
                 LiveFoe foe = foes[i];
@@ -113,8 +129,9 @@ namespace Jianghu.Unity.Game
                 Text name = InkUi.Label(row, "Name", foe.Fighter.Name, 28, InkUi.Paper, TextAnchor.MiddleLeft, true);
                 InkUi.Pin(name.gameObject, 0f, 1f, x, -2, 400, 38, 0f, 1f);
                 LearnedArt art = foe.Fighter.Loadout.Attack;
-                Text uses = InkUi.Label(row, "Uses", art == null ? "" : art.Art.Name, 23, InkUi.Faint, TextAnchor.MiddleRight);
+                Text uses = InkUi.Label(row, "Uses", art == null ? "" : art.Art.Name + (rows == null ? "" : art.Art.PreferredRow == BattleRow.Rear ? " · 뒷줄 조준" : " · 앞줄 조준"), rows == null ? 23 : 20, InkUi.Faint, TextAnchor.MiddleRight);
                 InkUi.Pin(uses.gameObject, 1f, 1f, -6, -2, 260, 38, 1f, 1f);
+                if (rows != null) InkUi.Chip(row, rows[i] == BattleRow.Rear ? "뒷줄" : "앞줄", x + name.preferredWidth + 16f, tall - 48f, rows[i] == BattleRow.Rear ? InkUi.Sky : InkUi.Gold, 28f);
 
                 // 자세가 도는 차례. 아래 패는 그 자세에 잘 듣는 형이다.
                 // 차례가 길면 잇달아 같은 자세를 한 번만 적고 몇 번인지 센다
@@ -124,38 +141,6 @@ namespace Jianghu.Unity.Game
                     else runs.Add((stance, 1));
                 float step = (640f - x) / Mathf.Max(foe.Stances.Count > 3 ? 2 : 3, runs.Count);
                 for (int s = 0; s < runs.Count; s++) Stance(row, runs[s].stance, runs[s].times, x + s * step, -46f, step, tall > 190f);
-            }
-        }
-
-        /// <summary>함께 나설 사람. 누르면 나서고 다시 누르면 쉰다.</summary>
-        private void ShowMates()
-        {
-            List<Companion> all = App.Library.Following(App.State), party = App.Library.Party(App.State);
-            Transform row = InkUi.Pin(InkUi.Group(left, "Mates"), 0f, 0f, 0, 0, 660, 196, 0f, 0f);
-            Text head = InkUi.Label(row, "MateHead", "동행", 27, InkUi.Gold, TextAnchor.MiddleLeft, true);
-            InkUi.Pin(head.gameObject, 0f, 1f, 4, 0, 300, 38, 0f, 1f);
-            const int columns = 3;
-            all.Sort((a, b) => party.Contains(b).CompareTo(party.Contains(a)));          // 나설 사람이 앞에 선다
-            if (all.Count > columns)
-            {
-                row = InkUi.Scroll(InkUi.Pin(InkUi.Group(row, "Many"), 0f, 0f, 0, 0, 676, 154, 0f, 0f), "Rows");
-                ((RectTransform)row).sizeDelta = new Vector2(0f, (all.Count + columns - 1) / columns * 154f);
-            }
-            for (int i = 0; i < all.Count; i++)
-            {
-                Companion who = all[i];
-                bool goes = party.Contains(who);
-                Button card = InkUi.Button(row, "Mate " + who.Name, "", 24, () => { App.Library.TogglePick(App.State, who); Refresh(); }, goes);
-                InkUi.Pin(card.gameObject, 0f, 1f, i % columns * 222f, (all.Count > columns ? -4f : -50f) - i / columns * 154f, 214, 146, 0f, 1f);
-                card.gameObject.AddComponent<CanvasGroup>().alpha = goes ? 1f : 0.5f;
-                Gem.Set(card.transform, "Face", who.Look, who.Name, 84f, goes ? InkUi.Gold : InkUi.Faint, 56f, 86f);
-                Text name = InkUi.Label(card.transform, "Who", who.Name, 25, InkUi.Paper, TextAnchor.MiddleLeft, true).Outlined();
-                InkUi.Pin(name.gameObject, 0f, 0f, 106, 92, 108, 34, 0f, 0f);
-                Text state = InkUi.Label(card.transform, "Goes", goes ? "출전" : "휴식", 22, goes ? InkUi.Gold : InkUi.Faint, TextAnchor.MiddleLeft, true);
-                InkUi.Pin(state.gameObject, 0f, 0f, 106, 60, 100, 30, 0f, 0f);
-                // 살초를 맡겼을 때의 버릇
-                float x = 18f;
-                foreach (string form in CrisisRule.StrongForms(who.Knack)) x = InkUi.Chip(card.transform, form, x, 14f, InkUi.Jade, 28f);
             }
         }
 
@@ -218,7 +203,7 @@ namespace Jianghu.Unity.Game
 
         private void ShowOrder()
         {
-            Head(right, "초식 순서");
+            if (!together || !Fighting) Head(right, "초식 순서");
             IReadOnlyList<Tactic> lines = Mine.Tactics;
             float y = -56f;
             for (int i = 0; i < JourneyState.MaxTactics; i++)
@@ -319,7 +304,7 @@ namespace Jianghu.Unity.Game
                         Tactic line = Mine.Tactics[index];
                         Mine.SetTactic(index, TacticRule.Toggle(line.Whens, mine), line.Art);
                         UiFactory.Clear(right);
-                        ShowOrder();
+                        ShowRight();
                         PickWhen(index);
                     }, on);
                     InkUi.Pin(button.gameObject, 0f, 1f, i * 200, y - 32f, 193, 60, 0f, 1f);
@@ -368,20 +353,9 @@ namespace Jianghu.Unity.Game
             return left;
         }
 
-        private static readonly (Glyph, string, string)[] Guide =
-        {
-            (Glyph.Arts, "싸우는 법", "공격은 자동. 미리 정한 초식 순서를 위에서부터 보고, 때가 맞는 첫 초식을 사용"),
-            (Glyph.Guard, "적의 막기", "무거움 초식에 약함. 빠름 · 정직 초식은 막혀서 피해 감소"),
-            (Glyph.Dodge, "적의 흘리기", "기만 · 변화 초식에 약함. 무거움 초식은 비껴가서 피해 감소"),
-            (Glyph.Strike, "적의 몰아치기", "빠름 · 정직 초식에 약함. 기만 · 변화 초식은 짓눌려서 피해 감소"),
-            (Glyph.Look, "초식의 형", "초식 이름 밑의 금빛 글자. 적의 약점과 맞추면 피해 1.6배"),
-            (Glyph.Parry, "살초 대응", "적이 큰 기술을 쓰는 순간 방어 · 회피 · 반격 중 하나를 직접 선택. 시간 제한 있음"),
-            (Glyph.Duel, "절초", "기세가 가득 차면 화면 아래 단추로 직접 사용"),
-        };
-
         public IEnumerator Run()
         {
-            if (Fighting) yield return GuideCard.Once(App, "전투 가이드", "전투 가이드", Guide);
+            if (Fighting) yield return BattleGuide.Once(App);
             EventSystem.current?.SetSelectedGameObject(null);
             yield return null;
             while (!done)
@@ -389,7 +363,7 @@ namespace Jianghu.Unity.Game
                 if (asking)
                 {
                     asking = false;
-                    yield return GuideCard.Show(App, "전투 가이드", Guide);
+                    yield return BattleGuide.Show(App);
                     EventSystem.current?.SetSelectedGameObject(null);
                     continue;
                 }

@@ -3,8 +3,7 @@ import numpy as np
 
 import kit
 from houses.parts_snow_rock import DARK
-from houses.parts_rock import finish
-from houses.stones import block
+from houses.parts_rock import block, finish
 
 TALL = 2.4
 THRIFTY = False

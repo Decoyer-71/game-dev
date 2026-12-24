@@ -41,6 +41,25 @@ namespace Jianghu.Tests.Combat
         private static readonly string[] FullSet = { "절정검법", "양화신공", "피신보" };
 
         [Test]
+        public void 걸린_상태이상은_화면이_물어볼_수_있고_쓰러지면_사라진다()
+        {
+            bool poisoned = false;
+            for (uint seed = 1; seed < 30 && !poisoned; seed++)
+            {
+                CombatResolver.LiveBattle battle = Start(seed, "벌중도법", 99, 1, "환독타", "양화신공", "피신보");
+                Assert.IsEmpty(battle.FoeAilments(0));
+                Assert.IsEmpty(battle.OurAilments(0));
+                while (!battle.IsOver)
+                {
+                    battle.Step();
+                    foreach (StatusEffectKind kind in battle.FoeAilments(0)) poisoned |= kind == StatusEffectKind.Poison;
+                    if (battle.FoeHealth(0) <= 0) Assert.IsEmpty(battle.FoeAilments(0));
+                }
+            }
+            Assert.IsTrue(poisoned, "독 무공을 서른 판 썼는데 중독이 한 번도 보이지 않았다");
+        }
+
+        [Test]
         public void 다음_차례를_미리_보아도_싸움은_달라지지_않는다()
         {
             CombatResolver.LiveBattle watched = Start(11, "벌중도법", 99, 2, FullSet), plain = Start(11, "벌중도법", 99, 2, FullSet);

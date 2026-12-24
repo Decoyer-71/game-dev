@@ -21,6 +21,9 @@ def build(m):
     m.arch(0, 0.40, 0.56, 1.40, 0.34, middle - 1.30, 0.16, 'door', 0.13, 0.06, 8)
     # 불그릇과 불
     m.lathe(0, middle, [(y - 0.1, .40), (y + 0.12, .34), (y + 0.22, .30), (y + 0.42, .66), (y + 0.62, .84), (y + 0.70, .86), (y + 0.71, .70)], 'bronze', kit.lacquer, 12)
-    m.lathe(0, middle, [(y + 0.60, .72), (y + 0.62, .004)], 'fire', kit.flat(4), 12)
-    for x, z, h, r in ((0, 0, 1.35, .40), (-.32, -.12, .82, .24), (.34, -.08, .92, .24), (.06, -.34, .66, .22)):
-        m.lathe(x, middle + z, [(y + 0.58, r * .8), (y + 0.58 + h * .28, r), (y + 0.58 + h * .62, r * .55), (y + 0.58 + h, .004)], 'fire', lambda g, a, b: 4.8 - kit.np.linspace(0, 2.4, a)[::-1][:, None] * 0 - kit.smooth(g, a, b, 5) * 2.2, 8)
+    m.lathe(0, middle, [(y + 0.60, .72), (y + 0.62, .004)], 'fire', kit.flat(1.4), 12)              # 달아오른 숯
+    for k in range(14):
+        a, r = k * 2.4, 0.16 + 0.035 * k
+        m.ball(r * kit.np.cos(a), y + 0.62, middle + r * kit.np.sin(a), 0.10, ('fire', 'night')[k % 2], kit.flat(2.2), 6)
+    for x, z, tall in ((0, 0.05, 1.50), (-.40, -.10, .95), (.40, -.06, 1.05), (.04, -.38, .80)):        # 타오르는 불은 게임이 피운다(Blaze.cs)
+        m.blaze(x, y + 0.58, middle + z, tall)

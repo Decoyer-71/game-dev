@@ -27,7 +27,7 @@ namespace Jianghu.Core.Combat
             MartialArt.Technique("basic_strike", "평타", Discipline.Fist, Alignment.Orthodox, basePower: 0, qiCost: 0));
 
         /// <summary>전투 중에만 존재하는 가변 상태. Combatant 를 오염시키지 않기 위해 분리했다.</summary>
-        private sealed class Fighter
+        internal sealed class Fighter
         {
             public Combatant Def;
             public int Health;
@@ -58,6 +58,9 @@ namespace Jianghu.Core.Combat
 
             /// <summary>그중 기력이 모자라 평타로 내려앉은 횟수.</summary>
             public int BasicStrikes;
+
+            /// <summary>편성이 있는 싸움이면 그 싸움. 1대1과 팀 측정에서는 언제나 null 이라 아무것도 달라지지 않는다.</summary>
+            public LiveBattle Field;
 
             public ActiveStatus Find(StatusEffectKind kind)
             {
@@ -308,6 +311,10 @@ namespace Jianghu.Core.Combat
             int turn, Fighter actor, Fighter target, LearnedArt chosen, int mastery, int qiCost,
             bool extra, IRandomSource rng, List<CombatLogEntry> log)
         {
+            LiveBattle field = actor.Field;
+            bool shielded = false;
+            if (field != null) target = field.Shield(target, out shielded);
+
             int attempts = chosen.Art.HitCount < 1 ? 1 : chosen.Art.HitCount;
             int basePerHit = DamagePerHit(actor.Def, target.Def, chosen, attempts, mastery);
 
@@ -413,11 +420,18 @@ namespace Jianghu.Core.Combat
             }
 
             StanceMatch match = StanceRule.Of(chosen.Art, target.Stance);
+            if (field != null && landed > 0)
+            {
+                match = field.Read(actor, target, match);
+                int percent = field.PercentBetween(actor, target, chosen.Art, false) * (shielded ? FormationRule.ShieldPercent : 100) / 100;
+                if (percent != 100) damage = Math.Max(1, (int)Math.Round(damage * percent / 100.0, MidpointRounding.AwayFromZero));
+            }
             if (match != StanceMatch.Even && damage > 0)
                 damage = Math.Max(1, (int)Math.Round(damage * StanceRule.Percent(match) / 100.0, MidpointRounding.AwayFromZero));
 
             target.Health -= damage;
             if (target.Health < 0) target.Health = 0;
+            bool held = field != null && field.HoldOn(target);
 
             // 4) 명중했으면 상태이상 부여를 판정한다.
             string note = landed > 0
@@ -445,6 +459,9 @@ namespace Jianghu.Core.Combat
                 string mark = match == StanceMatch.Strong ? "[허점]" : "[막힘]";
                 note = string.IsNullOrEmpty(note) ? mark : mark + " " + note;
             }
+
+            if (shielded) note = FormationRule.Tag(FormationRule.NameOf(FormationRole.Shield)) + (string.IsNullOrEmpty(note) ? "" : " " + note);
+            if (held) note = FormationRule.Tag(FormationRule.NameOf(SetRule.HoldOn)) + (string.IsNullOrEmpty(note) ? "" : " " + note);
 
             // ⚠ 추가 행동도 보여야 한다. 안 보이면 "왜 두 번 맞았지" 가 남는다.
             if (extra) note = string.IsNullOrEmpty(note) ? "[속공]" : "[속공] " + note;

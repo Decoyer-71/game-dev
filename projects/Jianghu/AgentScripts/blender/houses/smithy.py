@@ -50,6 +50,8 @@ def build(m):
     m.quad([(c - 0.38, 0.77, z0), (c - 0.38, 0.79, z0 + 0.5), (c + 0.38, 0.79, z0 + 0.5), (c + 0.38, 0.77, z0)], (0, 1, 0), 'fire', glow)
     for k in range(9):
         m.ball(c - 0.3 + 0.6 * m.rng.random(), 0.82, z0 + 0.10 + 0.3 * m.rng.random(), 0.06 + 0.03 * m.rng.random(), ('fire', 'night')[k % 2], kit.flat(2.6), 6)
+    for x, tall in ((c - 0.14, 0.46), (c + 0.16, 0.36)):                                        # 타오르는 불은 게임이 피운다(Blaze.cs)
+        m.blaze(x, 0.80, z0 + 0.12, tall)
     for sign, x in ((-1, a + 0.04), (1, b - 0.04)):
         m.quad([(x, 0.76, z1), (x, 1.62, z1), (x, 1.62, z0 + 0.08), (x, 0.76, z0 + 0.08)], (sign, 0, 0), 'stone', kit.bricks(11, 22, 2.2))
     y0, y1, w0, w1 = 1.62, 2.7, (b - a) / 2 - 0.04, 0.27                        # 위로 좁아지는 어깨

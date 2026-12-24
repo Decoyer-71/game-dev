@@ -19,6 +19,8 @@ namespace Jianghu.Unity.Game
         /// <summary>
         /// 컴퓨터가 바빠 영상이 멎었을 때 이만큼(초) 기다렸다 깨우고, 그래도 끝내 움직이지 않으면 그만둔다.
         /// ⚠⚠ 2026-12-25 — 0.6초 만에 그만두었더니 버벅인 싸움에서 문파의 영상이 앞머리만 나오고 넘어갔다.
+        /// ⚠⚠ 같은 날 — 멎은 재생기의 시각만 조금 밀어 깨웠더니 그때마다 한 장만 넘어가고 다시 멎어, 5초 영상이 1분 가까이 기어갔다.
+        ///   한 번 굳은 재생기는 살아나지 않는다. 버리고 새로 만들어 그 자리부터 잇는다(<see cref="Renew"/>).
         /// </summary>
         private const float Nudge = 0.35f, GiveUp = 5f;
 
@@ -47,13 +49,7 @@ namespace Jianghu.Unity.Game
             InkUi.Place(made.light.gameObject, 0, 0, 1, 1);
             made.screen = new RenderTexture((int)clip.width, (int)clip.height, 0);
             picture.texture = made.screen;
-            made.player = picture.gameObject.AddComponent<VideoPlayer>();
-            made.player.playOnAwake = false;
-            made.player.clip = clip;
-            made.player.timeUpdateMode = Time.captureFramerate > 0 ? VideoTimeUpdateMode.GameTime : VideoTimeUpdateMode.UnscaledGameTime;       // 절초 중에는 게임의 시간이 느리다. 영상은 제 걸음으로 간다
-            made.player.renderMode = VideoRenderMode.RenderTexture;
-            made.player.targetTexture = made.screen;
-            made.player.audioOutputMode = VideoAudioOutputMode.None;
+            made.player = made.Projector(clip);
             made.voice = picture.gameObject.AddComponent<AudioSource>();
             made.voice.playOnAwake = false;
             made.voice.priority = 0;
@@ -61,6 +57,34 @@ namespace Jianghu.Unity.Game
             made.voice.clip = Resources.Load<AudioClip>(Folder + school);
             made.player.Prepare();
             return made;
+        }
+
+        private VideoPlayer Projector(VideoClip clip)
+        {
+            var made = new GameObject("Projector").AddComponent<VideoPlayer>();
+            made.transform.SetParent(transform, false);
+            made.playOnAwake = false;
+            made.clip = clip;
+            made.timeUpdateMode = Time.captureFramerate > 0 ? VideoTimeUpdateMode.GameTime : VideoTimeUpdateMode.UnscaledGameTime;       // 절초 중에는 게임의 시간이 느리다. 영상은 제 걸음으로 간다
+            made.renderMode = VideoRenderMode.RenderTexture;
+            made.targetTexture = screen;
+            made.audioOutputMode = VideoAudioOutputMode.None;
+            return made;
+        }
+
+        /// <summary>굳은 재생기를 버리고 새것으로 그 자리부터 잇는다. 새것이 준비되는 동안 화면에는 마지막 장이 남아 있다.</summary>
+        private IEnumerator Renew(float at, float speed, System.Func<bool> skipped)
+        {
+            VideoPlayer old = player;
+            old.Stop();
+            player = Projector(old.clip);
+            Destroy(old.gameObject);
+            player.Prepare();
+            for (float wait = 0f; !player.isPrepared && wait < 1.5f && !skipped(); wait += Tick.Step) yield return null;
+            if (!player.isPrepared || skipped()) yield break;
+            yield return Seek(at);
+            player.playbackSpeed = speed;
+            player.Play();
         }
 
         private void Mark(string school)
@@ -108,20 +132,28 @@ namespace Jianghu.Unity.Game
                 voice.time = Mathf.Clamp((float)player.time, 0f, voice.clip.length - 0.1f);
                 voice.Play();
             }
-            float end = Mathf.Min(to, (float)player.length - 0.05f), at = from, stuck = 0f, lit = 0f, woken = 0f;
-            while (at < end && stuck < (at > end - 0.3f ? 0.1f : GiveUp) && !skipped())       // 마지막 장에서 시각이 끝에 못 미친 채 멎기도 한다
+            float end = Mathf.Min(to, (float)player.length - 0.05f), at = from, stuck = 0f, lit = 0f;
+            bool woken = false;
+            int renewed = 0, dead = 0;
+            float moved = from;        // 새 재생기로 갈아 끼운 자리. 여기서 넉넉히 나아가야 살아난 것이다
+            while (at < end && stuck < (at > end - 0.3f ? 0.1f : GiveUp) && !(dead >= 2 && stuck > 1f) && !skipped())       // 마지막 장에서 시각이 끝에 못 미친 채 멎기도 한다
             {
                 float now = (float)player.time;
-                if (now > at && woken > 0f && voice.clip != null) voice.time = Mathf.Clamp(now, 0f, voice.clip.length - 0.1f);          // 멎었던 만큼 소리를 다시 맞춘다
-                if (now > at) woken = 0f;
+                if (now > at && woken && voice.clip != null) voice.time = Mathf.Clamp(now, 0f, voice.clip.length - 0.1f);          // 멎었던 만큼 소리를 다시 맞춘다
+                if (now > at) woken = false;
                 stuck = now > at ? 0f : stuck + Tick.Step;
-                if (stuck - woken > Nudge && at <= end - 0.3f)
+                if (stuck > Nudge && !woken && at <= end - 0.3f) { woken = true; player.Play(); }
+                if (stuck > Nudge * 2f && at <= end - 0.3f && renewed < 3)
                 {
-                    woken = stuck;
-                    if (stuck > Nudge * 2f) player.time = at + 0.05f;
-                    player.Play();
+                    renewed++;
+                    dead++;
+                    moved = at;
+                    yield return Renew(at, speed, skipped);
+                    woken = true;
+                    stuck = 0f;
                 }
                 At = at = Mathf.Max(at, now);
+                if (at > moved + 0.25f) dead = 0;
                 lit += Tick.Step;
                 Open(lit, melt);
                 yield return null;

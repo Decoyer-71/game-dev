@@ -52,7 +52,7 @@ namespace Jianghu.Unity.Game
         private static float walked;
 
         private readonly DayDial dial;
-        private readonly Gauge vigorBar;
+        private readonly Gauge vigorBar, windBar;
         private readonly Text vigor, silver, lore, injury, level, trackLine;
         private readonly Tooltip levelTip, injuryTip, vigorTip;
         private readonly RawImage injuryIcon, trackIcon;
@@ -107,6 +107,9 @@ namespace Jianghu.Unity.Game
             vigor = Figure(0, "Vigor", Glyph.Breathe, InkUi.Jade, out _);
             vigorBar = InkUi.Bar(hud, "VigorBar", VigorGreen);
             InkUi.Pin(vigorBar.gameObject, 0f, 1f, 20, -70, 300, 15, 0f, 1f);
+            windBar = InkUi.Bar(hud, "WindBar", WindBlue);
+            InkUi.Pin(windBar.gameObject, 0f, 1f, 20, -89, 240, 9, 0f, 1f);
+            windBar.Set(wind, true);
             dial = DayDial.Build(hud);
             silver = Figure(1, "Silver", Glyph.Silver, InkUi.Gold, out _);
             lore = Figure(2, "Lore", Glyph.Lore, InkUi.Sky, out _);
@@ -169,14 +172,14 @@ namespace Jianghu.Unity.Game
             hint.blocksRaycasts = false;
             InkUi.Pin(hint.gameObject, 0.5f, 0f, 0, 34, 660, 40, 0.5f, 0f);
             float along = 0f;
-            foreach ((string key, string what) in new[] { ("↑↓←→", "걷기"), ("Shift", "달리기"), ("Space", "말 걸기") })
+            foreach ((string key, string what) in new[] { ("↑↓←→", "걷기"), ("Shift", "달리기 전환"), ("Space", "말 걸기") })
             {
                 GameObject cap = InkUi.Key(hint.transform, key, 30f);
                 float wide = cap.GetComponent<RectTransform>().sizeDelta.x;
                 InkUi.Pin(cap, 0f, 0.5f, along, 0, wide, 30, 0f, 0.5f);
                 Text word = InkUi.Label(hint.transform, what, what, 23, InkUi.Paper, TextAnchor.MiddleLeft).Outlined();
-                InkUi.Pin(word.gameObject, 0f, 0.5f, along + wide + 10, 0, 110, 40, 0f, 0.5f);
-                along += wide + 128f;
+                InkUi.Pin(word.gameObject, 0f, 0.5f, along + wide + 10, 0, word.preferredWidth + 6f, 40, 0f, 0.5f);
+                along += wide + word.preferredWidth + 40f;
             }
             hint.alpha = 0f;
 
@@ -267,7 +270,7 @@ namespace Jianghu.Unity.Game
             {
                 Riddle riddle = view.Riddle.Riddle;
                 Spot clue = null;
-                clue = Add(Kind.Riddle, "Clue", riddle.ClueName, riddle.ClueAt, () => Say(clue, riddle.Clue));
+                clue = Add(Kind.Riddle, "Clue", riddle.ClueName, riddle.ClueAt, () => Say(clue, view.Riddle.Read()));
                 clue.Lift = 2.3f;
                 for (int i = 0; i < riddle.Stones.Count && !riddle.IsSolved(state); i++)
                 {
@@ -385,11 +388,38 @@ namespace Jianghu.Unity.Game
 
         private static float Held(KeyCode a, KeyCode b) => Input.GetKey(a) || Input.GetKey(b) ? 1f : 0f;
 
+        // ─────────────── 달리기 ───────────────
+
+        private static readonly Color WindBlue = new Color(0.46f, 0.74f, 0.86f);
+
+        /// <summary>쉬지 않고 달릴 수 있는 때와, 다 쓴 숨이 돌아오기까지(초).</summary>
+        private const float RunSeconds = 9f, RestSeconds = 5f;
+
+        /// <summary>바닥난 뒤 이만큼 돌아와야 다시 달린다. 끝에서 걸음이 떨리지 않게 한다.</summary>
+        private const float SecondWind = 0.35f;
+
+        /// <summary>남은 지구력(0~1)과, 달리기로 돌려 놓았는가, 숨이 찬 상태인가. 땅을 옮겨도 이어진다.</summary>
+        private static float wind = 1f;
+        private static bool striding, winded;
+
+        /// <summary>달리고 싶은 만큼 달려 주고 숨을 헤아린다.</summary>
+        private bool Stride(bool wanted, bool moving)
+        {
+            bool runs = wanted && moving && !winded;
+            wind = Mathf.Clamp01(wind + (runs ? -Time.deltaTime / RunSeconds : Time.deltaTime / RestSeconds));
+            if (wind <= 0f) winded = true;
+            else if (winded && wind >= SecondWind) winded = false;
+            windBar.Tint(winded ? new Color(0.82f, 0.32f, 0.24f) : WindBlue);
+            windBar.Set(wind, true);
+            return runs;
+        }
+
         private void Walk()
         {
             var push = new Vector2(Held(KeyCode.RightArrow, KeyCode.D) - Held(KeyCode.LeftArrow, KeyCode.A), Held(KeyCode.UpArrow, KeyCode.W) - Held(KeyCode.DownArrow, KeyCode.S));
             if (push != Vector2.zero) { path.Clear(); heading = null; }
-            bool running = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift) || path.Count > 0 && (hasty |= Left() > 14f);
+            if (Input.GetKeyDown(KeyCode.LeftShift) || Input.GetKeyDown(KeyCode.RightShift)) { striding = !striding; Sound.Play("swish_quick", 0.35f); }
+            bool running = Stride(striding || path.Count > 0 && (hasty |= Left() > 14f), push != Vector2.zero || path.Count > 0);
             float step = (running ? RunSpeed : Speed) * Time.deltaTime;
             FieldPoint before = App.At;
             if (push != Vector2.zero)
@@ -744,7 +774,6 @@ namespace Jianghu.Unity.Game
             var saves = new SaveScreen(App, true);
             yield return Visit(saves);
             if (saves.Loaded == null) yield break;
-            App.KeepBehind();
             App.Reloading = saves.Loaded;
             done = true;
         }

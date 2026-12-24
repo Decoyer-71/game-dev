@@ -43,7 +43,7 @@ namespace Jianghu.Core.Journey
     /// 무대에서 하는 연기 하나. 말과 말 사이에 화면이 차례대로 보여 준다.
     /// <see cref="Act"/> 가 무엇을, <see cref="Detail"/> 이 어떻게(드나드는 쪽 · 의자 · 몸짓 · 다가갈 사람)를 말한다.
     /// </summary>
-    public enum StoryAct { Pose = 0, Enter = 1, Leave = 2, Sit = 3, Gesture = 4, Approach = 5, Stroll = 6, Face = 7, Place = 8 }
+    public enum StoryAct { Pose = 0, Enter = 1, Leave = 2, Sit = 3, Gesture = 4, Approach = 5, Stroll = 6, Face = 7, Place = 8, Clear = 9 }
 
     /// <summary>누가 무엇을 하는가. 화면이 다음 말을 보이기 전에 그대로 옮긴다.</summary>
     public readonly struct StoryCue
@@ -131,6 +131,9 @@ namespace Jianghu.Core.Journey
 
         /// <summary>이 장면의 입체 배경. 장면이 정하지 않았으면 있는 곳의 배경이다.</summary>
         public string Stage { get; private set; }
+
+        /// <summary>장면 한가운데에서 자리를 옮긴 횟수. 늘었으면 화면이 막을 내리고 무대를 새로 차린다.</summary>
+        public int Cuts { get; private set; }
 
         public string Speaker { get; private set; }
         public string Text { get; private set; }
@@ -380,6 +383,42 @@ namespace Jianghu.Core.Journey
             Dress = outfit;
             Beat = StoryBeat.Outfit;
             stop = true;
+        }
+
+        /// <summary>이야기가 다른 곳으로 옮겨 간다. 앞자리에서 하려던 몸짓은 버린다.</summary>
+        internal void MoveTo(string stage)
+        {
+            Stage = stage;
+            Cuts++;
+            cues.Clear();
+        }
+
+        /// <summary>
+        /// 막이 오를 때 이미 그 자리에 있을 사람. 곧 말할 사람이고, 걸어 들어오기로 적힌 사람은 뺀다.
+        /// <paramref name="before"/> 에 있던 사람은 이 장면 안에서 말하기만 하면 남아 있다.
+        /// </summary>
+        public List<string> Soon(ICollection<string> before)
+        {
+            const int near = 4;                 // 이보다 늦게 입을 여는 사람은 나중에 온 사람이다
+            var there = new List<string>();
+            var late = new HashSet<string>();
+            int words = 0;
+            void Hear(string who)
+            {
+                words++;
+                if (string.IsNullOrEmpty(who) || late.Contains(who) || there.Contains(who) || !library.People.ContainsKey(who)) return;
+                if (who != "나" && (words <= near || (before != null && before.Contains(who)))) there.Add(who);
+            }
+            if (Beat == StoryBeat.Say) Hear(Speaker);
+            for (int i = line; i < scene.Lines.Count && scene.Lines[i].Kind != StoryLineKind.Option; i++)
+            {
+                StoryLine next = scene.Lines[i];
+                if (!next.Condition.IsMet(State)) continue;
+                if (next.Kind == StoryLineKind.Say) { Hear(next.Speaker); continue; }
+                if (next.Args[0] == "등장" || next.Args[0] == "합류") late.Add(next.Args[1]);
+                if (next.Args[0] == "배경" || next.Args[0] == "장막" || next.Args[0] == "장면") break;
+            }
+            return there;
         }
 
         internal void Pose(string who, StoryPose pose) => cues.Add(new StoryCue(who, pose));
