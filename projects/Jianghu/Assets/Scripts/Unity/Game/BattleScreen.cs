@@ -678,7 +678,11 @@ namespace Jianghu.Unity.Game
             else
             {
                 if (App.State.Alignment == Alignment.Unorthodox) App.StartCoroutine(App.Stage.Mute(0.55f, 0.25f));
-                yield return Unsheathe(true, false, made => world = made);
+                Bare(true);
+                tally.Show(false);
+                yield return Unsheathe(true, true, made => world = made);
+                Bare(false);
+                tally.Show(true);
             }
             skipping = false;
             if (world != null)

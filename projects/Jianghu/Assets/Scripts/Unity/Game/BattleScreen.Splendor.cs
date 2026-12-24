@@ -32,13 +32,19 @@ namespace Jianghu.Unity.Game
         private static Color AuraOf(Alignment side) =>
             side == Alignment.Orthodox ? new Color(0.30f, 0.62f, 1.15f) : side == Alignment.Unorthodox ? new Color(1.2f, 0.52f, 0.14f) : new Color(0.92f, 0.05f, 0.12f);       // 마공은 핏빛이다. 더 밝히면 분홍으로 뜬다
 
+        /// <summary>컷신 동안 판과 이름표를 치운다. 그림 위에 글자가 겹치지 않게.</summary>
+        private void Bare(bool bare)
+        {
+            hud.ShowControls(!bare);
+            foreach (Side side in sides.Values) if (side.Tag != null) side.Tag.SetActive(!bare && side.Standing);
+        }
+
         private IEnumerator Splendor(LearnedArt used, ArtKind kind, Color aura)
         {
             bool full = splendors++ == 0, heals = kind == ArtKind.Internal;
             skipping = false;
             hud.HideCallout();
-            hud.ShowControls(false);
-            foreach (Side side in sides.Values) if (side.Tag != null) side.Tag.SetActive(false);
+            Bare(true);
 
             // 기를 끌어올리고, 무대가 꺼진다.
             Sound.Rehearse(App.HeroFace);
@@ -174,8 +180,7 @@ namespace Jianghu.Unity.Game
             if (heals) Do(DotAct.Land, 0.5f, hero.Actor.Home, hero.Actor.Home, true);
             else Do(DotAct.Land, 0.62f, hero.Actor.Home + new Vector3(1.5f, 1.9f, 0f), hero.Actor.Home, true, 0.36f);
             hero.FreeAt = Time.time + 0.66f;
-            foreach (Side side in sides.Values) if (side.Tag != null && side.Standing) side.Tag.SetActive(true);
-            hud.ShowControls(true);
+            Bare(false);
             hud.Refresh(false);
             skipping = false;
             yield return Wait(0.24f);
