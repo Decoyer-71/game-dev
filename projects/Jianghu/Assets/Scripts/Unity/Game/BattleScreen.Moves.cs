@@ -65,7 +65,7 @@ namespace Jianghu.Unity.Game
         /// <summary>칼이 지나간 자국. 휘두른 쪽을 따라 눕히고 뒤집는다.</summary>
         private static void Mark(ArtLook look, Move move, Vector3 chest, float height, bool right, float seconds)
         {
-            Vector3 at = chest + Vector3.back * 0.4f;
+            Vector3 at = chest;
             switch (move)
             {
                 case Move.Rise: DotSpell.Cast(look.Slash, at, height, !right, look.Tint, seconds).transform.Rotate(0f, 0f, 180f); break;      // 거꾸로 돌리고 좌우를 바꾸면 아래에서 위로 벤 자국이다

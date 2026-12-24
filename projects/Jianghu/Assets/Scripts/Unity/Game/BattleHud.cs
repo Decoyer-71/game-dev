@@ -240,7 +240,7 @@ namespace Jianghu.Unity.Game
         private void Update()
         {
             if (row == null) return;
-            slide = Mathf.MoveTowards(slide, 0f, Time.unscaledDeltaTime * 5f);
+            slide = Mathf.MoveTowards(slide, 0f, Tick.Step * 5f);
             row.anchoredPosition = new Vector2(Step * slide * slide, 0f);
         }
     }

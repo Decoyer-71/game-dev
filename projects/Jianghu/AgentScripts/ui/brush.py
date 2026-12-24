@@ -17,12 +17,13 @@ def ink(image):
 
 
 def main(source, order, target):
-    letters = io.open(order, encoding='utf-8').read().strip().replace('_', '')
+    spots = [(i, c) for i, c in enumerate(io.open(order, encoding='utf-8').read().strip()) if c != '_']      # '_' 는 원본에서 비어 있는 칸이다
+    letters = ''.join(c for _, c in spots)
     rows = (len(letters) + COLUMNS - 1) // COLUMNS
     sheet = Image.new('RGBA', (COLUMNS * CELL, rows * CELL), (255, 255, 255, 0))
     pages = {}
-    for i in range(len(letters)):
-        page, spot = divmod(i, 30)
+    for i, (at, _) in enumerate(spots):
+        page, spot = divmod(at, 30)
         if page not in pages:
             pages[page] = Image.open(os.path.join(source, 'sheet_%d.png' % (page + 1))).convert('L')
         x, y = spot % 6 * 256, spot // 6 * 256

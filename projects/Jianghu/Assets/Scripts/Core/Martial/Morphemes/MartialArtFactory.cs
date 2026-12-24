@@ -116,7 +116,7 @@ namespace Jianghu.Core.Martial.Morphemes
 
             // 강호무학만 무기 접미사로 종류를 밝힌다(정의서 §2-4). `TryCreate` 와 같은 줄이다.
             ArtKind? parseKind = art.Tier == ArtTier.Wanderer ? (ArtKind?)null : art.Kind;
-            return MorphemeParser.Parse(art.Name, parseKind);
+            return MorphemeParser.Parse(art.Roots, parseKind);       // 절대비기는 이름이 아니라 글자를 읽는다
         }
     }
 }

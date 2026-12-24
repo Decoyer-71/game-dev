@@ -133,8 +133,7 @@ namespace Jianghu.Unity.Game
         private MartialArt ArtOf(string name, Side actor)
         {
             foreach (var known in App.State.Arts) if (known.Art.Name == name) return known.Art;
-            foreach (MartialArt art in MartialArtCatalog.All) if (art.Name == name) return art;
-            return actor.Weapon;
+            return MartialArtCatalog.ByName(name) ?? actor.Weapon;
         }
 
         // ─────────────── 흐름 ───────────────
@@ -195,7 +194,7 @@ namespace Jianghu.Unity.Game
             (Transform seal, CanvasGroup group) = Seal("win", 0.66f, 1f);
             App.Stage.Shake(0.09f);
             hero.Actor.Flash(InkUi.Gold, 0.9f);
-            DotSpell.Cast("finisher_qi", hero.Actor.Chest + Vector3.back * 0.3f, 4.2f, true, ArtLook.Glow, 1.4f);
+            DotSpell.Cast("finisher_qi", hero.Actor.Chest, 4.2f, true, ArtLook.Glow, 1.4f);
             var gains = new List<(Glyph glyph, string text, Color color)>();
             if (spoils.lore > 0) gains.Add((Glyph.Lore, "심득  +" + spoils.lore, InkUi.Sky));
             if (spoils.silver > 0) gains.Add((Glyph.Silver, "은전  +" + spoils.silver, InkUi.Gold));
@@ -222,7 +221,7 @@ namespace Jianghu.Unity.Game
             (Transform seal, CanvasGroup group) = Seal("lose", 0.5f, 0f);
             Text word = InkUi.Label(group.transform, "Word", "눈앞이 어두워진다…", 28, InkUi.Faint, TextAnchor.MiddleCenter).Outlined();
             InkUi.Pin(word.gameObject, 0.5f, 0.5f, 0, -190, 700, 44);
-            for (float t = 0f; t < 1.3f; t += Time.unscaledDeltaTime)
+            for (float t = 0f; t < 1.3f; t += Tick.Step)
             {
                 float p = t / 1.3f;
                 group.alpha = p;
@@ -278,7 +277,7 @@ namespace Jianghu.Unity.Game
         /// <summary>크게 내려앉아 한 번 눌린다.</summary>
         private static IEnumerator Stamp(Transform seal)
         {
-            for (float t = 0f; t < 0.3f; t += Time.unscaledDeltaTime)
+            for (float t = 0f; t < 0.3f; t += Tick.Step)
             {
                 seal.localScale = Vector3.one * (t < 0.11f ? Mathf.Lerp(2.1f, 0.94f, t / 0.11f) : Mathf.Lerp(0.94f, 1f, (t - 0.11f) / 0.19f));
                 yield return null;
@@ -289,8 +288,8 @@ namespace Jianghu.Unity.Game
         /// <summary>누르면 바로, 아니면 잠시 뒤에 스러진다.</summary>
         private static IEnumerator Linger(CanvasGroup group, float seconds)
         {
-            for (float t = 0f; t < seconds && !Press.Go() && !Press.Down(KeyCode.Mouse0); t += Time.unscaledDeltaTime) yield return null;
-            for (float t = 0f; t < 0.3f; t += Time.unscaledDeltaTime) { group.alpha = 1f - t / 0.3f; yield return null; }
+            for (float t = 0f; t < seconds && !Press.Go() && !Press.Down(KeyCode.Mouse0); t += Tick.Step) yield return null;
+            for (float t = 0f; t < 0.3f; t += Tick.Step) { group.alpha = 1f - t / 0.3f; yield return null; }
             group.alpha = 0f;
         }
 
@@ -319,7 +318,7 @@ namespace Jianghu.Unity.Game
         private IEnumerator Hold(float seconds, float scale = 0.02f)
         {
             Time.timeScale = scale;
-            for (float t = 0f; t < seconds / Pace; t += Time.unscaledDeltaTime) yield return null;
+            for (float t = 0f; t < seconds / Pace; t += Tick.Step) yield return null;
             Time.timeScale = Pace;
         }
 
@@ -407,9 +406,9 @@ namespace Jianghu.Unity.Game
             if (way == Way.Feint)
             {
                 Color aura = AuraOf(App.State.Alignment);
-                Vector3 lure = target.Actor.Chest + new Vector3(right ? -0.4f : 0.4f, 0f, -0.3f);
+                Vector3 lure = target.Actor.Chest + new Vector3(right ? -0.4f : 0.4f, 0f, 0f);
                 from.Actor.Play(DotMotion.Thrust, 0.5f);
-                Slash.Reach(from.Actor.Chest + Vector3.back * 0.3f, lure, 0.18f, aura, 0.6f);
+                Slash.Reach(from.Actor.Chest, lure, 0.18f, aura, 0.6f);
                 Sound.Play("swish_heavy", 0.9f, 1.15f);
                 yield return Wait(0.3f);
                 from.Actor.Phantom(aura, 0.45f);
@@ -441,8 +440,7 @@ namespace Jianghu.Unity.Game
                 float lead = spell * DotSpell.HitAt;
                 if (way == Way.Heavy && last)
                 {
-                    var (across, tall, start, sweep, tilt) = Path(DotAct.Dive, right);
-                    Slash.Heavy(target.Actor.Chest + back * across * 0.55f + Vector3.back * 0.7f, new Vector2(across, tall) * 1.3f, start, sweep, tilt, 0.75f, AuraOf(App.State.Alignment), meet);
+                    Heft(DotAct.Dive, target.Actor.Chest, right, 1.3f, 0.75f, AuraOf(App.State.Alignment), meet, 0.45f);
                     Sound.Play("heft", 1f, 0.61f / meet, 0f);
                 }
                 yield return Wait(meet - lead);
@@ -461,17 +459,17 @@ namespace Jianghu.Unity.Game
                     bool blocked = Blocks(struck, strike);
                     float burst = blocked ? 0.55f : 1f;                      // 막아 낸 칼은 병기가 부딪친 자리에서 작게 터진다
                     if (blocked) chest += back * 0.7f;
-                    if (finisher != null && last && way != Way.Heavy) DotSpell.Cast(MarkOf(way) ?? finisher, chest + Vector3.back * 0.5f, size, right, way == Way.Straight ? ArtLook.Glow : Glowing(AuraOf(App.State.Alignment)), 1.1f);
+                    if (finisher != null && last && way != Way.Heavy) DotSpell.Cast(MarkOf(way) ?? finisher, chest, size, right, way == Way.Straight ? ArtLook.Glow : Glowing(AuraOf(App.State.Alignment)), 1.1f);
                     if (last && look.Edge != null)
                     {
                         // 문파의 무늬 — 여느 초식은 칼끝에서 터지고, 절초와 살초는 크게 핀다
                         bool grand = size > PlainSize && look.Bloom != null && !blocked;
-                        DotSpell.Cast(grand ? look.Bloom : look.Edge, chest + new Vector3(0f, grand ? 0.35f : 0f, -0.45f), size * (grand ? 1.25f : 1.05f) * burst, right, ArtLook.Glow, spell * (grand ? 1.9f : 1.35f));
+                        DotSpell.Cast(grand ? look.Bloom : look.Edge, chest + Vector3.up * (grand ? 0.35f : 0f), size * (grand ? 1.25f : 1.05f) * burst, right, ArtLook.Glow, spell * (grand ? 1.9f : 1.35f));
                         if (grand) Impact.Flood(chest + Vector3.back, look.Aura ?? look.Tint, 20f, 7f, 0.6f);
                     }
                     if (look.Energy != null && last && !blocked)
                     {
-                        DotSpell.Cast(look.Energy, chest + Vector3.back * 0.3f, size * burst, right, ArtLook.Glow, spell * 1.3f);
+                        DotSpell.Cast(look.Energy, chest, size * burst, right, ArtLook.Glow, spell * 1.3f);
                         Impact.Cloud(chest + Vector3.forward * 0.3f, look.Tint, size * 0.9f, spell * 1.5f, 0f, lead);
                     }
                     Mark(look, move, chest, Mathf.Min(size, CrisisSize) * (last ? 1f : 0.8f), right, spell);
@@ -537,7 +535,7 @@ namespace Jianghu.Unity.Game
             else if (last && dull) Splash(target.Actor.OverHead + Vector3.up * 0.75f, "막힘", InkUi.Faint, 62f);
             ShowHealth(target, healthLeft);
             if (lastShare == 0 && !guarded)
-                Slash.Spray(target.Actor.Chest + Vector3.back * 0.65f, last ? heavy ? 5 : 3 : 1, heavy && last ? 7f : 4.2f, heavy && last ? 0.075f : 0.045f,
+                Slash.Spray(target.Actor.Chest, last ? heavy ? 5 : 3 : 1, heavy && last ? 7f : 4.2f, heavy && last ? 0.075f : 0.045f,
                     target.Ours ? new Color(1.1f, 0.24f, 0.2f) : AuraOf(App.State.Alignment), last ? 0.32f : 0.2f);
             Sound.Play(guarded || blocked ? "clang" : strike.Note != null && strike.Note.StartsWith("[파훼]") ? "parry" : heavy && last ? "hit_heavy" : last ? tempo.Hit : "hit", last ? 1f : 0.65f);
             App.Stage.Shake(last ? tempo.Shake + (heavy ? 0.05f : 0f) : 0.025f);
@@ -549,8 +547,8 @@ namespace Jianghu.Unity.Game
             float heft = lastShare > 0 ? last ? 2f : 0.3f : !last ? 0.1f : heavy || crit || tempo.Swing >= Tempo.Grand.Swing ? 1f : 0.4f;
             if (guarded || blocked) heft *= 0.4f;
             Impact.Strike(target.Actor.Chest, ink, heft);
-            if (heft >= 1f) DotSpell.Cast(BurstOf(!target.Ours), target.Actor.Chest + Vector3.back * 0.6f, heft > 1f ? 7.2f : 4.4f, right, new Color(1.5f, 1.5f, 1.5f), heft > 1f ? 0.8f : 0.6f);
-            else if (!blocked) DotSpell.Cast("hit", target.Actor.Chest + Vector3.back * 0.6f, last ? 2.4f : 1.7f, right, ArtLook.Glow, 0.4f);
+            if (heft >= 1f) DotSpell.Cast(BurstOf(!target.Ours), target.Actor.Chest, heft > 1f ? 7.2f : 4.4f, right, new Color(1.5f, 1.5f, 1.5f), heft > 1f ? 0.8f : 0.6f);
+            else if (!blocked) DotSpell.Cast("hit", target.Actor.Chest, last ? 2.4f : 1.7f, right, ArtLook.Glow, 0.4f);
             if (heft >= 1f) App.Stage.Split(heft > 1f ? 1f : 0.45f);
             if (heft > 1f) Impact.Cloud(target.Actor.Chest + Vector3.forward * 0.4f, ink, 6.4f, 1.1f);
             if (last && strong || strike.Note != null && strike.Note.StartsWith("[파훼]")) Impact.Shatter(target.Actor.Chest);
@@ -627,7 +625,7 @@ namespace Jianghu.Unity.Game
             BackView back = App.State.Alignment == Alignment.Unorthodox ? BackView.Open(Root, App.HeroFace, hero.Actor) : null;
             App.Stage.Aim(back != null ? StageShot.Shoulder(foe.Actor.Home.x) : StageShot.CloseOn(foe.Actor.Home.x), 0.5f);
             foe.Actor.Flash(InkUi.Blood, 1.2f);
-            DotSpell menace = DotSpell.Cast("menace", foe.Actor.Chest + Vector3.forward * 0.1f, 4.2f, false, new Color(2.4f, 1f, 0.9f), 0.9f, true);
+            DotSpell menace = DotSpell.Cast("menace", foe.Actor.Chest, 4.2f, false, new Color(2.4f, 1f, 0.9f), 0.9f, true, -0.1f);
             yield return App.Stage.Mute(1f, 0.35f);
 
             yield return GuideCard.Once(App, "살초", "살초 대응",
@@ -667,7 +665,7 @@ namespace Jianghu.Unity.Game
             App.StartCoroutine(App.Stage.Mute(0f, 0.3f));
             if (answer == CrisisAnswer.Block)
             {
-                DotSpell.Cast("guard", stands.Actor.Chest + Vector3.back * 0.3f, 3.8f, true, ArtLook.Glow, 1.1f);
+                DotSpell.Cast("guard", stands.Actor.Chest, 3.8f, true, ArtLook.Glow, 1.1f);
                 Impact.Flood(stands.Actor.Chest + Vector3.back, new Color(0.4f, 0.8f, 1.2f), 26f, 7f, 0.7f);
             }
             guarding = answer == CrisisAnswer.Block ? stands : null;
@@ -739,11 +737,11 @@ namespace Jianghu.Unity.Game
             IReadOnlyList<CombatLogEntry> log = battle.UseFinisher(kind);
             if (kind == ArtKind.Internal)
             {
-                DotSpell.Cast("finisher_qi", hero.Actor.Chest + Vector3.back * 0.3f, 4.6f, true, ArtLook.Glow, 1.5f);
+                DotSpell.Cast("finisher_qi", hero.Actor.Chest, 4.6f, true, ArtLook.Glow, 1.5f);
                 yield return Wait(0.6f);
                 Sound.Play("heal", 0.9f, 1f, 0f);
                 Impact.Embrace(hero.Actor.Home, HealInk, 1.6f);
-                DotSpell.Cast("heal", hero.Actor.Chest + Vector3.back * 0.4f, 3.6f, true, ArtLook.Glow, 1.1f);
+                DotSpell.Cast("heal", hero.Actor.Chest, 3.6f, true, ArtLook.Glow, 1.1f);
                 hud.ShowHealth(battle.HeroHealth);
             }
             yield return Play(log, FinisherSize, kind == ArtKind.Attack ? "finisher_strike" : kind == ArtKind.Movement ? "finisher_flurry" : null);
@@ -765,7 +763,7 @@ namespace Jianghu.Unity.Game
         private static IEnumerator Rise(Text label, Vector2 at)
         {
             Color color = label.color;
-            for (float t = 0f; t < 0.95f; t += Time.unscaledDeltaTime)
+            for (float t = 0f; t < 0.95f; t += Tick.Step)
             {
                 if (label == null) yield break;
                 float p = t / 0.95f;
@@ -814,7 +812,7 @@ namespace Jianghu.Unity.Game
             var group = row.AddComponent<CanvasGroup>();
             group.blocksRaycasts = false;
             for (int i = 0; i < text.Length; i++) if (text[i] != ' ') App.StartCoroutine(Thump(0.05f + i * 0.09f, 1.1f + i * 0.08f));
-            for (float t = 0f; t < seconds; t += Time.unscaledDeltaTime)
+            for (float t = 0f; t < seconds; t += Tick.Step)
             {
                 group.alpha = Mathf.Min(1f, (seconds - t) / 0.2f);
                 yield return null;
@@ -825,7 +823,7 @@ namespace Jianghu.Unity.Game
         /// <summary>글자가 땅을 치는 소리.</summary>
         private IEnumerator Thump(float after, float pitch)
         {
-            for (float t = 0f; t < after; t += Time.unscaledDeltaTime) yield return null;
+            for (float t = 0f; t < after; t += Tick.Step) yield return null;
             Sound.Play("hit_heavy", 0.4f, pitch, 0f);
             App.Stage.Shake(0.04f);
         }

@@ -374,7 +374,7 @@ namespace Jianghu.Unity.Game
         private void Update()
         {
             if (Mathf.Approximately(shown, target)) return;
-            shown = Mathf.MoveTowards(shown, target, Time.unscaledDeltaTime * 0.6f);
+            shown = Mathf.MoveTowards(shown, target, Tick.Step * 0.6f);
             Draw();
         }
 

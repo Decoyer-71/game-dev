@@ -62,7 +62,7 @@ namespace Jianghu.Unity.Game
         private IEnumerator Out()
         {
             Vector2 from = Body.rectTransform.anchoredPosition;
-            for (float t = 0f; t < 0.14f; t += Time.unscaledDeltaTime)
+            for (float t = 0f; t < 0.14f; t += Tick.Step)
             {
                 float p = t / 0.14f;
                 Go(from, p);
@@ -75,10 +75,10 @@ namespace Jianghu.Unity.Game
         private void Update()
         {
             if (leaving) return;
-            Clock += Time.unscaledDeltaTime;
-            Film.Advance(Time.unscaledDeltaTime);
+            Clock += Tick.Step;
+            Film.Advance(Tick.Step);
             Body.uvRect = Film.Window;
-            Pushed = Mathf.MoveTowards(Pushed, 0f, Time.unscaledDeltaTime * 5f);
+            Pushed = Mathf.MoveTowards(Pushed, 0f, Tick.Step * 5f);
             float come = Mathf.Clamp01(Clock / 0.28f);
             Stand(1f - Mathf.Pow(1f - come, 3f));
             Body.color = new Color(1f, 1f, 1f, come);

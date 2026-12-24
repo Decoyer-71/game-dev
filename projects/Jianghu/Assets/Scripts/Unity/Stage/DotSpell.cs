@@ -23,7 +23,10 @@ namespace Jianghu.Unity.Stage
         private Color tint;
         private float seconds, clock;
         private bool right, loop;
-
+        private Vector3 at;
+        private float near;
+        private Quaternion lean;
+        private bool stood;
 
         /// <summary>닿는 순간이 전체의 어디인가(0~1).</summary>
         public static float HitAt => Starts[HitFrame];
@@ -32,13 +35,14 @@ namespace Jianghu.Unity.Stage
         /// <param name="height">칸 하나의 높이(m).</param>
         /// <param name="tint">1 을 넘으면 그만큼 번진다.</param>
         /// <param name="loop">멈출 때까지 되풀이한다. 시간이 느려진 순간(살초)에도 제 빠르기로 흐른다.</param>
-        public static DotSpell Cast(string name, Vector3 chest, float height, bool towardRight, Color tint, float seconds, bool loop = false)
+        /// <param name="near">몸보다 이만큼 눈 쪽에 그린다(m). 음수면 몸 뒤다. 자리는 언제나 몸 위의 한 점을 그대로 넘긴다.</param>
+        public static DotSpell Cast(string name, Vector3 chest, float height, bool towardRight, Color tint, float seconds, bool loop = false, float near = 0.5f)
         {
             Texture2D sheet = Resources.Load<Texture2D>("Stage/Fx/" + name);
             if (sheet == null) { Debug.LogWarning("[DotSpell] 없는 이펙트다: " + name); return null; }
 
             var go = new GameObject("Spell " + name, typeof(MeshFilter), typeof(MeshRenderer));
-            go.transform.SetPositionAndRotation(chest, WorldStage.Around);
+            go.transform.SetPositionAndRotation(WorldStage.Before(chest, near), WorldStage.Around);
             float width = height * (sheet.width / (float)Columns) / (sheet.height / (float)Rows);
             go.transform.localScale = new Vector3(width, height, 1f);
             go.GetComponent<MeshFilter>().sharedMesh = Quad();
@@ -54,6 +58,8 @@ namespace Jianghu.Unity.Stage
             spell.seconds = seconds;
             spell.right = towardRight;
             spell.loop = loop;
+            spell.at = chest;
+            spell.near = near;
             spell.Draw();
             return spell;
         }
@@ -70,13 +76,20 @@ namespace Jianghu.Unity.Stage
 
         private void Update()
         {
-            clock += loop ? Time.unscaledDeltaTime : Time.deltaTime;
+            clock += loop ? Tick.Step : Time.deltaTime;
             if (clock >= seconds)
             {
                 if (!loop) { Destroy(gameObject); return; }
                 clock -= seconds;
             }
             Draw();
+        }
+
+        private void LateUpdate()
+        {
+            // 부른 쪽에서 기울여 놓았으면 그 기울기를 지킨 채 카메라를 따라 돈다.
+            if (!stood) { stood = true; lean = Quaternion.Inverse(WorldStage.Around) * transform.rotation; }
+            transform.SetPositionAndRotation(WorldStage.Before(at, near), WorldStage.Around * lean);
         }
 
         private void OnDestroy()

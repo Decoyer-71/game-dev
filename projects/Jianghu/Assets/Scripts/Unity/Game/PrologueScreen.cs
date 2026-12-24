@@ -112,7 +112,7 @@ namespace Jianghu.Unity.Game
             words.text = "";
             hint.text = "";
             back.color = Color.clear;
-            for (float t = 0f; t < 0.7f; t += Time.unscaledDeltaTime) { front.color = Color.Lerp(Color.white, Color.black, t / 0.7f); yield return null; }
+            for (float t = 0f; t < 0.7f; t += Tick.Step) { front.color = Color.Lerp(Color.white, Color.black, t / 0.7f); yield return null; }
         }
 
         // ─────────────── 원화 ───────────────
@@ -127,7 +127,7 @@ namespace Jianghu.Unity.Game
                 back.rectTransform.localScale = front.rectTransform.localScale;
                 back.rectTransform.anchoredPosition = front.rectTransform.anchoredPosition;
                 front.texture = Resources.Load<Texture2D>(folder + cut.Picture);
-                for (float t = 0f; t < cut.Seconds && !done; t += Time.unscaledDeltaTime)
+                for (float t = 0f; t < cut.Seconds && !done; t += Tick.Step)
                 {
                     float p = Mathf.SmoothStep(0f, 1f, t / cut.Seconds * 0.85f + 0.075f);
                     Vector3 at = Vector3.Lerp(cut.From, cut.To, p);
@@ -136,7 +136,7 @@ namespace Jianghu.Unity.Game
                     front.rectTransform.anchoredPosition = new Vector2(at.x, at.y) * (screen.width * 0.01f);
                     front.color = new Color(1f, 1f, 1f, Mathf.Clamp01(t / Melt));
                     veil.alpha = i == 0 ? Mathf.Clamp01(t / 0.8f) : 1f;
-                    Tick(t, cut);
+                    Pass(t, cut);
                     yield return null;
                 }
             }
@@ -154,21 +154,21 @@ namespace Jianghu.Unity.Game
             player.targetTexture = screen;
             player.audioOutputMode = VideoAudioOutputMode.None;       // 말과 곡은 게임이 튼다
             player.Prepare();
-            for (float wait = 0f; !player.isPrepared && wait < 3f; wait += Time.unscaledDeltaTime) yield return null;
+            for (float wait = 0f; !player.isPrepared && wait < 3f; wait += Tick.Step) yield return null;
             front.texture = screen;
             front.color = Color.white;
             front.rectTransform.anchoredPosition = new Vector2(0f, -Lower);       // 머리가 위쪽 띠에 물리지 않게
             player.Play();
-            for (float wait = 0f; player.frame < 1 && wait < 1f; wait += Time.unscaledDeltaTime) yield return null;      // 말과 소리가 그림보다 앞서지 않게
+            for (float wait = 0f; player.frame < 1 && wait < 1f; wait += Tick.Step) yield return null;      // 말과 소리가 그림보다 앞서지 않게
             float t = 0f, start = 0f, seen = 0f;
             for (int i = 0; i < cuts.Count && !done; start += cuts[i].Seconds, i++)
             {
-                for (; t < start + cuts[i].Seconds && !done; t += Time.unscaledDeltaTime)
+                for (; t < start + cuts[i].Seconds && !done; t += Tick.Step)
                 {
                     // 말은 영상의 시계를 따른다. 영상이 멎었으면 제 시계로 흘러 갇히지 않는다
                     if ((float)player.time > seen) t = seen = (float)player.time;
                     veil.alpha = Mathf.Clamp01(t / 0.8f);
-                    Tick(t - start, cuts[i]);
+                    Pass(t - start, cuts[i]);
                     yield return null;
                 }
             }
@@ -177,7 +177,7 @@ namespace Jianghu.Unity.Game
 
         // ─────────────── 말 ───────────────
 
-        private void Tick(float at, Cut cut)
+        private void Pass(float at, Cut cut)
         {
             while (cut.Sounds.Count > 0 && at >= cut.Sounds[0].Key) { Sound.Play(cut.Sounds[0].Value); cut.Sounds.RemoveAt(0); }
             int now = 0;
@@ -186,7 +186,7 @@ namespace Jianghu.Unity.Game
             words.text = cut.Words[now].Value;
             float shown = Mathf.Clamp01((at - from - Late) / 0.35f) * Mathf.Clamp01((until - at) / 0.35f);
             words.color = new Color(InkUi.Paper.r, InkUi.Paper.g, InkUi.Paper.b, shown);
-            hinted -= Time.unscaledDeltaTime;
+            hinted -= Tick.Step;
             hint.color = new Color(InkUi.Paper.r, InkUi.Paper.g, InkUi.Paper.b, Mathf.Clamp01(hinted) * 0.9f);
             if (!Press.Go() && !Press.Back() && !Input.GetMouseButtonDown(0)) return;
             if (hinted > 0f) done = true;

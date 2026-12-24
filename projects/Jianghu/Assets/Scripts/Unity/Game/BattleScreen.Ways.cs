@@ -112,12 +112,10 @@ namespace Jianghu.Unity.Game
         /// </summary>
         private IEnumerator Heave(Bout bout, DotAct act, Vector3 from, Vector3 to, bool right, float size, float meet, int heft, bool lifts = false)
         {
-            var (across, tall, start, sweep, tilt) = Path(act, right);
-            Vector3 at = bout.Body + (act == DotAct.Rise || act == DotAct.Dive ? Vector3.left * ((right ? 1f : -1f) * across * size * 0.42f) : Vector3.zero);
             // 몸짓은 당긴 채로 오래 머물다가 닿는 순간 벤다(베는 장이 길이의 반쯤에 있다).
             Do(act, meet * 2f, from, to, right, 0.5f);
-            Slash.Heavy(at + Vector3.back * 0.7f, new Vector2(across, tall) * size, start, sweep, tilt, 0.62f * size, bout.Aura, meet);
-            Slash.Heavy(at + Vector3.back * 0.6f, new Vector2(across, tall) * size * 0.8f, start, sweep, tilt, 0.24f * size, Color.Lerp(bout.Aura, Color.white, 0.4f), meet);
+            Heft(act, bout.Body, right, size, 0.62f * size, bout.Aura, meet, 0.45f);
+            Heft(act, bout.Body, right, size * 0.8f, 0.24f * size, Color.Lerp(bout.Aura, Color.white, 0.4f), meet, 0.45f);
             Sound.Play("heft", 1f, 0.61f / meet, 0f);                  // 소리도 닿는 순간에 가장 크다
             yield return Beat(meet);
             bout.World?.Scene("rift", 1.4f, 1.05f, 0.9f, 1.2f, act == DotAct.Final ? -90f : 0f);
@@ -135,11 +133,11 @@ namespace Jianghu.Unity.Game
         {
             Sound.Play("quake", 1f, 1f, 0.05f);
             Sound.Play("hit_heavy", 1f, 0.8f);
-            DotSpell.Cast("heavy_quake", mark + new Vector3(0f, 1.25f, -0.5f), 5.2f * size, right, Glowing(aura, 0.55f), 0.95f);
-            Slash.Ring(mark + new Vector3(0f, 0.06f, -0.6f), 5.2f * size, 0.16f, aura, 0.55f);
-            Slash.Ring(mark + new Vector3(0f, 0.06f, -0.6f), 3.2f * size, 0.10f, Color.Lerp(aura, Color.white, 0.5f), 0.45f, 0.08f);
+            DotSpell.Cast("heavy_quake", mark + Vector3.up * 1.25f, 5.2f * size, right, Glowing(aura, 0.55f), 0.95f);
+            Slash.Ring(mark + Vector3.up * 0.06f, 5.2f * size, 0.16f, aura, 0.55f);
+            Slash.Ring(mark + Vector3.up * 0.06f, 3.2f * size, 0.10f, Color.Lerp(aura, Color.white, 0.5f), 0.45f, 0.08f);
             Otherworld.Burst(mark + Vector3.up * 0.15f, aura, (int)(120 * size), 14f * size);
-            DotSpell.Cast("dust", mark + new Vector3(0f, 0.8f, -0.45f), 3.8f * size, right, new Color(0.9f, 0.86f, 0.8f), 0.6f);
+            DotSpell.Cast("dust", mark + Vector3.up * 0.8f, 3.8f * size, right, new Color(0.9f, 0.86f, 0.8f), 0.6f);
             App.Stage.Shake(0.3f * size);
             App.Stage.Punch(6f * size);
         }
@@ -165,7 +163,7 @@ namespace Jianghu.Unity.Game
             {
                 // 몸은 보이지 않을 만큼 빨리 오간다.
                 float y = wild ? Random.Range(0f, 1.3f) : 0f, tilt = wild ? 180f / count * i + Random.Range(-9f, 9f) : Random.Range(-16f, 16f);
-                Vector3 at = bout.Body + new Vector3(Random.Range(-0.2f, 0.2f), wild ? Random.Range(-0.35f, 0.45f) : (i - count * 0.5f) * 0.2f, -0.7f);
+                Vector3 at = bout.Body + new Vector3(Random.Range(-0.2f, 0.2f), wild ? Random.Range(-0.35f, 0.45f) : (i - count * 0.5f) * 0.2f, 0f);
                 lines.Add((at, tilt));
                 Do(i % 2 == 0 ? DotAct.Dash : DotAct.Air, 0.16f, bout.At(right ? -2.3f : 2.3f, y), bout.At(right ? 2.3f : -2.3f, wild ? Random.Range(0f, 1.3f) : 0f), right, 0.32f, 0.4f);
                 Slash.Line(at, tilt, 16f, 0.022f, Color.white, 0.5f + (count - i) * 0.055f);          // 다 그어질 때까지 남아 있다
@@ -183,7 +181,7 @@ namespace Jianghu.Unity.Game
             yield return Beat(0.1f);
 
             App.StartCoroutine(Blaze(0.7f, 0.12f));
-            DotSpell.Cast("swift_cross", bout.Body + Vector3.back * 0.5f, 4.4f, true, Glowing(bout.Aura), 0.7f);
+            DotSpell.Cast("swift_cross", bout.Body, 4.4f, true, Glowing(bout.Aura), 0.7f);
             foreach (var (at, angle) in lines)
             {
                 Slash.Line(at, angle, Random.Range(8f, 12f), 0.12f, bout.Aura, 0.34f);
@@ -219,7 +217,7 @@ namespace Jianghu.Unity.Game
                 hero.Actor.transform.position = stands[i];
                 hero.Actor.Perform(DotAct.Dash, 0.5f, 0.3f);
                 hero.Actor.Phantom(bout.Aura, 0.62f);
-                Slash.Reach(stands[i] + Vector3.up * 0.95f + Vector3.back * 0.3f, bout.Body + (stands[i] - bout.Mark).normalized * 0.45f + Vector3.back * 0.3f, 0.13f, bout.Aura, 0.55f);
+                Slash.Reach(stands[i] + Vector3.up * 0.95f, bout.Body + (stands[i] - bout.Mark).normalized * 0.45f, 0.13f, bout.Aura, 0.55f);
                 Sound.Play("swish", 0.8f, 1f + i * 0.12f);
                 yield return Beat(0.08f);
             }
@@ -238,7 +236,7 @@ namespace Jianghu.Unity.Game
             hero.Actor.gameObject.SetActive(true);
             bout.World?.Rays(1.2f, 0.4f, right ? 0f : 40f);
             Watch(bout, right ? 30f : -24f, right ? 2f : -6f, 1.1f, 7.2f, right ? 5f : -5f, 0.25f);
-            Vector3 chest = from + new Vector3(right ? 0.6f : -0.6f, 0.95f, -0.3f), tip = bout.Body + (chest - bout.Body).normalized * 0.4f + Vector3.back * 0.3f;
+            Vector3 chest = from + new Vector3(right ? 0.6f : -0.6f, 0.95f, 0f), tip = bout.Body + (chest - bout.Body).normalized * 0.4f;
             Do(DotAct.Dash, reach * 2f, from, from + (tip - chest) * 0.25f, right, 0.8f, 0.2f);
             Slash.Reach(chest, tip, 0.2f, bout.Aura, reach * 2f);
             Slash.Reach(chest + Vector3.up * 0.12f, tip, 0.07f, Color.white, reach * 2f, 0.03f);
@@ -262,8 +260,8 @@ namespace Jianghu.Unity.Game
             Do(DotAct.Spin, 0.4f, bout.At(side * 1.35f, lift), bout.At(side * 1.05f, lift), !behind, 0.4f, 0.25f);
             yield return Beat(0.07f);
             Cut(DotAct.Air, bout.Body, !behind, bout.Aura, 1.15f, 0.42f);
-            Slash.Line(bout.Body + Vector3.back * 0.75f, behind ? 172f : 8f, 13f, 0.11f, bout.Aura, 0.4f);
-            Slash.Spray(bout.Body + Vector3.back * 0.6f, 4, 8f, 0.07f, bout.Aura, 0.32f);
+            Slash.Line(bout.Body, behind ? 172f : 8f, 13f, 0.11f, bout.Aura, 0.4f);
+            Slash.Spray(bout.Body, 4, 8f, 0.07f, bout.Aura, 0.32f);
             Otherworld.Burst(bout.Body, bout.Aura, 60, 10f);
             App.StartCoroutine(Blaze(0.6f, 0.12f));
             Sound.Play("hit_heavy", 0.9f);
@@ -290,11 +288,11 @@ namespace Jianghu.Unity.Game
             {
                 bool right = i % 2 == 0;
                 hero.Actor.Perform(i % 3 == 0 ? DotAct.Dash : i % 3 == 1 ? DotAct.Spin : DotAct.Air, step * 1.25f, 0.15f);
-                Slash.Stream(bout.Body + new Vector3(0f, Random.Range(-0.25f, 0.45f), right ? -0.8f : 0.3f), (right ? 0f : 180f) + (i % 4 < 2 ? 10f : -12f), 9.5f, 0.85f, 1.15f, 4, 0.2f, bout.Aura, 0.95f);
-                if (i % 2 == 1) Slash.Whirl(bout.Body + Vector3.back * 0.5f, new Vector2(2.7f, 1.5f), right ? 200f : -20f, right ? 420f : -420f, 6f, 0.2f, bout.Aura, 0.85f);
+                Slash.Stream(bout.Body + new Vector3(0f, Random.Range(-0.25f, 0.35f), 0f), (right ? 0f : 180f) + (i % 4 < 2 ? 10f : -12f), 9.5f, 0.85f, 1.15f, 4, 0.2f, bout.Aura, 0.95f, !right);
+                if (i % 2 == 1) Slash.Whirl(bout.Body, new Vector2(2.7f, 1.5f), right ? 200f : -20f, right ? 420f : -420f, 6f, 0.2f, bout.Aura, 0.85f);
                 Sound.Play("stream", 0.9f, 0.94f + i * 0.03f);
                 yield return Beat(step * 0.45f);
-                DotSpell.Cast("flow_crest", bout.Body + Vector3.back * 0.45f, i == count - 1 ? 4.6f : 3f, right, Glowing(bout.Aura), 0.75f);
+                DotSpell.Cast("flow_crest", bout.Body, i == count - 1 ? 4.6f : 3f, right, Glowing(bout.Aura), 0.75f);
                 Otherworld.Burst(bout.Body, Color.Lerp(bout.Aura, Color.white, 0.35f), 22, 5f);
                 Toss(bout.Strikes, i == 0 ? 0f : 0.35f, i == count - 1 ? 0f : 0.35f, step);        // 물에 뜬 듯 가볍게 흔들린다
                 bout.Blow(0);
@@ -328,16 +326,15 @@ namespace Jianghu.Unity.Game
                 case Way.Heavy:
                 {
                     // 화면을 다 덮는 칼이 기울어지듯 천천히 떨어지다, 끝에서 벼락처럼 닿는다.
-                    var (across, tall, start, sweep, tilt) = Path(DotAct.Dive, true);
                     Do(DotAct.Dive, 1.3f, bout.At(-2.4f, 2.3f), bout.At(-1.2f, 0f), true, 0.5f);
                     App.Stage.Aim(StageShot.Orbit(bout.Mark + Vector3.up * 1.4f, bout.Turn * 18f, -12f, 8.6f, 5f), 0f);
                     App.Stage.Aim(StageShot.Orbit(bout.Mark + Vector3.up * 1f, bout.Turn * -8f, 5f, 7.4f), 0.65f);
                     for (int i = 0; i < 3; i++)
-                        Slash.Heavy(chest + new Vector3(-1.6f, 0.2f, -0.7f + i * 0.1f), new Vector2(across, tall) * (1.95f - i * 0.28f), start, sweep, tilt, i == 0 ? 1.1f : 0.3f, i == 0 ? aura : Color.Lerp(aura, Color.white, 0.4f), 0.65f, 0.7f);
+                        Heft(DotAct.Dive, chest, true, 1.95f - i * 0.28f, i == 0 ? 1.1f : 0.3f, i == 0 ? aura : Color.Lerp(aura, Color.white, 0.4f), 0.65f, 0.7f);
                     Sound.Play("heft", 1f, 0.8f, 0f);
                     yield return Beat(0.65f);
                     Quake(bout.Mark, aura, true, 1.6f);
-                    Slash.Spray(chest + Vector3.back * 0.7f, 8, 13f, 0.2f, aura, 0.6f, 0.008f);
+                    Slash.Spray(chest, 8, 13f, 0.2f, aura, 0.6f, 0.008f);
                     break;
                 }
                 case Way.Swift:
@@ -345,16 +342,16 @@ namespace Jianghu.Unity.Game
                     // 실 한 올이 화면을 가로지른다. 아무 소리도 없다가, 그 선에서 세상이 갈라진다.
                     Do(DotAct.Final, 0.3f, hero.Actor.Home, bout.At(2.4f, 0f), true, 0.2f, 0.3f);
                     App.Stage.Aim(StageShot.Orbit(bout.Mark + Vector3.up * 1.1f, bout.Turn * -10f, 0f, 7.6f), 0.1f);
-                    Slash.Line(chest + Vector3.back * 0.7f, 7f, 30f, 0.03f, Color.white, 0.8f);
+                    Slash.Line(chest, 7f, 30f, 0.03f, Color.white, 0.8f);
                     Sound.Play("swish_quick", 1f, 1.3f, 0f);
                     yield return Beat(0.12f);
                     Do(DotAct.Land, 0.7f, bout.At(2.4f, 0f), bout.At(2.7f, 0f), true, 0.5f, 0.5f);
                     yield return Beat(0.24f);
                     Sound.Play("sheath", 1f, 0.9f, 0f);
                     yield return Beat(0.08f);
-                    Slash.Line(chest + Vector3.back * 0.72f, 7f, 34f, 0.5f, aura, 0.8f);
-                    for (int i = 0; i < 16; i++) Slash.Line(chest + (Vector3)(Random.insideUnitCircle * 0.8f) + Vector3.back * 0.7f, 7f + Random.Range(-32f, 32f), Random.Range(12f, 22f), Random.Range(0.03f, 0.1f), aura, 0.6f, i * 0.012f);
-                    DotSpell.Cast("swift_cross", chest + Vector3.back * 0.5f, 6.4f, true, Glowing(aura), 0.8f);
+                    Slash.Line(chest, 7f, 34f, 0.5f, aura, 0.8f);
+                    for (int i = 0; i < 16; i++) Slash.Line(chest + (Vector3)(Random.insideUnitCircle * 0.8f), 7f + Random.Range(-32f, 32f), Random.Range(12f, 22f), Random.Range(0.03f, 0.1f), aura, 0.6f, i * 0.012f);
+                    DotSpell.Cast("swift_cross", chest, 6.4f, true, Glowing(aura), 0.8f);
                     break;
                 }
                 case Way.Feint:
@@ -362,12 +359,12 @@ namespace Jianghu.Unity.Game
                     // 정면에서 뻗어 온 칼이 온 화면 앞에서 부서지고, 사방에 선 그림자가 하나로 모이며 등 뒤에서 벤다.
                     Do(DotAct.Final, 0.6f, hero.Actor.Home, bout.At(-1.9f, 0f), true, 0.6f, 0.2f);
                     App.Stage.Aim(StageShot.Orbit(bout.Mark + Vector3.up * 1f, bout.Turn * 28f, 2f, 7.4f, 5f), 0.12f);
-                    Slash.Reach(bout.At(-5f, 1.1f), chest + new Vector3(-0.4f, 0f, -0.4f), 0.34f, aura, 0.6f);
+                    Slash.Reach(bout.At(-5f, 1.1f), chest + Vector3.left * 0.4f, 0.34f, aura, 0.6f);
                     Sound.Play("swish_heavy", 1f, 0.9f);
                     yield return Beat(0.3f);
                     hero.Actor.Phantom(aura, 0.5f);
                     hero.Actor.gameObject.SetActive(false);
-                    DotSpell.Cast("mirage_break", chest + new Vector3(-0.5f, 0f, -0.5f), 4.4f, true, Glowing(aura, 0.6f), 0.8f);
+                    DotSpell.Cast("mirage_break", chest + Vector3.left * 0.5f, 4.4f, true, Glowing(aura, 0.6f), 0.8f);
                     Sound.Play("mirage", 1f, 1f, 0f);
                     yield return Beat(0.3f);
                     hero.Actor.gameObject.SetActive(true);
@@ -375,7 +372,7 @@ namespace Jianghu.Unity.Game
                     Do(DotAct.Spin, 0.6f, bout.At(1.6f, 0f), bout.At(1.1f, 0f), false, 0.3f, 0.2f);
                     yield return Beat(0.06f);
                     Cut(DotAct.Final, chest, false, aura, 1.7f, 0.75f);
-                    Slash.Spray(chest + Vector3.back * 0.7f, 10, 13f, 0.13f, aura, 0.6f, 0.012f);
+                    Slash.Spray(chest, 10, 13f, 0.13f, aura, 0.6f, 0.012f);
                     break;
                 }
                 case Way.Flow:
@@ -385,12 +382,12 @@ namespace Jianghu.Unity.Game
                     App.Stage.Aim(StageShot.Orbit(bout.Mark + Vector3.up * 1.1f, bout.Turn * 40f, 14f, 8f, 6f), 0f);
                     App.Stage.Aim(StageShot.Orbit(bout.Mark + Vector3.up * 1.1f, bout.Turn * -24f, -5f, 7.4f, -4f), 1.1f);
                     for (int i = 0; i < 7; i++)
-                        Slash.Whirl(chest + Vector3.back * (0.4f + i * 0.05f), new Vector2(4.4f, 2.4f) * (1f - i * 0.07f), i * 51f, 500f, 7f, i % 2 == 0 ? 0.32f : 0.13f, i % 2 == 0 ? aura : Color.Lerp(aura, Color.white, 0.5f), 1.5f, i * 0.03f);
+                        Slash.Whirl(chest, new Vector2(4.4f, 2.4f) * (1f - i * 0.07f), i * 51f, 500f, 7f, i % 2 == 0 ? 0.32f : 0.13f, i % 2 == 0 ? aura : Color.Lerp(aura, Color.white, 0.5f), 1.5f, i * 0.03f);
                     Sound.Play("surge", 1f, 1f, 0f);
                     yield return Beat(0.42f);
-                    Slash.Stream(chest + Vector3.back * 0.8f, 8f, 18f, 1.5f, 1.1f, 6, 0.42f, aura, 1.3f);
-                    Slash.Stream(chest + Vector3.back * 0.7f, 172f, 18f, 1.3f, 1.3f, 5, 0.3f, aura, 1.3f);
-                    DotSpell.Cast("flow_crest", chest + Vector3.back * 0.45f, 6.6f, true, Glowing(aura), 1f);
+                    Slash.Stream(chest, 8f, 18f, 1.5f, 1.1f, 6, 0.42f, aura, 1.3f);
+                    Slash.Stream(chest, 172f, 18f, 1.3f, 1.3f, 5, 0.3f, aura, 1.3f);
+                    DotSpell.Cast("flow_crest", chest, 6.6f, true, Glowing(aura), 1f);
                     break;
                 }
                 default:
@@ -401,7 +398,7 @@ namespace Jianghu.Unity.Game
                     Sound.Play("swish_heavy", 1f, 0.75f);
                     yield return Beat(0.2f);
                     Cut(DotAct.Final, chest, true, aura, 1.7f, 0.75f);
-                    Slash.Spray(chest + Vector3.back * 0.7f, 14, 13f, 0.16f, aura, 0.7f, 0.008f);
+                    Slash.Spray(chest, 14, 13f, 0.16f, aura, 0.7f, 0.008f);
                     break;
             }
             hero.Actor.Trail(aura, 0f);
@@ -418,13 +415,13 @@ namespace Jianghu.Unity.Game
             {
                 case Way.Heavy: Quake(foot, aura, right, 0.85f); break;
                 case Way.Swift:
-                    for (int i = 0; i < 7; i++) Slash.Line(chest + new Vector3(0f, Random.Range(-0.4f, 0.4f), -0.7f), Random.Range(0f, 180f), 9f, 0.06f, aura, 0.34f, i * 0.03f);
+                    for (int i = 0; i < 7; i++) Slash.Line(chest + new Vector3(0f, Random.Range(-0.4f, 0.4f), 0f), Random.Range(0f, 180f), 9f, 0.06f, aura, 0.34f, i * 0.03f);
                     break;
                 case Way.Feint:
-                    Slash.Line(chest + Vector3.back * 0.75f, right ? 8f : 172f, 11f, 0.12f, aura, 0.45f);
+                    Slash.Line(chest, right ? 8f : 172f, 11f, 0.12f, aura, 0.45f);
                     break;
                 case Way.Flow:
-                    Slash.Stream(chest + Vector3.back * 0.8f, right ? 6f : 174f, 10f, 0.9f, 1.15f, 5, 0.24f, aura, 1.0f);
+                    Slash.Stream(chest, right ? 6f : 174f, 10f, 0.9f, 1.15f, 5, 0.24f, aura, 1.0f);
                     Sound.Play("surge", 0.8f, 1.15f, 0f);
                     break;
             }

@@ -624,12 +624,7 @@ namespace Jianghu.Core.Journey
             return new StoryLine { Kind = StoryLineKind.Command, Args = args.ToArray(), Condition = condition };
         }
 
-        public static MartialArt FindArt(string name)
-        {
-            IReadOnlyList<MartialArt> all = MartialArtCatalog.All;
-            for (int i = 0; i < all.Count; i++) if (all[i].Name == name) return all[i];
-            return null;
-        }
+        public static MartialArt FindArt(string name) => MartialArtCatalog.ByName(name);
 
         // ─────────────── 앞뒤 맞추기 ───────────────
 
@@ -666,7 +661,7 @@ namespace Jianghu.Core.Journey
                 foreach (string who in sect.Friends) if (!HasBond(who)) found.Add(sect.Name + ": 인연이 없는 벗 — " + who);
                 if (sect.JoinMark.Length > 0) read.Add((sect.Name, sect.JoinMark));
                 foreach (StoryCondition when in sect.Shown) foreach (string mark in when.MarksRead) read.Add((sect.Name, mark));
-                foreach (string scene in new[] { sect.SparScene, sect.StormScene })
+                foreach (string scene in new[] { sect.SparScene, sect.StormScene, sect.TrialScene })
                 {
                     if (scene.Length == 0) continue;
                     reached.Add(scene);

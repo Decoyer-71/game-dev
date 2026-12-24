@@ -161,6 +161,7 @@ namespace Jianghu.Core.Combat
                     heroSide[i + 1] = ally;
                 }
                 Hero = hero;
+                if (Worn(ArtKind.Attack)?.OpensFull == true) Momentum = MaxMomentum;
                 this.moves = moves ?? new TacticMove[0];
 
                 foeInfo = new LiveFoe[foes.Count];
@@ -285,7 +286,7 @@ namespace Jianghu.Core.Combat
                 }
 
                 GainMomentum(log);
-                Settle();
+                Settle(log);
                 return log;
             }
 
@@ -486,7 +487,7 @@ namespace Jianghu.Core.Combat
                 }
 
                 ShiftStance(foe);
-                Settle();
+                Settle(log);
                 return log;
             }
 
@@ -520,20 +521,28 @@ namespace Jianghu.Core.Combat
             {
                 if (!CanUseFinisher(kind)) throw new InvalidOperationException("지금 쓸 수 없는 절초다: " + kind);
 
-                Momentum = 0;
                 var log = new List<CombatLogEntry>();
                 LearnedArt art = hero.Def.Loadout.SlotOf(kind);
+                SecretRule secret = art.Art.Secret;
+                Momentum = secret?.MomentumKept ?? 0;
 
                 if (kind == ArtKind.Attack)
                 {
                     var struck = new List<Fighter>();
-                    PickTargets(foes, art.Art, TargetCount(art.Art.Scope), rng, struck);
-                    for (int i = 0; i < struck.Count; i++) Strike(hero, struck[i], art, FinisherPowerPercent, "[절초]", log);
+                    PickTargets(foes, art.Art, secret != null && secret.AllFoes ? foes.Length : TargetCount(art.Art.Scope), rng, struck);
+                    for (int i = 0; i < struck.Count; i++)
+                    {
+                        int before = struck[i].Health;
+                        Strike(hero, struck[i], art, FinisherPowerPercent * SecretPower(secret, struck[i]) / 100, "[절초]", log, secret != null && secret.Through, secret != null && secret.Exposes);
+                        if (secret != null) Aftermath(secret, struck[i], before - struck[i].Health, log);
+                    }
+                    if (secret != null && secret.Afterimage) HasAfterimage = true;
+                    if (secret != null && secret.RefillsQi) hero.Qi = hero.Def.EffectiveMaxQi;
                 }
                 else if (kind == ArtKind.Internal)
                 {
                     int max = hero.Def.Stats.MaxHealth;
-                    hero.Health = Math.Min(max, hero.Health + max * FinisherHealPercent / 100);
+                    hero.Health = Math.Min(max, hero.Health + max * Math.Max(FinisherHealPercent, secret?.HealPercent ?? 0) / 100);
                     hero.Qi = hero.Def.EffectiveMaxQi;
                     hero.Statuses.Clear();
                     hero.ParalyzeTurns = 0;
@@ -545,6 +554,7 @@ namespace Jianghu.Core.Combat
                         ally.Health = Math.Min(ally.Def.Stats.MaxHealth, ally.Health + ally.Def.Stats.MaxHealth * FinisherHealPercent / 200);
                         log.Add(CombatLogEntry.StatusTick(Round, ally.Def.Name, "회복", 0, 0, ally.Health));
                     }
+                    if (secret != null && secret.Stuns) foreach (Fighter foe in foes) if (!foe.IsDown) Daze(foe, log);
                 }
                 else
                 {
@@ -554,8 +564,56 @@ namespace Jianghu.Core.Combat
                     HasAfterimage = true;
                 }
 
-                Settle();
+                Settle(log);
                 return log;
+            }
+
+            // ─────────────── 절대비기 ───────────────
+
+            /// <summary>한 싸움에 한 번 일어서는 비기를 이미 썼는가.</summary>
+            private bool risen;
+
+            /// <summary>그 자리에 찬 절대비기의 규칙. 없으면 null.</summary>
+            private SecretRule Worn(ArtKind kind) => hero.Def.Loadout.SlotOf(kind)?.Art.Secret;
+
+            /// <summary>이 적에게 이 비기의 절초가 갖는 위력(%).</summary>
+            private int SecretPower(SecretRule secret, Fighter to)
+            {
+                if (secret == null) return 100;
+                int power = secret.PowerPercent;
+                if (to.Health * 2 < to.Def.Stats.MaxHealth) power += secret.WornPower;
+                return power + secret.DesperatePower * (hero.Def.Stats.MaxHealth - hero.Health) / hero.Def.Stats.MaxHealth;
+            }
+
+            /// <summary>비기에 맞은 뒤. 걸고, 끊고, 빼앗고, 거둔다.</summary>
+            private void Aftermath(SecretRule secret, Fighter to, int damage, List<CombatLogEntry> log)
+            {
+                if (secret.DrainPercent > 0 && damage > 0)
+                {
+                    hero.Health = Math.Min(hero.Def.Stats.MaxHealth, hero.Health + damage * secret.DrainPercent / 100);
+                    log.Add(CombatLogEntry.StatusTick(Round, hero.Def.Name, "흡혈", 0, 0, hero.Health));
+                }
+                if (to.IsDown)
+                {
+                    if (secret.MomentumOnKill > 0) Momentum = Clamp(Momentum + secret.MomentumOnKill, 0, MaxMomentum);
+                    return;
+                }
+                if (secret.Interrupts) turnsSinceCrisis[Array.IndexOf(foes, to)] = 0;
+                if (secret.Stuns) Daze(to, log);
+                if (to.Def.IsStatusImmune) return;
+                foreach (StatusEffectKind kind in secret.Afflicts)
+                {
+                    if (kind == StatusEffectKind.Paralysis) Daze(to, log);
+                    else if (kind == StatusEffectKind.Poison) for (int i = 0; i < MaxPoisonStacks; i++) Apply(Round, to, kind, PoisonPotencyPerStack, 1, 1, log);       // 한 번에 한 겹씩만 쌓인다
+                    else if (kind == StatusEffectKind.Bleed) Apply(Round, to, kind, BleedPotency * 2, BleedTurns, 1, log);
+                    log.Add(CombatLogEntry.StatusTick(Round, to.Def.Name, StatusApplication.NameOf(kind), 0, 0, to.Health));
+                }
+            }
+
+            private void Daze(Fighter foe, List<CombatLogEntry> log)
+            {
+                foe.ParalyzeTurns = Math.Max(foe.ParalyzeTurns, 1);
+                log.Add(CombatLogEntry.Incapacitated(Round, foe.Def.Name, "얼어붙었다"));
             }
 
             /// <summary>합공을 할 수 있는가. 기세가 차고, 그 동료가 서 있어야 한다.</summary>
@@ -575,7 +633,7 @@ namespace Jianghu.Core.Combat
                 Strike(hero, struck[0], mine, UnisonPowerPercent, "[합공]", log, true);
                 if (struck[0].IsDown) PickTargets(foes, theirs.Art, 1, rng, struck);
                 if (struck.Count > 0) Strike(other, struck[0], theirs, allyInfo[ally].Signature != null ? SignaturePowerPercent : UnisonPowerPercent, "[합공]", log, true);
-                Settle();
+                Settle(log);
                 return log;
             }
 
@@ -586,12 +644,14 @@ namespace Jianghu.Core.Combat
 
             /// <summary>빗나가지 않는 큰 한 방. 살초·맞받아치기·절초가 함께 쓴다.</summary>
             /// <param name="through">자세에 막히지 않는다.</param>
-            private void Strike(Fighter from, Fighter to, LearnedArt art, int powerPercent, string note, List<CombatLogEntry> log, bool through = false)
+            /// <param name="exposes">어떤 자세든 허점으로 본다.</param>
+            private void Strike(Fighter from, Fighter to, LearnedArt art, int powerPercent, string note, List<CombatLogEntry> log, bool through = false, bool exposes = false)
             {
                 int mastery = from.Def.MasteryOf(art.Art.Discipline);
                 int full = DamagePerHit(from.Def, to.Def, art, 1, mastery);
                 StanceMatch match = StanceRule.Of(art.Art, to.Stance);
                 if (through && match == StanceMatch.Weak) match = StanceMatch.Even;
+                if (exposes) match = StanceMatch.Strong;
                 int damage = (int)Math.Round(full * powerPercent / 100.0 * StanceRule.Percent(match) / 100.0, MidpointRounding.AwayFromZero);
                 if (match == StanceMatch.Strong) note += " [허점]";
                 else if (match == StanceMatch.Weak) note += " [막힘]";
@@ -618,11 +678,20 @@ namespace Jianghu.Core.Combat
 
             private void AddMomentum(int amount)
             {
-                Momentum = Clamp(Momentum + amount, 0, MaxMomentum);
+                Momentum = Clamp(Momentum + amount * (Worn(ArtKind.Internal)?.MomentumPercent ?? 100) / 100, 0, MaxMomentum);
             }
 
-            private void Settle()
+            private void Settle(List<CombatLogEntry> log)
             {
+                int rises = Worn(ArtKind.Internal)?.RisesAt ?? 0;
+                if (hero.IsDown && rises > 0 && !risen)
+                {
+                    risen = true;
+                    hero.Health = hero.Def.Stats.MaxHealth * rises / 100;
+                    hero.Statuses.Clear();
+                    hero.ParalyzeTurns = 0;
+                    log.Add(CombatLogEntry.StatusTick(Round, hero.Def.Name, "환골탈태", 0, 0, hero.Health));
+                }
                 if (hero.IsDown) Phase = LiveBattlePhase.Lost;
                 else if (!AnyAlive(foes)) Phase = LiveBattlePhase.Won;
                 if (!IsOver) return;

@@ -86,7 +86,7 @@ namespace Jianghu.Unity.Game
             float next = 0f;
             for (int count = 0; count < text.Length && !Pressed();)
             {
-                for (next -= Time.unscaledDeltaTime; next <= 0f && count < text.Length; count++)
+                for (next -= Tick.Step; next <= 0f && count < text.Length; count++)
                 {
                     char letter = text[count];
                     next += letter == ',' ? 0.16f : letter == '.' || letter == '?' || letter == '!' || letter == '…' ? 0.24f : 1f / LettersPerSecond;

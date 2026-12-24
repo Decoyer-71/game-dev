@@ -73,7 +73,7 @@ namespace Jianghu.Unity.Game
         /// <summary>병기로 받아 낸 순간. 쇠가 부딪쳐 불꽃이 튀고, 발이 땅을 긁으며 밀린다.</summary>
         private void Parry(Side target, float slide, bool right)
         {
-            Vector3 face = target.Actor.Chest + (right ? Vector3.left : Vector3.right) * 0.55f + Vector3.back * 0.65f;
+            Vector3 face = target.Actor.Chest + (right ? Vector3.left : Vector3.right) * 0.55f;
             var spark = new Color(1.6f, 1.25f, 0.6f);
             Slash.Spray(face, 7, 5.5f, 0.035f, spark, 0.3f);
             DotSpell.Cast("hit", face, 1.8f, right, spark, 0.32f);

@@ -11,7 +11,7 @@ namespace Jianghu.Unity.Game
 {
     /// <summary>
     /// 강한 절초. 무대가 캄캄해지고 다른 세계가 열린다 —
-    /// 사람마다 다른 시선으로 병기를 뽑고 → 무공의 결을 따라 몰아치고(<c>BattleScreen.Ways.cs</c>) → 문파의 고요 → **배경 가득한 얼굴**(끊기지 않는 영상 한 편, <see cref="Reel"/>) → 문파의 상징이 터지고(<see cref="SchoolFilm"/>) → 마지막 한 칼 → 연기.
+    /// 사람마다 다른 시선으로 병기를 뽑고 → 무공의 결을 따라 몰아치고(<c>BattleScreen.Ways.cs</c>) → **배경 가득한 얼굴**이 눈을 뜨고(<see cref="Reel"/>) → 그 눈 속에서 문파의 세계가 열려 터지고(<see cref="SchoolFilm"/>, 한 번에 끝까지) → 얼굴이 기합을 지르고 → 마지막 한 칼 → 연기.
     /// 영상이 없는 문파는 그 자리에서 제 기를 모은다.
     /// 작은 도트 인물은 그 앞에서 제 크기 그대로 움직인다. 판정은 규칙이 이미 냈고, 여기는 그 피해를 나눠 보일 뿐이다.
     /// 한 싸움에서 두 번째부터는 짧은 판이고, 누르면 언제든 끝으로 건너뛴다.
@@ -55,7 +55,7 @@ namespace Jianghu.Unity.Game
             if (!heals) yield return Unsheathe(full, true, made => world = made);
             hero.Actor.Flash(InkUi.Gold, 1.4f);
             App.Stage.Aim(StageShot.Gather, 0.5f);
-            DotSpell breath = DotSpell.Cast("finisher_qi", hero.Actor.Chest + Vector3.back * 0.3f, 3.2f, true, ArtLook.Glow, 0.9f, true);
+            DotSpell breath = DotSpell.Cast("finisher_qi", hero.Actor.Chest, 3.2f, true, ArtLook.Glow, 0.9f, true);
             if (world == null)
             {
                 if (!skipping) yield return App.Stage.Mute(0.9f, full ? 0.38f : 0.18f);
@@ -81,12 +81,19 @@ namespace Jianghu.Unity.Game
 
             void Blow(int heft)
             {
-                foreach (CombatLogEntry strike in strikes) Land(sides[strike.TargetName], strike, cut, cuts, Tempo.Grand, true, LastCutShare);
+                foreach (CombatLogEntry strike in strikes)
+                {
+                    Side struck = sides[strike.TargetName];
+                    // 여럿을 벨 때 큰 칼은 그 가운데를 지난다. 한 사람 한 사람에게도 칼자국을 남긴다.
+                    if (strikes.Count > 1 && strike.LandedHits > 0) Slash.Line(struck.Actor.Chest, Random.Range(-40f, 40f), 4.6f, 0.09f, aura, 0.3f);
+                    Land(struck, strike, cut, cuts, Tempo.Grand, true, LastCutShare);
+                }
                 cut++;
                 App.Stage.Shake(0.05f + heft * 0.06f);
                 App.Stage.Punch(1f + heft * 2f);
             }
 
+            foreach (CombatLogEntry strike in strikes) sides[strike.TargetName].Actor.transform.position = sides[strike.TargetName].Actor.Home;      // 앞서 밀려난 자리에 있으면 칼이 빈 곳을 벤다
             var bout = new Bout { Full = full, Turn = turn, World = world, Mark = mark, Aura = aura, Strikes = strikes, Blow = Blow };
             if (!heals && strikes.Count > 0)
             {
@@ -98,16 +105,7 @@ namespace Jianghu.Unity.Game
             // 고요 — 제자리로 돌아와 칼끝에 빛을 모은다.
             foreach (CombatLogEntry strike in strikes) sides[strike.TargetName].Actor.transform.position = sides[strike.TargetName].Actor.Home;
             hero.Actor.Trail(aura, 0f);
-            if (emblem != null)
-            {
-                Do(DotAct.Gather, 0.5f, hero.Actor.Home, hero.Actor.Home, true);
-                if (full)
-                {
-                    tally.Show(false);
-                    yield return emblem.Play(0f, emblem.Hushed, 1.2f * Pace, true, Skipped);
-                }
-                emblem.Hide(emblem.Breaks);
-            }
+            if (emblem != null) Do(DotAct.Gather, 0.5f, hero.Actor.Home, hero.Actor.Home, true);
             else if (full || heals)
             {
                 App.StartCoroutine(Blaze(0.5f, 0.25f));
@@ -123,81 +121,48 @@ namespace Jianghu.Unity.Game
                 Impact.Cloud(hero.Actor.Home + new Vector3(0f, 1.7f, 0.5f), aura, 4.2f, 1.2f, 1f);          // 발밑에서 기운이 솟구친다
                 Impact.Flood(hero.Actor.Chest + Vector3.back, aura, 24f, 7f, 1.1f);
                 string crest = ArtLook.Of(used.Art).Bloom;
-                if (crest != null) DotSpell.Cast(crest, hero.Actor.Chest + new Vector3(0f, 0.9f, 0.5f), 5.2f, true, ArtLook.Glow, 1.5f);        // 등 뒤로 문파의 상징이 피어오른다
+                if (crest != null) DotSpell.Cast(crest, hero.Actor.Chest + Vector3.up * 0.9f, 5.2f, true, ArtLook.Glow, 1.5f, false, -0.5f);        // 등 뒤로 문파의 상징이 피어오른다
                 yield return Beat(0.45f);
                 Otherworld.Burst(tip, aura, 70, 5f);
                 yield return Beat(0.45f);
             }
             else Do(DotAct.Gather, 0.5f, hero.Actor.Home, hero.Actor.Home, true);
 
-            // 얼굴 — 영상 한 편이 뒤 배경을 가득 채우고, 터지는 순간까지 한 번도 끊기지 않는다. 작은 인물은 그 앞에 그대로 서 있다.
             foreach (Side side in sides.Values) if (side != hero) side.Actor.gameObject.SetActive(false);        // 얼굴 위에 적이 겹치지 않는다
-            App.Stage.Aim(StageShot.Gather, 0.2f);
-            App.StartCoroutine(Blaze(0.7f, 0.18f));
-            CanvasGroup title = null;
-            string voice = App.HeroFace;
-            bool mocking = App.State.Alignment == Alignment.Unorthodox, lordly = App.State.Alignment == Alignment.Demonic;
-            // 세 사람 모두 같은 차례다 — 눈을 뜨고(1.2초) · 병기를 치켜들고(2.1초) · 터뜨린다(3.3초).
             tally.Show(false);
-            Reel film = world.Film(full ? 0.35f : 1.9f, 5f, (full ? 1.12f : 1.7f) * Pace, 1.02f, 1.13f);
-            if (full)
-            {
-                if (!mocking) Sound.Voice(voice, "breath", lordly ? 0.6f : 0.9f);
-                if (lordly) Sound.Play("finisher", 0.5f, 0.55f, 0f);
-                yield return Till(() => film.At >= 1.18f);
-                if (mocking) Sound.Voice(voice, "laugh", 0.95f);          // 입꼬리가 올라가며 킥킥거린다
-                else if (!lordly) { App.Stage.Punch(3f); Sound.Play("parry", 0.9f, 0.8f, 0f); }
-                yield return Till(() => film.At >= 2.1f);
-            }
-            Sound.Play("blade_song", 1f, lordly ? 0.8f : 1f, 0f);
-            if (!lordly) App.Stage.Shake(0.08f);                            // 위지헌은 힘을 주지 않으므로 화면도 떨리지 않는다
-            yield return Title(used.Art.Name, aura, full ? 0.09f : 0.05f, made => title = made);
-            yield return Till(() => film.At >= 3.05f);
-            App.StartCoroutine(Fade(title, 0.12f));
-            yield return Till(() => film.At >= BurstAt - 0.08f);
-            if (skipping) film.Seek(BurstAt);
-
-            // 마지막 한 칼. 얼굴이 기합을 지르고, 바위가 부서지고, 온 화면이 하얗게 날아간다.
-            // 입이 벌어지는 장(3.33초)과 목소리가 터지는 자리를 맞춘다. 목소리 파일은 터지는 순간부터 시작하고(cut_voices.py), 스피커까지 0.08초쯤 걸리므로 그만큼 앞에서 부른다. 입은 연기가 덮을 때까지 벌어져 있다.
-            if (!skipping) Sound.Voice(voice, "shout");
-            if (emblem != null)
-            {
-                yield return Beat(0.3f);          // 벌어진 입이 먼저 보이고, 온 화면이 문파의 것이 된다
-                yield return emblem.Play(emblem.Breaks, 5f, (full ? 1f : 1.3f) * Pace, true, Skipped);
-                if (emblem.Last != null) world.Still(emblem.Last);          // 마지막 한 칼은 문파의 상징을 등지고 떨어진다
-                emblem.Leave();
-                App.StartCoroutine(Blaze(1f, 0.35f));
-            }
+            Sweep();
+            if (emblem != null) yield return Called(used.Art.Name, aura, full, world, emblem);
+            else yield return Faced(used.Art.Name, aura, full, world);
             world.Shatter();
             tally.Show(true);
             foreach (Side side in sides.Values) if (side != hero) side.Actor.gameObject.SetActive(true);
             if (heals)
             {
                 Otherworld.Burst(hero.Actor.Chest, aura, 160, 11f);
-                DotSpell.Cast(ArtLook.Of(used.Art).Bloom ?? "finisher_qi", hero.Actor.Chest + new Vector3(0f, 0.4f, -0.3f), GrandSize, true, ArtLook.Glow, 1.5f);
+                DotSpell.Cast(ArtLook.Of(used.Art).Bloom ?? "finisher_qi", hero.Actor.Chest + Vector3.up * 0.4f, GrandSize, true, ArtLook.Glow, 1.5f);
                 App.StartCoroutine(Blaze(1f, 0.4f));
                 Sound.Play("heal", 1f, 1f, 0f);
                 Impact.Embrace(hero.Actor.Home, HealInk, 2f);
                 yield return Beat(0.5f);
-                DotSpell.Cast("heal", hero.Actor.Chest + Vector3.back * 0.4f, 4.6f, true, ArtLook.Glow, 1.1f);
+                DotSpell.Cast("heal", hero.Actor.Chest, 4.6f, true, ArtLook.Glow, 1.1f);
             }
             else if (strikes.Count > 0)
             {
-                if (emblem == null) yield return Beat(mocking ? 0.5f : 0.16f);          // 벌어진 입이 먼저 보이고, 칼이 따라 나간다
+                if (emblem == null) yield return Beat(Mocking ? 0.5f : 0.16f);          // 벌어진 입이 먼저 보이고, 칼이 따라 나간다
                 hero.Actor.Trail(aura, 0.04f);
                 yield return LastCut(way, bout);
                 string bloom = ArtLook.Of(used.Art).Bloom;
-                if (bloom != null) foreach (CombatLogEntry strike in strikes) DotSpell.Cast(bloom, sides[strike.TargetName].Actor.Chest + new Vector3(0f, 0.7f, -0.6f), GrandSize * 1.15f, true, ArtLook.Glow, 1.5f);
+                if (bloom != null) foreach (CombatLogEntry strike in strikes) DotSpell.Cast(bloom, sides[strike.TargetName].Actor.Chest, GrandSize * 1.15f, true, ArtLook.Glow, 1.5f);
                 hero.Actor.gameObject.SetActive(true);
                 cut = cuts - 1;
                 Blow(5);
                 yield return Hold(skipping ? 0.05f : 0.18f);
-                yield return Beat(mocking && emblem == null ? 1f : 0.55f);          // 도경의 웃음은 2.5초다. 벤 뒤에도 웃는 얼굴이 남아 끝까지 들린다
+                yield return Beat(Mocking && emblem == null ? 1f : 0.55f);          // 도경의 웃음은 2.5초다. 벤 뒤에도 웃는 얼굴이 남아 끝까지 들린다
             }
 
             // 연기가 덮고, 걷히면 처음의 자리다.
             world.Close();
-            App.StartCoroutine(Sound.Hush(mocking ? 0.55f : 0.34f));
+            App.StartCoroutine(Sound.Hush(Mocking ? 0.55f : 0.34f));
             yield return Beat(0.34f);
             App.Stage.Aim(StageShot.Battle, 0.5f);
             // 연기 속에서 뛰어 돌아와, 웅크려 내려앉고 미끄러지며 겨눈다.
@@ -208,7 +173,7 @@ namespace Jianghu.Unity.Game
             hud.Refresh(false);
             skipping = false;
             yield return Wait(0.24f);
-            Sound.Voice(voice, "after", 0.8f);          // 발이 땅에 닿을 때 숨을 뱉는다
+            Sound.Voice(App.HeroFace, "after", 0.8f);          // 발이 땅에 닿을 때 숨을 뱉는다
             yield return Wait(0.38f);
             hero.Actor.Ease();
 
@@ -216,6 +181,97 @@ namespace Jianghu.Unity.Game
             var rest = new List<CombatLogEntry>();
             for (int i = told; i < log.Count; i++) rest.Add(log[i]);
             yield return Play(rest, PlainSize);
+        }
+
+        /// <summary>앞 장면에서 남은 칼자국과 숫자를 걷는다. 얼굴 위에 걸리면 흠처럼 보인다.</summary>
+        private void Sweep()
+        {
+            foreach (Slash left in Object.FindObjectsByType<Slash>(FindObjectsSortMode.None)) Object.Destroy(left.gameObject);
+            foreach (DotSpell left in Object.FindObjectsByType<DotSpell>(FindObjectsSortMode.None)) Object.Destroy(left.gameObject);
+            foreach (Side side in sides.Values) side.Numbers.Clear();
+        }
+
+        private bool Mocking => App.State.Alignment == Alignment.Unorthodox;
+        private bool Lordly => App.State.Alignment == Alignment.Demonic;
+
+        /// <summary>얼굴 영상에서 눈이 있는 자리(화면 가운데에서 잰 화면의 배).</summary>
+        private Vector2 Eyes => Lordly ? new Vector2(0.05f, 0.26f) : Mocking ? new Vector2(0.13f, 0.06f) : new Vector2(0.2f, 0.09f);
+
+        /// <summary>
+        /// 문파를 부른다 — 얼굴이 눈을 뜨고, 그 눈 속으로 들어가면 문파의 세계다. 고요 위에 초식 이름이 찍히고, 세계가 터지고,
+        /// 다 터진 끝에 얼굴이 돌아와 기합을 지른다. 문파의 영상은 한 번만, 끊지 않고 나온다.
+        /// </summary>
+        private IEnumerator Called(string art, Color aura, bool full, Otherworld world, SchoolFilm emblem)
+        {
+            App.Stage.Aim(StageShot.Corner, 0f);
+            if (full)
+            {
+                App.StartCoroutine(Blaze(0.5f, 0.18f));
+                Reel film = world.Film(0.35f, 3f, 1.12f * Pace, 1.02f, 1.08f);
+                yield return OpenEyes(film);
+                yield return Till(() => film.At >= 1.72f);
+                world.Dive(Eyes, 0.5f / Pace);
+                yield return Till(() => film.At >= 2.05f);
+            }
+
+            App.StartCoroutine(emblem.Play(full ? 0f : Mathf.Max(0f, emblem.Breaks - 0.5f), 5f, (full ? 1.1f : 1.35f) * Pace, full ? 0.32f : 0f, Skipped));
+            yield return Till(() => emblem.At >= (full ? 0.4f : 0f) || emblem.Over);
+            CanvasGroup title = null;
+            Sound.Play("blade_song", 0.8f, Lordly ? 0.8f : 1f, 0f);
+            yield return Title(art, aura, full ? 0.09f : 0.05f, made => title = made);
+            yield return Till(() => emblem.At >= emblem.Breaks + 0.45f || emblem.Over);
+            App.StartCoroutine(Fade(title, 0.2f));
+            yield return Till(() => emblem.Over);
+
+            // 터진 기운이 그대로 얼굴로 몰려든다. 입이 벌어지고, 칼이 따라 나간다.
+            App.StartCoroutine(Blaze(1f, 0.22f));
+            yield return Shouted(world.Film(full ? 2.5f : 2.8f, 5f, (full ? 1.12f : 1.4f) * Pace, 1.1f, 1.2f), () => emblem.Leave());
+            if (!skipping) yield return Beat(Mocking ? 0.5f : 0.3f);
+            if (emblem.Last != null) world.Still(emblem.Last);          // 마지막 한 칼은 문파의 상징을 등지고 떨어진다
+            App.StartCoroutine(Blaze(1f, 0.3f));
+        }
+
+        /// <summary>문파의 영상이 없을 때 — 얼굴 영상 한 편이 눈을 뜨는 데서 기합까지 끊기지 않고 간다.</summary>
+        private IEnumerator Faced(string art, Color aura, bool full, Otherworld world)
+        {
+            App.Stage.Aim(StageShot.Gather, 0.2f);
+            App.StartCoroutine(Blaze(0.7f, 0.18f));
+            Reel film = world.Film(full ? 0.35f : 1.9f, 5f, (full ? 1.12f : 1.7f) * Pace, 1.02f, 1.13f);
+            if (full)
+            {
+                yield return OpenEyes(film);
+                yield return Till(() => film.At >= 2.1f);
+            }
+            CanvasGroup title = null;
+            Sound.Play("blade_song", 1f, Lordly ? 0.8f : 1f, 0f);
+            if (!Lordly) App.Stage.Shake(0.08f);                            // 위지헌은 힘을 주지 않으므로 화면도 떨리지 않는다
+            yield return Title(art, aura, full ? 0.09f : 0.05f, made => title = made);
+            yield return Till(() => film.At >= 3.05f);
+            App.StartCoroutine(Fade(title, 0.12f));
+            yield return Shouted(film, null);
+        }
+
+        /// <summary>눈을 뜬다. 세 사람 모두 1.2초다.</summary>
+        private IEnumerator OpenEyes(Reel film)
+        {
+            if (!Mocking) Sound.Voice(App.HeroFace, "breath", Lordly ? 0.6f : 0.9f);
+            if (Lordly) Sound.Play("finisher", 0.5f, 0.55f, 0f);
+            yield return Till(() => film.At >= 1.18f);
+            if (Mocking) Sound.Voice(App.HeroFace, "laugh", 0.95f);          // 입꼬리가 올라가며 킥킥거린다
+            else if (!Lordly) { App.Stage.Punch(3f); Sound.Play("parry", 0.9f, 0.8f, 0f); }
+        }
+
+        /// <summary>
+        /// 기합. 입이 벌어지는 장(3.33초)과 목소리가 터지는 자리를 맞춘다. 목소리 파일은 터지는 순간부터 시작하고(cut_voices.py),
+        /// 스피커까지 0.08초쯤 걸리므로 그만큼 앞에서 부른다. 입은 다음 장면이 덮을 때까지 벌어져 있다.
+        /// </summary>
+        /// <param name="shown">얼굴이 화면에 깔린 뒤 할 일.</param>
+        private IEnumerator Shouted(Reel film, System.Action shown)
+        {
+            shown?.Invoke();
+            yield return Till(() => film.At >= BurstAt - 0.08f);
+            if (skipping) film.Seek(BurstAt);
+            else Sound.Voice(App.HeroFace, "shout");
         }
 
         // ─────────────── 정(正) ───────────────
@@ -237,7 +293,7 @@ namespace Jianghu.Unity.Game
                 yield return Beat(0.24f);
                 bout.World.Scene("rift", 1.5f, 1.05f, 0.8f, 1.25f);
                 Cut(DotAct.Dive, bout.Body, true, bout.Aura, 1.35f, 0.55f);
-                Slash.Spray(bout.Body + Vector3.back * 0.6f, 7, 8f, 0.09f, bout.Aura, 0.42f);
+                Slash.Spray(bout.Body, 7, 8f, 0.09f, bout.Aura, 0.42f);
                 Otherworld.Burst(bout.Mark + Vector3.up * 0.2f, bout.Aura, 160, 13f);
                 App.StartCoroutine(Blaze(0.9f, 0.2f));
                 bout.Blow(3);
@@ -251,7 +307,7 @@ namespace Jianghu.Unity.Game
                 bout.World.Scene("wall", 1.65f, 1.3f, 0.9f, 0.8f, -9f);
                 App.Stage.Aim(StageShot.Orbit(bout.Mark + new Vector3(0.5f, 1f, 0f), bout.Turn * 34f, 2f, 7.0f, -13f), 0.16f);                       // 스쳐 지난다 — 비스듬히 따라간다
                 for (int i = 0; i < 7; i++)
-                    Slash.Line(bout.Body + new Vector3(0f, (i - 3) * 0.42f, i % 2 == 0 ? -0.7f : 0.5f), -17f + Random.Range(-2.5f, 2.5f), Random.Range(11f, 17f), Random.Range(0.04f, 0.13f), bout.Aura, Random.Range(0.34f, 0.5f), i * 0.012f);
+                    Slash.Line(bout.Body + new Vector3(0f, (i - 3) * 0.42f, 0f), -17f + Random.Range(-2.5f, 2.5f), Random.Range(11f, 17f), Random.Range(0.04f, 0.13f), bout.Aura, Random.Range(0.34f, 0.5f), i * 0.012f);
                 App.StartCoroutine(Blaze(1f, 0.16f));
                 bout.Blow(2);
                 yield return Beat(0.62f);
@@ -281,7 +337,7 @@ namespace Jianghu.Unity.Game
             void Hit(DotAct act, Vector3 at, bool toRight, Color hue, float size)
             {
                 Cut(act, at, toRight, hue, size, 0.4f);
-                Slash.Spray(at + Vector3.back * 0.6f, 2, 9f, 0.07f, aura, 0.3f);
+                Slash.Spray(at, 2, 9f, 0.07f, aura, 0.3f);
                 Sound.Play("swish_quick", 0.7f);
                 blow();
             }
@@ -393,12 +449,37 @@ namespace Jianghu.Unity.Game
             return (across, tall, start, sweep, tilt);
         }
 
-        /// <summary>칼이 지나간 길. 몸짓이 휘두르는 쪽을 그대로 따른다.</summary>
-        private static void Cut(DotAct act, Vector3 at, bool right, Color tint, float size, float seconds)
+        /// <summary>
+        /// 맞는 사람의 가슴을 지나가도록 놓은 호. 세로로 벤 길은 앞으로 불룩한 자리가, 가로로 벤 길은 이쪽으로 휘어 나온 자리가 가슴에 닿는다.
+        /// </summary>
+        /// <returns>가슴에 놓일 길 위의 점, 반지름, 시작 각도, 도는 각도, 기울기, 그리고 가슴에 닿는 때(길의 0~1).</returns>
+        private static (Vector2 pass, Vector2 radius, float start, float sweep, float tilt, float met) Through(DotAct act, bool right, float size)
         {
             var (across, tall, start, sweep, tilt) = Path(act, right);
-            if (act == DotAct.Rise || act == DotAct.Dive) at += Vector3.left * ((right ? 1f : -1f) * across * size * 0.42f);       // 세로로 벤 길은 벤 사람의 팔 끝에 걸린다
-            Slash.Arc(at + Vector3.back * 0.7f, new Vector2(across, tall) * size, start, sweep, tilt, 0.26f * size, tint, seconds);
+            var radius = new Vector2(across, tall) * size;
+            bool upright = act == DotAct.Rise || act == DotAct.Dive;
+            float touch = upright ? right ? 0f : 180f : 270f, met = 0f;
+            for (int turn = -2; turn <= 2; turn++)               // 같은 자리를 한 바퀴 더하거나 덜어, 이 칼이 실제로 지나는 때를 찾는다
+            {
+                float u = (touch + 360f * turn - start) / sweep;
+                if (u > 0f && u < 1f) met = u;
+            }
+            Vector2 pass = upright ? new Vector2(right ? radius.x : -radius.x, 0f) : new Vector2(0f, -radius.y);
+            return (pass, radius, start, sweep, tilt, met);
+        }
+
+        /// <summary>칼이 지나간 길. 몸짓이 휘두르는 쪽을 그대로 따르고, 언제나 <paramref name="chest"/> 를 가른다.</summary>
+        private static void Cut(DotAct act, Vector3 chest, bool right, Color tint, float size, float seconds)
+        {
+            var (pass, radius, start, sweep, tilt, _) = Through(act, right, size);
+            Slash.Arc(chest, radius, start, sweep, tilt, 0.26f * size, tint, seconds, 0f, pass);
+        }
+
+        /// <summary>무거운 칼이 지나가는 길. <paramref name="meet"/> 초에 가슴에 닿는다.</summary>
+        private static void Heft(DotAct act, Vector3 chest, bool right, float size, float width, Color tint, float meet, float linger)
+        {
+            var (pass, radius, start, sweep, tilt, met) = Through(act, right, size);
+            Slash.Heavy(chest, radius, start, sweep, tilt, width, tint, meet, linger, met, pass);
         }
 
         /// <summary>한 번 눌렀으면 이 절초의 남은 것을 모두 건너뛴다.</summary>
@@ -417,7 +498,7 @@ namespace Jianghu.Unity.Game
         /// <summary>멎은 시간과 상관없이 흐르는 한 박자. 한 번 누르면 이 절초의 남은 박자를 모두 건너뛴다.</summary>
         private IEnumerator Beat(float seconds)
         {
-            for (float t = 0f; t < seconds && !skipping; t += Time.unscaledDeltaTime * Pace)
+            for (float t = 0f; t < seconds && !skipping; t += Tick.Step * Pace)
             {
                 skipping |= Press.Go();
                 yield return null;
@@ -445,7 +526,7 @@ namespace Jianghu.Unity.Game
 
         private static IEnumerator Fade(CanvasGroup group, float seconds)
         {
-            for (float t = 0f; t < seconds && group != null; t += Time.unscaledDeltaTime) { group.alpha = 1f - t / seconds; yield return null; }
+            for (float t = 0f; t < seconds && group != null; t += Tick.Step) { group.alpha = 1f - t / seconds; yield return null; }
             if (group != null) Object.Destroy(group.gameObject);
         }
 
@@ -455,7 +536,7 @@ namespace Jianghu.Unity.Game
             Image light = InkUi.Fill(Root, "Blaze", Color.clear);
             InkUi.Place(light.gameObject, 0, 0, 1, 1);
             light.transform.SetAsFirstSibling();
-            for (float t = 0f; t < seconds && light != null; t += Time.unscaledDeltaTime)
+            for (float t = 0f; t < seconds && light != null; t += Tick.Step)
             {
                 float left = 1f - t / seconds;
                 light.color = new Color(1f, 0.99f, 0.96f, strength * 0.6f * left * left);          // 다 덮으면 동작이 끊겨 보인다

@@ -105,6 +105,7 @@ namespace Jianghu.Unity.Game
                 MartialArt art = lesson.Art;
                 LessonBlock block = sect.BlockOf(state, lesson);
                 bool open = block == LessonBlock.None, book = sect.Books(state) > 0;
+                if (lesson.Ultimate) { y = ShowUltimate(rows, lesson, block, y); continue; }
                 Text name = InkUi.Label(rows, "Name", art.Name, 29, open || block == LessonBlock.Known ? InkUi.Black : InkUi.Ash, TextAnchor.MiddleLeft, true);
                 InkUi.Pin(name.gameObject, 0f, 1f, 34, y - 4, 190, 42, 0f, 1f);
                 AffinityGrade fit = Affinity.Of(state.Alignment, art);
@@ -124,7 +125,29 @@ namespace Jianghu.Unity.Game
             rows.sizeDelta = new Vector2(0f, -y + 12f);
         }
 
-        private static string Reason(LessonBlock block) => block == LessonBlock.Known ? "익힘" : block == LessonBlock.Grudge ? "원한" : block == LessonBlock.MembersOnly ? "문하생 전용" : block == LessonBlock.Merit ? "공적 부족" : "심득 부족";
+        /// <summary>절대비기 한 자리. 먹빛 바탕에 금빛으로 서고, 무엇이 다른지 한 줄로 보인다.</summary>
+        private float ShowUltimate(RectTransform rows, SectArt lesson, LessonBlock block, float y)
+        {
+            MartialArt art = lesson.Art;
+            Image bed = InkUi.Panel(rows, "Ultimate", 0.95f, Cut.Card);
+            InkUi.Place(bed.gameObject, 0, 1, 1, 1, 20, y - 152f, 24, -y);
+            Text name = InkUi.Label(rows, "Name", art.Name, 38, InkUi.Gold, TextAnchor.MiddleLeft, true);
+            InkUi.Pin(name.gameObject, 0f, 1f, 46, y - 12, 330, 52, 0f, 1f);
+            Text kind = InkUi.Label(rows, "Kind", "절대비기 · " + Describe.Weapon(art.Discipline) + (art.Kind == ArtKind.Attack ? "법" : ""), 21, InkUi.Paper);
+            InkUi.Pin(kind.gameObject, 0f, 1f, 60 + name.preferredWidth, y - 18, 260, 42, 0f, 1f);
+            Text rule = InkUi.Label(rows, "Words", art.Secret.Words, 23, InkUi.Paper);
+            InkUi.Pin(rule.gameObject, 0f, 1f, 48, y - 64, 640, 34, 0f, 1f);
+            Text tale = InkUi.Label(rows, "Tale", SecretArts.TaleOf(art), 20, InkUi.Faint);
+            InkUi.Pin(tale.gameObject, 0f, 1f, 48, y - 100, 700, 34, 0f, 1f);
+            StoryScene trial = App.Library.SceneOf(sect.TrialScene);
+            bool ready = block == LessonBlock.Trial && App.Library.IsReady(trial, App.State);
+            Button ask = InkUi.Button(rows, "Trial", block == LessonBlock.Trial ? ready ? "시험" : "며칠 뒤" : block == LessonBlock.Merit ? "공적 " + sect.NeedOf(App.State, lesson) : Reason(block), 23, () => { Chosen = trial; done = true; }, ready);
+            InkUi.Pin(ask.gameObject, 1f, 1f, -46, y - 22, 180, 56, 1f, 1f);
+            ask.interactable = ready;
+            return y - 168f;
+        }
+
+        private static string Reason(LessonBlock block) => block == LessonBlock.Known ? "익힘" : block == LessonBlock.Grudge ? "원한" : block == LessonBlock.MembersOnly ? "문하생 전용" : block == LessonBlock.SecretFirst ? "비전 먼저" : block == LessonBlock.Merit ? "공적 부족" : "심득 부족";
 
         private void Learn(SectArt lesson)
         {

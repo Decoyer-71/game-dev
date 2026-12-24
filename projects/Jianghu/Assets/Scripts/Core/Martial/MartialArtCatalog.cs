@@ -46,14 +46,14 @@ namespace Jianghu.Core.Martial
             return null;
         }
 
-        /// <summary>이름으로 찾는다. 무공명은 138종이 전부 고유하다(테스트로 고정).</summary>
+        /// <summary>이름으로 찾는다. 무공명은 138종이 전부 고유하다(테스트로 고정). 절대비기(<see cref="SecretArts"/>)도 찾아 준다.</summary>
         public static MartialArt ByName(string name)
         {
             for (int i = 0; i < AllArts.Count; i++)
             {
                 if (AllArts[i].Name == name) return AllArts[i];
             }
-            return null;
+            return SecretArts.ByName(name);
         }
 
         public static List<MartialArt> BySchool(string school)

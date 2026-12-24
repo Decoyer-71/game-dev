@@ -88,7 +88,7 @@ namespace Jianghu.Unity.Game
             const float circle = 2.6f;
             Sound.Play("heal", 0.7f, 0.8f);
             int lit = 0;
-            for (float t = 0f; t < circle && !hurry; t += Time.unscaledDeltaTime)
+            for (float t = 0f; t < circle && !hurry; t += Tick.Step)
             {
                 float p = t / circle;
                 Draw(t, Mathf.Lerp(0.35f, 1f, p));
@@ -105,7 +105,7 @@ namespace Jianghu.Unity.Game
             ((RectTransform)stamp.transform).anchoredPosition = new Vector2(-420f, -20f);
             float hold = great ? 2.1f : 1.4f;
             yield return null;
-            for (float t = 0f; t < hold; t += Time.unscaledDeltaTime)
+            for (float t = 0f; t < hold; t += Tick.Step)
             {
                 veil.color = new Color(great ? 1f : tint.r, great ? 0.9f : tint.g, great ? 0.6f : tint.b, Mathf.Clamp01(1f - t / 0.5f) * (great ? 0.85f : 0.4f));
                 Draw(circle + t * (great ? 2.2f : 1f), great ? 1.7f : 1.1f);

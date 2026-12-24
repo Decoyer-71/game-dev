@@ -60,7 +60,7 @@ namespace Jianghu.Unity
             AudioSource speaking = speaker;
             AudioClip said = speaking != null ? speaking.clip : null;
             float from = speaking != null ? speaking.volume : 0f;
-            for (float t = 0f; t < seconds && speaking != null && speaking.clip == said; t += Time.unscaledDeltaTime)
+            for (float t = 0f; t < seconds && speaking != null && speaking.clip == said; t += Tick.Step)
             {
                 speaking.volume = from * (1f - t / seconds);
                 yield return null;

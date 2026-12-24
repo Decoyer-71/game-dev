@@ -136,7 +136,7 @@ namespace Jianghu.Unity.Game
 
         private void Update()
         {
-            clock += Time.unscaledDeltaTime;
+            clock += Tick.Step;
             foreach (Stroke stroke in strokes)
             {
                 float t = clock - stroke.Born;

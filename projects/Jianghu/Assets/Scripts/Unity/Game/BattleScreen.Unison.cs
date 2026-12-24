@@ -83,7 +83,7 @@ namespace Jianghu.Unity.Game
             if (bust == null) yield break;
             RawImage face = InkUi.Picture(parent, "Bust " + look, bust);
             RectTransform rect = InkUi.Pin(face.gameObject, 0f, 0f, -1200, 0, tall * bust.width / bust.height, tall, 0f, 0f);
-            for (float t = 0f; face != null; t += Time.unscaledDeltaTime)
+            for (float t = 0f; face != null; t += Tick.Step)
             {
                 float rush = 1f - Mathf.Clamp01((t - after) / 0.2f);
                 rect.anchoredPosition = new Vector2(x + t * 26f - rush * rush * 1400f, 0f);

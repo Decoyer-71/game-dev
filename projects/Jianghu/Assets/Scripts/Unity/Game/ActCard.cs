@@ -29,7 +29,7 @@ namespace Jianghu.Unity.Game
         {
             yield return App.Uncover(0.9f);
             clicked = false;
-            for (float t = 0f; t < 3.2f && !clicked && !Press.Go(); t += Time.unscaledDeltaTime) yield return null;
+            for (float t = 0f; t < 3.2f && !clicked && !Press.Go(); t += Tick.Step) yield return null;
             yield return App.Cover(0.7f);
         }
     }

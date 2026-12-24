@@ -14,10 +14,13 @@ namespace Jianghu.Core.Journey
 
         /// <summary>비전 — 문하생에게만 가르친다. 빼앗을 수는 있다.</summary>
         public bool Secret { get; internal set; }
+
+        /// <summary>절대비기 — 비전까지 익힌 문하생이 장문의 시험(<see cref="Sect.TrialScene"/>)을 이겨야 얻는다. 비급으로는 얻지 못한다.</summary>
+        public bool Ultimate { get; internal set; }
     }
 
     /// <summary>지금 왜 배울 수 없는가.</summary>
-    public enum LessonBlock { None = 0, Known = 1, Grudge = 2, MembersOnly = 3, Merit = 4, Lore = 5 }
+    public enum LessonBlock { None = 0, Known = 1, Grudge = 2, MembersOnly = 3, Merit = 4, Lore = 5, SecretFirst = 6, Trial = 7 }
 
     /// <summary>
     /// 문파의 연무장(<c>Story/sects.txt</c>). 위력적인 무공은 저마다 임자가 있고, 배우는 길은 셋이다.
@@ -50,11 +53,14 @@ namespace Jianghu.Core.Journey
         public string SparScene { get; private set; }
         public string StormScene { get; private set; }
 
+        /// <summary>절대비기를 건 시험의 장면. 없으면 빈 문자열.</summary>
+        public string TrialScene { get; private set; }
+
         /// <summary>연무장에 세운 그림과 높이. 없으면 빈 문자열.</summary>
         public string Prop { get; private set; }
         public double PropHeight { get; private set; }
 
-        internal string JoinMark { get; private set; }
+        public string JoinMark { get; private set; }
         internal IReadOnlyList<StoryCondition> Shown { get; private set; }
 
         /// <summary>연무장이 열렸는가. '보임' 가운데 하나만 맞으면 된다.</summary>
@@ -96,11 +102,21 @@ namespace Jianghu.Core.Journey
         public LessonBlock BlockOf(JourneyState state, SectArt lesson)
         {
             if (state.Find(lesson.Art.Name) != null) return LessonBlock.Known;
+            if (lesson.Ultimate) return BlockOfUltimate(state, lesson);
             if (Books(state) > 0) return LessonBlock.None;
             if (HoldsGrudge(state)) return LessonBlock.Grudge;
             if (lesson.Secret && !IsMember(state)) return LessonBlock.MembersOnly;
             if (MeritOf(state) < NeedOf(state, lesson)) return LessonBlock.Merit;
             return state.Lore < LoreOf(state, lesson) ? LessonBlock.Lore : LessonBlock.None;
+        }
+
+        /// <summary>절대비기의 문턱. 다 갖추었으면 <see cref="LessonBlock.Trial"/> — 남은 것은 시험뿐이다.</summary>
+        private LessonBlock BlockOfUltimate(JourneyState state, SectArt lesson)
+        {
+            if (HoldsGrudge(state)) return LessonBlock.Grudge;
+            if (!IsMember(state)) return LessonBlock.MembersOnly;
+            foreach (SectArt each in Arts) if (each.Secret && state.Find(each.Art.Name) == null) return LessonBlock.SecretFirst;
+            return MeritOf(state) < NeedOf(state, lesson) ? LessonBlock.Merit : LessonBlock.Trial;
         }
 
         /// <summary>전수받는다. 비급이 있으면 그것을 먼저 쓴다 — 심득도 날도 들지 않지만 스승도 없다.</summary>
@@ -121,7 +137,7 @@ namespace Jianghu.Core.Journey
             var sect = new Sect
             {
                 Name = b.Name, PlaceName = b.Get("장소"), At = FieldPoint.Parse(b.Get("자리")), About = string.Join("\n", b.Body), JoinMark = b.Get("입문"),
-                Friends = b.GetList("벗"), SparScene = b.Get("대련"), StormScene = b.Get("도장깨기"),
+                Friends = b.GetList("벗"), SparScene = b.Get("대련"), StormScene = b.Get("도장깨기"), TrialScene = b.Get("시험"),
             };
             string[] prop = b.Get("그림").Split(' ');
             sect.Prop = prop[0];
@@ -133,14 +149,14 @@ namespace Jianghu.Core.Journey
             foreach (School each in SchoolCatalog.All) if (each.Name == b.Name) school = each;
             sect.Alignment = school == null ? throw new FormatException("없는 문파다 — " + b.Name) : school.Alignment;
             var arts = new List<SectArt>();
-            foreach (string key in new[] { "무공", "비전" })
+            foreach (string key in new[] { "비기", "무공", "비전" })
                 foreach (string item in b.GetList(key))
                 {
                     int cut = item.LastIndexOf(' ');
                     MartialArt art = cut < 0 ? null : StoryLibrary.FindArt(item.Substring(0, cut).Trim());
                     if (art == null) throw new FormatException(b.Name + ": 무공은 '이름 공적' 이다 — " + item);
                     if (art.School != b.Name) throw new FormatException(b.Name + ": 이 문파의 무공이 아니다 — " + art.Name);
-                    arts.Add(new SectArt { Art = art, Merit = int.Parse(item.Substring(cut + 1)), Secret = key == "비전" });
+                    arts.Add(new SectArt { Art = art, Merit = int.Parse(item.Substring(cut + 1)), Secret = key == "비전", Ultimate = key == "비기" });
                 }
             sect.Arts = arts;
             return sect;

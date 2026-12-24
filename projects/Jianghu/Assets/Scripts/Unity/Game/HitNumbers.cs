@@ -72,6 +72,13 @@ namespace Jianghu.Unity.Game
             LateUpdate();
         }
 
+        /// <summary>떠 있는 숫자를 모두 걷는다.</summary>
+        public void Clear()
+        {
+            foreach (Entry entry in stack) Destroy(entry.Rect.gameObject);
+            stack.Clear();
+        }
+
         private static void Dye(Entry entry, int row)
         {
             for (int i = 0; i < entry.Letters.Length; i++)
@@ -86,10 +93,10 @@ namespace Jianghu.Unity.Game
             for (int i = stack.Count - 1; i >= 0; i--)
             {
                 Entry entry = stack[i];
-                entry.Clock += Time.unscaledDeltaTime;
+                entry.Clock += Tick.Step;
                 if (entry.Clock > Gone) { Destroy(entry.Rect.gameObject); stack.RemoveAt(i); continue; }
                 if (!entry.Cooled && entry.Clock > Burn) { entry.Cooled = true; Dye(entry, (int)entry.Ink); }
-                entry.Raised = Mathf.Lerp(entry.Raised, entry.Lift, 1f - Mathf.Exp(-22f * Time.unscaledDeltaTime));
+                entry.Raised = Mathf.Lerp(entry.Raised, entry.Lift, 1f - Mathf.Exp(-22f * Tick.Step));
                 float grow = Mathf.Max(0f, 1f - entry.Clock / (Burn * 1.6f)), leave = Mathf.Clamp01((entry.Clock - Stay) / (Gone - Stay));
                 entry.Rect.anchoredPosition = at + Vector2.up * (entry.Raised + leave * 18f);
                 entry.Rect.localScale = Vector3.one * (1f + 0.75f * grow);

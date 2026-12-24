@@ -16,8 +16,8 @@ namespace Jianghu.Core.Martial
     /// </summary>
     public sealed class MartialArt
     {
-        public string Id { get; }
-        public string Name { get; }
+        public string Id { get; private set; }
+        public string Name { get; private set; }
 
         /// <summary>
         /// 출처 문파(門派). 예: "점창파". 비어 있으면 **강호무학** — 문파에 속하지 않은 낭인의 무학이다.
@@ -221,7 +221,7 @@ namespace Jianghu.Core.Martial
             if (string.IsNullOrEmpty(name)) throw new ArgumentException("무공 이름은 비어 있을 수 없다.", nameof(name));
 
             Id = id;
-            Name = name;
+            Name = Roots = name;
             School = school ?? string.Empty;
             Discipline = discipline;
             Alignment = alignment;
@@ -277,6 +277,22 @@ namespace Jianghu.Core.Martial
             return new MartialArt(id, name, school, discipline, alignment, 0, 0, 0, 0,
                 maxQiBonus, powerBonusPercent, evasionBonus, initiativeBonus, null,
                 kind: discipline == Discipline.InnerArt ? ArtKind.Internal : ArtKind.Movement);
+        }
+
+        /// <summary>수치가 나오는 글자들. 보통은 이름이 곧 글자이고, 절대비기만 세상에 알려진 이름과 글자가 다르다.</summary>
+        public string Roots { get; private set; }
+
+        /// <summary>절대비기의 규칙. 절대비기가 아니면 null.</summary>
+        public SecretRule Secret { get; private set; }
+
+        /// <summary>글자로 지은 무공에 세상이 부르는 이름과 규칙을 입힌다.</summary>
+        internal static MartialArt AsSecret(MartialArt body, string id, string name, SecretRule rule)
+        {
+            var art = (MartialArt)body.MemberwiseClone();
+            art.Id = id;
+            art.Name = name;
+            art.Secret = rule;
+            return art;
         }
 
         /// <summary>문파에 속하지 않은 강호무학인가.</summary>

@@ -96,9 +96,9 @@ namespace Jianghu.Unity.Game
         {
             Text name = InkUi.Label(detail, "Name", art.Art.Name, 48, InkUi.Black, TextAnchor.MiddleLeft, true);
             InkUi.Pin(name.gameObject, 0f, 1f, 40, -28, 560, 66, 0f, 1f);
-            Text kind = InkUi.Label(detail, "Kind", (art.Art.IsWandererArt ? "강호" : art.Art.School) + "   " + Describe.Weapon(art.Art.Discipline) + (art.Art.Kind == ArtKind.Attack ? "법   " + Held(art.Art) : "")
+            Text kind = InkUi.Label(detail, "Kind", (art.Art.IsWandererArt ? "강호" : art.Art.School) + "   " + (art.Art.Secret != null ? "절대비기   " : "") + Describe.Weapon(art.Art.Discipline) + (art.Art.Kind == ArtKind.Attack ? "법   " + Held(art.Art) : "")
                 + (art.Art.QiCost > 0 ? "   기력 " + art.Art.QiCost : ""), 24, InkUi.Ash);
-            InkUi.Pin(kind.gameObject, 0f, 1f, 42, -98, 420, 34, 0f, 1f);
+            InkUi.Pin(kind.gameObject, 0f, 1f, 42, -98, 570, 34, 0f, 1f);
             // 성취는 숫자 대신 붉은 먹점으로 찬다.
             for (int i = 0; i < MartialStage.MaxStage; i++)
             {
@@ -120,6 +120,7 @@ namespace Jianghu.Unity.Game
 
             ShowPower(art);
             ShowTraits(art);
+            if (art.Art.Secret != null) ShowSecret(art.Art);
 
             bool worn = App.State.EquippedIn(art.Art.Kind) == art, wield = App.State.CanWield(art.Art);
             Button equip = InkUi.Button(detail, "Equip", worn ? "장착 중" : wield ? "장착" : ShopScreen.KindOf(art.Art.Discipline) + " 필요", 25, () => { App.State.Equip(art); Refresh(); }, true);
@@ -203,6 +204,17 @@ namespace Jianghu.Unity.Game
                 InkUi.Pin(text.gameObject, 1f, 1f, -10, y, 214, 38, 1f, 1f);
                 y -= 42f;
             }
+        }
+
+        /// <summary>절대비기만의 한 줄. 단추 바로 위에 금빛으로 선다.</summary>
+        private void ShowSecret(MartialArt art)
+        {
+            Image bed = InkUi.Panel(detail, "Secret", 0.95f, Cut.Card);
+            InkUi.Place(bed.gameObject, 0, 0, 1, 0, 36, 112, 30, -200);
+            Text rule = InkUi.Label(bed.transform, "Words", art.Secret.Words, 26, InkUi.Gold, TextAnchor.MiddleLeft, true);
+            InkUi.Place(rule.gameObject, 0, 0.46f, 1, 1, 28, 0, 20, 4);
+            Text tale = InkUi.Label(bed.transform, "Tale", SecretArts.TaleOf(art), 20, InkUi.Paper);
+            InkUi.Place(tale.gameObject, 0, 0, 1, 0.46f, 28, 8, 20, 0);
         }
 
         private bool training;

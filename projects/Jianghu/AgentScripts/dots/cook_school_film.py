@@ -3,7 +3,7 @@
 python AgentScripts/dots/cook_school_film.py <영상 폴더>   (projects/Jianghu 에서)
 
 폴더에는 영문 이름(NAMES)의 mp4 를 둔다. 화면과 소리를 나눠 굽고, 소리의 크기는 모두 같게 맞춘다.
-자리(고요 · 터짐)는 Schools/자리.txt 에 적는다.
+터지기 시작하는 초는 Schools/자리.txt 에 적는다.
 """
 import os
 import subprocess

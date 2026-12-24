@@ -77,6 +77,7 @@ namespace Jianghu.Unity.Stage
             var eyeGo = new GameObject("Eye");
             eyeGo.transform.SetParent(transform, false);
             eye = eyeGo.AddComponent<Camera>();
+            view = eyeGo.transform;
             eye.nearClipPlane = 0.3f;
             eye.farClipPlane = 120f;
             eye.clearFlags = CameraClearFlags.SolidColor;
@@ -138,14 +139,14 @@ namespace Jianghu.Unity.Stage
         {
             if (!Mathf.Approximately(dusk, duskTo))
             {
-                dusk = Mathf.MoveTowards(dusk, duskTo, Time.unscaledDeltaTime * duskSpeed);
+                dusk = Mathf.MoveTowards(dusk, duskTo, Tick.Step * duskSpeed);
                 current?.Set?.Painted.Shade(dusk, current.Mood.Dark);
                 corner.intensity.value = Mathf.Lerp(PlainCorner, 0.44f, dusk);
                 if (shaft == null && dusk > 0f) shaft = LightShaft.Make(eye.transform);
                 if (shaft != null) shaft.GetComponent<LightShaft>().Show(dusk, current.Mood.Sun);
             }
             Shader.SetGlobalFloat(SplitId, split);
-            split = Mathf.MoveTowards(split, 0f, Time.unscaledDeltaTime * (0.016f + split * 5f));
+            split = Mathf.MoveTowards(split, 0f, Tick.Step * (0.016f + split * 5f));
         }
 
         // ─────────────── 도트 칸 ───────────────
@@ -353,7 +354,7 @@ namespace Jianghu.Unity.Stage
         {
             float fromSat = grade.saturation.value, toSat = Mathf.Lerp(12f, -46f, amount);
             float fromExp = grade.postExposure.value, toExp = current.Mood.Exposure - amount * 0.85f;
-            for (float t = 0f; t < seconds; t += Time.unscaledDeltaTime)
+            for (float t = 0f; t < seconds; t += Tick.Step)
             {
                 grade.saturation.value = Mathf.Lerp(fromSat, toSat, t / seconds);
                 grade.postExposure.value = Mathf.Lerp(fromExp, toExp, t / seconds);
@@ -367,18 +368,18 @@ namespace Jianghu.Unity.Stage
 
         private void LateUpdate()
         {
-            shotClock = Mathf.Min(shotSeconds, shotClock + Time.unscaledDeltaTime);
+            shotClock = Mathf.Min(shotSeconds, shotClock + Tick.Step);
             ApplyShot(Current());
 
             if (punch > 0f)
             {
                 eye.fieldOfView -= punch;
-                punch = Mathf.MoveTowards(punch, 0f, Time.unscaledDeltaTime * 14f);
+                punch = Mathf.MoveTowards(punch, 0f, Tick.Step * 14f);
             }
             if (shake > 0f)
             {
                 eye.transform.position += (Vector3)(Random.insideUnitCircle * shake);
-                shake = Mathf.MoveTowards(shake, 0f, Time.unscaledDeltaTime * 0.9f);
+                shake = Mathf.MoveTowards(shake, 0f, Tick.Step * 0.9f);
             }
             Darken();
             FitCells();
@@ -387,6 +388,11 @@ namespace Jianghu.Unity.Stage
 
         /// <summary>카메라가 돈 만큼. 참격과 이펙트가 이만큼 돌아 카메라를 마주 본다.</summary>
         public static Quaternion Around { get; private set; } = Quaternion.identity;
+
+        private static Transform view;
+
+        /// <summary>그 점을 눈 쪽으로 당긴 자리. 몸보다 앞에 그려지면서도 화면에서는 언제나 그 점 위에 있다 — 카메라가 어디로 돌든 옆으로 밀리지 않는다.</summary>
+        public static Vector3 Before(Vector3 at, float near) => view == null || near == 0f ? at : Vector3.MoveTowards(at, view.position, near);
 
         /// <summary>카메라가 바라보는 자리.</summary>
         public Vector3 Pivot { get; private set; }
@@ -431,6 +437,9 @@ namespace Jianghu.Unity.Stage
 
         /// <summary>강한 절초 — 낮게 내려가 작은 인물과 그 뒤의 큰 얼굴을 한 화면에 담는다.</summary>
         public static readonly StageShot Gather = new StageShot { X = -0.9f, Height = 1.5f, Distance = 8.6f, Pitch = 3f, Fov = 33f };
+
+        /// <summary>배경의 큰 얼굴을 가리지 않게 작은 인물을 왼쪽 아래에 둔다.</summary>
+        public static readonly StageShot Corner = new StageShot { X = 1.6f, Height = 2.85f, Distance = 8.6f, Pitch = 3f, Fov = 33f };
 
         /// <summary>강한 절초의 칼이 떨어지는 자리.</summary>
         public static StageShot Strike(float x, float roll) => new StageShot { X = x * 0.85f, Height = 1.7f, Distance = 7.6f, Pitch = 4f, Fov = 34f, Roll = roll };

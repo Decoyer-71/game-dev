@@ -4,6 +4,7 @@ namespace Jianghu.Unity.Stage
 {
     /// <summary>
     /// 빛의 참격 — 가늘고 긴 선(<see cref="Line"/>)과 크게 휘는 호(<see cref="Arc"/>). 흰 심지를 기운의 빛깔이 감싼다.
+    /// 자리는 맞는 사람의 몸 위 한 점을 그대로 넘긴다 — 몸 앞으로 당겨 그리는 일(<see cref="near"/>)은 여기서 매 순간 한다.
     /// 그림 없이 그때그때 만든다. 시간이 멎어도 조금씩 흘러, 멈춘 순간에도 살아 있다.
     /// </summary>
     public sealed class Slash : MonoBehaviour
@@ -27,7 +28,12 @@ namespace Jianghu.Unity.Stage
         private float start, sweep, length, width, seconds, clock, delay, turn;
         private bool curved, spiral;
         private Run run;
-        private float contact, wave, bends, phase;
+        private float contact, met = 1f, wave, bends, phase;
+        private Vector3 center;
+        /// <summary>길 위의 이 점이 <see cref="center"/> 에 놓인다. 카메라가 도는 동안에도 그 자리를 벗어나지 않는다.</summary>
+        private Vector2 pass;
+        /// <summary>몸보다 이만큼 눈 쪽에 그린다(m). 음수면 몸 뒤다.</summary>
+        private float near = 0.7f;
         private readonly Vector3[] points = new Vector3[Steps * 4];
 
         /// <param name="angle">선이 기운 정도(도).</param>
@@ -39,17 +45,19 @@ namespace Jianghu.Unity.Stage
 
         /// <param name="radius">호의 가로 · 세로 반지름. 납작할수록 누워서 도는 것처럼 보인다.</param>
         /// <param name="start">시작하는 각도, <paramref name="sweep"/> 은 도는 각도(도).</param>
-        public static void Arc(Vector3 center, Vector2 radius, float start, float sweep, float tilt, float width, Color tint, float seconds, float delay = 0f)
+        public static void Arc(Vector3 center, Vector2 radius, float start, float sweep, float tilt, float width, Color tint, float seconds, float delay = 0f, Vector2 pass = default)
         {
             Slash made = Make(center, tilt, width, tint, seconds, delay);
             made.curved = true;
+            made.pass = pass;
             made.radius = radius;
             made.start = start * Mathf.Deg2Rad;
             made.sweep = sweep * Mathf.Deg2Rad;
         }
 
-        /// <summary>무거운 호. 느리게 떠나 <paramref name="meet"/> 초에 가장 빠르게 닿고, 닿은 뒤에야 흩어진다.</summary>
-        public static void Heavy(Vector3 center, Vector2 radius, float start, float sweep, float tilt, float width, Color tint, float meet, float linger = 0.45f)
+        /// <summary>무거운 호. 느리게 떠나 <paramref name="meet"/> 초에 가장 빠르게 닿고, 닿은 뒤에야 마저 지나가며 흩어진다.</summary>
+        /// <param name="met">닿는 자리가 길의 어디쯤인가(0~1).</param>
+        public static void Heavy(Vector3 center, Vector2 radius, float start, float sweep, float tilt, float width, Color tint, float meet, float linger = 0.45f, float met = 1f, Vector2 pass = default)
         {
             Slash made = Make(center, tilt, width, tint, meet + linger, 0f);
             made.curved = true;
@@ -58,17 +66,20 @@ namespace Jianghu.Unity.Stage
             made.sweep = sweep * Mathf.Deg2Rad;
             made.run = Run.Swell;
             made.contact = meet / (meet + linger);
+            made.met = met;
+            made.pass = pass;
         }
 
         /// <summary>물길. 여러 가닥이 엇갈려 굽이치며 흐른다.</summary>
         /// <param name="height">굽이의 높이, <paramref name="bends"/> 는 굽이의 수.</param>
-        public static void Stream(Vector3 center, float angle, float length, float height, float bends, int strands, float width, Color tint, float seconds)
+        public static void Stream(Vector3 center, float angle, float length, float height, float bends, int strands, float width, Color tint, float seconds, bool behind = false)
         {
             float phase = Random.Range(0f, 6.28f);
             for (int i = 0; i < strands; i++)
             {
-                Slash made = Make(center + new Vector3(0f, (i - (strands - 1) * 0.5f) * width * 0.9f, i * 0.05f), angle, width * (i % 2 == 0 ? 1f : 0.45f), i % 2 == 0 ? tint : Color.Lerp(tint, Color.white, 0.5f), seconds * (1f + 0.12f * i), i * 0.035f);
+                Slash made = Make(center + new Vector3(0f, (i - (strands - 1) * 0.5f) * width * 0.9f, 0f), angle, width * (i % 2 == 0 ? 1f : 0.45f), i % 2 == 0 ? tint : Color.Lerp(tint, Color.white, 0.5f), seconds * (1f + 0.12f * i), i * 0.035f);
                 made.length = length;
+                if (behind) made.near = -0.3f;
                 made.wave = height * (1f - 0.12f * i);
                 made.bends = bends;
                 made.phase = phase + i * 0.55f;
@@ -146,6 +157,7 @@ namespace Jianghu.Unity.Stage
             slash.body.sortingOrder = 5;
             slash.block = new MaterialPropertyBlock();
             slash.turn = tilt;
+            slash.center = center;
             slash.width = width;
             slash.tint = tint;
             slash.seconds = seconds;
@@ -168,12 +180,13 @@ namespace Jianghu.Unity.Stage
 
         private void LateUpdate()
         {
-            clock += Mathf.Max(Time.deltaTime, Time.unscaledDeltaTime * 0.35f);
+            clock += Mathf.Max(Time.deltaTime, Tick.Step * 0.35f);
             float p = (clock - delay) / seconds;
             if (p < 0f) return;
             if (p >= 1f) { Destroy(gameObject); return; }
 
-            transform.rotation = WorldStage.Around * Quaternion.Euler(0f, 0f, turn);
+            Quaternion facing = WorldStage.Around * Quaternion.Euler(0f, 0f, turn);
+            transform.SetPositionAndRotation(WorldStage.Before(center, near) - facing * (Vector3)pass, facing);
             float head, tail, thin;
             Course(p, out head, out tail, out thin);
             for (int i = 0; i < Steps; i++)
@@ -226,7 +239,7 @@ namespace Jianghu.Unity.Stage
                 case Run.Swell:
                     // 무거운 것은 떠나기가 느리다. 닿을 때 가장 굵고 가장 빠르다.
                     float near = Mathf.Clamp01(p / contact), left = Mathf.Clamp01((p - contact) / (1f - contact));
-                    head = Mathf.Pow(near, 3.4f);
+                    head = left > 0f ? Mathf.Lerp(met, 1f, 1f - Mathf.Pow(1f - Mathf.Clamp01(left * 2.5f), 2f)) : met * Mathf.Pow(near, 3.4f);
                     tail = left * left;
                     thin = Mathf.Lerp(0.45f, 1f, near) * (1f - 0.55f * left);
                     return;

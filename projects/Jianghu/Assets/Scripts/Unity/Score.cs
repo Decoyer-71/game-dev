@@ -92,7 +92,7 @@ namespace Jianghu.Unity
         private void Update()
         {
             if (wanted != playing) Change();
-            float step = Time.unscaledDeltaTime / FadeSeconds * Loud;
+            float step = Tick.Step / FadeSeconds * Loud;
             now.volume = Mathf.MoveTowards(now.volume, Loud, step);
             if (!before.isPlaying) return;
             before.volume = Mathf.MoveTowards(before.volume, 0f, step);

@@ -3,6 +3,7 @@ using Jianghu.Core.Martial;
 // 실행:  unity command script run --file AgentScripts/dots/ScreenTour.cs --entry ScreenTour.Run --args '["<폴더>","Continue|~2|Arts|#무공|Back"]' --timeout 100
 // 걸음:  단추 이름(앞부분만 맞아도 된다) 누르기 · "#이름" 찍기 · "~초" 기다리기 · "@x z" 그 자리로 옮겨 서기 · "?이름" 있으면 누르기 · "^" 이야기를 넘겨 마을로 · "!이름 초" 0.25초마다 이어 찍기
 //        "*기세" 는 싸우는 중에 기세를 가득 채운다(절초를 바로 찍는다).
+//        "&이름 초" 는 초당 30장과 소리(이름.wav)를 받아 적기 시작하고, 뒤에 오는 "&" 가 다 적을 때까지 기다린다. ffmpeg 으로 묶는다. 화면이 느려져도 그림과 소리는 제때 맞는다.
 //        "*코드이름 값" 은 JourneyState 에 심득 등을 준다(심득 · 깨달음 · 은전).
 using System.Collections.Generic;
 using System.IO;
@@ -39,6 +40,43 @@ public static class ScreenTour
         throw new System.Exception("싸우는 중이 아니다");
     }
 
+    private const int Rate = 30;
+    private static bool filming;
+
+    /// <summary>게임의 시간을 한 장에 1/30초씩 밀며 그림과 소리를 함께 적는다.</summary>
+    private static System.Collections.IEnumerator Film(string folder, string name, int frames)
+    {
+        filming = true;
+        Time.captureFramerate = Rate;
+        AudioRenderer.Start();
+        int channels = AudioSettings.speakerMode == AudioSpeakerMode.Mono ? 1 : 2;
+        var sound = new List<float>();
+        var pause = new WaitForEndOfFrame();
+        for (int i = 0; i < frames; i++)
+        {
+            yield return pause;
+            using (var part = new Unity.Collections.NativeArray<float>(AudioRenderer.GetSampleCountForCaptureFrame() * channels, Unity.Collections.Allocator.Temp))
+            {
+                AudioRenderer.Render(part);
+                sound.AddRange(part);
+            }
+            Texture2D shot = ScreenCapture.CaptureScreenshotAsTexture();
+            File.WriteAllBytes(Path.Combine(folder, name + i.ToString("0000") + ".jpg"), shot.EncodeToJPG(93));
+            Object.Destroy(shot);
+        }
+        AudioRenderer.Stop();
+        Time.captureFramerate = 0;
+        using (var wav = new BinaryWriter(File.Create(Path.Combine(folder, name + ".wav"))))
+        {
+            int rate = AudioSettings.outputSampleRate, bytes = sound.Count * 2;
+            wav.Write(Encoding.ASCII.GetBytes("RIFF")); wav.Write(36 + bytes); wav.Write(Encoding.ASCII.GetBytes("WAVEfmt ")); wav.Write(16);
+            wav.Write((short)1); wav.Write((short)channels); wav.Write(rate); wav.Write(rate * channels * 2); wav.Write((short)(channels * 2)); wav.Write((short)16);
+            wav.Write(Encoding.ASCII.GetBytes("data")); wav.Write(bytes);
+            foreach (float s in sound) wav.Write((short)(Mathf.Clamp(s, -1f, 1f) * 32767f));
+        }
+        filming = false;
+    }
+
     public static async Task<string> Run(string folder, string steps)
     {
         Application.runInBackground = true;
@@ -57,6 +95,13 @@ public static class ScreenTour
                 string[] w = rest.Split(' ');
                 float end = Time.realtimeSinceStartup + float.Parse(w[1]);
                 for (int i = 0; Time.realtimeSinceStartup < end; i++) await Shot(folder, w[0] + i.ToString("00"));
+                continue;
+            }
+            if (step[0] == '&')
+            {
+                if (rest.Length == 0) { while (filming) await Task.Delay(100); continue; }
+                string[] w = rest.Split(' ');
+                Object.FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None).First(m => m.GetType().Name == "GameApp").StartCoroutine(Film(folder, w[0], (int)(float.Parse(w[1]) * Rate)));
                 continue;
             }
             if (step[0] == '^')      // 이야기를 넘겨 마을로 나온다

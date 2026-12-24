@@ -231,7 +231,7 @@ namespace Jianghu.Unity.Game
         {
             float from = curtain.color.a;
             curtain.raycastTarget = true;
-            for (float t = 0f; t < seconds && !Mathf.Approximately(from, to); t += Time.unscaledDeltaTime)
+            for (float t = 0f; t < seconds && !Mathf.Approximately(from, to); t += Tick.Step)
             {
                 curtain.color = new Color(0, 0, 0, Mathf.Lerp(from, to, t / seconds));
                 yield return null;
@@ -291,7 +291,7 @@ namespace Jianghu.Unity.Game
 
         private static IEnumerator Leave(CanvasGroup group)
         {
-            for (float t = 0f; t < Seconds; t += Time.unscaledDeltaTime)
+            for (float t = 0f; t < Seconds; t += Tick.Step)
             {
                 group.alpha = Mathf.Min(1f, t / 0.25f, (Seconds - t) / 0.6f);
                 yield return null;

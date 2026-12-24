@@ -113,7 +113,7 @@ namespace Jianghu.Unity.Game
 
         private void Update()
         {
-            float dt = Time.unscaledDeltaTime;
+            float dt = Tick.Step;
             since += dt;
             chainGroup.alpha = chain >= 2 || since < Linger ? Mathf.Clamp01((Linger - since) * 3f) * (count.text.Length > 0 && !count.text.StartsWith("1 ") ? 1f : 0f) : 0f;
             praise.transform.localScale = Vector3.Lerp(praise.transform.localScale, Vector3.one, 1f - Mathf.Exp(-16f * dt));

@@ -25,8 +25,8 @@ namespace Jianghu.Unity.Stage
             Flood(front, tint, 14f + 30f * heft, 6f + 4f * heft, 0.16f + 0.10f * heft);
             Embers(front, tint, Mathf.RoundToInt(10 + 22 * heft), 6f + 4f * heft);
             if (heft < 0.5f) return;
-            Slash.Line(front, 90f, 3.6f + 2.6f * heft, 0.035f + 0.02f * heft, Color.Lerp(tint, Color.white, 0.7f), 0.2f);
-            Slash.Halo(at + WorldStage.Around * Vector3.back * 0.5f, 0.9f + 0.75f * heft, 0.03f + 0.012f * heft, tint, 0.75f + 0.3f * heft);
+            Slash.Line(at, 90f, 3.6f + 2.6f * heft, 0.035f + 0.02f * heft, Color.Lerp(tint, Color.white, 0.7f), 0.2f);
+            Slash.Halo(at, 0.9f + 0.75f * heft, 0.03f + 0.012f * heft, tint, 0.75f + 0.3f * heft);
             Motes(at, tint, Mathf.RoundToInt(10 + 16 * heft), 0.7f + 0.5f * heft);
         }
 
@@ -35,10 +35,10 @@ namespace Jianghu.Unity.Stage
         {
             var cold = new Color(0.32f, 0.72f, 1.3f);
             Vector3 front = at + WorldStage.Around * Vector3.back * 0.9f;
-            DotSpell.Cast("shatter", front, 4.4f, true, new Color(1.5f, 1.5f, 1.5f), 0.95f);
+            DotSpell.Cast("shatter", at, 4.4f, true, new Color(1.5f, 1.5f, 1.5f), 0.95f);
             Flood(front, cold, 46f, 10f, 0.34f);
-            Slash.Line(front, 90f, 6f, 0.05f, Color.Lerp(cold, Color.white, 0.7f), 0.24f);
-            Slash.Halo(at + WorldStage.Around * Vector3.back * 0.5f, 1.9f, 0.045f, cold, 1.05f);
+            Slash.Line(at, 90f, 6f, 0.05f, Color.Lerp(cold, Color.white, 0.7f), 0.24f);
+            Slash.Halo(at, 1.9f, 0.045f, cold, 1.05f);
             Embers(front, cold, 34, 9f);
             Motes(at, cold, 30, 1.2f);
         }
@@ -47,7 +47,7 @@ namespace Jianghu.Unity.Stage
         public static void Embrace(Vector3 feet, Color tint, float seconds)
         {
             for (int i = 0; i < 4; i++)
-                Slash.Whirl(feet + new Vector3(0f, 0.25f + i * 0.5f, -0.3f), new Vector2(1.05f + 0.12f * i, 0.26f), 40f + i * 95f, i % 2 == 0 ? 420f : -420f, i % 2 == 0 ? 5f : -5f, 0.055f, tint, seconds * 0.8f, i * seconds * 0.09f);
+                Slash.Whirl(feet + new Vector3(0f, 0.25f + i * 0.5f, 0f), new Vector2(1.05f + 0.12f * i, 0.26f), 40f + i * 95f, i % 2 == 0 ? 420f : -420f, i % 2 == 0 ? 5f : -5f, 0.055f, tint, seconds * 0.8f, i * seconds * 0.09f);
             Flood(feet + new Vector3(0f, 0.8f, -0.9f), tint, 20f, 7f, seconds);
             Slash.Ring(feet + Vector3.up * 0.06f, 1.9f, 0.05f, tint, seconds * 0.7f);
             Motes(feet + Vector3.up * 0.8f, tint, 26, 0.9f);
@@ -189,7 +189,7 @@ namespace Jianghu.Unity.Stage
 
         private void LateUpdate()
         {
-            clock += Mathf.Max(Time.deltaTime, Time.unscaledDeltaTime * 0.5f);
+            clock += Mathf.Max(Time.deltaTime, Tick.Step * 0.5f);
             float p = (clock - delay) / seconds;
             if (p < 0f) return;
             if (p >= 1f) { Destroy(gameObject); return; }
