@@ -45,6 +45,9 @@ def paint(model, side, high, spots):
         tone = brush(model.rng, h, w)
         if ramp == 'lattice':
             color = np.where((tone < 0)[..., None], step('dark', -tone), step('paper', tone))
+        elif '|' in ramp:
+            names, which = ramp.split('|'), np.floor(np.maximum(tone, 0) / 10).astype(int)
+            color = np.select([(which == k)[..., None] for k in range(len(names))], [step(n, tone - k * 10) for k, n in enumerate(names)])
         else:
             color = step(ramp, tone)
         art[y:y + h, x:x + w] = color
@@ -64,6 +67,8 @@ def raise_mesh(name, model, side, high, spots):
         first = len(points)
         points += [(c[0], c[2], c[1]) for c in corners]
         n = np.cross(corners[1] - corners[0], corners[2] - corners[0])
+        if np.linalg.norm(n) < 1e-9:                             # 두 귀가 겹친 세모
+            n = np.cross(corners[2] - corners[0], corners[3] - corners[0])
         flip = np.dot(n, model.faces[len(faces)][1][0]) > 0      # 축을 바꿔 끼워 앞뒤가 뒤집힌다
         faces.append(tuple(first + k for k in ((0, 3, 2, 1) if flip else (0, 1, 2, 3))))
         at = [((x + 0.02 + u * (w - 0.04)) / side, 1 - (y + h - 0.02 - v * (h - 0.04)) / high) for u, v in uv]
@@ -134,7 +139,10 @@ def make(name):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     design = importlib.import_module('houses.' + name)
     model = kit.Model()
+    model.thrifty = getattr(design, 'THRIFTY', True)
     design.build(model)
+    if model.thrifty:
+        model.part_flush()
     side, high, spots = pack(model.sheets)
     art = paint(model, side, high, spots)
     body, uvs = raise_mesh(name, model, side, high, spots)

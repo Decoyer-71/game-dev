@@ -5,6 +5,7 @@ import numpy as np
 
 import kit
 
+THRIFTY = False        # 본보기라 면을 덜지 않는다
 TALL = 7.4            # 지도에 적힌 높이. 이 값으로 나눠 그림 높이 1 로 맞춘다
 
 HERE = os.path.dirname(os.path.abspath(__file__))
