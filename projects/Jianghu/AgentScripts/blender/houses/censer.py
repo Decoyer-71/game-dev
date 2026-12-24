@@ -2,7 +2,7 @@
 import math
 
 import kit
-from houses.rock import finish
+from houses.parts_rock import finish
 
 TALL = 1.2
 THRIFTY = False

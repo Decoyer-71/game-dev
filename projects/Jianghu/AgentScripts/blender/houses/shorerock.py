@@ -1,14 +1,9 @@
-"""물가에 흩어진 황록빛 이끼돌."""
-from houses.rock import finish
-from houses.stones import block
+"""물가의 납작한 바위 셋."""
 
-TALL = .9
-THRIFTY = False
+TALL, SEED = 0.9, 7
 
 
-def build(m):
-    for x,z,w,d,h,lean in [(0,.54,1.06,.78,.68,.09),(-.53,.21,.52,.5,.29,.05),
-                           (.56,.24,.78,.54,.37,-.04),(-.25,.015,.49,.3,.17,.03),
-                           (.79,.27,.29,.3,.21,-.05)]:
-        block(m,x,z,w,d,h,'tomb|stones_olive',.43,lean,light=-.48)
-    finish(m,TALL,75/43)
+def grow(g):
+    g.rock((0.02, 0, 0.35), (0.95, 0.72, 0.75), 'mat_cliff', cuts=15, moss=0.16, budget=320, seed=41, tint=0.92)
+    g.rock((-0.48, 0, 0.12), (0.62, 0.4, 0.5), 'mat_cliff', cuts=13, budget=200, seed=43, tint=0.92)
+    g.rock((0.5, 0, 0.1), (0.66, 0.46, 0.5), 'mat_cliff', cuts=13, moss=0.2, budget=210, seed=45, tint=0.92)

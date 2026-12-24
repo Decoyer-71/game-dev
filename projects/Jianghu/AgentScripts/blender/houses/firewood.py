@@ -1,7 +1,7 @@
 """쪼갠 장작 아홉 토막과 날이 박힌 도끼."""
 import numpy as np
 import kit
-from houses.rock import finish
+from houses.parts_rock import finish
 
 TALL = 1.2
 THRIFTY = False

@@ -22,7 +22,8 @@ public static class ScreenTour
     private static void Brim()
     {
         const BindingFlags All = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
-        Button button = Object.FindObjectsByType<Button>(FindObjectsInactive.Include, FindObjectsSortMode.None).First(b => b.name.StartsWith("Finisher"));
+        Button button = Object.FindObjectsByType<Button>(FindObjectsInactive.Include, FindObjectsSortMode.None).FirstOrDefault(b => b.name.StartsWith("Finisher"));
+        if (button == null) return;          // 아직 싸움이 아니다
         var seen = new HashSet<object>();
         var next = new Queue<(object item, int depth)>();
         next.Enqueue((button.onClick, 0));
@@ -104,6 +105,38 @@ public static class ScreenTour
                 Object.FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None).First(m => m.GetType().Name == "GameApp").StartCoroutine(Film(folder, w[0], (int)(float.Parse(w[1]) * Rate)));
                 continue;
             }
+            if (step[0] == '=')      // "=단추 초" — 그 단추가 나올 때까지 기다렸다 누른다. 그동안 기세를 채우고 살초는 막고 안내는 닫는다. "=먹 초" 는 먹 연출이 시작될 때까지.
+            {
+                string[] w = rest.Split(' ');
+                float end = Time.realtimeSinceStartup + float.Parse(w[1]);
+                bool done = false;
+                while (!done && Time.realtimeSinceStartup < end)
+                {
+                    await Task.Delay(40);
+                    if (w[0] == "먹") { done = Shader.GetGlobalVector("_JianghuInk").x > 0f; continue; }
+                    Brim();
+                    List<Button> live = Object.FindObjectsByType<Button>(FindObjectsSortMode.None).Where(b => b.isActiveAndEnabled && b.interactable).ToList();
+                    Button wanted = live.FirstOrDefault(b => b.name == w[0]), aside = live.FirstOrDefault(b => b.name == "CloseGuide" || b.name == "AnswerBlock");
+                    if (aside != null) aside.onClick.Invoke(); else if (wanted != null) { wanted.onClick.Invoke(); done = true; }
+                }
+                if (!done) log.AppendLine("오지 않았다: " + w[0]);
+                continue;
+            }
+            if (step[0] == '+')      // "+장면" — 마을 화면을 걷고 그 장면을 바로 연다
+            {
+                MonoBehaviour app = Object.FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None).First(m => m.GetType().Name == "GameApp");
+                const BindingFlags All = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+                app.StopAllCoroutines();
+                foreach (Transform old in ((Component)app.GetType().GetProperty("Screen", All).GetValue(app)).transform) if (old.name != "Curtain") Object.Destroy(old.gameObject);
+                object library = app.GetType().GetProperty("Library", All).GetValue(app);
+                object scene = library.GetType().GetMethod("SceneOf").Invoke(library, new object[] { rest });
+                System.Type player = app.GetType().Assembly.GetType("Jianghu.Unity.Game.StoryPlayer");
+                ConstructorInfo made = player.GetConstructors(All).First(c => c.GetParameters().Length >= 2 && c.GetParameters()[1].ParameterType.Name == "StoryScene");
+                object story = made.Invoke(made.GetParameters().Select((q, i) => i == 0 ? app : i == 1 ? scene : q.HasDefaultValue ? q.DefaultValue : null).ToArray());
+                app.StartCoroutine((System.Collections.IEnumerator)player.GetMethod("Run", All).Invoke(story, null));
+                await Task.Delay(500);
+                continue;
+            }
             if (step[0] == '^')      // 이야기를 넘겨 마을로 나온다. 뒤에 글을 적으면 그 글이 화면에 뜰 때 멈춘다
             {
                 for (int i = 0; i < 800 && !Object.FindObjectsByType<Button>(FindObjectsSortMode.None).Any(b => b.name == "Road"); i++)
@@ -147,7 +180,7 @@ public static class ScreenTour
                 {
                     var state = (JourneyState)app.GetType().GetProperty("State").GetValue(app);
                     if (w[0] == "심득") state.EarnLore(int.Parse(w[1])); else if (w[0] == "깨달음") state.Awaken(int.Parse(w[1]));
-                    else foreach (MartialArt art in MartialArtCatalog.All) if (art.Name == w[0]) state.Equip(state.Learn(art, int.Parse(w[1])));      // "*무공 익힌횟수" — 익혀서 찬다
+                    else foreach (MartialArt art in MartialArtCatalog.All) if (art.Name == w[0]) state.Equip(state.Find(art.Name) ?? state.Learn(art, int.Parse(w[1])));      // "*무공 익힌횟수" — 익혀서 찬다
                 }
                 continue;
             }

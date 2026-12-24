@@ -2,7 +2,7 @@
 import kit
 from houses.boat3 import hull
 from houses.boat2 import weave
-from houses.rock import finish
+from houses.parts_rock import finish
 
 TALL = 3.4
 

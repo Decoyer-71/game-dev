@@ -2,8 +2,8 @@
 import numpy as np
 
 import kit
-from houses.snow_rock import DARK
-from houses.rock import finish
+from houses.parts_snow_rock import DARK
+from houses.parts_rock import finish
 from houses.stones import block
 
 TALL = 2.4

@@ -2,7 +2,7 @@
 import math
 import numpy as np
 import kit
-from houses.rock import finish, crown
+from houses.parts_rock import finish, crown
 
 TALL = 1.5
 THRIFTY = False

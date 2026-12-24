@@ -16,6 +16,12 @@ namespace Jianghu.Unity.Game
         private const string Folder = "Cutin/Schools/";
         private const float Loud = 0.9f;
 
+        /// <summary>
+        /// 컴퓨터가 바빠 영상이 멎었을 때 이만큼(초) 기다렸다 깨우고, 그래도 끝내 움직이지 않으면 그만둔다.
+        /// ⚠⚠ 2026-12-25 — 0.6초 만에 그만두었더니 버벅인 싸움에서 문파의 영상이 앞머리만 나오고 넘어갔다.
+        /// </summary>
+        private const float Nudge = 0.35f, GiveUp = 5f;
+
         /// <summary>고요가 끝나고 터지기 시작하는 자리(영상의 초).</summary>
         public float Breaks { get; private set; } = 2.1f;
 
@@ -87,7 +93,7 @@ namespace Jianghu.Unity.Game
 
         private IEnumerator Run(float from, float to, float speed, float melt, System.Func<bool> skipped)
         {
-            for (float wait = 0f; !player.isPrepared && wait < 1.5f && !skipped(); wait += Tick.Step) yield return null;
+            for (float wait = 0f; !player.isPrepared && wait < GiveUp && !skipped(); wait += Tick.Step) yield return null;
             if (!player.isPrepared || skipped()) yield break;
             if (Mathf.Abs((float)player.time - from) > 0.06f) yield return Seek(from);
             player.playbackSpeed = speed;
@@ -102,11 +108,19 @@ namespace Jianghu.Unity.Game
                 voice.time = Mathf.Clamp((float)player.time, 0f, voice.clip.length - 0.1f);
                 voice.Play();
             }
-            float end = Mathf.Min(to, (float)player.length - 0.05f), at = from, stuck = 0f, lit = 0f;
-            while (at < end && stuck < (at > end - 0.3f ? 0.1f : 0.6f) && !skipped())       // 마지막 장에서 시각이 끝에 못 미친 채 멎기도 한다
+            float end = Mathf.Min(to, (float)player.length - 0.05f), at = from, stuck = 0f, lit = 0f, woken = 0f;
+            while (at < end && stuck < (at > end - 0.3f ? 0.1f : GiveUp) && !skipped())       // 마지막 장에서 시각이 끝에 못 미친 채 멎기도 한다
             {
                 float now = (float)player.time;
+                if (now > at && woken > 0f && voice.clip != null) voice.time = Mathf.Clamp(now, 0f, voice.clip.length - 0.1f);          // 멎었던 만큼 소리를 다시 맞춘다
+                if (now > at) woken = 0f;
                 stuck = now > at ? 0f : stuck + Tick.Step;
+                if (stuck - woken > Nudge && at <= end - 0.3f)
+                {
+                    woken = stuck;
+                    if (stuck > Nudge * 2f) player.time = at + 0.05f;
+                    player.Play();
+                }
                 At = at = Mathf.Max(at, now);
                 lit += Tick.Step;
                 Open(lit, melt);

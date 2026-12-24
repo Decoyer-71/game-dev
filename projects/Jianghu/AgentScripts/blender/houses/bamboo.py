@@ -2,7 +2,7 @@
 import math
 import numpy as np
 import kit
-from houses.pine import Tree
+from houses.parts_pine import Tree
 
 TALL = 4.6
 kit.RAMPS['bamboo_cane'] = [(5,35,20),(13,64,31),(50,102,33),

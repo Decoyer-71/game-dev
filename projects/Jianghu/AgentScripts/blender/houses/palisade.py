@@ -1,7 +1,7 @@
 """일곱 말뚝을 두 줄 가로장에 새끼로 묶은 목책."""
 import numpy as np
 import kit
-from houses.rock import finish
+from houses.parts_rock import finish
 
 TALL = 3.4
 

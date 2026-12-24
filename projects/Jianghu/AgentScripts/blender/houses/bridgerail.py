@@ -1,6 +1,6 @@
 """장부를 끼우고 철정을 박은 다리 난간."""
 import kit
-from houses.rock import finish
+from houses.parts_rock import finish
 
 TALL = 1.1
 

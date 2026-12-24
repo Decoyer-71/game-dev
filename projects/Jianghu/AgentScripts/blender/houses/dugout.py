@@ -1,7 +1,7 @@
 """산채 가죽 움막. 가죽을 잇는 굵은 시침이 처진다."""
 import numpy as np
 import kit
-from houses.rock import finish
+from houses.parts_rock import finish
 from houses.palisade import cord
 
 TALL = 2.9

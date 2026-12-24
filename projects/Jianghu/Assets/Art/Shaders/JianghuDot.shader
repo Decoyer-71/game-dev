@@ -14,6 +14,7 @@ Shader "Jianghu/Dot"
         _EmissionMap("Emission Map", 2D) = "white" {}
         [Toggle(_SNAP_ON)] _Snap("Snap", Float) = 0.0
         [Toggle(_ROUND_ON)] _Round("Round", Float) = 0.0      // 켠 재질은 _DotRound 가 1 일 때(절초) 계단진 도트의 모서리를 빗금으로 깎아 매끈하게 그린다
+        _ClearCoatMask("Opens for the hero", Float) = 0.0      // 1 이면 주인공 앞을 가릴 때 그 둘레가 성기게 뚫린다. URP 의 안 쓰는 칸을 빌린다(묶음 그리기를 깨지 않게)
         [HideInInspector] _Smoothness("Smoothness", Float) = 0.0
         [HideInInspector] _Metallic("Metallic", Float) = 0.0
         [HideInInspector] _Surface("__surface", Float) = 0.0
@@ -34,6 +35,24 @@ Shader "Jianghu/Dot"
             { \
                 float2 cells = (root.xy / root.w * 0.5 + 0.5) * _ScaledScreenParams.xy; \
                 clip.xy += (round(cells) - cells) / _ScaledScreenParams.xy * 2.0 * clip.w; \
+            } \
+        }
+
+    // 주인공의 가슴(xyz, 세계) · 구멍의 크기(w, 화면 높이에 대한 비). w 가 0 이면 뚫지 않는다.
+    float4 _DotHole;
+
+    // 주인공보다 가까운 것을 그 둘레에서 격자로 솎아 낸다. 눈앞에 바짝 붙은 것일수록 넓게 걷는다.
+    #define OPEN_FOR_HERO(at) \
+        { \
+            float4 hero = mul(UNITY_MATRIX_VP, float4(_DotHole.xyz, 1.0)); \
+            float before = hero.w - at.w - 0.35; \
+            if (_ClearCoatMask > 0.5 && _DotHole.w > 0.0 && before > 0.0) \
+            { \
+                float2 off = (at.xy / _ScaledScreenParams.xy - float2(0.5 + 0.5 * hero.x / hero.w, 0.5 - 0.5 * hero.y / hero.w)) * float2(_ScaledScreenParams.x / _ScaledScreenParams.y, 1.0); \
+                float reach = _DotHole.w * (1.0 + 3.6 * smoothstep(0.16, 0.42, before / hero.w)); \
+                uint2 cell = uint2(at.xy) / 2 % 4; \
+                const float grid[16] = { 0.03, 0.53, 0.16, 0.66, 0.78, 0.28, 0.91, 0.41, 0.22, 0.72, 0.09, 0.59, 0.97, 0.47, 0.84, 0.34 }; \
+                clip(smoothstep(reach * 0.62, reach, length(off)) - grid[cell.y * 4 + cell.x]); \
             } \
         }
     ENDHLSL
@@ -124,6 +143,7 @@ Shader "Jianghu/Dot"
             half4 DotFragment(Varyings input) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(input);
+                OPEN_FOR_HERO(input.positionCS)
                 SurfaceData surface;
                 #if defined(_ROUND_ON)
                 if (_DotRound > 0.5)
@@ -214,7 +234,7 @@ Shader "Jianghu/Dot"
             HLSLPROGRAM
             #pragma target 3.0
             #pragma vertex DotDepthVertex
-            #pragma fragment DepthOnlyFragment
+            #pragma fragment DotDepthFragment
             #pragma shader_feature_local _ALPHATEST_ON
             #pragma shader_feature_local_vertex _SNAP_ON
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl"
@@ -227,6 +247,12 @@ Shader "Jianghu/Dot"
                 SNAP_TO_CELL(output.positionCS)
                 #endif
                 return output;
+            }
+
+            half DotDepthFragment(Varyings input) : SV_TARGET
+            {
+                OPEN_FOR_HERO(input.positionCS)
+                return DepthOnlyFragment(input);
             }
             ENDHLSL
         }

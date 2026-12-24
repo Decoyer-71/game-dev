@@ -1,7 +1,7 @@
 """세 술독의 붉은 봉인과 볏짚 매듭."""
 import numpy as np
 import kit
-from houses.rock import finish
+from houses.parts_rock import finish
 
 TALL = 1.2
 THRIFTY = False

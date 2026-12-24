@@ -79,7 +79,8 @@ namespace Jianghu.Unity.Game
                     yield return Pose(false);
                     yield return app.Uncover();
                 }
-                yield return Pose(true, talk);
+                yield return Pose(!talk.Skipping && !talk.Rushing, talk);
+                if (runner.Beat != StoryBeat.Say) talk.Skipping = false;      // 고를 것 · 싸움 · 막은 건너뛰지 않는다
 
                 switch (runner.Beat)
                 {
@@ -169,10 +170,11 @@ namespace Jianghu.Unity.Game
             }
 
             app.Announce(runner.TakeNotices());
-            if (!inField) yield return Pose(true, talk);           // 마지막 말 뒤에 자리를 뜨는 사람들
+            if (!inField) yield return Pose(!talk.Skipping, talk);           // 마지막 말 뒤에 자리를 뜨는 사람들
             Ending = runner.EndingName;
             if (inField && Ending == null)
             {
+                foreach (KeyValuePair<string, DotActor> one in cast) if (one.Value != null && seats.ContainsKey(one.Key)) Stand(one.Key, one.Value);
                 talk.Close();
                 view.Close = 0f;
                 Score.Back();
@@ -217,6 +219,8 @@ namespace Jianghu.Unity.Game
             }
             app.Stage.ClearActors();
             ClearSeats();
+            foreach (GameObject thing in props) if (thing != null) Object.Destroy(thing);
+            props.Clear();
             throned.Clear();
             gesturing.Clear();
             cast.Clear();
@@ -242,7 +246,8 @@ namespace Jianghu.Unity.Game
                     case StoryAct.Enter: yield return Enter(cue, seen); break;
                     case StoryAct.Leave: yield return Leave(cue.Who, cue.Detail, seen); break;
                     case StoryAct.Sit: Sit(cue.Who, cue.Detail); break;
-                    case StoryAct.Gesture: Gesture(cue.Who, cue.Detail); break;
+                    case StoryAct.Gesture: if (Blow(cue.Who, cue.Detail)) { if (seen) yield return new WaitForSeconds(0.55f); } else Gesture(cue.Who, cue.Detail); break;
+                    case StoryAct.Place: Lay(cue.Who, cue.Detail); break;
                     case StoryAct.Approach: yield return Approach(cue.Who, cue.Detail, seen); break;
                     case StoryAct.Stroll: yield return Stroll(cue.Detail != "왼쪽", seen); break;
                     case StoryAct.Face: if (Placed(cue.Who) is DotActor turning) turning.Face(cue.Detail != "왼쪽"); break;
@@ -309,10 +314,23 @@ namespace Jianghu.Unity.Game
                 spot = new Vector3(HeroX - 1.15f, 0f, WorldStage.ActorZ + 0.45f);
                 taken.Remove(cue.Who);
             }
-            if (!seen) { actor.transform.position = actor.Home = spot; actor.Face(ours); yield break; }
-            actor.transform.position = Beyond(spot, cue.Detail, !ours);
-            yield return Walk(actor, spot);
-            if (actor != null) actor.Face(ours);
+            bool behind = cue.Detail == "왼쪽" && cue.Who != Me;      // 주인공의 왼쪽에서 와서 그쪽에 선다. 주인공을 지나쳐 가면 서로 등지게 된다
+            if (behind) { spot = new Vector3(HeroX - 1.5f, 0f, WorldStage.ActorZ); taken.Remove(cue.Who); ours = true; }
+            if (seen)
+            {
+                actor.transform.position = Beyond(spot, cue.Detail, !ours);
+                yield return Walk(actor, spot);
+                if (actor == null) yield break;
+            }
+            actor.transform.position = actor.Home = spot;
+            actor.Face(ours);
+            if (cue.Who != Me && cue.Detail != "곁") Turn(Me, !behind);
+        }
+
+        /// <summary>서 있는 사람을 돌려세운다. 앉거나 쓰러진 사람은 그대로 둔다.</summary>
+        private void Turn(string who, bool right)
+        {
+            if (cast.TryGetValue(who, out DotActor actor) && actor != null && !seats.ContainsKey(who) && !throned.Contains(who) && actor.Rest == DotMotion.Stand) actor.Face(right);
         }
 
         private IEnumerator Leave(string who, string side, bool seen)
@@ -354,12 +372,12 @@ namespace Jianghu.Unity.Game
                 return;
             }
             if (seat == "옥좌") seat = "의자";
+            if (seat == "바닥" && Resources.Load<Texture2D>("Dots/Lotus/" + LookOf(who)) != null) { Stand(who, actor); Gesture(who, "좌선"); return; }
             Texture2D strip = Strip(who);
-            if (strip == null || inField) return;                 // 앉은 그림이 없으면 서서 듣는다
+            if (strip == null) return;                 // 앉은 그림이 없으면 서서 듣는다
             Stand(who, actor);
-            bool floor = seat == "바닥" || string.IsNullOrEmpty(seat);
-            Texture2D picture = floor ? null : Resources.Load<Texture2D>("Stage/Seats/" + seat);
-            if (picture != null) seats[who] = Chair(actor.transform, picture, who == Me);
+            if (string.IsNullOrEmpty(seat) || seat == "바닥") seat = PlainSeat;      // 앉은 그림은 걸터앉은 몸이라 깔고 앉을 것이 꼭 있어야 한다
+            seats[who] = Chair(actor.transform, Seats[seat].model, Seats[seat].tall, who == Me);
             actor.Settle(DotMotion.Stand);
             actor.Hold(strip, TalkFrames.Count, TalkFrames["앉음"]);
             gesturing.Remove(who);
@@ -369,41 +387,82 @@ namespace Jianghu.Unity.Game
         {
             foreach (GameObject seat in seats.Values) if (seat != null) Object.Destroy(seat);
             seats.Clear();
+            foreach (GameObject thing in props) if (thing != null) Object.Destroy(thing);          // 상과 장부가 싸움터에 남지 않는다
+            props.Clear();
         }
 
-        /// <summary>앉은 사람의 몸 뒤에 의자를 세운다.</summary>
-        private static GameObject Chair(Transform owner, Texture2D picture, bool facingRight)
+        /// <summary>깔고 앉는 것 — 이야기의 말, 블렌더로 지은 모델, 높이(m).</summary>
+        private static readonly Dictionary<string, (string model, float tall)> Seats = new Dictionary<string, (string, float)>
         {
-            const float dots = 54f;                                    // 의자 그림에서 한 걸음(1m)이 차지하는 도트 수
-            float wide = picture.width / dots, tall = picture.height / dots;
-            var mesh = new Mesh { name = "Chair" };
-            mesh.vertices = new[] { new Vector3(-wide * 0.5f, 0f), new Vector3(-wide * 0.5f, tall), new Vector3(wide * 0.5f, tall), new Vector3(wide * 0.5f, 0f) };
-            mesh.uv = facingRight ? new[] { new Vector2(0, 0), new Vector2(0, 1), new Vector2(1, 1), new Vector2(1, 0) } : new[] { new Vector2(1, 0), new Vector2(1, 1), new Vector2(0, 1), new Vector2(0, 0) };
-            mesh.normals = new[] { new Vector3(0, 0.38f, -0.92f), new Vector3(0, 0.38f, -0.92f), new Vector3(0, 0.38f, -0.92f), new Vector3(0, 0.38f, -0.92f) };
-            mesh.tangents = new[] { new Vector4(1, 0, 0, -1), new Vector4(1, 0, 0, -1), new Vector4(1, 0, 0, -1), new Vector4(1, 0, 0, -1) };
-            mesh.triangles = new[] { 0, 1, 2, 0, 2, 3 };
-            mesh.RecalculateBounds();
-            var material = new Material(Resources.Load<Material>("Stage/DotBody"));
-            material.SetTexture("_BaseMap", picture);
-            material.SetTexture("_EmissionMap", picture);
-            material.SetColor("_EmissionColor", new Color(0.3f, 0.3f, 0.3f));
-            var go = new GameObject("Seat", typeof(MeshFilter), typeof(MeshRenderer));
-            go.transform.SetPositionAndRotation(owner.position + Vector3.forward * 0.06f + Vector3.left * (facingRight ? 0.1f : -0.1f), owner.rotation);
-            go.transform.SetParent(owner.parent, true);
-            go.GetComponent<MeshFilter>().sharedMesh = mesh;
-            go.GetComponent<MeshRenderer>().sharedMaterial = material;
+            { "의자", ("chair_red", 1.31f) }, { "낮은 의자", ("chair_low", 0.93f) }, { "걸상", ("stool_red", 0.65f) }, { "밝은 의자", ("chair_pale", 1.09f) },
+            { "밝은 걸상", ("stool_pale", 0.63f) }, { "궤짝", ("crate_seat", 0.6f) }, { "방석", ("flower_cushions", 0.6f) },
+        };
+
+        /// <summary>이야기가 정해 주지 않았을 때 앉는 것. 배와 나루에서는 궤짝이다.</summary>
+        private string PlainSeat => runner.Stage.StartsWith("수채") || runner.Stage.StartsWith("나루") || runner.Stage.StartsWith("부두") ? "궤짝" : "걸상";
+
+        /// <summary>이야기가 놓는 물건 — 말, 모델, 높이(m).</summary>
+        private static readonly Dictionary<string, (string model, float tall)> Props = new Dictionary<string, (string, float)>
+        {
+            { "밥상", ("feast_table", 1.05f) }, { "찻상", ("tea_table", 0.95f) }, { "술상", ("wine_table", 1.05f) }, { "낮은 찻상", ("low_tea_table", 0.6f) }, { "장부", ("ledgers", 0.5f) }, { "모닥불", ("campfire", 1.2f) },
+        };
+
+        private readonly List<GameObject> props = new List<GameObject>();
+
+        /// <summary>그 사람의 앞에 물건을 놓는다. 배경이 바뀔 때까지 있다.</summary>
+        private void Lay(string who, string what)
+        {
+            if (!(Placed(who) is DotActor actor) || !Props.TryGetValue(what, out (string model, float tall) prop)) return;
+            Mesh shape = FieldShape.Load(prop.model);
+            if (shape == null) return;
+            float ahead = shape.bounds.extents.x * prop.tall + 0.22f;
+            GameObject go = PaintedSet.Model(actor.transform.parent, prop.model, prop.tall, false);
+            go.transform.position = actor.transform.position + new Vector3(who == Me ? ahead : -ahead, 0f, -0.12f);
+            props.Add(go);
+        }
+
+        /// <summary>때리고 맞는 몸짓. 벌을 내리는 장면처럼 싸움이 아닌 자리에서 한 번 휘두르고 한 번 움츠린다.</summary>
+        private bool Blow(string who, string what)
+        {
+            if (what != "베기" && what != "맞음" && what != "뽑기") return false;
+            if (!(Placed(who) is DotActor actor)) return true;
+            Stand(who, actor);
+            if (what == "뽑기") { actor.Settle(DotMotion.Guard); Sound.Play("blade_song", 0.6f); }
+            else if (what == "베기") { actor.Play(DotMotion.Slash, 0.5f); Sound.Play("swish_heavy", 0.8f); }
+            else { actor.Settle(DotMotion.Kneel); actor.Play(DotMotion.Hurt, 0.6f); actor.Flash(new Color(1f, 0.25f, 0.18f), 1f); Sound.Play("hit_true", 0.7f); app.Stage.Shake(0.12f); }
+            return true;
+        }
+
+        /// <summary>앉은 사람의 몸 바로 뒤에 의자를 세운다. 몸이 앉는 자리의 앞 끝에 걸터앉는다.</summary>
+        private static GameObject Chair(Transform owner, string model, float tall, bool facingRight)
+        {
+            GameObject go = PaintedSet.Model(owner.parent, model, tall, !facingRight);
+            if (go == null) return new GameObject("Seat " + model);
+            go.name = "Seat " + model;
+            go.transform.position = owner.position + Vector3.forward * 0.05f + Vector3.left * (facingRight ? 0.08f : -0.08f);
             return go;
         }
 
         /// <summary>앉아 있었으면 일어난다.</summary>
-        private void Stand(string who, DotActor actor)
+        private void Stand(string who, DotActor actor, bool posing = false)
         {
             gesturing.Remove(who);
-            actor.Hold(null);
+            if (!posing) actor.Hold(null);
             throned.Remove(who);
             if (!seats.TryGetValue(who, out GameObject seat)) return;
             Object.Destroy(seat);
             seats.Remove(who);
+        }
+
+        /// <summary>집어서 먹고 내려다보기를 되풀이한다. 다른 몸짓을 시키면 그친다.</summary>
+        private static IEnumerator Eat(DotActor actor, Texture2D meal)
+        {
+            (int frame, float seconds)[] bites = { (0, 1.1f), (1, 0.45f), (2, 0.7f), (0, 0.8f), (1, 0.45f), (2, 0.7f), (3, 1.3f) };
+            for (int i = 0; actor != null && actor.Holds(meal); i = (i + 1) % bites.Length)
+            {
+                actor.Hold(meal, 4, bites[i].frame);
+                yield return new WaitForSeconds(bites[i].seconds);
+            }
         }
 
         private Texture2D Strip(string who) => Resources.Load<Texture2D>("Dots/Talk/" + LookOf(who) + (throned.Contains(who) ? "_옥좌" : ""));
@@ -411,6 +470,16 @@ namespace Jianghu.Unity.Game
         private void Gesture(string who, string what)
         {
             if (!(Placed(who) is DotActor actor)) return;
+            if (what == "식사")
+            {
+                Texture2D meal = Resources.Load<Texture2D>("Dots/Eat/" + LookOf(who));
+                if (meal == null) { Gesture(who, "찻잔"); return; }
+                if (!seats.ContainsKey(who)) Sit(who, null);
+                actor.Hold(meal, 4, 0);
+                app.StartCoroutine(Eat(actor, meal));
+                gesturing.Remove(who);
+                return;
+            }
             if (what == "좌선")
             {
                 Texture2D lotus = Resources.Load<Texture2D>("Dots/Lotus/" + LookOf(who));
@@ -419,8 +488,16 @@ namespace Jianghu.Unity.Game
             }
             Texture2D strip = Strip(who);
             if (strip == null || !TalkFrames.TryGetValue(what, out int frame)) return;
+            if (what == "찻잔" || what == "앉음")
+            {
+                if (!seats.ContainsKey(who) && !throned.Contains(who)) Sit(who, null);      // 앉은 그림이라 깔고 앉을 것이 있어야 한다
+                actor.Hold(strip, TalkFrames.Count, frame);
+                gesturing.Remove(who);
+                return;
+            }
             actor.Hold(strip, TalkFrames.Count, frame);
-            if (what == "찻잔" || what == "앉음") gesturing.Remove(who); else gesturing.Add(who);
+            if (seats.ContainsKey(who)) Stand(who, actor, true);                          // 나머지 몸짓은 서서 한다
+            gesturing.Add(who);
         }
 
         /// <summary>상대의 코앞까지 다가선다.</summary>

@@ -47,7 +47,7 @@ namespace Jianghu.Unity.Game
             Time.timeScale = 0.15f;
             hud.HideCallout();
             Sound.Play("finisher", 0.9f, 1f, 0f);
-            skipping = false;
+            Unskip();
             Bare(true);
             tally.Show(false);
             App.Stage.Aim(StageShot.CloseOn(HeroX), 0.35f);
@@ -68,7 +68,7 @@ namespace Jianghu.Unity.Game
             Object.Destroy(faces);
             Bare(false);
             tally.Show(true);
-            skipping = false;
+            Unskip();
             Time.timeScale = Pace;
             App.Stage.Aim(StageShot.Battle, 0.3f);
             App.StartCoroutine(Blaze(0.35f, 0.18f));

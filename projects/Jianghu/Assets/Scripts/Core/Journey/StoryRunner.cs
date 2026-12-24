@@ -43,7 +43,7 @@ namespace Jianghu.Core.Journey
     /// 무대에서 하는 연기 하나. 말과 말 사이에 화면이 차례대로 보여 준다.
     /// <see cref="Act"/> 가 무엇을, <see cref="Detail"/> 이 어떻게(드나드는 쪽 · 의자 · 몸짓 · 다가갈 사람)를 말한다.
     /// </summary>
-    public enum StoryAct { Pose = 0, Enter = 1, Leave = 2, Sit = 3, Gesture = 4, Approach = 5, Stroll = 6, Face = 7 }
+    public enum StoryAct { Pose = 0, Enter = 1, Leave = 2, Sit = 3, Gesture = 4, Approach = 5, Stroll = 6, Face = 7, Place = 8 }
 
     /// <summary>누가 무엇을 하는가. 화면이 다음 말을 보이기 전에 그대로 옮긴다.</summary>
     public readonly struct StoryCue

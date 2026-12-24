@@ -2,7 +2,7 @@
 import numpy as np
 import kit
 from houses.palisade import stake,knot
-from houses.rock import finish
+from houses.parts_rock import finish
 
 TALL = 1.8
 THRIFTY = False

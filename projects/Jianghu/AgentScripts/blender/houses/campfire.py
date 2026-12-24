@@ -2,7 +2,7 @@
 import numpy as np
 import kit
 from houses.palisade import cord
-from houses.rock import finish
+from houses.parts_rock import finish
 
 TALL = 1.5
 THRIFTY = False
@@ -34,7 +34,8 @@ def build(m):
             m.coin((s*.28,.063,z-.109),(s*.39,.08,-1),.072,'wood',kit.rings,6)
     m.log((-.603,1.303,-.06),(.603,1.303,-.06),.054,'log',kit.pole,6,False)
     m.lathe(0,-.052,[(1.22,.069),(1.374,.069)],'bronze',cord,5)
-    embers(m,.102,.309)
+    with m.burning():
+        embers(m,.102,.309)
     m.lathe(0,0,[(.445,.132),(.54,.297),(.744,.342),(.793,.366),(.793,.299)],
             'iron',lambda r,h,w: kit.lacquer(r,h,w)-1.6,8)
     m.coin((0,.769,0),(0,1,0),.316,'fire|paper|green',stew)

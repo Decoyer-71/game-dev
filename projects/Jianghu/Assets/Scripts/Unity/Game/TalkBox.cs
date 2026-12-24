@@ -21,6 +21,22 @@ namespace Jianghu.Unity.Game
         private readonly RawImage face;
         private readonly Transform choices;
         private bool clicked;
+        private float held = -1f;
+        private readonly GameObject hints;
+
+        /// <summary>[Esc] 를 눌러 이 장면의 말을 건너뛰는 중. 고를 것이나 싸움이 나오면 풀린다.</summary>
+        public bool Skipping { get; set; }
+
+        /// <summary>[Space] 를 누르고 있는 동안. 말이 쏟아지고 저절로 넘어간다.</summary>
+        public bool Rushing
+        {
+            get
+            {
+                if (!Input.GetKey(KeyCode.Space) && !Input.GetKey(KeyCode.Return)) { held = -1f; return false; }
+                if (held < 0f) held = Time.unscaledTime;
+                return Time.unscaledTime - held > 0.4f;
+            }
+        }
         private int chosen;
         private float boxLeft, boxRight, textLeft, textRight;
 
@@ -52,6 +68,13 @@ namespace Jianghu.Unity.Game
             InkUi.Place(plate.gameObject, 0, 0, 1, 1);
 
             choices = InkUi.Group(Root, "Choices").transform;
+            hints = InkUi.Group(Root, "Hints");
+            Text rush = InkUi.Label(hints.transform, "Rush", "Space 길게 — 빨리 넘기기", 20, new Color(0.86f, 0.83f, 0.76f, 0.85f), TextAnchor.MiddleRight);
+            InkUi.Pin(rush.gameObject, 1f, 1f, -236f, -40f, 320f, 34f, 1f);
+            Button skip = InkUi.Button(hints.transform, "SkipTalk", "건너뛰기  Esc", 21, () => Skipping = true);
+            skip.navigation = new Navigation { mode = Navigation.Mode.None };
+            InkUi.Pin(skip.gameObject, 1f, 1f, -22f, -40f, 196f, 46f, 1f);
+            hints.SetActive(false);
         }
 
         public void Show(bool visible) => Root.gameObject.SetActive(visible);
@@ -61,6 +84,7 @@ namespace Jianghu.Unity.Game
         {
             face.gameObject.SetActive(false);
             box.SetActive(false);
+            hints.SetActive(false);
         }
 
         // ─────────────── 말 ───────────────
@@ -68,6 +92,8 @@ namespace Jianghu.Unity.Game
         /// <param name="look">말하는 이의 모습. 서술이면 null.</param>
         public IEnumerator Say(string speaker, string look, bool isHero, string text)
         {
+            if (Skipping) yield break;
+            hints.SetActive(true);
             bool narration = string.IsNullOrEmpty(speaker);
             Seat(narration ? null : look, isHero);
             InkUi.Place(box, 0, 0, 1, 0, boxLeft, 26, boxRight, -244f);
@@ -86,7 +112,8 @@ namespace Jianghu.Unity.Game
             float next = 0f;
             for (int count = 0; count < text.Length && !Pressed();)
             {
-                for (next -= Tick.Step; next <= 0f && count < text.Length; count++)
+                if (Escaped()) yield break;
+                for (next -= Rushing ? 0.5f : Tick.Step; next <= 0f && count < text.Length; count++)
                 {
                     char letter = text[count];
                     next += letter == ',' ? 0.16f : letter == '.' || letter == '?' || letter == '!' || letter == '…' ? 0.24f : 1f / LettersPerSecond;
@@ -98,8 +125,10 @@ namespace Jianghu.Unity.Game
             more.gameObject.SetActive(true);
             yield return null;
             clicked = false;
-            while (!Pressed())
+            for (float read = 0f; !Pressed(); read += Time.unscaledDeltaTime)
             {
+                if (Escaped()) yield break;
+                if (Rushing && read > 0.07f) break;
                 more.color = new Color(InkUi.Gold.r, InkUi.Gold.g, InkUi.Gold.b, 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 5f));
                 yield return null;
             }
@@ -127,6 +156,12 @@ namespace Jianghu.Unity.Game
 
         /// <summary>이름표. 이름 길이만큼만 오려 비스듬히 붙인다.</summary>
         private void Tag() => InkUi.Pin(platePanel, 0, 1, textLeft - 26, -2, Mathf.Max(150f, plate.preferredWidth + 84f), 58, 0, 0.5f).localRotation = Quaternion.Euler(0f, 0f, 2.6f);
+
+        private bool Escaped()
+        {
+            if (!Skipping && Press.Down(KeyCode.Escape)) { Skipping = true; Sound.Play("cursor", 0.5f, 0.7f); }
+            return Skipping;
+        }
 
         private bool Pressed()
         {
@@ -156,6 +191,8 @@ namespace Jianghu.Unity.Game
         public IEnumerator Choose(IReadOnlyList<string> options, int back = -1)
         {
             chosen = -1;
+            Skipping = false;
+            hints.SetActive(false);
             var buttons = new List<Button>();
             // 물은 사람이 그대로 곁에 있다. 아무도 없었으면 고르는 주인공이 나선다. 상자가 위로 자라며 물음 아래에 답이 놓인다.
             if (!face.gameObject.activeSelf) Seat(App.HeroFace, true);

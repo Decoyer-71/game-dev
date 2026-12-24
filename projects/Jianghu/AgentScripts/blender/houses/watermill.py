@@ -2,7 +2,7 @@
 import math
 import numpy as np
 import kit
-from houses.rock import finish
+from houses.parts_rock import finish
 from houses.teahut import roof, window
 
 TALL = 4.6

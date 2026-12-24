@@ -1,6 +1,6 @@
 """뱃전 아래로 청록 띠를 두른 나룻배."""
 import kit
-from houses.rock import finish
+from houses.parts_rock import finish
 
 TALL = 1.6
 

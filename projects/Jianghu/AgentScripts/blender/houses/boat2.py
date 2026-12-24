@@ -3,7 +3,7 @@ import math
 import numpy as np
 import kit
 from houses.boat3 import hull
-from houses.rock import finish
+from houses.parts_rock import finish
 
 TALL = 2.6
 

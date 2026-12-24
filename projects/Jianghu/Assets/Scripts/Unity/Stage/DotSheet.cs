@@ -60,11 +60,30 @@ namespace Jianghu.Unity.Stage
         /// <summary>마을에서 사는 모습(<c>pack_dots.py life</c>) — 여섯 칸 두 줄, 위가 일하기 · 아래가 거닐기. 없는 인물은 null.</summary>
         public static Texture2D Life(string look) => Resources.Load<Texture2D>("Dots/Life/" + look);
 
-        /// <summary>싸움터에서도 마을의 걸음을 쓰는 적. 나머지 적은 싸움 시트에 걷기 줄이 따로 있다(<c>pack_dots.py stride</c>).</summary>
+        /// <summary>마을의 걸음(<c>Dots/Life</c> 의 아랫줄)을 어디서나 쓰는 사람. 나머지는 <c>Dots/Walk</c> 의 여섯 장이거나 싸움 시트의 걷기 줄이다.
+        /// 누구나 셋 중 하나는 있어야 한다 — <c>AgentScripts/check/audit.py</c> 가 전원을 센다.</summary>
         private static readonly HashSet<string> Strollers = new HashSet<string> { "노인", "맹무사", "무승", "산적", "화산여협", "사공", "하연", "원정",
-            "서리", "곰치", "객잔주인", "대장장이", "동자승", "비단상인", "아낙", "약초꾼", "여자아이", "유생", "장꾼", "향여인" };
+            "서리", "곰치", "동자승", "아낙", "약초꾼", "여자아이", "유생", "장꾼" };
 
-        public static Texture2D Stroll(string look) => Strollers.Contains(look) ? Life(look) : null;
+        private static readonly Dictionary<string, Texture2D> Strolls = new Dictionary<string, Texture2D>();
+
+        /// <summary>걷는 여섯 장. 따로 없으면 null.</summary>
+        public static Texture2D Stroll(string look)
+        {
+            if (!Strolls.TryGetValue(look, out Texture2D found))
+            {
+                found = Resources.Load<Texture2D>("Dots/Walk/" + look);
+                Strolls[look] = found = found != null ? found : Strollers.Contains(look) ? Life(look) : null;
+            }
+            return found;
+        }
+
+        /// <summary>한 줄짜리 띠(<c>Dots/Walk</c>)와 두 줄짜리(<c>Dots/Life</c>)를 모양으로 가린다.</summary>
+        private static bool Lone(Texture strip) => strip.height * CellWidth * LifeFrames < strip.width * CellHeight * 1.5f;
+
+        public static Rect StrollUv(Texture strip, int frame) => Lone(strip) ? new Rect(frame / (float)LifeFrames, 0f, 1f / LifeFrames, 1f) : LifeUv(true, frame);
+
+        public static string StrollName(Texture strip, string look) => (Lone(strip) ? "Walk/" : "Life/") + look;
 
         private static readonly Dictionary<string, Texture2D> Runs = new Dictionary<string, Texture2D>();
 

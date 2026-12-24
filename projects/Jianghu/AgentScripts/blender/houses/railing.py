@@ -1,6 +1,6 @@
 """石欄. 연꽃을 새긴 판과 둥근 기둥머리."""
 import kit
-from houses.rock import finish
+from houses.parts_rock import finish
 
 TALL = 1.1
 

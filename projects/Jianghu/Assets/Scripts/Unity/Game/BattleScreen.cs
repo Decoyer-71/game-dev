@@ -516,6 +516,7 @@ namespace Jianghu.Unity.Game
 
             from.FreeAt = Time.time + 0.36f;
             from.Actor.Trail(look.Tint, 0f);
+            from.Actor.Face(from.Ours);               // 등 뒤에서 벤 사람도 제자리에서는 상대를 본다
             from.Actor.Play(DotMotion.Leap, 0.32f);
             App.StartCoroutine(from.Actor.MoveTo(from.Actor.Home, 0.30f, 0.45f));
             yield return Wait(tempo.Gap + 0.10f);
@@ -660,9 +661,7 @@ namespace Jianghu.Unity.Game
             hud.ShowFinishers(false);
             tally.Show(false);
             Time.timeScale = 0.06f;
-            // 도경은 등 뒤에서 적을 마주 본다. 다른 두 사람은 적에게 다가서서 본다.
-            BackView back = App.State.Alignment == Alignment.Unorthodox ? BackView.Open(Root, App.HeroSelf, hero.Actor) : null;
-            App.Stage.Aim(back != null ? StageShot.Shoulder(foe.Actor.Home.x) : StageShot.CloseOn(foe.Actor.Home.x), 0.5f);
+            App.Stage.Aim(StageShot.CloseOn(foe.Actor.Home.x), 0.5f);          // 이 화면의 주인은 적이다. 내가 병기를 뽑는 그림은 내 절초에만 나온다
             foe.Actor.Flash(InkUi.Blood, 1.2f);
             DotSpell menace = DotSpell.Cast("menace", foe.Actor.Chest, 4.2f, false, new Color(2.4f, 1f, 0.9f), 0.9f, true, -0.1f);
             yield return App.Stage.Mute(1f, 0.35f);
@@ -691,15 +690,13 @@ namespace Jianghu.Unity.Game
             if (menace != null) Object.Destroy(menace.gameObject);
             hud.ShowFinishers(true);
             tally.Show(true);
-            if (back != null) back.Draw(1.1f);
             CrisisGrade grade = entrusted ? battle.GradeOfAlly() : late ? CrisisGrade.Bad : battle.GradeOf(answer.Value);
             IReadOnlyList<CombatLogEntry> log = entrusted ? battle.Entrust() : late ? battle.Miss() : battle.Answer(answer.Value);
 
             string word = grade == CrisisGrade.Good ? "완벽 대응" : grade == CrisisGrade.Fair ? "피해 감소" : "대응 실패";
             Color ink = grade == CrisisGrade.Good ? InkUi.Gold : grade == CrisisGrade.Fair ? InkUi.Paper : InkUi.Blood;
             // 틀렸을 때는 까닭을 읽을 시간을 준다.
-            yield return Banner(word, ink, grade == CrisisGrade.Good ? 1.1f : 2.3f, Lesson(art, answer, grade), back != null ? 0.34f : 0f);
-            if (back != null) back.Leave();
+            yield return Banner(word, ink, grade == CrisisGrade.Good ? 1.1f : 2.3f, Lesson(art, answer, grade));
 
             ShowTags(true);
             Time.timeScale = Pace;
@@ -750,7 +747,7 @@ namespace Jianghu.Unity.Game
             hud.HideCallout();
             Sound.Play("finisher", 0.9f, 1f, 0f);
             Otherworld world = null;
-            skipping = false;
+            Unskip();
             App.StartCoroutine(Banner(name, InkUi.Paper, 1.25f, null, kind == ArtKind.Internal ? 0f : 0.36f));
             if (kind == ArtKind.Internal)
             {
@@ -768,7 +765,7 @@ namespace Jianghu.Unity.Game
                 Bare(false);
                 tally.Show(true);
             }
-            skipping = false;
+            Unskip();
             if (world != null)
             {
                 App.StartCoroutine(Blaze(0.5f, 0.2f));

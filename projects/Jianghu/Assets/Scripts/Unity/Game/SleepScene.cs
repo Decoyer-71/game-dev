@@ -10,6 +10,7 @@ namespace Jianghu.Unity.Game
         private const int Poses = 5;
 
         private readonly RawImage morning, body;
+        private readonly Texture2D lying, rising;
         private readonly CanvasGroup veil;
         private readonly float mat;
 
@@ -22,9 +23,10 @@ namespace Jianghu.Unity.Game
             Full(where + "_night");
             morning = Full(where + "_morning");
             morning.color = new Color(1f, 1f, 1f, 0f);
-            Texture2D strip = Resources.Load<Texture2D>("Rest/sleep_" + app.HeroSelf);
-            body = InkUi.Picture(Root, "Body", strip);
-            body.enabled = strip != null;
+            lying = Resources.Load<Texture2D>("Rest/nap_" + app.HeroSelf);
+            rising = Resources.Load<Texture2D>("Rest/sleep_" + app.HeroSelf);
+            body = InkUi.Picture(Root, "Body", lying);
+            body.enabled = lying != null && rising != null;
             Pose(0);
         }
 
@@ -35,11 +37,23 @@ namespace Jianghu.Unity.Game
             return picture;
         }
 
-        /// <summary>한 칸의 이불 밑줄(아래에서 24.7%)이 잠자리에 닿게 놓는다.</summary>
+        /// <summary>누운 두 장과 일어나는 세 장. 잠자리(침상 620)에 몸 길이가 들어가고, 앉은 키의 머리도 누운 머리와 같은 크기다.
+        /// 일어나는 그림은 이불 밑줄(아래에서 24.7%)이 잠자리에 닿게 놓는다.</summary>
         private void Pose(int index)
         {
-            const float tall = 800f, seat = 0.247f;
-            if (body.texture == null) return;
+            if (!body.enabled) return;
+            if (index < 2)
+            {
+                body.texture = lying;
+                body.uvRect = new Rect(index * 0.5f, 0f, 0.5f, 1f);
+                float length = 500f;
+                RectTransform bed = InkUi.Pin(body.gameObject, 0.488f, mat, 0, 0, length, length * lying.height / (lying.width * 0.5f));
+                bed.pivot = new Vector2(0.5f, 0f);
+                bed.anchoredPosition = Vector2.zero;
+                return;
+            }
+            const float tall = 500f, seat = 0.247f;
+            body.texture = rising;
             body.uvRect = new Rect(index / (float)Poses, 0f, 1f / Poses, 1f);
             float wide = tall * body.texture.width / Poses / body.texture.height;
             RectTransform at = InkUi.Pin(body.gameObject, index < 3 ? 0.475f : 0.5f, mat, 0, 0, wide, tall);

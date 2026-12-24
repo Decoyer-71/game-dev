@@ -346,6 +346,9 @@ namespace Jianghu.Unity.Stage
             shot = from = StageShot.Lerp(Current(), s, ease);
         }
 
+        /// <summary>주인공 앞을 가린 것을 뚫어 보이는 자리(JianghuDot.shader).</summary>
+        private static readonly int DotHole = Shader.PropertyToID("_DotHole");
+
         /// <summary>마을 땅을 걷는 사람을 따라간다. 땅의 끝에서는 멈춰 선다. 매 프레임 부른다.</summary>
         /// <param name="close">1 이면 이야기하느라 다가선 거리.</param>
         public void Roam(Field field, Vector3 at, float close = 0f, bool now = false)
@@ -359,7 +362,8 @@ namespace Jianghu.Unity.Stage
             float ease = now ? 1f : 1f - Mathf.Exp(-6f * Time.deltaTime);
             shot = from = StageShot.Lerp(Current(), s, ease);
             if (now) ApplyShot(shot);
-            current.Land?.Unveil(eye.transform.position, at + Vector3.up * 0.9f);
+            Vector3 chest = at + Vector3.up * 0.9f;
+            Shader.SetGlobalVector(DotHole, new Vector4(chest.x, chest.y, chest.z, 0.17f));
         }
 
         public void Shake(float amount) => shake = Mathf.Max(shake, amount);

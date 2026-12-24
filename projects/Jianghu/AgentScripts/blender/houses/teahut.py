@@ -1,7 +1,7 @@
 """두 홍등 아래 찻잔을 파는 길가 다점."""
 import numpy as np
 import kit
-from houses.rock import finish
+from houses.parts_rock import finish
 
 TALL = 3.4
 THRIFTY = False

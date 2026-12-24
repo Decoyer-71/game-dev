@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 
 import kit
-from houses.rock import finish
+from houses.parts_rock import finish
 
 TALL = 2.2
 kit.RAMPS['stele_sand'] = [(42, 26, 32), (89, 69, 61), (133, 112, 94),

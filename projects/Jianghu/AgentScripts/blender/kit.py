@@ -444,6 +444,7 @@ def cloud(high=13, wide=40):
 class Model:
     def __init__(self, seed=7):
         self.rng = np.random.default_rng(seed)
+        self.ghosts, self.fires = [], []      # 지울 불꽃 · 피울 자리
         self.thrifty = False              # 켜면 뒤를 보는 면과 잔 서까래를 덜고 기와를 세 면으로 접는다
         self.faces = []          # (네 귀 xyz, 네 법선, 물감판 번호, 네 귀의 uv 0~1)
         self.sheets = []         # (h, w, 색 이름, 칠하는 법)
@@ -462,6 +463,26 @@ class Model:
             tall = (np.linalg.norm(c[1] - c[0]) + np.linalg.norm(c[2] - c[3])) / 2
             sheet = self.sheet(wide, tall, ramp, paint)
         self.faces.append((c, [np.array(n, float) / np.linalg.norm(n) for n in normals], sheet, uv))
+
+    @contextlib.contextmanager
+    def burning(self, smoke=False):
+        """이 안에서 지은 불꽃은 크기를 맞추는 데만 쓰고 지운다. 그 자리에 게임이 타오르는 불(Blaze.cs)을 피운다. smoke 는 자리도 남기지 않는다."""
+        first = len(self.faces)
+        yield
+        self.ghosts.append((first, len(self.faces), smoke))
+
+    def blaze(self, x, y, z, tall):
+        """다 지은 뒤의 자리에 불을 피운다."""
+        self.fires.append((x, y, z, tall))
+
+    def put_out(self):
+        for first, last, smoke in reversed(self.ghosts):
+            points = np.vstack([f[0] for f in self.faces[first:last]])
+            low, high = points.min(0), points.max(0)
+            if not smoke:
+                self.blaze((low[0] + high[0]) / 2, low[1], (low[2] + high[2]) / 2, high[1] - low[1])
+            del self.faces[first:last]
+        self.ghosts = []
 
     @contextlib.contextmanager
     def moved(self, x=0.0, y=0.0, z=0.0):

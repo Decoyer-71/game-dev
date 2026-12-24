@@ -152,8 +152,80 @@ namespace Jianghu.Unity.Stage
 
         private readonly List<(Transform piece, float x)> near = new List<(Transform, float)>();
 
+        /// <summary>블렌더로 지은 물건 하나. 모델이 없으면 null.</summary>
+        public static GameObject Model(Transform root, string name, float tall, bool flip)
+        {
+            Mesh shape = FieldShape.Load(name);
+            var picture = Resources.Load<Texture2D>("Stage/Models/" + name);
+            if (shape == null || picture == null) { Debug.LogWarning("[Stage] 모델이 없다: " + name); return null; }
+            var material = new Material(Resources.Load<Material>("Stage/Dot"));
+            material.SetTexture(BaseMap, picture);
+            material.SetTexture(EmissionMap, picture);
+            material.SetVector(EmissionColor, Color.white * 0.12f);
+            GameObject go = Piece(root, name, shape, material);
+            go.transform.localScale = FieldShape.Scale(tall, flip);
+            ContactShade.Under(go.transform, shape.bounds.size.x * 1.15f, 0.5f);
+            Blaze.Kindle(go.transform, name, true);
+            return go;
+        }
+
+        /// <summary>입체로 지은 것이 있으면 그것을 세운다. <c>models.txt</c> 가 무대의 그림 이름을 모델 이름으로 잇는다.</summary>
+        private bool Solid(Transform root, PaintedLayer layer, bool mirror)
+        {
+            if (!Models.TryGetValue(Path(layer.Picture), out (string name, float grow) model)) return false;
+            Mesh shape = FieldShape.Load(model.name);
+            var picture = Resources.Load<Texture2D>("Stage/Models/" + model.name);
+            if (shape == null || picture == null) { Debug.LogWarning("[Stage] 모델이 없다: " + model.name + " ← " + Path(layer.Picture)); return false; }
+            var material = new Material(Resources.Load<Material>("Stage/Dot"));
+            material.SetTexture(BaseMap, picture);
+            material.SetTexture(EmissionMap, picture);
+            painted.Add((material, layer));
+            Paint(material, layer, 0f, false);
+            GameObject go = Piece(root, (mirror ? "Mirror " : "") + layer.Picture, shape, material);
+            float tall = layer.Height * model.grow;
+            go.transform.localPosition = new Vector3(layer.X, mirror ? -layer.Y : layer.Y, layer.Z);
+            go.transform.localScale = Vector3.Scale(FieldShape.Scale(tall, layer.Flip), new Vector3(1f, mirror ? -1f : 1f, 1f));
+            if (layer.Z < -3f) near.Add((go.transform, layer.X));
+            Blaze.Kindle(go.transform, model.name, false);
+            if (mirror) go.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            else if (layer.Y < 0.1f) ContactShade.Under(go.transform, shape.bounds.size.x * 1.1f, 0.45f);
+            return true;
+        }
+
+        /// <summary>'신교_꺼짐/fire' 도 '신교/fire' 의 모델을 빌린다.</summary>
+        private string Path(string picture)
+        {
+            string stage = Folder.Substring(Folder.LastIndexOf('/') + 1), own = stage + "/" + picture;
+            int cut = stage.IndexOf('_');
+            return cut < 0 || Models.ContainsKey(own) ? own : stage.Substring(0, cut) + "/" + picture;
+        }
+
+        private static Dictionary<string, (string name, float grow)> models;
+
+        /// <summary><c>무대/그림 = 모델 [키의 배]</c></summary>
+        private static Dictionary<string, (string name, float grow)> Models
+        {
+            get
+            {
+                if (models != null) return models;
+                models = new Dictionary<string, (string, float)>();
+                TextAsset list = Resources.Load<TextAsset>("Stage/Sets/models");
+                if (list == null) return models;
+                foreach (string raw in list.text.Split('\n'))
+                {
+                    string line = raw.Trim();
+                    int eq = line.IndexOf('=');
+                    if (eq < 0 || line.StartsWith("//")) continue;
+                    string[] w = line.Substring(eq + 1).Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
+                    models[line.Substring(0, eq).Trim()] = (w[0], w.Length > 1 ? Number(w[1]) : 1f);
+                }
+                return models;
+            }
+        }
+
         private void Stand(Transform root, PaintedLayer layer, Texture2D picture, bool mirror)
         {
+            if (!layer.Spread && Solid(root, layer, mirror)) return;
             float width = layer.Height * picture.width / picture.height * (layer.Spread ? 1.5f : 0.5f);
             float low = mirror ? -layer.Y : layer.Y, high = mirror ? low - layer.Height : low + layer.Height;
             // 거울 쪽은 위아래를 바꾼 판이다. 법선은 조금 위를 보게 해 위에서 오는 빛도 받는다.

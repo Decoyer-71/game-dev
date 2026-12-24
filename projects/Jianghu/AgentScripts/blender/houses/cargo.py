@@ -1,7 +1,7 @@
 """나룻짐 — 빗장을 댄 나무 상자와 쇠테를 두른 통."""
 import numpy as np
 import kit
-from houses.rock import finish
+from houses.parts_rock import finish
 from houses.palisade import cord
 
 TALL = 1.6

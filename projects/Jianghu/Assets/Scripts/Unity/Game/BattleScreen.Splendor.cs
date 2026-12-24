@@ -21,6 +21,7 @@ namespace Jianghu.Unity.Game
         private static readonly int DotRound = Shader.PropertyToID("_DotRound");
         private int splendors;
         private bool skipping;
+        private float began;
 
         /// <summary>마지막 한 칼이 전체 피해에서 차지하는 몫(%).</summary>
         private const int LastCutShare = 45;
@@ -44,7 +45,7 @@ namespace Jianghu.Unity.Game
         private IEnumerator Splendor(LearnedArt used, ArtKind kind, Color aura)
         {
             bool full = splendors++ == 0, heals = kind == ArtKind.Internal;
-            skipping = false;
+            Unskip();
             Shader.SetGlobalFloat(DotRound, 1f);          // 크게 비추는 동안은 도트의 계단을 깎는다
             hud.HideCallout();
             Bare(true);
@@ -174,7 +175,7 @@ namespace Jianghu.Unity.Game
             Shader.SetGlobalFloat(DotRound, 0f);
             Bare(false);
             hud.Refresh(false);
-            skipping = false;
+            Unskip();
             yield return Wait(0.24f);
             Sound.Voice(App.HeroSelf, "after", 0.8f);          // 발이 땅에 닿을 때 숨을 뱉는다
             yield return Wait(0.38f);
@@ -486,14 +487,17 @@ namespace Jianghu.Unity.Game
         }
 
         /// <summary>한 번 눌렀으면 이 절초의 남은 것을 모두 건너뛴다.</summary>
-        private bool Skipped() => skipping |= Press.Go();
+        /// <summary>건너뛰기를 새로 받는다. 앞의 대응에서 두드리던 손이 절초 장면까지 통째로 넘기지 않게 처음 잠깐은 듣지 않는다.</summary>
+        private void Unskip() { skipping = false; began = Time.unscaledTime; }
+
+        private bool Skipped() => skipping |= Time.unscaledTime - began > 0.8f && Press.Go();
 
         /// <summary>영상이 그 자리에 이를 때까지 기다린다. 건너뛰면 바로 지나간다.</summary>
         private IEnumerator Till(System.Func<bool> reached)
         {
             while (!skipping && !reached())
             {
-                skipping |= Press.Go();
+                Skipped();
                 yield return null;
             }
         }
@@ -503,7 +507,7 @@ namespace Jianghu.Unity.Game
         {
             for (float t = 0f; t < seconds && !skipping; t += Tick.Step * Pace)
             {
-                skipping |= Press.Go();
+                Skipped();
                 yield return null;
             }
             if (skipping) yield return null;

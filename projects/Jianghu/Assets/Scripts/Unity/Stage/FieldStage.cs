@@ -16,26 +16,16 @@ namespace Jianghu.Unity.Stage
         public static readonly float Stretch = 1f / Mathf.Cos(Pitch * Mathf.Deg2Rad);
 
         /// <summary>주인공을 가린 그림이 비치는 정도.</summary>
-        private const float Veiled = 0.34f;
 
         private static readonly int BaseMap = Shader.PropertyToID("_BaseMap");
         private static readonly int EmissionMap = Shader.PropertyToID("_EmissionMap");
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
         private static readonly int EmissionColor = Shader.PropertyToID("_EmissionColor");
+        private static readonly int OpensForHero = Shader.PropertyToID("_ClearCoatMask");      // 앞을 가리면 주인공 둘레가 뚫린다(JianghuDot.shader)
         private const float SelfLight = 0.24f;
 
-        private sealed class Tall
-        {
-            public MeshRenderer Body;
-            public Vector3 At;
-            public float Half, Height, Veil = 1f;
-            public Material Solid, Clear;
-        }
-
-        private readonly List<Tall> talls = new List<Tall>();
         private readonly List<Rect> soles = new List<Rect>();
-        private readonly Dictionary<string, Material> solid = new Dictionary<string, Material>(), clear = new Dictionary<string, Material>();
-        private readonly MaterialPropertyBlock block = new MaterialPropertyBlock();
+        private readonly Dictionary<string, Material> solid = new Dictionary<string, Material>();
         private readonly Field field;
         private Transform root;
 
@@ -49,7 +39,7 @@ namespace Jianghu.Unity.Stage
             LayGround();
             foreach (FieldPiece piece in field.Pieces)
             {
-                if (piece.Flat) Lay(piece);
+                if (piece.Flat && FieldShape.Load(piece.Picture) == null) Lay(piece);          // 지은 것은 제 깊이를 가지고 눕는다
                 else Stand(piece.Picture, (float)piece.At.X, (float)piece.At.Z, (float)piece.Height * (BeforeGate(piece) ? 0.3f : 1f), piece.Flip);
             }
             Kindle();
@@ -106,7 +96,7 @@ namespace Jianghu.Unity.Stage
 
         private void Lay(FieldPiece piece)
         {
-            Material material = Of(piece.Picture, solid, "Stage/Dot");
+            Material material = Of(piece.Picture);
             if (material == null) return;
             Texture picture = material.GetTexture(BaseMap);
             float half = (float)piece.Height * picture.width / picture.height * 0.5f, x = (float)piece.At.X, z = (float)piece.At.Z;
@@ -127,27 +117,28 @@ namespace Jianghu.Unity.Stage
 
         // ─────────────── 선 것 ───────────────
 
-        private Material Of(string picture, Dictionary<string, Material> made, string kind)
+        private Material Of(string picture)
         {
-            if (made.TryGetValue(picture, out Material material)) return material;
+            if (solid.TryGetValue(picture, out Material material)) return material;
             Texture2D texture = Resources.Load<Texture2D>("Stage/Models/" + picture);       // 블렌더로 지은 건물은 제 물감판을 쓴다
             if (texture == null) texture = Resources.Load<Texture2D>("Stage/Fields/" + picture);
             if (texture == null) Debug.LogWarning("[Stage] 마을 그림이 없다: " + picture);
             else
             {
-                material = new Material(Resources.Load<Material>(kind));
+                material = new Material(Resources.Load<Material>("Stage/Dot"));
                 material.SetTexture(BaseMap, texture);
                 material.SetTexture(EmissionMap, texture);
                 material.SetColor(BaseColor, new Color(1f - SelfLight, 1f - SelfLight, 1f - SelfLight, 1f));
                 material.SetVector(EmissionColor, Color.white * SelfLight);
+                material.SetFloat(OpensForHero, 1f);
             }
-            return made[picture] = material;
+            return solid[picture] = material;
         }
 
         /// <summary>그림 한 장을 세운다. 없는 그림이면 null.</summary>
         public GameObject Stand(string picture, float x, float z, float height, bool flip = false)
         {
-            Material material = Of(picture, solid, "Stage/Dot");
+            Material material = Of(picture);
             if (material == null) return null;
             Texture texture = material.GetTexture(BaseMap);
             Mesh shape = FieldShape.Load(picture);
@@ -155,10 +146,9 @@ namespace Jianghu.Unity.Stage
             GameObject go = PaintedSet.Piece(root, picture, shape != null ? shape : Upright(new[] { new Vector3(0f, 0f, 0f) }, half, height * Stretch, new[] { flip }), material);
             go.transform.localPosition = new Vector3(x, 0f, z);
             if (shape != null) go.transform.localScale = FieldShape.Scale(height, flip);
+            Blaze.Kindle(go.transform, picture, true);
             float deep = shape == null ? 0f : shape.bounds.size.z * height;
             if (field.GroundAt((int)x, (int)z) != "물") soles.Add(new Rect(x - half - 0.25f, z - 0.35f, half * 2f + 0.5f, deep + 0.6f));
-            float rise = shape == null ? height * Stretch : shape.bounds.max.y * height;       // 비무대처럼 납작한 것은 아무도 가리지 않는다
-            if (rise > 1.5f) talls.Add(new Tall { Body = go.GetComponent<MeshRenderer>(), At = go.transform.localPosition, Half = half, Height = rise, Solid = material });
             return go;
         }
 
@@ -205,38 +195,12 @@ namespace Jianghu.Unity.Stage
                 }
             for (int i = 0; i < pictures.Length; i++)
             {
-                Material material = Of(pictures[i], solid, "Stage/Dot");
+                Material material = Of(pictures[i]);
                 if (material == null || feet[i].Count == 0) continue;
                 Texture texture = material.GetTexture(BaseMap);
                 Mesh shape = FieldShape.Load(pictures[i]);
                 PaintedSet.Piece(root, "Rim " + pictures[i], shape != null ? FieldShape.Many(shape, feet[i], flips[i], height)
                     : Upright(feet[i], height * texture.width / texture.height * 0.5f, height * Stretch, flips[i]), material);
-            }
-        }
-
-        // ─────────────── 가린 것 ───────────────
-
-        /// <summary>눈과 주인공 사이를 가린 그림을 비치게 한다. 매 프레임 부른다.</summary>
-        public void Unveil(Vector3 eye, Vector3 chest)
-        {
-            foreach (Tall tall in talls)
-            {
-                if (tall.Body == null) continue;
-                bool hides = false;
-                if (tall.At.z < chest.z - 0.1f)
-                {
-                    float t = (tall.At.z - eye.z) / (chest.z - eye.z);
-                    Vector3 cross = Vector3.Lerp(eye, chest, t);
-                    hides = Mathf.Abs(cross.x - tall.At.x) < tall.Half * 0.9f && cross.y < tall.Height;
-                }
-                float wanted = hides ? Veiled : 1f;
-                if (Mathf.Approximately(tall.Veil, wanted)) continue;
-                tall.Veil = Mathf.MoveTowards(tall.Veil, wanted, Time.deltaTime * 4f);
-                if (tall.Veil >= 1f) { tall.Body.sharedMaterial = tall.Solid; tall.Body.SetPropertyBlock(null); continue; }
-                if (tall.Clear == null) tall.Clear = Of(tall.Body.name, clear, "Stage/DotClear");
-                tall.Body.sharedMaterial = tall.Clear;
-                block.SetColor(BaseColor, new Color(1f - SelfLight, 1f - SelfLight, 1f - SelfLight, tall.Veil));
-                tall.Body.SetPropertyBlock(block);
             }
         }
     }

@@ -1,7 +1,7 @@
 """두 장을 덧기운 길손의 천막."""
 import numpy as np
 import kit
-from houses.rock import finish
+from houses.parts_rock import finish
 from houses.palisade import cord
 
 TALL = 2.6

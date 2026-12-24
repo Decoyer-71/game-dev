@@ -2,7 +2,7 @@
 import numpy as np
 
 import kit
-from houses.rock import finish
+from houses.parts_rock import finish
 
 TALL = .9
 # 맞닿은 뚜껑 옆판을 한 평면에 유지한다.

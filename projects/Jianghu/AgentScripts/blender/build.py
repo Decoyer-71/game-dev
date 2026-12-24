@@ -39,18 +39,20 @@ def pack(sheets):
     return side, y + tall, spots
 
 
+def paint_one(rng, h, w, ramp, brush):
+    tone = brush(rng, h, w)
+    if ramp == 'lattice':
+        return np.where((tone < 0)[..., None], step('dark', -tone), step('paper', tone))
+    if '|' in ramp:
+        names, which = ramp.split('|'), np.floor(np.maximum(tone, 0) / 10).astype(int)
+        return np.select([(which == k)[..., None] for k in range(len(names))], [step(n, tone - k * 10) for k, n in enumerate(names)])
+    return step(ramp, tone)
+
+
 def paint(model, side, high, spots):
     art = np.zeros((high, side, 3), np.float32)
     for (h, w, ramp, brush), (x, y) in zip(model.sheets, spots):
-        tone = brush(model.rng, h, w)
-        if ramp == 'lattice':
-            color = np.where((tone < 0)[..., None], step('dark', -tone), step('paper', tone))
-        elif '|' in ramp:
-            names, which = ramp.split('|'), np.floor(np.maximum(tone, 0) / 10).astype(int)
-            color = np.select([(which == k)[..., None] for k in range(len(names))], [step(n, tone - k * 10) for k, n in enumerate(names)])
-        else:
-            color = step(ramp, tone)
-        art[y:y + h, x:x + w] = color
+        art[y:y + h, x:x + w] = paint_one(model.rng, h, w, ramp, brush)
     return art
 
 
@@ -111,7 +113,7 @@ def write_png(path, art):
     image = bpy.data.images.new(os.path.basename(path), side, high, alpha=True)
     image.colorspace_settings.name = 'sRGB'
     flat = np.ones((high, side, 4), np.float32)
-    flat[..., :3] = np.clip(art, 0, 255) / 255
+    flat[..., :art.shape[2]] = np.clip(art, 0, 255) / 255
     image.pixels = flat[::-1].ravel()
     image.filepath_raw = path
     image.file_format = 'PNG'
@@ -135,12 +137,114 @@ def write_shape(path, model, spots, tall):
     return len(points), len(tris)
 
 
+def seen_size(name):
+    """본이 되는 Fields 그림의 가로세로비. 없으면 None."""
+    path = os.path.abspath(f'Assets/Resources/Stage/Fields/{name}.png')
+    if not os.path.exists(path):
+        return None
+    w, h = bpy.data.images.load(path).size
+    return w / h
+
+
+def grow(name, design):
+    """자란 것(바위 · 눈 · 나무 · 풀)을 짓는다. 상자로 지은 부품이 있으면 함께 담는다."""
+    import organic
+    g = organic.Grown(getattr(design, 'SEED', 7))
+    design.grow(g)
+    ratio = getattr(design, 'RATIO', None) or seen_size(name)
+    sheets, faces, scale, origin = organic.finish(g, (design.TALL, ratio) if ratio and getattr(design, 'FIT', True) else None)
+    boxes = g.model
+    if boxes.faces:
+        if getattr(design, 'THRIFTY', True):
+            boxes.part_flush()
+        first = len(sheets)
+        for h, w, ramp, brush in boxes.sheets:
+            tone = paint_one(boxes.rng, max(1, round(h * scale[1])), max(1, round(w * scale[0])), ramp, brush)
+            sheets.append(np.dstack([tone, np.full(tone.shape[:2], 255, np.float32)]))
+        for corners, normals, sheet, uv in boxes.faces:
+            c, n = (np.array(corners) - origin) * scale, np.array(normals) / scale
+            h, w = sheets[first + sheet].shape[:2]
+            spot = np.array([(0.02 + u * (w - 0.04), 0.02 + v * (h - 0.04)) for u, v in uv])
+            for k in ((0, 1, 2), (0, 2, 3)):
+                faces.append((first + sheet, c[list(k)], n[list(k)], spot[list(k)], True))
+    side, high, spots = pack([(s.shape[0], s.shape[1], None, None) for s in sheets])
+    art = np.zeros((high, side, 4), np.float32)
+    for s, (x, y) in zip(sheets, spots):
+        art[y:y + s.shape[0], x:x + s.shape[1]] = s
+    points, tris, solid, uvs = [], [], [], []
+    for sheet, at, normals, spot, shaded in faces:
+        first, h, (x, y) = len(points), sheets[sheet].shape[0], spots[sheet]
+        uv = [((x + u) / side, 1 - (y + h - v) / high) for u, v in spot]
+        points += [(*(c / design.TALL), *w, *(n / max(np.linalg.norm(n), 1e-9))) for c, w, n in zip(at, uv, normals)]
+        turned = np.cross(at[1] - at[0], at[2] - at[0]) @ np.sum(normals, 0) < 0
+        tris.append((first, first + 2, first + 1) if turned else (first, first + 1, first + 2))
+        uvs += uv
+        solid.append(shaded)
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata([(p[0] * design.TALL, p[2] * design.TALL, p[1] * design.TALL) for p in points], [], [t[::-1] for t in tris])
+    layer = mesh.uv_layers.new(name='dots')
+    for loop in mesh.loops:
+        layer.data[loop.index].uv = uvs[loop.vertex_index]
+    body = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(body)
+    if any(solid):                                               # 잎은 판이라 그늘을 굽지 않는다. 덩어리끼리의 그늘만 굽는다
+        part = bpy.data.meshes.new('solid')
+        part.from_pydata([v.co[:] for v in mesh.vertices], [], [t[::-1] for t, s in zip(tris, solid) if s])
+        layer = part.uv_layers.new(name='dots')
+        for loop in part.loops:
+            layer.data[loop.index].uv = uvs[loop.vertex_index]
+        lone = bpy.data.objects.new('solid', part)
+        bpy.context.collection.objects.link(lone)
+        body.hide_render = True
+        shade = bake_shade(lone, side, high)[0]
+        body.hide_render = False
+        level = np.clip(np.round(np.clip((shade - 0.05) / 0.62, 0, 1) * LEVELS) / LEVELS, 0, 1)
+        shaded_sheets = {f[0] for f in faces if f[4]}
+        for k, (s, (x, y)) in enumerate(zip(sheets, spots)):
+            if k in shaded_sheets:
+                cut = (slice(y, y + s.shape[0]), slice(x, x + s.shape[1]))
+                lit = np.maximum(level[cut], 0.25)[..., None]
+                art[cut][..., :3] *= np.array((0.50, 0.45, 0.58)) * (1 - lit) + lit
+        bpy.data.objects.remove(lone)
+    for folder in ('Assets/Resources/Stage/Models', 'ArtDrafts/models'):
+        os.makedirs(folder, exist_ok=True)
+    image = write_png(os.path.abspath(f'Assets/Resources/Stage/Models/{name}.png'), art)
+    data, index = np.array(points, '<f4'), np.array(tris, '<i4')
+    with open(f'Assets/Resources/Stage/Shapes/{name}.bytes', 'wb') as f:
+        f.write(np.array([len(data), len(index)], '<i4').tobytes() + data.tobytes() + index.tobytes())
+    keep_blend(name, body, image)
+    print('지음', name, '점', len(data), '면', len(index), '물감', side, high)
+
+
+def keep_blend(name, body, image):
+    material = bpy.data.materials.new('dots')
+    material.use_nodes = True
+    node = material.node_tree.nodes.new('ShaderNodeTexImage')
+    node.image, node.interpolation = image, 'Closest'
+    shader = material.node_tree.nodes['Principled BSDF']
+    material.node_tree.links.new(node.outputs['Color'], shader.inputs['Base Color'])
+    material.node_tree.links.new(node.outputs['Alpha'], shader.inputs['Alpha'])
+    shader.inputs['Roughness'].default_value = 1
+    body.data.materials.clear()
+    body.data.materials.append(material)
+    image.pack()
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(f'ArtDrafts/models/{name}.blend'))
+
+
 def make(name):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     design = importlib.import_module('houses.' + name)
+    if hasattr(design, 'grow'):
+        grow(name, design)
+        return
     model = kit.Model()
     model.thrifty = getattr(design, 'THRIFTY', True)
     design.build(model)
+    model.put_out()
+    if model.fires:                                              # 가로 높이 깊이 불꽃의 키 (모델의 키 = 1)
+        os.makedirs('Assets/Resources/Stage/Fires', exist_ok=True)
+        with open(f'Assets/Resources/Stage/Fires/{name}.txt', 'w', newline='\n') as f:
+            f.write(''.join('%.3f %.3f %.3f %.3f\n' % tuple(v / design.TALL for v in fire) for fire in model.fires))
     if model.thrifty:
         model.part_flush()
     side, high, spots = pack(model.sheets)

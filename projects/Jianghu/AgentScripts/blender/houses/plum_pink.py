@@ -4,7 +4,7 @@ import math
 import numpy as np
 
 import kit
-from houses.pine import Tree, unit
+from houses.parts_pine import Tree, unit
 
 TALL = 4.0
 kit.RAMPS['plum_pink_bark'] = [(16, 12, 30), (38, 32, 57), (65, 49, 65),

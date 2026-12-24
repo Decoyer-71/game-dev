@@ -1,22 +1,20 @@
 """고갯마루 세 돌에 맨 기원 띠."""
 import kit
-from houses.rock import chip, finish
 
-TALL = 2
-THRIFTY = False
+TALL, SEED = 2.0, 7
 
 
-def build(m):
-    for x, y, w, h, lean in [(0,0,1.53,.68,-.05), (-.04,.58,1.22,.60,.09),
-                             (0,1.09,.9,.49,-.07)]:
-        chip(m, x, .5, y, h, w, .66*w, 'stone', 0, lean, .18, True)
-    m.lathe(.02,.5,[(1.09,.39),(1.12,.47),(1.24,.45),(1.27,.37)],'red',kit.lacquer,10)
-    chip(m,.44,.32,1.04,.26,.3,.27,'red',0,.04,.1)
-    for path in [[(.43,1.23,.32),(.78,1.17,.23),(1.06,1.12,.34),(1.22,1.14,.26)],
-                 [(.44,1.16,.31),(.67,.95,.38),(.96,.78,.24),(1.14,.60,.32)]]:
-        for i, (a,b) in enumerate(zip(path,path[1:])):
-            x,y,z = a
-            u,v,t = b
-            m.quad([(x,y-.19,z),a,b,(u-.05*(i==2),v-.19,t)],(0,0,-1),'red',kit.beam)
-            m.quad([a,(x,y,z+.05),(u,v,t+.05),b],(0,1,0),'red',kit.flat(4))
-    finish(m,TALL,62/67)
+def ribbon(m, at, size=1.0):
+    """돌탑에 맨 기원 띠. 허리를 두르고 두 가닥이 바람에 날린다."""
+    x, y, z, r = at
+    m.lathe(x, z, [(y, r), (y + 0.03, r * 1.06), (y + 0.16 * size, r * 1.05), (y + 0.19 * size, r)], 'red', kit.lacquer, 12)
+    for path in ([(0, 0.14), (0.32, 0.05), (0.62, 0.13), (0.86, 0.02)], [(0, 0.08), (0.24, -0.16), (0.5, -0.24), (0.68, -0.44)]):
+        for (a, b), (c, d) in zip(path, path[1:]):
+            m.quad([(x + r * 0.8 + a * size, y + (b - 0.17) * size, z - r * 0.6), (x + r * 0.8 + a * size, y + b * size, z - r * 0.6), (x + r * 0.8 + c * size, y + d * size, z - r * 0.6), (x + r * 0.8 + c * size, y + (d - 0.17) * size, z - r * 0.6)], (0, 0.2, -1), 'red', kit.beam)
+
+
+def grow(g):
+    for i, (x, y, w, h) in enumerate(((0, 0, 1.4, 0.72), (-0.04, 0.6, 1.1, 0.6), (0.02, 1.1, 0.8, 0.52))):
+        g.rock((x, y, 0.6), (w, h, w * 0.75), 'mat_cliff', sink=0.2, cuts=22, rough=0.03, budget=260, seed=211 + i, moss=0.12)
+    ribbon(g.model, (0.0, 1.03, 0.6, 0.42))
+    g.tuft([(-0.6, 0.0), (0.55, -0.02)], 'tuft_grass', 0.34)

@@ -1,6 +1,6 @@
 """금빛 결이 드러난 백매."""
 import kit
-from houses.pine import Tree
+from houses.parts_pine import Tree
 from houses.plum_pink import flower
 
 TALL = 4.8

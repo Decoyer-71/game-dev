@@ -1,20 +1,11 @@
-"""길손이 한 장씩 얹은 여섯 단 돌탑."""
-import kit
-from houses.rock import chip, finish
+"""켜켜이 쌓은 돌탑."""
 
-TALL = 1.2
-THRIFTY = False
-
-kit.RAMPS['cairn_silt'] = [(37, 29, 28), (63, 58, 62), (87, 83, 88),
-                           (115, 109, 113), (146, 138, 142), (174, 164, 161)]
+TALL, SEED = 1.2, 7
 
 
-def build(m):
-    for x, y, width, height, lean in [
-            (0, 0, 1.08, .265, -.025), (-.01, .205, .82, .213, .075),
-            (.025, .378, .706, .215, -.075), (-.02, .55, .55, .185, .024),
-            (.025, .70, .405, .152, -.018), (.01, .833, .27, .146, .013)]:
-        chip(m, x, .32, y, height, width, width * .54, 'cairn_silt|rock_moss',
-             .32 if y < .3 else .21, lean, -.02, slab=True)
-    finish(m, TALL, 70 / 78)
-
+def grow(g):
+    y = 0
+    for i, (w, h) in enumerate(((1.1, 0.24), (0.92, 0.22), (0.76, 0.2), (0.6, 0.18), (0.44, 0.17), (0.28, 0.17))):
+        g.rock((0.03 * (-1) ** i, y, 0.45), (w, h + 0.03, w * 0.75), 'mat_cliff', sink=0.2, cuts=24, rough=0.02, budget=170, seed=201 + i, tint=0.96)
+        y += h
+    g.tuft([(-0.5, 0.0), (0.46, -0.02)], 'tuft_grass', 0.22)
