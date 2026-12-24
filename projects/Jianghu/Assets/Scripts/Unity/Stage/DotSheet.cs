@@ -42,6 +42,15 @@ namespace Jianghu.Unity.Stage
             return sheet;
         }
 
+        private static readonly Dictionary<string, bool> Drawn = new Dictionary<string, bool>();
+
+        /// <summary>이 모습의 시트가 있는가.</summary>
+        public static bool Exists(string look)
+        {
+            if (!Drawn.TryGetValue(look, out bool found)) Drawn[look] = found = Resources.Load<Texture2D>("Dots/" + look) != null;
+            return found;
+        }
+
         /// <summary>대화용 얼굴. 없는 인물은 null — 그때는 도트를 확대해 쓴다.</summary>
         public static Texture2D LoadFace(string look) => Resources.Load<Texture2D>("Dots/" + look + "_얼굴");
 

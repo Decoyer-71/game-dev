@@ -26,7 +26,7 @@ namespace Jianghu.Unity.Game
         /// <summary>도경 — 등 뒤에서 멀리 선 적을 바라본다. 도를 당기는 순간 뛰쳐나간다.</summary>
         private IEnumerator Shouldering(bool full, bool whole)
         {
-            BackView back = BackView.Open(Root, App.HeroFace, hero.Actor, whole);
+            BackView back = BackView.Open(Root, App.HeroSelf, hero.Actor, whole);
             if (back == null) yield break;
             App.Stage.Aim(StageShot.Shoulder(FrontFoeX()), full ? 0.45f : 0.25f);
             yield return Beat(full ? 0.45f : 0.15f);
@@ -44,7 +44,7 @@ namespace Jianghu.Unity.Game
         /// <summary>강운 — 두 손이 칼집을 쥐고, 엄지가 코등이를 민다. 날이 드러나며 맑은 눈이 비친다.</summary>
         private IEnumerator Drawing(bool full)
         {
-            DrawView hands = DrawView.Open(Root, App.HeroFace, hero.Actor);
+            DrawView hands = DrawView.Open(Root, App.HeroSelf, hero.Actor);
             if (hands == null) yield break;
             App.Stage.Aim(StageShot.Eyes(FrontFoeX()), full ? 0.45f : 0.25f);
             App.StartCoroutine(App.Stage.Mute(0.55f, 0.35f));
@@ -65,7 +65,7 @@ namespace Jianghu.Unity.Game
         private IEnumerator Descend(bool full, System.Action<Otherworld> opened)
         {
             if (!skipping) yield return App.Stage.Mute(0.9f, 0.18f);
-            Otherworld world = Otherworld.Open(App.Stage, App.HeroFace, AuraOf(App.State.Alignment));
+            Otherworld world = Otherworld.Open(App.Stage, App.HeroSelf, AuraOf(App.State.Alignment));
             yield return App.Stage.Mute(0f, 0f);
             if (world == null) yield break;
             opened(world);

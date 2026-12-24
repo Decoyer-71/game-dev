@@ -114,13 +114,21 @@ namespace Jianghu.Unity.Stage
         {
             foreach (PaintedLayer layer in Layers)
             {
-                Texture2D picture = Resources.Load<Texture2D>(Folder + "/" + layer.Picture);
+                Texture2D picture = Take(layer.Picture);
                 if (picture == null) { Debug.LogWarning("[Stage] 그림이 없다: " + Folder + "/" + layer.Picture); continue; }
                 Stand(root, layer, picture, false);
                 if (Wet > 0f && layer.Mirrored) Stand(root, layer, picture, true);
             }
             LayFloor(root);
             foreach (StageLamp lamp in Lamps) Hang(root, lamp);
+        }
+
+        /// <summary>제 폴더의 그림. 없으면 본디 무대의 것을 쓴다 — '신교_꺼짐' 은 '신교' 의 그림을 빌린다.</summary>
+        private Texture2D Take(string picture)
+        {
+            var own = Resources.Load<Texture2D>(Folder + "/" + picture);
+            int cut = Folder.IndexOf('_');
+            return own != null || cut < 0 ? own : Resources.Load<Texture2D>(Folder.Substring(0, cut) + "/" + picture);
         }
 
         internal static void Hang(Transform root, StageLamp lamp)

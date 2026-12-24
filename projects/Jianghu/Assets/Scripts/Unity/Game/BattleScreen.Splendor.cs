@@ -49,7 +49,7 @@ namespace Jianghu.Unity.Game
             SchoolFilm emblem = SchoolFilm.Load(Root, used.Art.School);
 
             // 기를 끌어올리고, 무대가 꺼진다.
-            Sound.Rehearse(App.HeroFace);
+            Sound.Rehearse(App.HeroSelf);
             Sound.Play("finisher", 1f, 1f, 0f);
             Otherworld world = null;
             if (!heals) yield return Unsheathe(full, true, made => world = made);
@@ -59,7 +59,7 @@ namespace Jianghu.Unity.Game
             if (world == null)
             {
                 if (!skipping) yield return App.Stage.Mute(0.9f, full ? 0.38f : 0.18f);
-                world = Otherworld.Open(App.Stage, App.HeroFace, aura);
+                world = Otherworld.Open(App.Stage, App.HeroSelf, aura);
             }
             yield return App.Stage.Mute(0f, 0f);
             yield return Beat(full ? 0.35f : 0.1f);
@@ -97,7 +97,7 @@ namespace Jianghu.Unity.Game
             var bout = new Bout { Full = full, Turn = turn, World = world, Mark = mark, Aura = aura, Strikes = strikes, Blow = Blow };
             if (!heals && strikes.Count > 0)
             {
-                if (App.State.Alignment != Alignment.Demonic) Sound.Voice(App.HeroFace, "short", 0.85f);      // 위지헌은 끝까지 입을 다물고 있다
+                if (App.State.Alignment != Alignment.Demonic) Sound.Voice(App.HeroSelf, "short", 0.85f);      // 위지헌은 끝까지 입을 다물고 있다
                 yield return Assault(way, bout);
                 hero.Actor.gameObject.SetActive(true);          // 속이는 결은 사라졌다 나타난다. 건너뛰면 사라진 채로 끝날 수 있다
             }
@@ -173,7 +173,7 @@ namespace Jianghu.Unity.Game
             hud.Refresh(false);
             skipping = false;
             yield return Wait(0.24f);
-            Sound.Voice(App.HeroFace, "after", 0.8f);          // 발이 땅에 닿을 때 숨을 뱉는다
+            Sound.Voice(App.HeroSelf, "after", 0.8f);          // 발이 땅에 닿을 때 숨을 뱉는다
             yield return Wait(0.38f);
             hero.Actor.Ease();
 
@@ -254,10 +254,10 @@ namespace Jianghu.Unity.Game
         /// <summary>눈을 뜬다. 세 사람 모두 1.2초다.</summary>
         private IEnumerator OpenEyes(Reel film)
         {
-            if (!Mocking) Sound.Voice(App.HeroFace, "breath", Lordly ? 0.6f : 0.9f);
+            if (!Mocking) Sound.Voice(App.HeroSelf, "breath", Lordly ? 0.6f : 0.9f);
             if (Lordly) Sound.Play("finisher", 0.5f, 0.55f, 0f);
             yield return Till(() => film.At >= 1.18f);
-            if (Mocking) Sound.Voice(App.HeroFace, "laugh", 0.95f);          // 입꼬리가 올라가며 킥킥거린다
+            if (Mocking) Sound.Voice(App.HeroSelf, "laugh", 0.95f);          // 입꼬리가 올라가며 킥킥거린다
             else if (!Lordly) { App.Stage.Punch(3f); Sound.Play("parry", 0.9f, 0.8f, 0f); }
         }
 
@@ -271,7 +271,7 @@ namespace Jianghu.Unity.Game
             shown?.Invoke();
             yield return Till(() => film.At >= BurstAt - 0.08f);
             if (skipping) film.Seek(BurstAt);
-            else Sound.Voice(App.HeroFace, "shout");
+            else Sound.Voice(App.HeroSelf, "shout");
         }
 
         // ─────────────── 정(正) ───────────────

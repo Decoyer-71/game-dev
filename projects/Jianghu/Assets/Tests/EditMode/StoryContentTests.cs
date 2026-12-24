@@ -21,6 +21,9 @@ namespace Jianghu.Tests
             return Path.Combine(Path.GetDirectoryName(here), "..", "..", "Resources", "Story");
         }
 
+        /// <summary>그림이 든 Resources 폴더. 부르는 파일의 자리에 기대지 않는다.</summary>
+        internal static string Resources() => Path.Combine(Folder(), "..");
+
         /// <summary>이야기 파일 하나의 글.</summary>
         internal static string TextOf(string file) => File.ReadAllText(Path.Combine(Folder(), file));
 
@@ -264,7 +267,7 @@ namespace Jianghu.Tests
                 Steps++;
                 switch (runner.Beat)
                 {
-                    case StoryBeat.Say: case StoryBeat.Curtain: runner.Next(); break;
+                    case StoryBeat.Say: case StoryBeat.Curtain: case StoryBeat.Outfit: runner.Next(); break;
                     case StoryBeat.Choice: runner.Choose((int)(rng.NextUInt() % (uint)runner.Options.Count)); break;
                     case StoryBeat.Battle:
                         string foe = runner.Battle.FoeAt(0).Name + (runner.Battle.FoeCount > 1 ? " 외 " + (runner.Battle.FoeCount - 1) : "");

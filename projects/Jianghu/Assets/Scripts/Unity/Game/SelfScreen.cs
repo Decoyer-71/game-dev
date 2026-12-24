@@ -29,6 +29,7 @@ namespace Jianghu.Unity.Game
             Roster.Switch(App, Root, who, 600f, Look);
             Button close = InkUi.Button(Root, "CloseSelf", "닫기", 24, () => done = true);
             InkUi.Pin(close.gameObject, 1f, 1f, -60, -34, 180, 56, 1f, 1f);
+            if (who.Mate == null) Wardrobe();
             Image back = InkUi.Panel(Root, "Sheet", 1f, Cut.Paper);
             InkUi.Place(back.gameObject, 0, 0, 1, 1, 600, 40, 60, 116);
             Transform sheet = back.transform;
@@ -57,13 +58,13 @@ namespace Jianghu.Unity.Game
                 Word(sheet, "성장 " + state.Growth.RateOf(which) + "%", 686, y - 4, 120, 20, InkUi.Ash, false);
                 Word(sheet, state.ReleasedOf(which).ToString(), 810, y - 40, 90, 30, GrowthView.ColorOf(which), true);
             }
-            if (state.Growth.Release < 100)
+            if (state.Growth.ReleaseIn(state) < 100)
             {
                 RawImage seal = InkUi.Icon(sheet, Glyph.Sealed);
                 InkUi.Pin(seal.gameObject, 0f, 1f, 660, -92, 52, 52, 0f, 1f);
                 Word(sheet, "봉인된 몫", 716, -100, 140, 23, InkUi.Ash, true);
             }
-            GrowthView.Traits(InkUi.Pin(InkUi.Group(sheet, "Traits"), 0f, 1f, 44, -456, 840, 260, 0f, 1f), state.Growth, 840f);
+            GrowthView.Traits(InkUi.Pin(InkUi.Group(sheet, "Traits"), 0f, 1f, 44, -456, 840, 260, 0f, 1f), state.Growth.TraitsIn(state), 840f);
 
             // 뜻풀이는 맨 나중에 얹는다. 먼저 얹으면 아래 줄에 가려진다.
             for (int i = 0; i < GrowthView.All.Length; i++)
@@ -72,6 +73,22 @@ namespace Jianghu.Unity.Game
                 InkUi.Pin(spot.gameObject, 0f, 1f, 36, -100f - i * 112f, 860, 96, 0f, 1f);
                 Tooltip.Under(spot.gameObject, GrowthView.MeaningOf(GrowthView.All[i]));
             }
+        }
+
+        /// <summary>얻은 차림을 차례로 갈아입는 단추. 처음 옷밖에 없으면 없다.</summary>
+        private void Wardrobe()
+        {
+            Protagonist hero = App.Library.HeroOf(App.State.Alignment);
+            var owned = new System.Collections.Generic.List<Outfit> { null };
+            foreach (Outfit each in hero.Outfits) if (each.IsEarned(App.State)) owned.Add(each);
+            if (owned.Count < 2) return;
+            Outfit worn = hero.WornBy(App.State), next = owned[(owned.IndexOf(worn) + 1) % owned.Count];
+            Button change = InkUi.Button(Root, "Wardrobe", worn == null ? "처음 옷" : worn.Name, 24, () =>
+            {
+                hero.Wear(App.State, next);
+                Look(Trainee.Me(App));
+            });
+            InkUi.Pin(change.gameObject, 0f, 0f, 270, 34, 300, 56, 0.5f, 0f);
         }
 
         private static void Word(Transform parent, string word, float x, float y, float width, int size, Color color, bool bold)

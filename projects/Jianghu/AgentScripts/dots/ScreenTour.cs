@@ -104,11 +104,12 @@ public static class ScreenTour
                 Object.FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None).First(m => m.GetType().Name == "GameApp").StartCoroutine(Film(folder, w[0], (int)(float.Parse(w[1]) * Rate)));
                 continue;
             }
-            if (step[0] == '^')      // 이야기를 넘겨 마을로 나온다
+            if (step[0] == '^')      // 이야기를 넘겨 마을로 나온다. 뒤에 글을 적으면 그 글이 화면에 뜰 때 멈춘다
             {
-                for (int i = 0; i < 300 && !Object.FindObjectsByType<Button>(FindObjectsSortMode.None).Any(b => b.name == "Road"); i++)
+                for (int i = 0; i < 800 && !Object.FindObjectsByType<Button>(FindObjectsSortMode.None).Any(b => b.name == "Road"); i++)
                 {
-                    Button next = Object.FindObjectsByType<Button>(FindObjectsSortMode.None).FirstOrDefault(b => b.isActiveAndEnabled && b.interactable && (b.name == "Advance" || b.name == "Choice0" || b.name == "CloseGuide"));
+                    if (rest.Length > 0 && Object.FindObjectsByType<Text>(FindObjectsSortMode.None).Any(t => t.text.Contains(rest))) break;
+                    Button next = Object.FindObjectsByType<Button>(FindObjectsSortMode.None).OrderBy(b => b.name == "Advance" ? 1 : 0).FirstOrDefault(b => b.isActiveAndEnabled && b.interactable && (b.name == "Advance" || b.name == "Night" || b.name == "Choice0" || b.name == "CloseGuide"));
                     if (next != null) next.onClick.Invoke();
                     await Task.Delay(60);
                 }

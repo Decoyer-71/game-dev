@@ -10,7 +10,7 @@ namespace Jianghu.Core.Journey
     /// </summary>
     internal sealed class StoryCommand
     {
-        private enum Arg { Scene, Art, Foes, Place, Number, Mark, Ending, Words, Person, Pose, Gear, Goods, Bond, Sect, Water, Companion, Side, Seat, Gesture, Dantian, Wild, Lesson }
+        private enum Arg { Scene, Art, Foes, Place, Number, Mark, Ending, Words, Person, Pose, Gear, Goods, Bond, Sect, Water, Companion, Side, Seat, Gesture, Dantian, Wild, Lesson, Outfit }
 
         private string name;
         private Arg[] args;
@@ -56,6 +56,7 @@ namespace Jianghu.Core.Journey
             Make("내상", (r, a) => Hurt(r, int.Parse(a[1])), Arg.Number),
             Make("이동", (r, a) => r.State.Place = a[1], Arg.Place),
             Make("장막", (r, a) => r.DropCurtain(a[1], a[2]), Arg.Words, Arg.Words),
+            Make("차림", (r, a) => r.PutOn(r.Library.HeroOf(r.State.Alignment).OutfitOf(a[1])), Arg.Outfit),
             Make("매듭", (r, a) => r.Finish(a[1]), Arg.Ending));
 
         /// <summary>싸움을 여는 명령인가. 둘째 값이 적, 셋째가 이긴 장면이다.</summary>
@@ -67,7 +68,7 @@ namespace Jianghu.Core.Journey
         };
 
         /// <summary>드나들고 바라보는 쪽.</summary>
-        private static readonly string[] Sides = { "왼쪽", "오른쪽", "뒤", "앞" };
+        private static readonly string[] Sides = { "왼쪽", "오른쪽", "뒤", "앞", "곁" };
 
         /// <summary>앉는 것. '바닥' 은 의자를 놓지 않고, '옥좌' 는 배경 그림 속 높은 자리에 정면으로 앉힌다.</summary>
         private static readonly string[] Seats = { "의자", "낮은 의자", "걸상", "밝은 의자", "밝은 걸상", "바닥", "옥좌" };
@@ -266,6 +267,11 @@ namespace Jianghu.Core.Journey
                     case Arg.Seat: OneOf(Seats); break;
                     case Arg.Gesture: OneOf(Gestures); break;
                     case Arg.Dantian: OneOf(Growth.Names); break;
+                    case Arg.Outfit:
+                        bool sewn = false;
+                        foreach (Protagonist hero in library.Heroes) sewn |= hero.OutfitOf(value) != null;
+                        if (!sewn) report("없는 차림 — " + value);
+                        break;
                     case Arg.Wild:
                         written.Add(StoryLibrary.TakenMark(value));
                         break;

@@ -49,6 +49,9 @@ namespace Jianghu.Unity.Game
             this.scene = scene;
         }
 
+        /// <summary>무대에 선 주인공의 차림. 이야기가 옷을 갈아입히면 이것이 갈아입기 전이다.</summary>
+        private string dressed;
+
         public IEnumerator Run()
         {
             var talk = new TalkBox(app);
@@ -104,6 +107,18 @@ namespace Jianghu.Unity.Game
                         yield return app.Uncover();
                         break;
 
+                    case StoryBeat.Outfit:
+                        yield return app.Cover();
+                        talk.Show(false);
+                        yield return app.PutOn(runner.Dress, dressed);
+                        runner.Next();
+                        talk.Show(true);
+                        talk.Hush();
+                        SetStage();
+                        yield return Pose(false);
+                        yield return app.Uncover();
+                        break;
+
                     case StoryBeat.Fishing:
                         talk.Hush();
                         var fishing = new FishingScreen(app, runner.Bite, cast[Me]);
@@ -123,6 +138,7 @@ namespace Jianghu.Unity.Game
                         bool here = present != null && !inField && app.Stage.StageName == runner.Stage;
                         if (!here) yield return app.Cover();
                         if (!here) app.Stage.Show(runner.Stage);
+                        ClearSeats();
                         var battle = new BattleScreen(app, runner.Battle, runner.FoeLooks, runner.Spoils, present, here, runner.AllyLooks, () => runner.Loot);
                         yield return battle.Run();
                         yield return app.Cover();
@@ -176,6 +192,7 @@ namespace Jianghu.Unity.Game
         {
             if (inField)
             {
+                dressed = app.HeroFace;
                 if (app.Stage.Land == null) view.Raise();           // 싸우고 돌아왔다
                 cast.Clear();
                 taken.Clear();
@@ -184,13 +201,13 @@ namespace Jianghu.Unity.Game
                 return;
             }
             app.Stage.ClearActors();
-            foreach (GameObject seat in seats.Values) if (seat != null) Object.Destroy(seat);
-            seats.Clear();
+            ClearSeats();
             throned.Clear();
             gesturing.Clear();
             cast.Clear();
             taken.Clear();
             app.Stage.Show(runner.Stage);
+            dressed = app.HeroFace;
             Join(Me, app.HeroLook);
             app.Stage.Aim(StageShot.Talk, 0f);
         }
@@ -271,10 +288,16 @@ namespace Jianghu.Unity.Game
             DotActor actor = Placed(cue.Who);
             if (actor == null || inField || (there && cue.Who != Me)) yield break;
             Vector3 spot = cue.Who == Me ? new Vector3(HeroX, 0f, WorldStage.ActorZ) : actor.transform.position;
-            if (!seen) { actor.transform.position = spot; yield break; }
-            actor.transform.position = Beyond(spot, cue.Detail, cue.Who != Me);
+            bool ours = cue.Who == Me || cue.Detail == "곁";
+            if (cue.Detail == "곁" && cue.Who != Me)              // 주인공의 등 뒤에 서서 같은 쪽을 본다
+            {
+                spot = new Vector3(HeroX - 1.15f, 0f, WorldStage.ActorZ + 0.45f);
+                taken.Remove(cue.Who);
+            }
+            if (!seen) { actor.transform.position = actor.Home = spot; actor.Face(ours); yield break; }
+            actor.transform.position = Beyond(spot, cue.Detail, !ours);
             yield return Walk(actor, spot);
-            if (actor != null) actor.Face(cue.Who == Me);
+            if (actor != null) actor.Face(ours);
         }
 
         private IEnumerator Leave(string who, string side, bool seen)
@@ -325,6 +348,12 @@ namespace Jianghu.Unity.Game
             actor.Settle(DotMotion.Stand);
             actor.Hold(strip, TalkFrames.Count, TalkFrames["앉음"]);
             gesturing.Remove(who);
+        }
+
+        private void ClearSeats()
+        {
+            foreach (GameObject seat in seats.Values) if (seat != null) Object.Destroy(seat);
+            seats.Clear();
         }
 
         /// <summary>앉은 사람의 몸 뒤에 의자를 세운다.</summary>

@@ -35,8 +35,28 @@ namespace Jianghu.Core.Journey
         /// <summary>단전이 자라는 빠르기(%). 100 이 보통이다.</summary>
         public int RateOf(Dantian which) => rates[(int)which];
 
-        /// <summary>쌓은 단전 가운데 몸이 꺼내 쓰는 몫(%).</summary>
+        /// <summary>쌓은 단전 가운데 몸이 꺼내 쓰는 몫(%). 봉인이 풀리기 전의 값이다.</summary>
         public int Release { get; private set; } = 100;
+
+        /// <summary>이 기억이 남으면 봉인이 풀린다. 봉인이 없는 사람은 비어 있다.</summary>
+        public string FreeMark { get; private set; } = "";
+
+        /// <summary>봉인이 풀린 뒤에 짐이던 특성 대신 서는 특성.</summary>
+        private Trait freed;
+
+        /// <summary>몸이 실제로 꺼내 쓰는 몫(%).</summary>
+        public int ReleaseIn(JourneyState state) => IsFree(state) ? 100 : Release;
+
+        private bool IsFree(JourneyState state) => FreeMark.Length > 0 && state.MarkOf(FreeMark) != 0;
+
+        public IReadOnlyList<Trait> TraitsIn(JourneyState state)
+        {
+            if (!IsFree(state)) return traits;
+            var now = new List<Trait>();
+            foreach (Trait each in traits) if (!each.Burden) now.Add(each);
+            now.Add(freed);
+            return now;
+        }
 
         /// <summary>운기조식 대성공에 더하는 확률(%p).</summary>
         public int Fortune { get; private set; }
@@ -46,7 +66,7 @@ namespace Jianghu.Core.Journey
 
         public IReadOnlyList<Trait> Traits => traits;
 
-        /// <summary><c>성장: 상 200, 중 200, 하 200</c> · <c>발휘: 70</c> · <c>특성: 이름 / 하는 일 / 풀이</c> · <c>제약:</c> 도 같다</summary>
+        /// <summary><c>성장: 상 200, 중 200, 하 200</c> · <c>발휘: 70</c> · <c>특성: 이름 / 하는 일 / 풀이</c> · <c>제약:</c> 도 같다 · <c>해제: 기억 / 이름 / 하는 일 / 풀이</c></summary>
         internal static Growth Read(TextBlock b)
         {
             var growth = new Growth { Release = b.GetInt("발휘", 100), Fortune = b.GetInt("운기", 0), Learning = b.GetInt("경험", 0) };
@@ -63,6 +83,14 @@ namespace Jianghu.Core.Journey
                     if (part.Length != 3) throw new FormatException(b.Name + ": " + key + "은 '이름 / 하는 일 / 풀이' 다 — " + line);
                     growth.traits.Add(new Trait { Name = part[0].Trim(), Effect = part[1].Trim(), About = part[2].Trim(), Burden = key == "제약" });
                 }
+            string free = b.Get("해제");
+            if (free.Length > 0)
+            {
+                string[] part = free.Split('/');
+                if (part.Length != 4) throw new FormatException(b.Name + ": 해제는 '기억 / 이름 / 하는 일 / 풀이' 다 — " + free);
+                growth.FreeMark = part[0].Trim();
+                growth.freed = new Trait { Name = part[1].Trim(), Effect = part[2].Trim(), About = part[3].Trim() };
+            }
             return growth;
         }
 

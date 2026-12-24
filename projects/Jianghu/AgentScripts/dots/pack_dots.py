@@ -8,7 +8,7 @@
   python pack_dots.py defend <원본 폴더> <시트.png> <싸움 시트.png>   막기 · 회피 두 줄. 그림의 짜임은 acts 와 같다
   python pack_dots.py acts  <원본 폴더> <시트.png> <싸움 시트.png>   절초 몸짓 여덟 줄(DotActs.cs). 줄마다 다섯 사람 — 첫 사람(겨눔)은 크기를 재는 자다
   python pack_dots.py cells <원본.png> <결과.png> <가로 칸> <세로 칸> <칸 크기>   격자로 늘어놓은 아이콘을 정사각 칸에 고르게 다시 놓는다
-  python pack_dots.py bust  <원본.png> <결과.png> [칸수]    대화용 흉상 (칸수 = 세로 도트 수)
+  python pack_dots.py bust  <원본.png> <결과.png> [칸수] [색수]  대화용 흉상 (칸수 = 세로 도트 수, 색수 64. 옷 색이 많아 얼굴이 밋밋해지면 200)
   python pack_dots.py props <원본.png> <폴더> <배율> 이름…  한 줄로 그린 소품을 낱장으로
   python pack_dots.py fx    <원본 폴더> <폴더> [배]      이펙트 (4×2 격자, 1536×1024 → 256×170. 배가 2 면 두 배 촘촘하게)
   python pack_dots.py layer <원본.png> <결과.png> <칸수>    무대 그림 (칸수 = 세로 도트 수, floor 는 가로)
@@ -317,7 +317,7 @@ if __name__ == "__main__":
     if kind == "sheet":
         sheet(source, target, sys.argv[4] if len(sys.argv) > 4 else None)
     elif kind == "bust":
-        single(source, target, int(sys.argv[4]) if len(sys.argv) > 4 else 190, 64, 6, False)
+        single(source, target, int(sys.argv[4]) if len(sys.argv) > 4 else 190, int(sys.argv[5]) if len(sys.argv) > 5 else 64, 6, False)
     elif kind == "life":
         life(source, target)
     elif kind == "stride":

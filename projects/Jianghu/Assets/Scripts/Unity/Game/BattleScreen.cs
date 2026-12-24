@@ -117,7 +117,7 @@ namespace Jianghu.Unity.Game
             foreach (Side side in sides.Values) side.Numbers = HitNumbers.Build(Root, app);
             tally = BattleTally.Build(Root);
             Score.Fight(sides.Keys, SchoolOf(battle));
-            Reel.Rehearse(app.HeroFace);
+            Reel.Rehearse(app.HeroSelf);
             hud = new BattleHud(Root, battle, app.HeroFace, foeLooks, kind => wanted = kind, Finishers, allyLooks, index => wantedMate = index);
             Sync(true);
             Withdraw(present, here);
@@ -138,7 +138,18 @@ namespace Jianghu.Unity.Game
         private MartialArt ArtOf(string name, Side actor)
         {
             foreach (var known in App.State.Arts) if (known.Art.Name == name) return known.Art;
-            return MartialArtCatalog.ByName(name) ?? actor.Weapon;
+            return MartialArtCatalog.ByName(name) ?? actor.Weapon ?? BareFist;
+        }
+
+        /// <summary>공격 무공이 없는 사람의 맨주먹. 동작과 소리는 가장 흔한 권법을 빌린다.</summary>
+        private static MartialArt BareFist
+        {
+            get
+            {
+                foreach (MartialArt art in MartialArtCatalog.All)
+                    if (art.Kind == ArtKind.Attack && art.Discipline == Discipline.Fist && art.IsWandererArt) return art;
+                return null;
+            }
         }
 
         // ─────────────── 흐름 ───────────────
@@ -630,7 +641,7 @@ namespace Jianghu.Unity.Game
             tally.Show(false);
             Time.timeScale = 0.06f;
             // 도경은 등 뒤에서 적을 마주 본다. 다른 두 사람은 적에게 다가서서 본다.
-            BackView back = App.State.Alignment == Alignment.Unorthodox ? BackView.Open(Root, App.HeroFace, hero.Actor) : null;
+            BackView back = App.State.Alignment == Alignment.Unorthodox ? BackView.Open(Root, App.HeroSelf, hero.Actor) : null;
             App.Stage.Aim(back != null ? StageShot.Shoulder(foe.Actor.Home.x) : StageShot.CloseOn(foe.Actor.Home.x), 0.5f);
             foe.Actor.Flash(InkUi.Blood, 1.2f);
             DotSpell menace = DotSpell.Cast("menace", foe.Actor.Chest, 4.2f, false, new Color(2.4f, 1f, 0.9f), 0.9f, true, -0.1f);

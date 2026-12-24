@@ -28,6 +28,9 @@ namespace Jianghu.Core.Journey
 
         /// <summary>낚시. 화면이 <see cref="StoryRunner.Bite"/> 를 채고 당긴 뒤 <c>FinishFishing</c> 을 부른다.</summary>
         Fishing = 6,
+
+        /// <summary>새 차림을 입는다. 화면이 <see cref="StoryRunner.Dress"/> 를 보이고 <c>Next</c> 로 넘긴다.</summary>
+        Outfit = 7,
     }
 
     /// <summary>무대에 선 사람의 자세.</summary>
@@ -220,7 +223,7 @@ namespace Jianghu.Core.Journey
 
         public void Next()
         {
-            if (Beat != StoryBeat.Curtain) Require(StoryBeat.Say);
+            if (Beat != StoryBeat.Curtain && Beat != StoryBeat.Outfit) Require(StoryBeat.Say);
             Advance();
         }
 
@@ -352,6 +355,17 @@ namespace Jianghu.Core.Journey
             Beat = StoryBeat.Curtain;
             Text = title;
             Speaker = line;
+            stop = true;
+        }
+
+        /// <summary>방금 입은 차림.</summary>
+        public Outfit Dress { get; private set; }
+
+        internal void PutOn(Outfit outfit)
+        {
+            library.HeroOf(State.Alignment).Bestow(State, outfit);
+            Dress = outfit;
+            Beat = StoryBeat.Outfit;
             stop = true;
         }
 

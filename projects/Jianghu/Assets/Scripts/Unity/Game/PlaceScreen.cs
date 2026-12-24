@@ -466,6 +466,18 @@ namespace Jianghu.Unity.Game
             var story = new StoryPlayer(App, scene, view);
             yield return story.Run();
             Ending = story.Ending;
+            if (Ending == null && App.State.Place == Here.Name)
+            {
+                string before = App.HeroFace;
+                Outfit fresh = App.Library.HeroOf(App.State.Alignment).Claim(App.State);
+                if (fresh != null)
+                {
+                    yield return App.Cover();
+                    yield return App.PutOn(fresh, before);
+                    view.Raise();
+                    yield return App.Uncover();
+                }
+            }
             if (Ending != null || App.State.Place != Here.Name) done = true;       // 이야기가 다른 곳으로 데려갔다
         }
 

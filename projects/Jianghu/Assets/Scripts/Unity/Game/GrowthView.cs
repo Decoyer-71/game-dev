@@ -48,11 +48,11 @@ namespace Jianghu.Unity.Game
         }
 
         /// <summary>특성을 두 줄로 늘어놓는다. 오른쪽 줄은 반 걸음 내려 앉힌다.</summary>
-        public static void Traits(Transform parent, Growth growth, float width)
+        public static void Traits(Transform parent, System.Collections.Generic.IReadOnlyList<Trait> traits, float width)
         {
             const float gap = 20f, tall = 122f;
             float wide = (width - gap) * 0.5f;
-            for (int i = 0; i < growth.Traits.Count; i++) Card(parent, growth.Traits[i], i % 2 * (wide + gap), -(i / 2) * (tall + 12f) - i % 2 * 12f, wide, tall);
+            for (int i = 0; i < traits.Count; i++) Card(parent, traits[i], i % 2 * (wide + gap), -(i / 2) * (tall + 12f) - i % 2 * 12f, wide, tall);
         }
 
         /// <summary>특성 하나 — 먹 조각 위에 문양, 이름, 하는 일. 자리가 넉넉하면 풀이까지. 짐이 되는 것은 핏빛이다.</summary>

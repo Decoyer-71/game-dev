@@ -192,7 +192,7 @@ namespace Jianghu.Core.Journey
         public int DantianOf(Dantian which) => Growth.RateOf(which) * (Level - 1) / 40 + MarkOf(Growth.BonusMark(which));
 
         /// <summary>몸이 실제로 꺼내 쓰는 단전. 봉인된 사람은 쌓은 것보다 적다.</summary>
-        public int ReleasedOf(Dantian which) => DantianOf(which) * Growth.Release / 100;
+        public int ReleasedOf(Dantian which) => DantianOf(which) * Growth.ReleaseIn(this) / 100;
 
         public void Deepen(Dantian which, int amount) => AddMark(Growth.BonusMark(which), amount);
 

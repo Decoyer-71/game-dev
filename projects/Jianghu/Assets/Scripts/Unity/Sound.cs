@@ -17,9 +17,12 @@ namespace Jianghu.Unity
         private static AudioSource air;
         private static int next;
 
+        /// <summary>'-mute' 로 띄웠는가. 자동 점검은 소리 없이 돈다. 사람이 고른 설정은 건드리지 않는다.</summary>
+        private static readonly bool Hushed = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-mute") >= 0;
+
         public static bool Off
         {
-            get => PlayerPrefs.GetInt(OffKey, 0) == 1;
+            get => Hushed || PlayerPrefs.GetInt(OffKey, 0) == 1;
             set
             {
                 PlayerPrefs.SetInt(OffKey, value ? 1 : 0);

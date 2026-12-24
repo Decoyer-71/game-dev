@@ -53,10 +53,13 @@ namespace Jianghu.Unity.Game
             Shaken.Clear();
         }
 
-        /// <summary>주인공의 본래 모습 — 대화 그림과 지도의 얼굴.</summary>
-        public string HeroFace => Library.HeroOf(State.Alignment).Look;
+        /// <summary>목소리와 영상의 이름. 무엇을 입든 같은 사람이다.</summary>
+        public string HeroSelf => Library.HeroOf(State.Alignment).Look;
 
-        /// <summary>든 병기에 맞는 주인공의 모습. 그려 두지 않은 병기는 본래 모습으로 선다.</summary>
+        /// <summary>지금 차림의 주인공 — 대화 그림과 지도의 얼굴.</summary>
+        public string HeroFace => Library.HeroOf(State.Alignment).LookIn(State);
+
+        /// <summary>든 병기에 맞는 주인공의 모습. 그려 두지 않은 병기는 지금 차림으로 선다.</summary>
         public string HeroLook
         {
             get
@@ -64,13 +67,33 @@ namespace Jianghu.Unity.Game
                 LearnedArt art = State?.EquippedIn(ArtKind.Attack);
                 switch (art?.Art.Discipline)
                 {
-                    case Discipline.Blade: return HeroFace + "_도";
-                    case Discipline.Spear: return HeroFace + "_창";
-                    case Discipline.Fist: return HeroFace + "_권";
-                    case Discipline.Dagger: return HeroFace + "_단검";
+                    case Discipline.Blade: return Holding("_도");
+                    case Discipline.Spear: return Holding("_창");
+                    case Discipline.Fist: return Holding("_권");
+                    case Discipline.Dagger: return Holding("_단검");
                     default: return HeroFace;
                 }
             }
+        }
+
+        private string Holding(string weapon) => DotSheet.Exists(HeroFace + weapon) ? HeroFace + weapon : HeroFace;
+
+        /// <summary>새로 이룬 일이 있으면 차림이 바뀐다. 막이 내려 있을 때 부른다.</summary>
+        public IEnumerator Attire()
+        {
+            string before = HeroFace;
+            Outfit fresh = Library.HeroOf(State.Alignment).Claim(State);
+            if (fresh != null) yield return PutOn(fresh, before);
+        }
+
+        /// <summary>새 차림을 보인다. 막이 내린 채 시작하고 내린 채 끝난다.</summary>
+        public IEnumerator PutOn(Outfit fresh, string before)
+        {
+            var screen = new OutfitScreen(this, fresh, before);
+            yield return Uncover(0.3f);
+            yield return screen.Run();
+            yield return Cover();
+            screen.Close();
         }
 
         private Image curtain;
@@ -175,6 +198,7 @@ namespace Jianghu.Unity.Game
         {
             while (true)
             {
+                yield return Attire();
                 StoryScene scene = Library.AutomaticScene(State);
                 if (scene == null)
                 {
