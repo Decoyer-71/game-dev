@@ -34,6 +34,9 @@ namespace Jianghu.Unity.Game
             /// <summary>할 이야기가 있는 사람 · 사건. 이름 앞에 표시가 붙는다.</summary>
             public bool News;
 
+            /// <summary>따라다니는 동료. 늘 곁에 있으므로 바싹 다가서야 말이 걸린다.</summary>
+            public bool Beside;
+
             /// <summary>다가가면 돌아보는 이. 움직이는 짐승이면 이름표도 따라간다.</summary>
             public Component Body;
 
@@ -203,6 +206,7 @@ namespace Jianghu.Unity.Game
                 Spot spot = null;
                 spot = Add(Kind.Folk, "Folk " + person.Name, person.Title, person.At, () => Greet(spot, person));
                 spot.Body = view.BodyOf(person.Name);
+                spot.Beside = view.IsFollowing(person);
                 spot.News = App.Library.TopicsOf(person, state).Exists(s => s.Again == 0 && !s.Repeatable);
                 if (person.Height > 0) spot.Lift = (float)person.Height * FieldStage.Stretch + 0.3f;
             }
@@ -348,7 +352,7 @@ namespace Jianghu.Unity.Game
             double gap = Reach;
             foreach (Spot spot in spots)
             {
-                double far = App.At.To(PointOf(spot)) - (spot.Kind == Kind.Story ? 0.4 : 0);
+                double far = App.At.To(PointOf(spot)) - (spot.Kind == Kind.Story ? 0.4 : spot.Beside ? -0.8 : 0);
                 if (far < gap) { gap = far; best = spot; }
             }
             return best;
@@ -375,7 +379,7 @@ namespace Jianghu.Unity.Game
                 }
                 bool underHud = at.x < -half.x + 130f && at.y > half.y - 520f || at.x < -half.x + 540f && at.y > half.y - 80f;       // 왼쪽 위 단추 자리에는 아이콘을 띄우지 않는다
                 off |= underHud;
-                bool show = spot == near || pointing || !off && (spot.News || spot.Kind == Kind.House || spot.Kind == Kind.Gate || spot.Kind != Kind.Hidden && far < NameWithin);
+                bool show = spot == near || pointing || !off && (spot.News || spot.Kind == Kind.House || spot.Kind == Kind.Gate || spot.Kind != Kind.Hidden && !spot.Beside && far < NameWithin);
                 if (spot.Tag.gameObject.activeSelf != show) spot.Tag.gameObject.SetActive(show);
                 if (!show) continue;
 

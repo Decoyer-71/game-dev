@@ -32,13 +32,16 @@ namespace Jianghu.Unity.Game
         private readonly IReadOnlyList<LiveFoe> foes;
         private readonly IReadOnlyList<string> looks;
         private readonly Transform left, right;
+        private readonly bool together;
         private bool done, picking;
 
         private bool Fighting => foes != null;
 
+        /// <param name="together">동료와 함께 나서는 싸움이다.</param>
         /// <param name="foes">맞붙을 적. 무공 화면에서 열었으면 null 이고, 그때는 자세의 상성만 보인다.</param>
-        public OrderScreen(GameApp app, IReadOnlyList<LiveFoe> foes = null, IReadOnlyList<string> looks = null) : base(app, "Order")
+        public OrderScreen(GameApp app, IReadOnlyList<LiveFoe> foes = null, IReadOnlyList<string> looks = null, bool together = false) : base(app, "Order")
         {
+            this.together = together;
             this.foes = foes;
             this.looks = looks;
             if (Fighting) InkUi.Place(InkUi.Fill(Root, "Dim", new Color(0.02f, 0.02f, 0.025f, 0.72f), true).gameObject, 0, 0, 1, 1);
@@ -81,7 +84,8 @@ namespace Jianghu.Unity.Game
         private void ShowFoes()
         {
             Head(left, "상대");
-            float tall = Mathf.Min(224f, 640f / foes.Count);
+            if (together) ShowMates();
+            float tall = Mathf.Min(224f, (together ? 444f : 640f) / foes.Count);
             for (int i = 0; i < foes.Count; i++)
             {
                 LiveFoe foe = foes[i];
@@ -108,6 +112,33 @@ namespace Jianghu.Unity.Game
                     else runs.Add((stance, 1));
                 float step = (640f - x) / Mathf.Max(foe.Stances.Count > 3 ? 2 : 3, runs.Count);
                 for (int s = 0; s < runs.Count; s++) Stance(row, runs[s].stance, runs[s].times, x + s * step, -46f, step, tall > 190f);
+            }
+        }
+
+        /// <summary>함께 나설 사람. 누르면 나서고 다시 누르면 쉰다.</summary>
+        private void ShowMates()
+        {
+            List<Companion> all = App.Library.Following(App.State), party = App.Library.Party(App.State);
+            Transform row = InkUi.Pin(InkUi.Group(left, "Mates"), 0f, 0f, 0, 0, 660, 196, 0f, 0f);
+            Text head = InkUi.Label(row, "MateHead", "동행", 27, InkUi.Gold, TextAnchor.MiddleLeft, true);
+            InkUi.Pin(head.gameObject, 0f, 1f, 4, 0, 300, 38, 0f, 1f);
+            const int columns = 3;
+            for (int i = 0; i < all.Count && i < columns; i++)
+            {
+                Companion who = all[i];
+                bool goes = party.Contains(who);
+                Button card = InkUi.Button(row, "Mate " + who.Name, "", 24, () => { App.Library.TogglePick(App.State, who); Refresh(); }, goes);
+                ((InkButton)card).Wash();
+                InkUi.Pin(card.gameObject, 0f, 0f, i * 222f, 0, 214, 146, 0f, 0f);
+                card.gameObject.AddComponent<CanvasGroup>().alpha = goes ? 1f : 0.5f;
+                Gem.Set(card.transform, "Face", who.Look, who.Name, 84f, goes ? InkUi.Gold : InkUi.Faint, 56f, 86f);
+                Text name = InkUi.Label(card.transform, "Who", who.Name, 25, InkUi.Paper, TextAnchor.MiddleLeft, true).Outlined();
+                InkUi.Pin(name.gameObject, 0f, 0f, 106, 92, 108, 34, 0f, 0f);
+                Text state = InkUi.Label(card.transform, "Goes", goes ? "출전" : "휴식", 22, goes ? InkUi.Gold : InkUi.Faint, TextAnchor.MiddleLeft, true);
+                InkUi.Pin(state.gameObject, 0f, 0f, 106, 60, 100, 30, 0f, 0f);
+                // 살초를 맡겼을 때의 버릇
+                float x = 18f;
+                foreach (string form in CrisisRule.StrongForms(who.Knack)) x = InkUi.Chip(card.transform, form, x, 14f, InkUi.Jade, 28f);
             }
         }
 

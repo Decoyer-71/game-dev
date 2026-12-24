@@ -41,8 +41,21 @@ namespace Jianghu.Unity.Game
             Hero = app.Stage.EnterField(app.HeroLook, app.At, true);
             Hero.Turn(app.Way);
 
+            int behind = 0;
             foreach (Passerby person in app.Library.FolkAt(app.State))
             {
+                if (IsFollowing(person))
+                {
+                    // 함께 걷는 사람은 주인공 곁에 서서 따라온다.
+                    behind++;
+                    FieldPoint by = Field.Nearest(new FieldPoint(app.At.X + (app.Way.x > 0f ? -1 : 1) * (0.7 + behind * 0.8), app.At.Z + (behind % 2 == 0 ? -0.5 : 0.4)));
+                    DotActor friend = Person(person.Look, by);
+                    bodies[person.Name] = friend;
+                    friend.Live();
+                    friend.Rest = DotMotion.Stand;
+                    Follower.Attach(friend, Hero.transform, 0.7f + behind * 1.05f);
+                    continue;
+                }
                 if (person.Height <= 0)
                 {
                     DotActor body = Person(person.Look, person.At);
@@ -63,6 +76,8 @@ namespace Jianghu.Unity.Game
             if (sect != null && sect.Prop.Length > 0 && sect.IsOpen(app.State)) Thing(sect.Prop, sect.At, (float)sect.PropHeight);
             Look(true);
         }
+
+        public bool IsFollowing(Passerby person) => app.Library.CompanionOf(person)?.IsWith(app.State) ?? false;
 
         public void Clear()
         {

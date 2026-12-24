@@ -69,6 +69,13 @@ namespace Jianghu.Core.Combat
         public static IEnumerable<TacticWhen> All => Names.Keys;
         public static string NameOf(TacticWhen when) => Names[when];
 
+        /// <summary>이야기 파일에 적는 이름을 읽는다. 모르는 이름이면 null.</summary>
+        public static TacticWhen? Parse(string name)
+        {
+            foreach (KeyValuePair<TacticWhen, string> each in Names) if (each.Value == name) return each.Key;
+            return null;
+        }
+
         /// <summary>그 자세를 노리는 때. 자세가 없으면 null.</summary>
         public static TacticWhen? Against(FoeStance stance)
         {
@@ -82,10 +89,12 @@ namespace Jianghu.Core.Combat
         }
     }
 
-    /// <summary>한 싸움에서 초식 하나가 한 일.</summary>
+    /// <summary>한 싸움에서 초식 하나가 한 일. 동료는 초식을 가리지 않고 한 사람이 한 줄이다.</summary>
     public sealed class MoveTally
     {
+        /// <summary>초식의 이름. 동료의 줄이면 그 사람의 이름이다.</summary>
         public string ArtName { get; internal set; }
+        public bool IsAlly { get; internal set; }
         public int Uses { get; internal set; }
         public int Damage { get; internal set; }
 

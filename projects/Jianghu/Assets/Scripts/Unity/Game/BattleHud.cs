@@ -21,6 +21,7 @@ namespace Jianghu.Unity.Game
         private readonly Gauge qi, momentum;
         private readonly Text name, healthText, healthMost, qiText, momentumText;
         private readonly TurnStrip turns;
+        private readonly List<AllyPlate> allies = new List<AllyPlate>();
         private BrushWord called;
         private readonly List<GameObject> words = new List<GameObject>();
         private readonly List<(ArtKind kind, Button button)> finishers = new List<(ArtKind, Button)>();
@@ -30,7 +31,8 @@ namespace Jianghu.Unity.Game
         public static bool Fast { get; private set; }
         private bool wasFull;
 
-        public BattleHud(Transform parent, CombatResolver.LiveBattle battle, string heroLook, IReadOnlyList<string> foeLooks, Action<ArtKind> onFinisher, (ArtKind kind, Glyph glyph, string label, string effect, KeyCode key)[] kinds)
+        public BattleHud(Transform parent, CombatResolver.LiveBattle battle, string heroLook, IReadOnlyList<string> foeLooks, Action<ArtKind> onFinisher, (ArtKind kind, Glyph glyph, string label, string effect, KeyCode key)[] kinds,
+            IReadOnlyList<string> allyLooks = null, Action<int> onUnison = null)
         {
             this.battle = battle;
             controls = InkUi.Group(parent, "Hud");
@@ -49,7 +51,8 @@ namespace Jianghu.Unity.Game
             InkUi.Pin(Health.gameObject, 0f, 0f, 146, 70, 296, 14, 0f, 0f);
             (qi, qiText) = Line(panel.transform, "기력", InkUi.Sky, 42);
             (momentum, momentumText) = Line(panel.transform, "기세", InkUi.Gold, 16);
-            turns = TurnStrip.Build(controls.transform, battle, heroLook, foeLooks);
+            turns = TurnStrip.Build(controls.transform, battle, heroLook, foeLooks, allyLooks);
+            for (int i = 0; i < battle.AllyCount; i++) allies.Add(new AllyPlate(controls.transform, battle, i, allyLooks[i], onUnison));
 
             for (int i = 0; i < kinds.Length; i++)
             {
@@ -80,9 +83,9 @@ namespace Jianghu.Unity.Game
         }
 
         // 체력 판을 뺀 폭을 세 칸으로 나눠 절초와 살초 대응을 같은 자리에 놓는다.
-        internal static void PlaceAction(Button button, int index, float height)
+        internal static void PlaceAction(Button button, int index, float height, int count = 3)
         {
-            float start = index / 3f, end = (index + 1) / 3f;
+            float start = index / (float)count, end = (index + 1) / (float)count;
             InkUi.Place(button.gameObject, start, 0, end, 0,
                 Mathf.Lerp(476, -20, start) + 8, 24, 8 - Mathf.Lerp(476, -20, end), -24 - height);
         }
@@ -108,8 +111,11 @@ namespace Jianghu.Unity.Game
             healthMost.text = "/ " + max;
         }
 
+        public void ShowAlly(int index, int health) => allies[index].Show(health, false);
+
         public void Refresh(bool now)
         {
+            for (int i = 0; i < allies.Count; i++) allies[i].Refresh(now);
             int maxQi = battle.Hero.EffectiveMaxQi;
             ShowHealth(battle.HeroHealth, now);
             qiText.text = battle.HeroQi.ToString();
@@ -139,6 +145,7 @@ namespace Jianghu.Unity.Game
         {
             foreach (var finisher in finishers) finisher.button.gameObject.SetActive(show);
             foreach (GameObject word in words) word.SetActive(show);
+            foreach (AllyPlate ally in allies) ally.Hide(!show);
         }
 
         public void HideCallout()
@@ -188,18 +195,19 @@ namespace Jianghu.Unity.Game
 
         private CombatResolver.LiveBattle battle;
         private string heroLook;
-        private IReadOnlyList<string> foeLooks;
+        private IReadOnlyList<string> foeLooks, allyLooks;
         private RectTransform row;
         private readonly List<int> order = new List<int>();
         private float slide;
 
-        public static TurnStrip Build(Transform parent, CombatResolver.LiveBattle battle, string heroLook, IReadOnlyList<string> foeLooks)
+        public static TurnStrip Build(Transform parent, CombatResolver.LiveBattle battle, string heroLook, IReadOnlyList<string> foeLooks, IReadOnlyList<string> allyLooks)
         {
             var made = InkUi.Group(parent, "Turns").AddComponent<TurnStrip>();
             InkUi.Pin(made.gameObject, 0f, 1f, 24, -16, 380, 80, 0f, 1f);
             made.battle = battle;
             made.heroLook = heroLook;
             made.foeLooks = foeLooks;
+            made.allyLooks = allyLooks;
             Image line = InkUi.Fill(made.transform, "Line", new Color(InkUi.Gold.r, InkUi.Gold.g, InkUi.Gold.b, 0.4f));
             InkUi.Pin(line.gameObject, 0f, 0.5f, 40, 0, 300, 1.5f, 0f, 0.5f);
             return made;
@@ -220,10 +228,14 @@ namespace Jianghu.Unity.Game
                 int who = now[i];
                 Color edge = who < 0 ? InkUi.Gold : new Color(0.78f, 0.3f, 0.24f);
                 if (i > 0) edge = Color.Lerp(edge, InkUi.Black, 0.25f);
-                Gem.Set(row, "Turn" + i, who < 0 ? heroLook : foeLooks[who], who < 0 ? battle.Hero.Name : battle.FoeAt(who).Name, i == 0 ? First : Rest, edge, 40f + (i == 0 ? 0f : 14f + i * Step), 40f);
+                Gem.Set(row, "Turn" + i, LookOf(who), NameOf(who), i == 0 ? First : Rest, edge, 40f + (i == 0 ? 0f : 14f + i * Step), 40f);
             }
             slide = 1f;
         }
+
+        // 차례의 번호 — 0 이상은 적, -1 은 나, 그 아래는 동료다.
+        private string LookOf(int who) => who >= 0 ? foeLooks[who] : who == -1 ? heroLook : allyLooks[-2 - who];
+        private string NameOf(int who) => who >= 0 ? battle.FoeAt(who).Name : who == -1 ? battle.Hero.Name : battle.AllyAt(-2 - who).Fighter.Name;
 
         private void Update()
         {
@@ -231,6 +243,63 @@ namespace Jianghu.Unity.Game
             slide = Mathf.MoveTowards(slide, 0f, Time.unscaledDeltaTime * 5f);
             row.anchoredPosition = new Vector2(Step * slide * slide, 0f);
         }
+    }
+
+    /// <summary>주인공 곁에 늘어서는 동료 한 사람 — 얼굴 · 체력. 기세가 차면 합공 단추가 된다.</summary>
+    internal sealed class AllyPlate
+    {
+        private const float Wide = 330f, Tall = 68f;
+
+        private readonly CombatResolver.LiveBattle battle;
+        private readonly int index;
+        private readonly GameObject root, call;
+        private readonly Gauge gauge;
+        private readonly Text health;
+        private readonly CanvasGroup group;
+        private readonly Button button;
+
+        public AllyPlate(Transform parent, CombatResolver.LiveBattle battle, int index, string look, Action<int> onUnison)
+        {
+            this.battle = battle;
+            this.index = index;
+            string name = battle.AllyAt(index).Fighter.Name;
+            button = InkUi.Button(parent, "Ally" + index, "", 20, () => onUnison(index));
+            ((InkButton)button).Wash();
+            root = button.gameObject;
+            group = root.AddComponent<CanvasGroup>();
+            InkUi.Pin(root, 0f, 0f, 484, 14 + (battle.AllyCount - 1 - index) * (Tall + 6f), Wide, Tall, 0f, 0f);
+            Gem.Set(root.transform, "Face", look, name, 58f, InkUi.Gold, 40f, Tall * 0.5f);
+            Text word = InkUi.Label(root.transform, "Name", name, 22, InkUi.Paper, TextAnchor.LowerLeft, true).Outlined();
+            InkUi.Pin(word.gameObject, 0f, 0f, 80, 28, 120, 30, 0f, 0f);
+            health = InkUi.Label(root.transform, "Rest", "", 22, InkUi.Paper, TextAnchor.LowerRight, true).Outlined();
+            InkUi.Pin(health.gameObject, 0f, 0f, 236, 28, 70, 30, 1f, 0f);
+            gauge = InkUi.Bar(root.transform, "Health", InkUi.Blood);
+            InkUi.Pin(gauge.gameObject, 0f, 0f, 80, 16, 156, 10, 0f, 0f);
+            call = InkUi.Group(root.transform, "Call");
+            InkUi.Pin(call, 1f, 0.5f, -12, 0, 74, 56, 1f, 0.5f);
+            Text unison = InkUi.Label(call.transform, "Word", "합공", 25, InkUi.Gold, TextAnchor.UpperCenter, true).Outlined();
+            InkUi.Place(unison.gameObject, 0, 0, 1, 1);
+            InkUi.Pin(InkUi.Key(call.transform, BattleScreen.UnisonKeys[index].ToString(), 22f), 0.5f, 0f, 0, 0, 22, 22, 0.5f, 0f);
+        }
+
+        public void Show(int left, bool now)
+        {
+            int most = battle.AllyAt(index).Fighter.Stats.MaxHealth;
+            gauge.Set(left / (float)most, now);
+            health.text = Mathf.Max(0, left).ToString();
+            health.color = left * 4 <= most ? new Color(1f, 0.5f, 0.42f) : InkUi.Paper;
+            group.alpha = left > 0 ? 1f : 0.4f;
+        }
+
+        public void Refresh(bool now)
+        {
+            Show(battle.AllyHealth(index), now);
+            bool ready = battle.CanUseUnison(index);
+            button.interactable = ready;
+            call.SetActive(ready);
+        }
+
+        public void Hide(bool hidden) => root.SetActive(!hidden);
     }
 
     /// <summary>적의 머리 위 이름과 체력.</summary>
@@ -316,6 +385,7 @@ namespace Jianghu.Unity.Game
         {
             root = InkUi.Group(parent, "Crisis");
             MartialArt art = battle.CrisisArt;
+            int threatened = battle.CrisisAllyIndex, count = answers.Length + (threatened >= 0 ? 1 : 0);
 
             // 왼쪽은 등을 보인 주인공, 오른쪽 가운데는 작은 적의 자리다. 이름은 그 위 빈 하늘에 쓴다.
             GameObject sky = InkUi.Group(root.transform, "Sky");
@@ -324,7 +394,7 @@ namespace Jianghu.Unity.Game
             ((RectTransform)spell.transform).anchorMin = ((RectTransform)spell.transform).anchorMax = new Vector2(0.5f, 1f);
             ((RectTransform)spell.transform).anchoredPosition = new Vector2(0f, -136f);
 
-            Text title = InkUi.Label(sky.transform, "Title", battle.FoeAt(battle.CrisisFoeIndex).Name + "의 살초", 27, new Color(1f, 0.55f, 0.45f), TextAnchor.MiddleCenter, true).Outlined();
+            Text title = InkUi.Label(sky.transform, "Title", battle.FoeAt(battle.CrisisFoeIndex).Name + "의 살초" + (threatened >= 0 ? " — 위험한 " + battle.AllyAt(threatened).Fighter.Name : ""), 27, new Color(1f, 0.55f, 0.45f), TextAnchor.MiddleCenter, true).Outlined();
             InkUi.Pin(title.gameObject, 0.5f, 1, 0, -24, 500, 36);
 
             Morpheme form = CrisisRule.FormOf(art);
@@ -342,31 +412,37 @@ namespace Jianghu.Unity.Game
             Text tell = InkUi.Label(sky.transform, "Tell", CrisisRule.TellOf(art), 28, InkUi.Paper, TextAnchor.MiddleCenter, true).Outlined();
             InkUi.Place(tell.gameObject, 0, 1, 1, 1, 20, -300, 20, 250);
 
-            for (int i = 0; i < answers.Length; i++)
+            // 넷이면 칸이 좁다. 그림과 글자를 한 치수씩 줄인다.
+            bool tight = count > 3;
+            float left = tight ? 90f : 122f, edge = tight ? -8f : -30f;
+            for (int i = 0; i < count; i++)
             {
                 int index = i;
-                LearnedArt support = battle.Hero.Loadout.SlotOf(answers[i].needs);
-                Button button = InkUi.Button(root.transform, "Answer" + answers[i].answer, answers[i].label, 37, () => Choose(index), support != null);
+                // 마지막 칸은 노려진 동료의 것이다. 제 버릇대로 받는다.
+                LiveAlly trusted = i == answers.Length ? battle.AllyAt(threatened) : null;
+                CrisisAnswer answer = trusted != null ? trusted.Knack : answers[i].answer;
+                string backing = trusted != null ? trusted.Fighter.Name : battle.Hero.Loadout.SlotOf(answers[i].needs)?.Art.Name, missing = trusted != null ? "" : answers[i].missing;
+                Button button = InkUi.Button(root.transform, trusted != null ? "AnswerEntrust" : "Answer" + answer, trusted != null ? "맡기기" : answers[i].label, tight ? 32 : 37, () => Choose(index), backing != null);
                 ((InkButton)button).Wash();
-                BattleHud.PlaceAction(button, i, 158);
-                RawImage icon = InkUi.Icon(button.transform, answers[i].answer == CrisisAnswer.Block ? Glyph.Guard : answers[i].answer == CrisisAnswer.Dodge ? Glyph.Dodge : Glyph.Parry);
-                InkUi.Pin(icon.gameObject, 0f, 0.5f, 12, 2, 96, 96, 0f, 0.5f);
-                InkUi.Pin(InkUi.Key(button.transform, (i + 1).ToString(), 24f), 0f, 0f, 84, 32, 24, 24, 0f, 0f);
+                BattleHud.PlaceAction(button, i, 158, count);
+                RawImage icon = InkUi.Icon(button.transform, answer == CrisisAnswer.Block ? Glyph.Guard : answer == CrisisAnswer.Dodge ? Glyph.Dodge : Glyph.Parry);
+                InkUi.Pin(icon.gameObject, 0f, 0.5f, tight ? 6 : 12, 2, tight ? 78 : 96, tight ? 78 : 96, 0f, 0.5f);
+                InkUi.Pin(InkUi.Key(button.transform, (i + 1).ToString(), 24f), 0f, 0f, tight ? 60 : 84, 32, 24, 24, 0f, 0f);
 
                 // 큰 이름 한 마디, 그 옆에 받쳐 줄 무공. 아래에는 잘 듣는 초식을 패로 늘어놓는다.
                 var word = button.transform.Find("Text").GetComponent<Text>();
                 word.font = InkUi.Heavy;
                 word.alignment = TextAnchor.LowerLeft;
                 word.horizontalOverflow = HorizontalWrapMode.Overflow;
-                InkUi.Pin(word.gameObject, 0f, 1f, 122, -20, 120, 52, 0f, 1f);
-                Text backing = InkUi.Label(button.transform, "Support", support == null ? answers[i].missing : support.Art.Name, 23, support == null ? Missing : InkUi.Faint, TextAnchor.LowerRight);
-                backing.horizontalOverflow = HorizontalWrapMode.Overflow;
-                InkUi.Pin(backing.gameObject, 1f, 1f, -30, -26, 160, 46, 1f, 1f);
+                InkUi.Pin(word.gameObject, 0f, 1f, left, -20, 120, 52, 0f, 1f);
+                Text support = InkUi.Label(button.transform, "Support", backing ?? missing, tight ? 20 : 23, backing == null ? Missing : InkUi.Faint, TextAnchor.LowerRight);
+                support.horizontalOverflow = HorizontalWrapMode.Overflow;
+                InkUi.Pin(support.gameObject, 1f, 1f, edge, -26, 160, 46, 1f, 1f);
                 Image rule = InkUi.Fill(button.transform, "Rule", new Color(InkUi.Gold.r, InkUi.Gold.g, InkUi.Gold.b, 0.35f));
-                InkUi.Place(rule.gameObject, 0, 1, 1, 1, 122, -78, 30, 77);
-                float at = 122f;
-                if (support == null) InkUi.Chip(button.transform, "위력 반감", at, 34f, Missing, 32f);
-                else foreach (string kind in CrisisRule.StrongForms(answers[i].answer)) at = InkUi.Chip(button.transform, kind, at, 34f, InkUi.Jade, 32f);
+                InkUi.Place(rule.gameObject, 0, 1, 1, 1, left, -78, -edge, 77);
+                float at = left;
+                if (backing == null) InkUi.Chip(button.transform, "위력 반감", at, 34f, Missing, 32f);
+                else foreach (string kind in CrisisRule.StrongForms(answer)) at = InkUi.Chip(button.transform, kind, at, 34f, InkUi.Jade, 32f);
             }
         }
 

@@ -195,7 +195,7 @@ namespace Jianghu.Core.Journey
             return new LiveFoe(new Combatant(shownName, Stats, new Loadout(worn), masteries), Row, CrisisEvery, crisis, Stances);
         }
 
-        private static LearnedArt Learned((MartialArt art, int stage) entry)
+        internal static LearnedArt Learned((MartialArt art, int stage) entry)
         {
             Alignment alignment = entry.art.Alignment ?? Alignment.Unorthodox;
             return new LearnedArt(entry.art,
@@ -274,6 +274,7 @@ namespace Jianghu.Core.Journey
         private readonly List<Landmark> landmarks = new List<Landmark>();
         private readonly Dictionary<string, StoryScene> scenes = new Dictionary<string, StoryScene>();
         private readonly List<StoryScene> sceneOrder = new List<StoryScene>();
+        private readonly List<Companion> companions = new List<Companion>();
 
         private static readonly Regex OptionLine = new Regex(@"^\*\s*(?:\[(?<if>[^\]]*)\])?\s*(?<text>.+?)\s*->\s*(?<to>.+)$");
         private static readonly Regex SayLine = new Regex(@"^(?<who>[^\s:""“][^:""“]{0,14}):\s+(?<text>.+)$");
@@ -285,6 +286,7 @@ namespace Jianghu.Core.Journey
         public IReadOnlyDictionary<string, Goods> Goods => goods;
         public IReadOnlyList<Passerby> Folk => folk;
         public IReadOnlyList<Quest> Quests => quests;
+        public IReadOnlyList<Companion> Companions => companions;
         public IReadOnlyList<Protagonist> Heroes => heroes;
         public IReadOnlyList<Sect> Sects => sects;
         public IReadOnlyDictionary<string, FishingWater> Waters => waters;
@@ -321,7 +323,7 @@ namespace Jianghu.Core.Journey
 
         // ─────────────── 읽기 ───────────────
 
-        /// <param name="read">heroes · sects · waters · places · people · foes · items · goods · folk · quests · atlas · field/장소 를 이름으로 읽는 법. 없는 것은 빈 글이다.</param>
+        /// <param name="read">heroes · companions · sects · waters · places · people · foes · items · goods · folk · quests · atlas · field/장소 를 이름으로 읽는 법. 없는 것은 빈 글이다.</param>
         /// <param name="sceneTexts">장(章) 파일들. 앞 장이 먼저다.</param>
         public static StoryLibrary Load(Func<string, string> read, IEnumerable<string> sceneTexts)
         {
@@ -341,6 +343,7 @@ namespace Jianghu.Core.Journey
                 library.people.Add(b.Name, new Person { Name = b.Name, Look = b.Get("모습", b.Name), Title = b.Get("소개") });
             }
             foreach (TextBlock b in TextBlock.Parse(read("foes"))) library.foes.Add(b.Name, ReadFoe(b));
+            foreach (TextBlock b in TextBlock.Parse(read("companions"))) library.companions.Add(Companion.Read(b));
             foreach (string text in sceneTexts)
             {
                 var rule = new ChapterRule();
@@ -551,10 +554,12 @@ namespace Jianghu.Core.Journey
                 };
             }
 
-            Match say = SayLine.Match(line);
+            // 말 앞에도 조건을 붙일 수 있다 — [동료:하연] 하연: …
+            (StoryCondition when, string words) = StoryCondition.Split(line);
+            Match say = SayLine.Match(words);
             return say.Success
-                ? new StoryLine { Kind = StoryLineKind.Say, Speaker = say.Groups["who"].Value.Trim(), Text = say.Groups["text"].Value }
-                : new StoryLine { Kind = StoryLineKind.Say, Speaker = "", Text = line };
+                ? new StoryLine { Kind = StoryLineKind.Say, Speaker = say.Groups["who"].Value.Trim(), Text = say.Groups["text"].Value, Condition = when }
+                : new StoryLine { Kind = StoryLineKind.Say, Speaker = "", Text = words, Condition = when };
         }
 
         /// <summary><c>> 이름 값 / 값 / 값</c>. 앞에 <c>[조건]</c> 을 붙이면 맞을 때만 한다.</summary>
@@ -633,6 +638,13 @@ namespace Jianghu.Core.Journey
                 if (each.HasBond) written.Add(Bond.MarkOf(each.BondName));
                 else if (each.Secrets.Count > 0) found.Add(each.Name + ": 인연이 없는데 속말이 있다.");
                 foreach (Secret secret in each.Secrets) if (secret.Mark.Length > 0) written.Add(secret.Mark);
+            }
+
+            foreach (Companion each in companions)
+            {
+                if (!HasBond(each.Name)) found.Add(each.Name + ": 거리에 없는 사람이 동료다.");
+                if (!people.ContainsKey(each.Name)) found.Add(each.Name + ": 인물에 없는 사람이 동료다.");
+                foreach ((StoryCondition when, _) in each.Partings) foreach (string mark in when.MarksRead) read.Add((each.Name, mark));
             }
 
             foreach (StoryScene scene in sceneOrder)
@@ -753,8 +765,9 @@ namespace Jianghu.Core.Journey
         {
             var topics = new List<StoryScene>();
             if (person.HasBond && Bond.IsWary(state, person.BondName)) return topics;
+            bool walking = CompanionOf(person)?.IsWith(state) ?? false;          // 함께 걷는 사람은 그 일이 있는 고을에서만 꺼낸다
             foreach (StoryScene scene in sceneOrder)
-                if (scene.Companion == person.Name && scene.PlaceName.Length > 0 && IsReady(scene, state)) topics.Add(scene);
+                if (scene.Companion == person.Name && scene.PlaceName.Length > 0 && (scene.PlaceName == state.Place || !walking) && IsReady(scene, state)) topics.Add(scene);
             return topics;
         }
 
@@ -793,8 +806,54 @@ namespace Jianghu.Core.Journey
         public List<Passerby> FolkAt(JourneyState state)
         {
             var shown = new List<Passerby>();
-            foreach (Passerby each in folk) if (each.PlaceName == state.Place && each.Shown.IsMet(state)) shown.Add(each);
+            foreach (Passerby each in folk)
+                if (CompanionOf(each) is Companion walking && walking.IsWith(state) ? each.Shown.IsMet(state) : each.PlaceName == state.Place && each.Shown.IsMet(state)) shown.Add(each);
             return shown;
+        }
+
+        // ─────────────── 동료 ───────────────
+
+        /// <summary>이 사람이 될 수 있는 동료. 동료가 되지 않는 사람이면 null.</summary>
+        public Companion CompanionOf(Passerby person) => companions.Find(c => c.Name == person.BondName);
+        public Companion CompanionOf(string name) => companions.Find(c => c.Name == name);
+
+        /// <summary>함께 걷는 사람들.</summary>
+        public List<Companion> Following(JourneyState state) => companions.FindAll(c => c.IsWith(state));
+
+        /// <summary>단체 싸움에 나설 사람들. 많아야 <see cref="Companion.MaxParty"/> 명.</summary>
+        public List<Companion> Party(JourneyState state)
+        {
+            List<Companion> picked = companions.FindAll(c => c.IsPicked(state));
+            if (picked.Count > Companion.MaxParty) picked.RemoveRange(Companion.MaxParty, picked.Count - Companion.MaxParty);
+            return picked;
+        }
+
+        /// <summary>나서게 하거나 쉬게 한다. 자리가 찼으면 맨 앞사람이 비켜 준다.</summary>
+        public void TogglePick(JourneyState state, Companion who)
+        {
+            List<Companion> party = Party(state);
+            bool on = !party.Contains(who);
+            foreach (Companion each in companions) if (each.IsWith(state)) each.Pick(state, party.Contains(each));      // 넘쳐서 밀려나 있던 사람을 뚜렷이 쉬게 한다
+            if (on && party.Count >= Companion.MaxParty) party[0].Pick(state, false);
+            who.Pick(state, on);
+        }
+
+        /// <summary>견디지 못하고 떠나는 사람들과 그 말. 떠난 것으로 고쳐 적는다.</summary>
+        public List<(Companion who, string word)> PartWays(JourneyState state)
+        {
+            var left = new List<(Companion, string)>();
+            foreach (Companion each in companions)
+            {
+                if (!each.IsWith(state)) continue;
+                foreach ((StoryCondition when, string word) in each.Partings)
+                {
+                    if (!when.IsMet(state)) continue;
+                    each.SetWith(state, false);
+                    left.Add((each, word));
+                    break;
+                }
+            }
+            return left;
         }
 
         /// <summary>한 걸음 거리의 이웃으로 간다. 걸린 날수를 돌려준다.</summary>

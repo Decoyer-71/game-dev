@@ -21,7 +21,7 @@ namespace Jianghu.Tests
             return Path.Combine(Path.GetDirectoryName(here), "..", "..", "Resources", "Story");
         }
 
-        private static StoryLibrary Load()
+        internal static StoryLibrary Load()
         {
             string folder = Folder();
             var scenes = new List<string>();
@@ -270,7 +270,9 @@ namespace Jianghu.Tests
                         for (int a = 0; a < 3; a++)
                             if (battle.GradeOf((CrisisAnswer)a) < battle.GradeOf(answer)) answer = (CrisisAnswer)a;
                     }
-                    battle.Answer(answer);
+                    // 동료를 노린 살초는 그 버릇에 맞으면 맡기고, 아니면 나선다.
+                    if (battle.CrisisAllyIndex >= 0 && (battle.GradeOfAlly() == CrisisGrade.Good || rng.NextUInt() % 2 == 0)) battle.Entrust();
+                    else battle.Answer(answer);
                     continue;
                 }
 
@@ -278,6 +280,8 @@ namespace Jianghu.Tests
                 {
                     bool hurt = battle.HeroHealth * 2 < battle.Hero.Stats.MaxHealth;
                     if (hurt && battle.CanUseFinisher(ArtKind.Internal)) { battle.UseFinisher(ArtKind.Internal); continue; }
+                    int mate = battle.AllyCount == 0 ? -1 : (int)(rng.NextUInt() % (uint)battle.AllyCount);
+                    if (battle.CanUseUnison(mate)) { battle.UseUnison(mate); continue; }
                     if (battle.CanUseFinisher(ArtKind.Attack)) { battle.UseFinisher(ArtKind.Attack); continue; }
                 }
                 battle.Step();

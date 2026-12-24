@@ -67,11 +67,19 @@ public static class PlayWalk
                         string best = tell.Contains("비킬 틈") ? "Block" : tell.Contains("눈은") || tell.Contains("휘어") ? "Clash" : "Dodge";
                         answer = Named("Answer" + best) ?? answer;
                     }
+                    if (Named("AnswerEntrust") is Button trust && (seen.Add("entrust") || rng.Next(2) == 0)) { if (seen.Add("ally")) await Shot("동료를 노린 살초", 300); answer = trust; }
                     answer.onClick.Invoke();
                     if (seen.Add("answered" + answer.name)) await Shot("답 " + answer.name, 350);
                     continue;
                 }
                 if (seen.Contains("기세") && Object.FindObjectsByType<Button>(FindObjectsSortMode.None).FirstOrDefault(b => b.name.StartsWith("Finisher")) is Button any) Fill(any);
+                if (Starts("Ally") is Button mate && seen.Add("unison" + mate.name))
+                {
+                    mate.onClick.Invoke();
+                    for (int i = 0; i < 60 && GameObject.Find("Duo") == null; i++) await Task.Delay(50);
+                    for (int i = 0; i < 34; i++) await Shot("합공 " + i, 60);
+                    continue;
+                }
                 Button finisher = seen.Contains("기세") ? Named("FinisherAttack") : Starts("Finisher");
                 if (finisher != null)
                 {
@@ -107,7 +115,8 @@ public static class PlayWalk
                 await Shot("주인공", 500); Named2("Depart")?.onClick.Invoke(); await Task.Delay(900); continue;
             }
             if (GameObject.Find("Act") != null) { await Shot("막", 900); GameObject.Find("Night").GetComponent<Button>().onClick.Invoke(); await Task.Delay(800); continue; }
-            go = Starts("Choice");
+            // seen.txt 에 "고름 둘째 수" 를 적어 두면 그 말이 든 선택지를 고른다
+            go = buttons.FirstOrDefault(b => b != null && b.name.StartsWith("Choice") && seen.Any(s => s.StartsWith("고름 ") && b.GetComponentsInChildren<Text>().Any(t => t.text.Contains(s.Substring(3))))) ?? Starts("Choice");
             if (go != null) { if (seen.Add("choice" + buttons.Count(b => b != null && b.name.StartsWith("Choice")))) await Shot("고르기", 300); go.onClick.Invoke(); continue; }
             go = Named("Advance");
             if (go != null)
@@ -158,7 +167,10 @@ public static class PlayWalk
                 if (first != null)
                 {
                     seen.Remove(first);
-                    Object.FindObjectsByType<Button>(FindObjectsInactive.Include, FindObjectsSortMode.None).FirstOrDefault(b => b.name.StartsWith(first.Substring(3)))?.onClick.Invoke();
+                    Button wish = Object.FindObjectsByType<Button>(FindObjectsInactive.Include, FindObjectsSortMode.None).FirstOrDefault(b => b.name.StartsWith(first.Substring(3)));
+                    if (wish == null) continue;
+                    wish.onClick.Invoke();
+                    if (seen.Contains("걸음")) for (int i = 0; i < 24 && GameObject.Find("Place") != null; i++) await Shot("걸음 " + i, 60);
                     for (int i = 0; i < 200 && GameObject.Find("Place") != null; i++) await Task.Delay(100);
                     continue;
                 }

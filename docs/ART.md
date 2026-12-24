@@ -177,6 +177,8 @@ $B -b ArtDrafts/models/inn.blend -P AgentScripts/blender/look.py -- <그림.png>
 | 사람 | `ArtDrafts/raw/folk/<이름>/work.png` · `walk.png` (여섯 장, 오른쪽) | `pack_dots.py life <폴더> <시트>` | `Resources/Dots/Life/` |
 | 짐승 | `ArtDrafts/raw/beast/<이름>/rest.png` · `walk.png` · (`fly.png`) | `pack_dots.py beast <폴더> <시트> <키>` | `Resources/Dots/Beasts/` |
 
+**동료가 될 사람은 `walk.png` 가 꼭 있어야 한다.** 없으면 걷는 줄이 비어 따라 걷는 동안 몸이 사라지고 그림자만 남는다(2026-12-24 하연 · 한 사공). 지금 빈 사람 — 객잔주인 · 대장장이 · 비단상인 · 향여인.
+
 시트를 새로 구웠으면 `give_relief.py` 로 굴곡(`Resources/Relief/`)도 다시 뽑는다. ⚠ 굴곡 그림이 sRGB 로 들어오면 몸이 시커멓게 나온다(`DotImport.cs` 가 막는다. 규칙을 고친 직후에는 다시 들여온다).
 
 ## 4. 무공 이펙트

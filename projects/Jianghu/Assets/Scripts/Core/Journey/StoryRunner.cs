@@ -74,6 +74,7 @@ namespace Jianghu.Core.Journey
         private int line;
         private bool stop;
         private bool friendly;
+        private bool together;
         private string winScene;
         private string loseScene;
 
@@ -108,7 +109,8 @@ namespace Jianghu.Core.Journey
             get
             {
                 if (battle == null && Beat == StoryBeat.Battle)
-                    battle = new CombatResolver.LiveBattle(State.ToCombatant(), foes, new XorShiftRandom(State.NextBattleSeed()), State.SpendFreshness(), State.ToMoves());
+                    battle = new CombatResolver.LiveBattle(State.ToCombatant(), foes, new XorShiftRandom(State.NextBattleSeed()), State.SpendFreshness(), State.ToMoves(),
+                        together ? library.Party(State).ConvertAll(c => c.ToAlly(State)) : null);
                 return battle;
             }
         }
@@ -117,6 +119,12 @@ namespace Jianghu.Core.Journey
 
         /// <summary>맞붙을 적들.</summary>
         public IReadOnlyList<LiveFoe> Foes => foes;
+
+        /// <summary>동료와 함께 나서는 싸움인가. 아니면 혼자 겨룬다.</summary>
+        public bool Together => together;
+
+        /// <summary>함께 나서는 동료들의 겉모습. 싸움의 동료 차례와 같다.</summary>
+        public IReadOnlyList<string> AllyLooks => together ? library.Party(State).ConvertAll(c => c.Look) : new List<string>();
 
         /// <summary>싸움에 나온 적들의 겉모습. <see cref="Battle"/> 의 적 순서와 같다.</summary>
         public IReadOnlyList<string> FoeLooks => foeLooks;
@@ -232,6 +240,7 @@ namespace Jianghu.Core.Journey
                 StoryCommand.Find(now.Args[0]).Run(this, now.Args);
                 if (stop) return;
             }
+            foreach ((Companion who, string word) in library.PartWays(State)) Notify(who.Name + " — 결별. " + word);
             Beat = StoryBeat.Done;
         }
 
@@ -248,6 +257,7 @@ namespace Jianghu.Core.Journey
 
         private void Enter(StoryScene next)
         {
+            foreach ((Companion who, string word) in library.PartWays(State)) Notify(who.Name + " — 결별. " + word);
             scene = next;
             line = 0;
             State.SetMark(SeenMark(next.Name), State.Day);     // 며칠 뒤 다시 열리는 것이 있어 본 날을 적는다
@@ -299,8 +309,10 @@ namespace Jianghu.Core.Journey
         }
 
         /// <param name="spar">벗과의 비무. 져도 멍만 든다.</param>
-        internal void StartBattle(string[] foeNames, string win, string lose, bool spar = false)
+        /// <param name="party">동료가 함께 나선다.</param>
+        internal void StartBattle(string[] foeNames, string win, string lose, bool spar = false, bool party = false)
         {
+            together = party;
             friendly = spar;
             winScene = win;
             loseScene = lose;

@@ -31,6 +31,7 @@ namespace Jianghu.Unity.Game
         private Arrival ArrivalOf(Side side, int order)
         {
             if (side == hero) return side.Actor.Look.StartsWith("사파") ? Arrival.Leap : side.Actor.Look.StartsWith("마교") ? Arrival.Walk : Arrival.Run;
+            if (side.Ours) return mates.IndexOf(side) == 0 ? Arrival.Run : Arrival.Walk;
             if (side.MaxHealth > hero.MaxHealth) return Arrival.Walk;
             return order % 2 == 1 ? Arrival.Leap : Arrival.Run;
         }
@@ -48,7 +49,7 @@ namespace Jianghu.Unity.Game
                     side.Actor.transform.position = here ? stood : side.Actor.Home;
                     continue;
                 }
-                side.Actor.transform.position = new Vector3(side == hero ? -OffStage : OffStage, side.Actor.Home.y, side.Actor.Home.z);
+                side.Actor.transform.position = new Vector3(side.Ours ? -OffStage : OffStage, side.Actor.Home.y, side.Actor.Home.z);
             }
         }
 
@@ -95,7 +96,7 @@ namespace Jianghu.Unity.Game
         {
             for (float t = 0f; t < after && arriving > 0; t += Time.deltaTime) yield return null;
             DotActor actor = side.Actor;
-            bool right = side == hero;
+            bool right = side.Ours;
             float way = right ? 1f : -1f;
             if (how == Arrival.Leap)
             {

@@ -33,6 +33,31 @@ namespace Jianghu.Core.Combat
         }
     }
 
+    /// <summary>개입 전투에 함께 나선 동료 한 명. 제 순서대로 저절로 싸운다.</summary>
+    public sealed class LiveAlly
+    {
+        public Combatant Fighter { get; }
+
+        /// <summary>기본 초식 위에 얹은 초식 순서. 나와 같은 규칙으로 읽는다.</summary>
+        public IReadOnlyList<TacticMove> Moves { get; }
+        public BattleRow Row { get; }
+
+        /// <summary>맡겼을 때 살초를 받아 내는 버릇.</summary>
+        public CrisisAnswer Knack { get; }
+
+        /// <summary>합공에 싣는 제 절초. 아직 마음을 다 터놓지 않았으면 null 이고, 그때는 기본 초식으로 친다.</summary>
+        public LearnedArt Signature { get; }
+
+        public LiveAlly(Combatant fighter, IReadOnlyList<TacticMove> moves = null, BattleRow row = BattleRow.Front, CrisisAnswer knack = CrisisAnswer.Block, LearnedArt signature = null)
+        {
+            Fighter = fighter ?? throw new ArgumentNullException(nameof(fighter));
+            Moves = moves ?? new TacticMove[0];
+            Row = row;
+            Knack = knack;
+            Signature = signature;
+        }
+    }
+
     /// <summary>개입 전투가 지금 무엇을 기다리는가.</summary>
     public enum LiveBattlePhase
     {
@@ -53,6 +78,9 @@ namespace Jianghu.Core.Combat
         ///   ⓐ 기세가 차면 아무 때나 **절초**를 쓴다(<see cref="UseFinisher"/>)
         ///   ⓑ 적의 **살초** 앞에서 시간이 멈추고 답을 고른다(<see cref="Answer"/>)
         ///
+        /// 동료(<see cref="LiveAlly"/>)가 있으면 살초가 동료에게도 날아온다. 내가 나서서 대신 답하거나 그 사람에게 맡긴다(<see cref="Entrust"/>).
+        /// 싸움은 내가 쓰러지면 진다. 쓰러진 동료는 그 싸움에서만 빠진다.
+        ///
         /// 한 사람의 차례는 <see cref="TakeTurn"/> 을 그대로 쓴다. 그래서 측정으로 맞춘 무공 균형이
         /// 여기서도 유지되고, 이 클래스에는 **끼어드는 규칙만** 있다.
         /// </summary>
@@ -66,6 +94,9 @@ namespace Jianghu.Core.Combat
             private const int MomentumOnGoodDodge = 45;
             private const int MomentumOnFair = 8;
 
+            /// <summary>동료가 맞히거나 맞을 때의 기세. 내 것보다 적어야 절초가 셋이 싸운다고 세 배로 차지 않는다.</summary>
+            private const int MomentumPerAllyHit = 5;
+
             /// <summary>자세의 허점을 찌를 때마다 더 오르는 기세. 순서를 잘 짜면 절초가 빨리 찬다.</summary>
             private const int MomentumOnStrong = 6;
 
@@ -78,14 +109,18 @@ namespace Jianghu.Core.Combat
             /// <summary>절초(경공)의 위력(%) — 살아 있는 적 모두에게 한 번씩.</summary>
             private const int SweepPowerPercent = 130;
 
-            /// <summary>절초(내공)가 되돌리는 체력(최대 체력의 %).</summary>
+            /// <summary>합공의 위력(%) — 나와 동료가 한 번씩. 동료가 제 절초를 실으면 더 세다. 둘이 함께 치면 막기 · 흘리기 · 몰아치기로도 받아 내지 못한다.</summary>
+            private const int UnisonPowerPercent = 200, SignaturePowerPercent = 300;
+
+            /// <summary>절초(내공)가 되돌리는 체력(최대 체력의 %). 동료에게는 그 절반이 간다.</summary>
             private const int FinisherHealPercent = 30;
 
             /// <summary>적의 공격이 아무도 못 끝내는 판을 막는다.</summary>
             private const int MaxRounds = 80;
 
             private readonly Fighter hero;
-            private readonly Fighter[] heroSide;
+            private readonly Fighter[] heroSide;          // 맨 앞이 나, 그 뒤가 동료다
+            private readonly LiveAlly[] allyInfo;
             private readonly Fighter[] foes;
             private readonly LiveFoe[] foeInfo;
             private readonly int[] turnsSinceCrisis;
@@ -100,10 +135,12 @@ namespace Jianghu.Core.Combat
 
             private Fighter crisisFoe;
             private LearnedArt crisisArt;
+            private Fighter crisisMark;
 
             /// <param name="momentum">싸움을 시작하는 기세.</param>
             /// <param name="moves">초식 순서. 위에서부터 보고 때가 맞는 첫 초식을 낸다. 맞는 것이 없으면 <paramref name="hero"/> 가 쥔 기본 초식이다.</param>
-            public LiveBattle(Combatant hero, IReadOnlyList<LiveFoe> foes, IRandomSource rng, int momentum = 0, IReadOnlyList<TacticMove> moves = null)
+            public LiveBattle(Combatant hero, IReadOnlyList<LiveFoe> foes, IRandomSource rng, int momentum = 0, IReadOnlyList<TacticMove> moves = null,
+                IReadOnlyList<LiveAlly> allies = null)
             {
                 Momentum = Clamp(momentum, 0, MaxMomentum);
                 if (hero == null) throw new ArgumentNullException(nameof(hero));
@@ -112,7 +149,17 @@ namespace Jianghu.Core.Combat
                 this.rng = rng ?? throw new ArgumentNullException(nameof(rng));
                 this.hero = NewFighter(hero);
                 this.hero.Team = TeamSideA;
-                heroSide = new[] { this.hero };
+                allyInfo = new LiveAlly[allies?.Count ?? 0];
+                heroSide = new Fighter[allyInfo.Length + 1];
+                heroSide[0] = this.hero;
+                for (int i = 0; i < allyInfo.Length; i++)
+                {
+                    allyInfo[i] = allies[i];
+                    Fighter ally = NewFighter(allies[i].Fighter);
+                    ally.Team = TeamSideA;
+                    ally.Row = allies[i].Row;
+                    heroSide[i + 1] = ally;
+                }
                 Hero = hero;
                 this.moves = moves ?? new TacticMove[0];
 
@@ -148,7 +195,11 @@ namespace Jianghu.Core.Combat
             public int FoeHealth(int index) => foes[index].Health;
             public FoeStance FoeStanceAt(int index) => foes[index].Stance;
 
-            /// <summary>초식마다 한 일. 처음 낸 순서다.</summary>
+            public int AllyCount => allyInfo.Length;
+            public LiveAlly AllyAt(int index) => allyInfo[index];
+            public int AllyHealth(int index) => heroSide[index + 1].Health;
+
+            /// <summary>초식마다 한 일. 처음 낸 순서다. 동료는 사람마다 한 줄이다.</summary>
             public IReadOnlyList<MoveTally> Tallies => tallies;
 
             /// <summary>살초를 준비한 적의 번호. 멈춰 있지 않으면 -1.</summary>
@@ -157,28 +208,33 @@ namespace Jianghu.Core.Combat
             /// <summary>지금 날아오는 살초. 멈춰 있지 않으면 null.</summary>
             public MartialArt CrisisArt => crisisArt?.Art;
 
+            /// <summary>살초가 노리는 사람. 나면 -1, 동료면 그 번호다.</summary>
+            public int CrisisAllyIndex => crisisMark == null ? -1 : Array.IndexOf(heroSide, crisisMark) - 1;
+
             public bool IsOver => Phase == LiveBattlePhase.Won || Phase == LiveBattlePhase.Lost;
 
             /// <summary>
-            /// 앞으로 움직일 사람들. 나는 -1, 적은 제 번호다. 난수를 건드리지 않고 보기만 한다.
+            /// 앞으로 움직일 사람들. 나는 -1, 동료는 -2 부터 거꾸로, 적은 제 번호다. 난수를 건드리지 않고 보기만 한다.
             /// 이번 바퀴에 남은 사람은 정해진 순서 그대로이고, 다음 바퀴는 빠른 순서로 어림한다(같은 빠르기의 앞뒤는 그때 가서 정해진다).
             /// </summary>
             public IReadOnlyList<int> Upcoming(int count)
             {
                 var seen = new List<int>();
                 for (int i = next; i < queue.Count && seen.Count < count; i++)
-                    if (!queue[i].Actor.IsDown) seen.Add(Array.IndexOf(foes, queue[i].Actor));
+                    if (!queue[i].Actor.IsDown) seen.Add(NumberOf(queue[i].Actor));
                 var standing = new List<Fighter>();
-                if (!hero.IsDown) standing.Add(hero);
+                foreach (Fighter mine in heroSide) if (!mine.IsDown) standing.Add(mine);
                 foreach (Fighter foe in foes) if (!foe.IsDown) standing.Add(foe);
                 if (standing.Count == 0) return seen;
                 // 정렬은 같은 빠르기의 앞뒤를 지켜야 볼 때마다 뒤바뀌지 않는다.
                 for (int i = 1; i < standing.Count; i++)
                     for (int k = i; k > 0 && standing[k].Def.Initiative > standing[k - 1].Def.Initiative; k--)
                         (standing[k], standing[k - 1]) = (standing[k - 1], standing[k]);
-                for (int i = 0; seen.Count < count; i++) seen.Add(Array.IndexOf(foes, standing[i % standing.Count]));
+                for (int i = 0; seen.Count < count; i++) seen.Add(NumberOf(standing[i % standing.Count]));
                 return seen;
             }
+
+            private int NumberOf(Fighter who) => who.Team == TeamSideB ? Array.IndexOf(foes, who) : -1 - Array.IndexOf(heroSide, who);
 
             // ─────────────── 흐름 ───────────────
 
@@ -198,9 +254,9 @@ namespace Jianghu.Core.Combat
                     return log;
                 }
 
-                if (actor == hero)
+                if (actor.Team == TeamSideA)
                 {
-                    TakeHeroTurn(log);
+                    TakeOwnTurn(actor, log);
                 }
                 else if (IsCrisisDue(actor))
                 {
@@ -217,6 +273,7 @@ namespace Jianghu.Core.Combat
                     {
                         crisisFoe = actor;
                         crisisArt = PickCrisisArt(actor);
+                        crisisMark = PickMark();
                         Phase = LiveBattlePhase.Crisis;
                     }
                 }
@@ -234,31 +291,32 @@ namespace Jianghu.Core.Combat
 
             // ─────────────── 초식 순서 ───────────────
 
-            /// <summary>고른 초식을 쥐고 움직인 뒤 기본 초식으로 돌아온다. 몸가짐(방어 · 속도)은 언제나 기본 초식의 것이다.</summary>
-            private void TakeHeroTurn(List<CombatLogEntry> log)
+            /// <summary>나나 동료의 차례. 고른 초식을 쥐고 움직인 뒤 기본 초식으로 돌아온다. 몸가짐(방어 · 속도)은 언제나 기본 초식의 것이다.</summary>
+            private void TakeOwnTurn(Fighter me, List<CombatLogEntry> log)
             {
                 Fighter[] against = foes;
-                foreach (TacticMove move in moves)
+                Combatant basic = me.Def;
+                foreach (TacticMove move in me == hero ? moves : allyInfo[Array.IndexOf(heroSide, me) - 1].Moves)
                 {
                     LearnedArt art = move.Fighter.Loadout.Attack;
-                    if (EffectiveQiCost(art.Art, move.Fighter.MasteryOf(art.Art.Discipline), move.Fighter) > hero.Qi) continue;
-                    Fighter[] fitting = Fitting(move.When);
+                    if (EffectiveQiCost(art.Art, move.Fighter.MasteryOf(art.Art.Discipline), move.Fighter) > me.Qi) continue;
+                    Fighter[] fitting = Fitting(move.When, me);
                     if (fitting.Length == 0) continue;
-                    hero.Def = move.Fighter;
+                    me.Def = move.Fighter;
                     // 여럿을 치는 초식은 때가 맞은 적만으로 모자라면 나머지도 함께 친다.
                     against = fitting.Length >= Math.Min(TargetCount(art.Art.Scope), LivingFoes()) ? fitting : foes;
                     break;
                 }
 
-                TakeTurn(Round, hero, against, rng, targets, log);
-                hero.Def = Hero;
-                Count(log);
+                TakeTurn(Round, me, against, rng, targets, log);
+                me.Def = basic;
+                Count(me, log);
             }
 
             /// <summary>그 때에 들어맞는 살아 있는 적들. 나를 보는 조건이면 모두이거나 아무도 아니다.</summary>
-            private Fighter[] Fitting(TacticWhen when) => Array.FindAll(foes, foe => !foe.IsDown && Fits(when, foe));
+            private Fighter[] Fitting(TacticWhen when, Fighter me) => Array.FindAll(foes, foe => !foe.IsDown && Fits(when, foe, me));
 
-            private bool Fits(TacticWhen when, Fighter foe)
+            private bool Fits(TacticWhen when, Fighter foe, Fighter me)
             {
                 switch (when)
                 {
@@ -269,8 +327,8 @@ namespace Jianghu.Core.Combat
                     case TacticWhen.FoeWorn: return foe.Health * 100 <= foe.Def.Stats.MaxHealth * TacticRule.WornPercent;
                     case TacticWhen.FoeUntouched: return foe.Statuses.Count == 0 && foe.ParalyzeTurns <= 0;
                     case TacticWhen.KillingBlowNear: return IsCrisisDue(foe);
-                    case TacticWhen.SelfWorn: return hero.Health * 100 <= Hero.Stats.MaxHealth * TacticRule.WornPercent;
-                    case TacticWhen.QiAmple: return hero.Qi * 100 >= Hero.EffectiveMaxQi * TacticRule.AmpleQiPercent;
+                    case TacticWhen.SelfWorn: return me.Health * 100 <= me.Def.Stats.MaxHealth * TacticRule.WornPercent;
+                    case TacticWhen.QiAmple: return me.Qi * 100 >= me.Def.EffectiveMaxQi * TacticRule.AmpleQiPercent;
                     default: return false;
                 }
             }
@@ -290,20 +348,22 @@ namespace Jianghu.Core.Combat
             }
 
             /// <summary>내 기록을 초식별로 센다. 한 번에 여럿을 쳐도 쓴 횟수는 하나다.</summary>
-            private void Count(List<CombatLogEntry> log)
+            private void Count(Fighter me, List<CombatLogEntry> log)
             {
                 string last = null;
+                bool mine = me == hero;
                 foreach (CombatLogEntry entry in log)
                 {
-                    if (entry.Kind != CombatLogKind.Action || entry.ActorName != Hero.Name) continue;
-                    MoveTally tally = tallies.Find(t => t.ArtName == entry.ArtName);
-                    if (tally == null) tallies.Add(tally = new MoveTally { ArtName = entry.ArtName });
+                    if (entry.Kind != CombatLogKind.Action || entry.ActorName != me.Def.Name) continue;
+                    string row = mine ? entry.ArtName : me.Def.Name;
+                    MoveTally tally = tallies.Find(t => t.ArtName == row && t.IsAlly != mine);
+                    if (tally == null) tallies.Add(tally = new MoveTally { ArtName = row, IsAlly = !mine });
                     bool extra = entry.Note != null && entry.Note.Contains("[속공]");
                     if (last != entry.ArtName || extra) tally.Uses++;
                     last = entry.ArtName;
                     tally.Damage += entry.Damage;
                     if (entry.Note == null) continue;
-                    if (entry.Note.Contains("[허점]")) { tally.Strong++; AddMomentum(MomentumOnStrong); }
+                    if (entry.Note.Contains("[허점]")) { tally.Strong++; if (mine) AddMomentum(MomentumOnStrong); }
                     else if (entry.Note.Contains("[막힘]")) tally.Weak++;
                 }
             }
@@ -320,7 +380,7 @@ namespace Jianghu.Core.Combat
 
                     if (Round >= MaxRounds) return null;
                     Round++;
-                    Regenerate(hero);
+                    foreach (Fighter mine in heroSide) Regenerate(mine);
                     for (int i = 0; i < foes.Length; i++) Regenerate(foes[i]);
                     BuildQueue(queue, heroSide, foes, rng);
                     next = 0;
@@ -335,6 +395,13 @@ namespace Jianghu.Core.Combat
                 int i = Array.IndexOf(foes, foe);
                 int every = foeInfo[i].CrisisEvery;
                 return every > 0 && foe.ParalyzeTurns <= 0 && turnsSinceCrisis[i] >= every - 1;
+            }
+
+            /// <summary>누구를 노리는가. 혼자면 고를 것이 없으므로 난수를 쓰지 않는다.</summary>
+            private Fighter PickMark()
+            {
+                Fighter[] standing = Array.FindAll(heroSide, f => !f.IsDown);
+                return standing.Length == 1 ? standing[0] : standing[rng.Range(0, standing.Length)];
             }
 
             private LearnedArt PickCrisisArt(Fighter foe)
@@ -365,30 +432,47 @@ namespace Jianghu.Core.Combat
                 }
             }
 
-            /// <summary>살초에 답한다. 답의 결과를 기록으로 돌려주고 전투가 다시 흐른다.</summary>
-            public IReadOnlyList<CombatLogEntry> Answer(CrisisAnswer answer)
+            /// <summary>살초에 답한다. 답의 결과를 기록으로 돌려주고 전투가 다시 흐른다. 동료를 노린 살초면 내가 나서서 대신 받는다.</summary>
+            public IReadOnlyList<CombatLogEntry> Answer(CrisisAnswer answer) => Meet(hero, answer, GradeOf(answer));
+
+            /// <summary>동료에게 맡겼을 때의 결과. 제 버릇대로 받는다 — 버릇이 맞으면 더할 나위 없고, 아니어도 제 몸은 지킨다.</summary>
+            public CrisisGrade GradeOfAlly()
             {
-                CrisisGrade grade = GradeOf(answer);
+                if (Phase != LiveBattlePhase.Crisis || CrisisAllyIndex < 0) throw new InvalidOperationException("동료를 노린 살초가 아니다.");
+                return CrisisRule.Grade(crisisArt.Art, allyInfo[CrisisAllyIndex].Knack) == CrisisGrade.Good ? CrisisGrade.Good : CrisisGrade.Fair;
+            }
+
+            /// <summary>나서지 않고 그 동료에게 맡긴다.</summary>
+            public IReadOnlyList<CombatLogEntry> Entrust()
+            {
+                CrisisGrade grade = GradeOfAlly();
+                return Meet(crisisMark, allyInfo[CrisisAllyIndex].Knack, grade);
+            }
+
+            /// <param name="who">살초를 받는 사람.</param>
+            private IReadOnlyList<CombatLogEntry> Meet(Fighter who, CrisisAnswer answer, CrisisGrade grade)
+            {
                 Fighter foe = crisisFoe;
                 LearnedArt art = crisisArt;
                 var log = new List<CombatLogEntry>();
 
                 crisisFoe = null;
                 crisisArt = null;
+                crisisMark = null;
                 turnsSinceCrisis[Array.IndexOf(foes, foe)] = 0;
                 Phase = LiveBattlePhase.Fighting;
 
-                LearnedArt mine = hero.Def.Loadout.Attack ?? BasicStrike;
+                LearnedArt mine = who.Def.Loadout.Attack ?? BasicStrike;
                 bool broke = answer == CrisisAnswer.Clash && grade == CrisisGrade.Good;
-                if (broke) Strike(hero, foe, mine, 260, "[파훼]", log);        // 제대로 읽은 반격은 먼저 닿는다. 살초는 나오지 못한다
-                else if (TakenPercent(answer, grade) == 0) log.Add(Missed(foe, art, "[살초] 회피"));
-                else Strike(foe, hero, art, CrisisPowerPercent * TakenPercent(answer, grade) / 100, "[살초]", log);
+                if (broke) Strike(who, foe, mine, 260, "[파훼]", log);        // 제대로 읽은 반격은 먼저 닿는다. 살초는 나오지 못한다
+                else if (TakenPercent(answer, grade) == 0) log.Add(Missed(foe, art, "[살초] 회피", who));
+                else Strike(foe, who, art, CrisisPowerPercent * TakenPercent(answer, grade) / 100, "[살초]", log);
 
-                if (!hero.IsDown)
+                if (!who.IsDown)
                 {
                     if (answer == CrisisAnswer.Clash)
                     {
-                        if (!broke) Strike(hero, foe, mine, grade == CrisisGrade.Fair ? 110 : 30, "[반격]", log);
+                        if (!broke) Strike(who, foe, mine, grade == CrisisGrade.Fair ? 110 : 30, "[반격]", log);
                     }
                     else if (answer == CrisisAnswer.Block && grade == CrisisGrade.Good && !foe.IsDown)
                     {
@@ -454,6 +538,13 @@ namespace Jianghu.Core.Combat
                     hero.Statuses.Clear();
                     hero.ParalyzeTurns = 0;
                     log.Add(CombatLogEntry.StatusTick(Round, hero.Def.Name, "운기조식", 0, 0, hero.Health));
+                    for (int i = 1; i < heroSide.Length; i++)
+                    {
+                        Fighter ally = heroSide[i];
+                        if (ally.IsDown) continue;
+                        ally.Health = Math.Min(ally.Def.Stats.MaxHealth, ally.Health + ally.Def.Stats.MaxHealth * FinisherHealPercent / 200);
+                        log.Add(CombatLogEntry.StatusTick(Round, ally.Def.Name, "회복", 0, 0, ally.Health));
+                    }
                 }
                 else
                 {
@@ -467,17 +558,40 @@ namespace Jianghu.Core.Combat
                 return log;
             }
 
+            /// <summary>합공을 할 수 있는가. 기세가 차고, 그 동료가 서 있어야 한다.</summary>
+            public bool CanUseUnison(int ally) =>
+                Phase == LiveBattlePhase.Fighting && Momentum >= MaxMomentum && ally >= 0 && ally < allyInfo.Length && !heroSide[ally + 1].IsDown;
+
+            /// <summary>합공 — 나와 동료가 한 사람을 잇달아 친다. 어떤 자세로도 막히지 않는다. 먼저 쓰러지면 동료는 다음 적을 찾는다.</summary>
+            public IReadOnlyList<CombatLogEntry> UseUnison(int ally)
+            {
+                if (!CanUseUnison(ally)) throw new InvalidOperationException("지금 쓸 수 없는 합공이다: " + ally);
+                Momentum = 0;
+                var log = new List<CombatLogEntry>();
+                var struck = new List<Fighter>();
+                Fighter other = heroSide[ally + 1];
+                LearnedArt mine = hero.Def.Loadout.Attack ?? BasicStrike, theirs = allyInfo[ally].Signature ?? other.Def.Loadout.Attack ?? BasicStrike;
+                PickTargets(foes, mine.Art, 1, rng, struck);
+                Strike(hero, struck[0], mine, UnisonPowerPercent, "[합공]", log, true);
+                if (struck[0].IsDown) PickTargets(foes, theirs.Art, 1, rng, struck);
+                if (struck.Count > 0) Strike(other, struck[0], theirs, allyInfo[ally].Signature != null ? SignaturePowerPercent : UnisonPowerPercent, "[합공]", log, true);
+                Settle();
+                return log;
+            }
+
             // ─────────────── 공용 ───────────────
 
-            private CombatLogEntry Missed(Fighter from, LearnedArt art, string note) =>
-                CombatLogEntry.Action(Round, from.Def.Name, hero.Def.Name, art.Art.Name, 1, 0, 0, 0, hero.Health, note);
+            private CombatLogEntry Missed(Fighter from, LearnedArt art, string note, Fighter to = null) =>
+                CombatLogEntry.Action(Round, from.Def.Name, (to ?? hero).Def.Name, art.Art.Name, 1, 0, 0, 0, (to ?? hero).Health, note);
 
             /// <summary>빗나가지 않는 큰 한 방. 살초·맞받아치기·절초가 함께 쓴다.</summary>
-            private void Strike(Fighter from, Fighter to, LearnedArt art, int powerPercent, string note, List<CombatLogEntry> log)
+            /// <param name="through">자세에 막히지 않는다.</param>
+            private void Strike(Fighter from, Fighter to, LearnedArt art, int powerPercent, string note, List<CombatLogEntry> log, bool through = false)
             {
                 int mastery = from.Def.MasteryOf(art.Art.Discipline);
                 int full = DamagePerHit(from.Def, to.Def, art, 1, mastery);
                 StanceMatch match = StanceRule.Of(art.Art, to.Stance);
+                if (through && match == StanceMatch.Weak) match = StanceMatch.Even;
                 int damage = (int)Math.Round(full * powerPercent / 100.0 * StanceRule.Percent(match) / 100.0, MidpointRounding.AwayFromZero);
                 if (match == StanceMatch.Strong) note += " [허점]";
                 else if (match == StanceMatch.Weak) note += " [막힘]";
@@ -498,7 +612,7 @@ namespace Jianghu.Core.Combat
                 {
                     CombatLogEntry e = log[i];
                     if (e.Kind != CombatLogKind.Action || e.LandedHits <= 0) continue;
-                    AddMomentum(e.ActorName == hero.Def.Name ? MomentumPerHitLanded : MomentumPerHitTaken);
+                    AddMomentum(e.ActorName == hero.Def.Name ? MomentumPerHitLanded : e.TargetName == hero.Def.Name ? MomentumPerHitTaken : MomentumPerAllyHit);
                 }
             }
 
@@ -514,6 +628,7 @@ namespace Jianghu.Core.Combat
                 if (!IsOver) return;
                 crisisFoe = null;
                 crisisArt = null;
+                crisisMark = null;
             }
         }
     }

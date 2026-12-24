@@ -107,14 +107,14 @@ namespace Jianghu.Unity.Game
                         // 이야기하던 자리에서 그대로 붙는 싸움은 막을 내리지 않는다. 아무도 없던 길에서 맞닥뜨린 싸움만 양쪽이 들어선다.
                         talk.Show(false);
                         app.Announce(runner.TakeNotices());
-                        var order = new OrderScreen(app, runner.Foes, runner.FoeLooks);
+                        var order = new OrderScreen(app, runner.Foes, runner.FoeLooks, runner.Together);
                         yield return order.Run();
                         order.Close();
                         Dictionary<string, Vector3> present = Present();
                         bool here = present != null && !inField && app.Stage.StageName == runner.Stage;
                         if (!here) yield return app.Cover();
                         if (!here) app.Stage.Show(runner.Stage);
-                        var battle = new BattleScreen(app, runner.Battle, runner.FoeLooks, runner.Spoils, present, here);
+                        var battle = new BattleScreen(app, runner.Battle, runner.FoeLooks, runner.Spoils, present, here, runner.AllyLooks);
                         yield return battle.Run();
                         yield return app.Cover();
                         battle.Close();

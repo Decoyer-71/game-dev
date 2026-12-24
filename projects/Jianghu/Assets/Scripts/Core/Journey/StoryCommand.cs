@@ -10,7 +10,7 @@ namespace Jianghu.Core.Journey
     /// </summary>
     internal sealed class StoryCommand
     {
-        private enum Arg { Scene, Art, Foes, Place, Number, Mark, Ending, Words, Person, Pose, Weapon, Goods, Bond, Sect, Water }
+        private enum Arg { Scene, Art, Foes, Place, Number, Mark, Ending, Words, Person, Pose, Weapon, Goods, Bond, Sect, Water, Companion }
 
         private string name;
         private Arg[] args;
@@ -20,6 +20,9 @@ namespace Jianghu.Core.Journey
         private static readonly Dictionary<string, StoryCommand> All = Table(
             Make("전투", (r, a) => r.StartBattle(TextBlock.SplitList(a[1]), a[2], a[3]), Arg.Foes, Arg.Scene, Arg.Scene),
             Make("비무", (r, a) => r.StartBattle(TextBlock.SplitList(a[1]), a[2], a[3], true), Arg.Foes, Arg.Scene, Arg.Scene),
+            Make("단체전", (r, a) => r.StartBattle(TextBlock.SplitList(a[1]), a[2], a[3], false, true), Arg.Foes, Arg.Scene, Arg.Scene),
+            Make("단체비무", (r, a) => r.StartBattle(TextBlock.SplitList(a[1]), a[2], a[3], true, true), Arg.Foes, Arg.Scene, Arg.Scene),
+            Make("합류", (r, a) => Join(r, a[1]), Arg.Companion),
             Make("낚시", (r, a) => r.StartFishing(a[1], a[2], a[3]), Arg.Water, Arg.Scene, Arg.Scene),
             Make("공적", (r, a) => Serve(r, a[1], int.Parse(a[2])), Arg.Sect, Arg.Number),
             Make("비급", (r, a) => Plunder(r, a[1]), Arg.Sect),
@@ -95,6 +98,12 @@ namespace Jianghu.Core.Journey
         {
             r.State.AddMark(Bond.MarkOf(who), amount);
             r.Notify(who + " 인연 " + (amount >= 0 ? "+" : "") + amount);
+        }
+
+        private static void Join(StoryRunner r, string who)
+        {
+            r.Library.CompanionOf(who).SetWith(r.State, true);
+            r.Notify(who + " — 동행");
         }
 
         private static void Awaken(StoryRunner r, int steps)
@@ -192,6 +201,11 @@ namespace Jianghu.Core.Journey
                         bool known = false;
                         foreach (Sect sect in library.Sects) known |= sect.Name == value;
                         if (!known) report("없는 문파 — " + value);
+                        break;
+                    case Arg.Companion:
+                        written.Add(Companion.JoinedMark(value));
+                        written.Add(Companion.CountMark);
+                        if (library.CompanionOf(value) == null) report("동료가 될 수 없는 사람 — " + value);
                         break;
                     case Arg.Bond:
                         if (!library.HasBond(value)) report("인연이 없는 사람 — " + value);

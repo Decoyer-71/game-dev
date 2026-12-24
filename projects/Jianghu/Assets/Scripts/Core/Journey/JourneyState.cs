@@ -167,19 +167,22 @@ namespace Jianghu.Core.Journey
             Hurt(DefeatInjury);
         }
 
-        public CharacterStats Stats
+        /// <summary>지금의 몸. 내상만큼 체력이 깎여 있다.</summary>
+        public CharacterStats Stats => BodyWith(Injury);
+
+        /// <summary>다치지 않은 몸.</summary>
+        public CharacterStats WholeStats => BodyWith(0);
+
+        private CharacterStats BodyWith(int injury)
         {
-            get
-            {
-                CharacterStats from = CharacterStats.Starting(), to = CharacterStats.MaxLevel();
-                int health = Between(from.MaxHealth, to.MaxHealth);
-                return new CharacterStats(
-                    maxHealth: Math.Max(1, health * (100 - Injury) / 100),
-                    maxQi: Between(from.MaxQi, to.MaxQi),
-                    attack: Between(from.Attack, to.Attack),
-                    defense: Between(from.Defense, to.Defense),
-                    agility: Between(from.Agility, to.Agility));
-            }
+            CharacterStats from = CharacterStats.Starting(), to = CharacterStats.MaxLevel();
+            int health = Between(from.MaxHealth, to.MaxHealth);
+            return new CharacterStats(
+                maxHealth: Math.Max(1, health * (100 - injury) / 100),
+                maxQi: Between(from.MaxQi, to.MaxQi),
+                attack: Between(from.Attack, to.Attack),
+                defense: Between(from.Defense, to.Defense),
+                agility: Between(from.Agility, to.Agility));
         }
 
         private int Between(int from, int to) => from + (to - from) * Realm / MaxRealm;
