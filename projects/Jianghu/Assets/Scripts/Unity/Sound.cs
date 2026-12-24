@@ -47,6 +47,20 @@ namespace Jianghu.Unity
             Play("Voice/" + who + "_" + what, volume, 1f, 0f);
         }
 
+        /// <summary>영상 위에 얹는 말. 말하는 동안 곡이 물러난다.</summary>
+        public static void Narrate(string name)
+        {
+            Ready();
+            speaker = narrator = voices[next % Voices];
+            Play(name, 1f, 1f, 0f);
+            line = narrator.clip;
+        }
+
+        public static bool Narrating => narrator != null && narrator.isPlaying && narrator.clip == line;
+
+        private static AudioSource narrator;
+        private static AudioClip line;
+
         /// <summary>목소리를 미리 올려 둔다. 처음 부를 때 읽으면 입보다 늦게 나온다.</summary>
         public static void Rehearse(string who)
         {

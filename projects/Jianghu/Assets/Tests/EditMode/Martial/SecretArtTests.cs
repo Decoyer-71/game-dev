@@ -153,7 +153,7 @@ namespace Jianghu.Tests.Martial
                     Assert.IsNotNull(library.SceneOf(sect.TrialScene), sect.Name);
                     state.Learn(lesson.Art);
                     Assert.AreEqual(LessonBlock.Known, sect.BlockOf(state, lesson));
-                    JourneyState back = JourneySave.Read(JourneySave.Write(state), StoryLibrary.FindArt, library.Weapons, a => library.HeroOf(a).Growth);
+                    JourneyState back = JourneySave.Read(JourneySave.Write(state), StoryLibrary.FindArt, library.Gears, a => library.HeroOf(a).Growth);
                     Assert.IsNotNull(back.Find(lesson.Art.Name)?.Art.Secret, "저장했다 되살리면 규칙이 사라진다.");
                 }
             }

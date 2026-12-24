@@ -7,7 +7,7 @@ using UnityEngine.UI;
 
 namespace Jianghu.Unity.Game
 {
-    /// <summary>가게 — 왼쪽은 파는 것, 오른쪽은 지닌 것. 약초와 물건은 반값에 사 준다.</summary>
+    /// <summary>가게 — 왼쪽은 파는 것, 오른쪽은 지닌 것. 약초와 물건은 반값에, 장비는 등급대로 사 준다.</summary>
     internal sealed class ShopScreen : GameScreen, IVisit
     {
         private readonly Place place;
@@ -43,24 +43,30 @@ namespace Jianghu.Unity.Game
 
             RectTransform shelf = InkUi.Scroll(wares, "Shelf");
             float y = -12f;
-            foreach (Weapon each in place.Wares)
+            foreach (Gear each in place.Wares)
             {
-                Weapon weapon = each;
-                bool mine = Has(weapon);
-                Text name = InkUi.Label(shelf, "Name", weapon.Name + "   " + Stats(weapon), 27, mine ? InkUi.Ash : InkUi.Black, TextAnchor.MiddleLeft, true);
-                InkUi.Pin(name.gameObject, 0f, 1f, 36, y, 600, 38, 0f, 1f);
-                Text about = InkUi.Label(shelf, "About", weapon.About, 21, InkUi.Ash, TextAnchor.UpperLeft);
-                InkUi.Pin(about.gameObject, 0f, 1f, 36, y - 40, 600, 60, 0f, 1f);
-                Button buy = InkUi.Button(shelf, "Buy " + weapon.Name, mine ? "보유 중" : "구입 · " + weapon.Price, 24, () =>
+                Gear gear = each;
+                bool mine = state.Has(gear);
+                var item = new GearItem(gear, gear.Low);
+                Shard tile = GearView.Tile(shelf, "Ware " + gear.Name, gear, gear.Low, 96f, null);
+                InkUi.Pin(tile.gameObject, 0f, 1f, 30, y, 96, 96, 0f, 1f);
+                Text name = InkUi.Label(shelf, "Name", gear.Name, 28, mine ? InkUi.Ash : GearView.Ink(gear.Low), TextAnchor.MiddleLeft, true);
+                name.horizontalOverflow = HorizontalWrapMode.Overflow;
+                InkUi.Pin(name.gameObject, 0f, 1f, 144, y, 300, 38, 0f, 1f);
+                Text kind = InkUi.Label(shelf, "Kind", GearView.KindOf(item) + "   " + GearView.Words(item), 21, InkUi.Ash, TextAnchor.MiddleLeft, true);
+                InkUi.Pin(kind.gameObject, 0f, 1f, 160 + name.preferredWidth, y - 3, 320, 36, 0f, 1f);
+                Text about = InkUi.Label(shelf, "About", gear.About, 21, InkUi.Ash, TextAnchor.UpperLeft);
+                InkUi.Pin(about.gameObject, 0f, 1f, 144, y - 42, 500, 56, 0f, 1f);
+                Button buy = InkUi.Button(shelf, "Buy " + gear.Name, mine ? "보유 중" : "구입 · " + gear.Price, 24, () =>
                 {
-                    state.Buy(weapon);
+                    state.Buy(gear);
                     Sound.Play("coin");
-                    App.Announce(new[] { "구입 — " + weapon.Name });
+                    App.Announce(new[] { "구입 — " + gear.Name });
                     Refresh();
                 }, true);
-                InkUi.Pin(buy.gameObject, 1f, 1f, -44, y - 6, 190, 58, 1f, 1f);
-                buy.interactable = !mine && state.Silver >= weapon.Price;
-                y -= 110f;
+                InkUi.Pin(buy.gameObject, 1f, 1f, -44, y - 18, 180, 58, 1f, 1f);
+                buy.interactable = !mine && state.Silver >= gear.Price;
+                y -= 116f;
             }
             foreach (Goods each in place.Sundries)
             {
@@ -105,27 +111,60 @@ namespace Jianghu.Unity.Game
                 down -= 54f;
             }
             down -= 8f;
-            Head("지닌 병기");
-            var lines = new List<string>();
-            foreach (Weapon weapon in state.Weapons) lines.Add(weapon.Name + "   " + Stats(weapon));
-            lines.Add("");
-            lines.Add("검법은 검, 도법은 도, 창법은 창, 비도술은 단검이 있어야 쓴다. 권법은 맨손이다.");
-            lines.Add("같은 종류가 여럿이면 가장 좋은 것을 든다.");
-            Text list = InkUi.Label(bag, "List", string.Join("\n", lines), 23, InkUi.Black, TextAnchor.UpperLeft);
-            InkUi.Place(list.gameObject, 0, 1, 1, 1, 34, down - 400, 34, -down);
-            bag.sizeDelta = new Vector2(0f, -down + state.Weapons.Count * 34f + 230f);
+            Head("지닌 장비");
+            List<GearItem> plain = Plain();
+            if (plain.Count > 0)
+            {
+                int sum = 0;
+                foreach (GearItem item in plain) sum += item.SellPrice;
+                Button all = InkUi.Button(bag, "SellPlain", "일반 · 고급 모두 판매 · " + sum, 22, () =>
+                {
+                    foreach (GearItem item in Plain()) state.Sell(item);
+                    Sound.Play("coin");
+                    Refresh();
+                }, true);
+                InkUi.Pin(all.gameObject, 0f, 1f, 30, down, 400, 50, 0f, 1f);
+                down -= 64f;
+            }
+            foreach (GearItem each in GearView.Sorted(state))
+            {
+                GearItem item = each;
+                Shard tile = GearView.Tile(bag, "Mine", item.Origin, item.Grade, 60f, null);
+                InkUi.Pin(tile.gameObject, 0f, 1f, 30, down, 60, 60, 0f, 1f);
+                Text name = InkUi.Label(bag, "Name", item.Name, 23, GearView.Ink(item.Grade), TextAnchor.MiddleLeft, true);
+                InkUi.Pin(name.gameObject, 0f, 1f, 102, down + 2, 230, 32, 0f, 1f);
+                Text gives = InkUi.Label(bag, "Gives", GearView.Words(item), 18, InkUi.Ash, TextAnchor.MiddleLeft);
+                InkUi.Pin(gives.gameObject, 0f, 1f, 102, down - 30, 250, 28, 0f, 1f);
+                if (state.CanSell(item))
+                {
+                    Button sell = InkUi.Button(bag, "Sell " + item.Name, "판매 · " + item.SellPrice, 22, () =>
+                    {
+                        state.Sell(item);
+                        Sound.Play("coin");
+                        Refresh();
+                    });
+                    InkUi.Pin(sell.gameObject, 1f, 1f, -32, down - 6, 150, 48, 1f, 1f);
+                }
+                else if (state.IsWorn(item))
+                {
+                    Text worn = InkUi.Label(bag, "Worn", "착용", 21, InkUi.Bronze, TextAnchor.MiddleCenter, true);
+                    InkUi.Pin(worn.gameObject, 1f, 1f, -32, down - 6, 150, 48, 1f, 1f);
+                }
+                down -= 74f;
+            }
+            bag.sizeDelta = new Vector2(0f, -down + 20f);
         }
 
-        private bool Has(Weapon weapon)
+        /// <summary>한꺼번에 팔아도 아쉽지 않은 것 — 차지 않은 일반과 고급.</summary>
+        private List<GearItem> Plain()
         {
-            foreach (Weapon mine in App.State.Weapons) if (mine == weapon) return true;
-            return false;
+            var plain = new List<GearItem>();
+            foreach (GearItem item in App.State.Items) if (item.Grade <= GearGrade.Fine && App.State.CanSell(item)) plain.Add(item);
+            return plain;
         }
-
-        private static string Stats(Weapon weapon) => KindOf(weapon.Kind) + (weapon.Attack > 0 ? " · 공격 +" + weapon.Attack : "");
 
         /// <summary>그 무공을 쓰는 데 드는 병기의 이름.</summary>
-        public static string KindOf(Discipline kind) => kind == Discipline.Dagger ? "단검" : kind == Discipline.Fist ? "맨손" : Describe.Weapon(kind);
+        public static string KindOf(Discipline kind) => kind == Discipline.Dagger ? "단검" : kind == Discipline.Fist ? "권갑" : Describe.Weapon(kind);
 
         public IEnumerator Run()
         {

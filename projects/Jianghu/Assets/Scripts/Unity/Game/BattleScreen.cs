@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using Jianghu.Core.Combat;
+using Jianghu.Core.Journey;
 using Jianghu.Core.Martial;
 using Jianghu.Core.Martial.Morphemes;
 using Jianghu.Unity.Stage;
@@ -84,14 +85,18 @@ namespace Jianghu.Unity.Game
         private Side guarding;
 
         private readonly (int silver, int lore) spoils;
+        private readonly System.Func<IReadOnlyList<GearItem>> loot;
 
         /// <param name="spoils">이기면 얻는 것.</param>
+        /// <param name="loot">이긴 뒤에 물으면 떨어진 장비를 알려 준다.</param>
         /// <param name="present">싸우기 전에 얼굴을 맞대고 있던 사람들의 모습과 자리. 길에서 맞닥뜨렸으면 null.</param>
         /// <param name="here">이야기하던 무대에서 화면을 끊지 않고 이어 싸운다.</param>
         public BattleScreen(GameApp app, CombatResolver.LiveBattle battle, IReadOnlyList<string> foeLooks, (int silver, int lore) spoils,
-            IReadOnlyDictionary<string, Vector3> present = null, bool here = false, IReadOnlyList<string> allyLooks = null) : base(app, "Battle")
+            IReadOnlyDictionary<string, Vector3> present = null, bool here = false, IReadOnlyList<string> allyLooks = null,
+            System.Func<IReadOnlyList<GearItem>> loot = null) : base(app, "Battle")
         {
             this.spoils = spoils;
+            this.loot = loot;
             this.battle = battle;
             WorldStage stage = app.Stage;
             stage.ClearActors();
@@ -209,7 +214,10 @@ namespace Jianghu.Unity.Game
                 Sound.Play("coin", 0.5f, 1f + i * 0.12f);
                 yield return Wait(0.16f);
             }
-            yield return Linger(group, Report(group.transform) ? 6f : 1.7f);
+            bool told = Report(group.transform);
+            IReadOnlyList<GearItem> found = loot?.Invoke();
+            if (found != null && found.Count > 0) { yield return Drop(found); told = true; }
+            yield return Linger(group, told ? 7f : 1.7f);
         }
 
         /// <summary>졌다. 색이 빠지고 소리가 가라앉은 뒤에야 글자가 번져 나온다.</summary>

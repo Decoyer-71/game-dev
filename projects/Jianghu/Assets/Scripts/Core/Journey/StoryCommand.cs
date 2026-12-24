@@ -10,7 +10,7 @@ namespace Jianghu.Core.Journey
     /// </summary>
     internal sealed class StoryCommand
     {
-        private enum Arg { Scene, Art, Foes, Place, Number, Mark, Ending, Words, Person, Pose, Weapon, Goods, Bond, Sect, Water, Companion, Side, Seat, Gesture, Dantian, Wild, Lesson }
+        private enum Arg { Scene, Art, Foes, Place, Number, Mark, Ending, Words, Person, Pose, Gear, Goods, Bond, Sect, Water, Companion, Side, Seat, Gesture, Dantian, Wild, Lesson }
 
         private string name;
         private Arg[] args;
@@ -40,7 +40,7 @@ namespace Jianghu.Core.Journey
             Make("다가감", (r, a) => r.Perform(a[1], StoryAct.Approach, a[2]), Arg.Person, Arg.Person),
             Make("바라봄", (r, a) => r.Perform(a[1], StoryAct.Face, a[2]), Arg.Person, Arg.Side),
             Make("함께걸음", (r, a) => r.Perform("", StoryAct.Stroll, a[1]), Arg.Side),
-            Make("물건", (r, a) => r.Give(a[1]), Arg.Weapon),
+            Make("물건", (r, a) => r.Give(a[1]), Arg.Gear),
             Make("얻음", (r, a) => Gain(r, a[1], a.Length > 2 ? int.Parse(a[2]) : 1), 1, Arg.Goods, Arg.Number),
             Make("건넴", (r, a) => Gain(r, a[1], a.Length > 2 ? -int.Parse(a[2]) : -1), 1, Arg.Goods, Arg.Number),
             Make("인연", (r, a) => Befriend(r, a[1], int.Parse(a[2])), Arg.Bond, Arg.Number),
@@ -56,6 +56,9 @@ namespace Jianghu.Core.Journey
             Make("이동", (r, a) => r.State.Place = a[1], Arg.Place),
             Make("장막", (r, a) => r.DropCurtain(a[1], a[2]), Arg.Words, Arg.Words),
             Make("매듭", (r, a) => r.Finish(a[1]), Arg.Ending));
+
+        /// <summary>싸움을 여는 명령인가. 둘째 값이 적, 셋째가 이긴 장면이다.</summary>
+        internal static bool IsBattle(string command) => All.TryGetValue(command, out StoryCommand found) && found.args.Length > 0 && found.args[0] == Arg.Foes;
 
         private static readonly Dictionary<string, StoryPose> Poses = new Dictionary<string, StoryPose>
         {
@@ -245,8 +248,8 @@ namespace Jianghu.Core.Journey
                         written.Add(StoryLibrary.HeardMark(value));
                         if (!SceneExists(library, value)) report("없는 가르침 — " + value);
                         break;
-                    case Arg.Weapon:
-                        if (!library.Weapons.ContainsKey(value)) report("없는 병기 — " + value);
+                    case Arg.Gear:
+                        if (!library.Gears.ContainsKey(value)) report("없는 장비 — " + value);
                         break;
                     case Arg.Goods:
                         written.Add(Goods.MarkOf(value));

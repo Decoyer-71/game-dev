@@ -11,7 +11,7 @@ namespace Jianghu.Core.Journey
     /// 강호를 떠도는 무인의 **지금** — 어디에 있고, 무엇을 익혔고, 무엇을 했는가.
     /// 저장되는 것은 전부 여기에 있다.
     /// </summary>
-    public sealed class JourneyState
+    public sealed partial class JourneyState
     {
         /// <summary>
         /// 레벨의 끝. 보통 사람(<see cref="Growth.Plain"/>)은 여기서 단전이 저마다 100 이 되어 최대 능력치에 닿는다.
@@ -41,7 +41,6 @@ namespace Jianghu.Core.Journey
         private readonly Dictionary<string, int> marks = new Dictionary<string, int>();
         private readonly List<LearnedArt> arts = new List<LearnedArt>();
         private readonly List<LearnedArt> insights = new List<LearnedArt>();
-        private readonly List<Weapon> weapons = new List<Weapon>();
         private readonly Dictionary<ArtKind, LearnedArt> equipped = new Dictionary<ArtKind, LearnedArt>();
         private readonly List<Tactic> tactics = new List<Tactic>();
         private readonly Dictionary<Discipline, DisciplineMastery> masteries = new Dictionary<Discipline, DisciplineMastery>();
@@ -209,19 +208,19 @@ namespace Jianghu.Core.Journey
         /// <summary>지금의 몸. 내상만큼 체력이 깎여 있다.</summary>
         public CharacterStats Stats => BodyWith(Injury);
 
-        /// <summary>다치지 않은 몸.</summary>
-        public CharacterStats WholeStats => BodyWith(0);
+        /// <summary>다치지 않은 몸. 병기까지 쥔 채다.</summary>
+        public CharacterStats WholeStats => Armed(BodyWith(0), HeldWeapon);
 
         private CharacterStats BodyWith(int injury)
         {
             CharacterStats from = CharacterStats.Starting(), to = CharacterStats.MaxLevel();
             int Between(int low, int high, Dantian which) => low + (high - low) * ReleasedOf(which) / 100;
             return new CharacterStats(
-                maxHealth: Math.Max(1, Between(from.MaxHealth, to.MaxHealth, Dantian.Lower) * (100 - injury) / 100),
+                maxHealth: Math.Max(1, (Between(from.MaxHealth, to.MaxHealth, Dantian.Lower) + ArmorOf(GearStat.Health)) * (100 - injury) / 100),
                 maxQi: from.MaxQi,                                  // 기력은 내공 무공의 몫이라 몸으로는 자라지 않는다(CharacterStats)
-                attack: Between(from.Attack, to.Attack, Dantian.Middle),
-                defense: Between(from.Defense, to.Defense, Dantian.Lower),
-                agility: Between(from.Agility, to.Agility, Dantian.Upper));
+                attack: Between(from.Attack, to.Attack, Dantian.Middle) + ArmorOf(GearStat.Attack),
+                defense: Between(from.Defense, to.Defense, Dantian.Lower) + ArmorOf(GearStat.Defense),
+                agility: Between(from.Agility, to.Agility, Dantian.Upper) + ArmorOf(GearStat.Agility));
         }
 
         // ─────────────── 무공 ───────────────
@@ -314,37 +313,6 @@ namespace Jianghu.Core.Journey
         }
 
         public LearnedArt EquippedIn(ArtKind kind) => equipped.TryGetValue(kind, out LearnedArt art) ? art : null;
-
-        // ─────────────── 병기 ───────────────
-
-        public IReadOnlyList<Weapon> Weapons => weapons;
-
-        /// <summary>병기를 얻는다. 이미 있으면 false.</summary>
-        public bool Take(Weapon weapon)
-        {
-            if (weapon == null) throw new ArgumentNullException(nameof(weapon));
-            if (weapons.Contains(weapon)) return false;
-            weapons.Add(weapon);
-            foreach (LearnedArt art in arts)            // 병기가 없어 못 차던 무공이 빈 자리에 들어간다
-                Settle(art);
-            return true;
-        }
-
-        public void Buy(Weapon weapon)
-        {
-            if (Silver < weapon.Price) throw new InvalidOperationException("은전이 모자란다.");
-            if (Take(weapon)) Silver -= weapon.Price;
-        }
-
-        /// <summary>그 종류의 병기 가운데 가장 좋은 것. 없으면 null.</summary>
-        public Weapon WeaponOf(Discipline kind)
-        {
-            Weapon best = null;
-            foreach (Weapon weapon in weapons) if (weapon.Kind == kind && (best == null || weapon.Attack > best.Attack)) best = weapon;
-            return best;
-        }
-
-        public bool CanWield(MartialArt art) => !Weapon.Needed(art) || WeaponOf(art.Discipline) != null;
 
         // ─────────────── 수련 ───────────────
 
@@ -451,9 +419,7 @@ namespace Jianghu.Core.Journey
         {
             var worn = new List<LearnedArt>();
             foreach (KeyValuePair<ArtKind, LearnedArt> slot in equipped) worn.Add(slot.Key == ArtKind.Attack ? attack : slot.Value);
-            CharacterStats body = Stats;
-            Weapon held = attack == null ? null : WeaponOf(attack.Art.Discipline);
-            if (held != null) body = new CharacterStats(body.MaxHealth, body.MaxQi, body.Attack + held.Attack, body.Defense, body.Agility);
+            CharacterStats body = Armed(Stats, attack == null ? null : WeaponOf(attack.Art.Discipline));
             return new Combatant(HeroName, body, new Loadout(worn.ToArray()), new List<DisciplineMastery>(masteries.Values));
         }
 

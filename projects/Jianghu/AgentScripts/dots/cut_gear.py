@@ -1,0 +1,38 @@
+# -*- coding: utf-8 -*-
+"""장비 아이콘 넉 장(4×4)을 낱장으로 자른다 → Resources/Gear/<그림>.png
+
+python AgentScripts/dots/cut_gear.py <그림 폴더>   (projects/Jianghu 에서)
+
+그림 이름은 Story/items.txt 의 이름, 또는 그 「그림」 이 가리키는 이름이다.
+"""
+import os
+import sys
+
+from PIL import Image
+
+SHEETS = [
+    "철검 용천검 박도 참마도 장창 구련창 소도 추혼비 가죽_권갑 철골_권갑 삿갓 영웅건 봉황관 무명옷 비단_도포 천잠보의",
+    "짚신 가죽_장화 답설화 옥패 염주 호심경 스승의_검 화산_매화검 유엽비도 먹빛_검 물뱀도 곽대산의_대도 호랑이_이빨 흑풍_호피 벽산도 그믐_두건",
+    "월영비 총관의_학창의 군자검 매화_비녀 낙매검 백팔염주 금강권갑 침묵의_가사 달마의_신 자하관 자하신검 무영화 저승_등불 물뱀_가죽신 쌍어비 쇠사슬_띠",
+    "적철도 수룡피_장화 교룡도 붉은_견갑 염왕창 은부채 독사아 무면 단죄검 혈교의_적포 혈옥_가락지 황하_철갓 황하철권 사막의_두건 봉화지기의_외투 태을창",
+]
+HOME = "Assets/Resources/Gear/"
+
+
+def main():
+    os.makedirs(HOME, exist_ok=True)
+    for number, names in enumerate(SHEETS):
+        sheet = Image.open(os.path.join(sys.argv[1], "gear_%d.png" % (number + 1))).convert("RGBA")
+        cell = sheet.width // 4
+        for i, name in enumerate(names.split()):
+            icon = sheet.crop((i % 4 * cell, i // 4 * cell, (i % 4 + 1) * cell, (i // 4 + 1) * cell))
+            icon = icon.crop(icon.getchannel("A").point(lambda a: 255 if a > 8 else 0).getbbox())
+            side = max(icon.size) + 8
+            square = Image.new("RGBA", (side, side))
+            square.paste(icon, ((side - icon.width) // 2, (side - icon.height) // 2))
+            square.save(HOME + name.replace("_", " ") + ".png")
+    print(len(os.listdir(HOME)))
+
+
+if __name__ == "__main__":
+    main()

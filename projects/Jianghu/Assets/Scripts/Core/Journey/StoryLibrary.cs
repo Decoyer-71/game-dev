@@ -44,7 +44,7 @@ namespace Jianghu.Core.Journey
         public FieldPoint InnAt { get; internal set; }
 
         /// <summary>가게에서 파는 병기와 물건. 가게가 없으면 둘 다 비어 있다.</summary>
-        public IReadOnlyList<Weapon> Wares { get; internal set; }
+        public IReadOnlyList<Gear> Wares { get; internal set; }
         public IReadOnlyList<Goods> Sundries { get; internal set; }
         public bool HasShop => Wares.Count + Sundries.Count > 0;
         public FieldPoint ShopAt { get; internal set; }
@@ -190,6 +190,12 @@ namespace Jianghu.Core.Journey
         internal IReadOnlyList<(MartialArt art, int stage)> Arts;
         internal IReadOnlyList<(MartialArt art, int stage)> CrisisArts;
 
+        /// <summary>이 사람만 내놓는 장비. 있으면 만상비에서 다시 겨룰 수 있는 이름난 자다.</summary>
+        public IReadOnlyList<Treasure> Treasures { get; internal set; }
+
+        /// <summary>같은 사람이 다른 차림으로 나온 것이면 본래의 이름.</summary>
+        internal string TrueName;
+
         /// <summary>겨루러 온 사람이 이 레벨보다 높으면 그만큼 벼르고 나온다. 0 이면 늘 그대로다.</summary>
         internal int Rival;
 
@@ -199,8 +205,15 @@ namespace Jianghu.Core.Journey
             return over == 0 ? Stats : new CharacterStats(Stats.MaxHealth * (100 + over * 4) / 100, Stats.MaxQi, Stats.Attack + over / 3, Stats.Defense + over / 6, Stats.Agility);
         }
 
+        /// <summary>만상비의 층이 깊을수록 비치는 그림자가 본래보다 세다. 첫 층은 본래의 그 사람이다.</summary>
+        private static CharacterStats Deeper(CharacterStats body, int depth)
+        {
+            int over = Math.Max(0, depth - 1);
+            return over == 0 ? body : new CharacterStats(body.MaxHealth * (100 + over * 12) / 100, body.MaxQi, body.Attack + over * 2 / 3, body.Defense + over / 3, body.Agility + over / 4);
+        }
+
         /// <param name="shownName">같은 적이 여럿일 때 구분하는 이름. 전투 기록이 이름으로 사람을 가른다.</param>
-        public LiveFoe Create(string shownName, int level = 0)
+        public LiveFoe Create(string shownName, int level = 0, int depth = 0)
         {
             var masteries = new List<DisciplineMastery>();
             var worn = new LearnedArt[Arts.Count];
@@ -212,7 +225,7 @@ namespace Jianghu.Core.Journey
             }
             var crisis = new LearnedArt[CrisisArts.Count];
             for (int i = 0; i < crisis.Length; i++) crisis[i] = Learned(CrisisArts[i]);
-            return new LiveFoe(new Combatant(shownName, Grown(level), new Loadout(worn), masteries), Row, CrisisEvery, crisis, Stances);
+            return new LiveFoe(new Combatant(shownName, Deeper(Grown(level), depth), new Loadout(worn), masteries), Row, CrisisEvery, crisis, Stances);
         }
 
         internal static LearnedArt Learned((MartialArt art, int stage) entry)
@@ -296,7 +309,7 @@ namespace Jianghu.Core.Journey
         private readonly Dictionary<string, Place> places = new Dictionary<string, Place>();
         private readonly Dictionary<string, Person> people = new Dictionary<string, Person>();
         private readonly Dictionary<string, FoeTemplate> foes = new Dictionary<string, FoeTemplate>();
-        private readonly Dictionary<string, Weapon> weapons = new Dictionary<string, Weapon>();
+        private readonly Dictionary<string, Gear> gears = new Dictionary<string, Gear>();
         private readonly Dictionary<string, Goods> goods = new Dictionary<string, Goods>();
         private readonly List<Passerby> folk = new List<Passerby>();
         private readonly List<Quest> quests = new List<Quest>();
@@ -314,7 +327,7 @@ namespace Jianghu.Core.Journey
         public IReadOnlyDictionary<string, Place> Places => places;
         public IReadOnlyDictionary<string, Person> People => people;
         public IReadOnlyDictionary<string, FoeTemplate> Foes => foes;
-        public IReadOnlyDictionary<string, Weapon> Weapons => weapons;
+        public IReadOnlyDictionary<string, Gear> Gears => gears;
         public IReadOnlyDictionary<string, Goods> Goods => goods;
         public IReadOnlyList<Passerby> Folk => folk;
         public IReadOnlyList<Quest> Quests => quests;
@@ -364,7 +377,7 @@ namespace Jianghu.Core.Journey
         public static StoryLibrary Load(Func<string, string> read, IEnumerable<string> sceneTexts)
         {
             var library = new StoryLibrary();
-            foreach (TextBlock b in TextBlock.Parse(read("items"))) library.weapons.Add(b.Name, ReadWeapon(b));
+            foreach (TextBlock b in TextBlock.Parse(read("items"))) library.gears.Add(b.Name, Gear.Read(b));
             foreach (TextBlock b in TextBlock.Parse(read("goods")))
                 library.goods.Add(b.Name, new Goods { Name = b.Name, About = string.Join("\n", b.Body), Price = b.GetInt("값", 0), Heals = b.GetInt("내상", 0) });
             foreach (TextBlock b in TextBlock.Parse(read("waters"))) library.waters.Add(b.Name, FishingWater.Read(b, library.goods));
@@ -378,8 +391,9 @@ namespace Jianghu.Core.Journey
             {
                 library.people.Add(b.Name, new Person { Name = b.Name, Look = b.Get("모습", b.Name), Title = b.Get("소개") });
             }
-            foreach (TextBlock b in TextBlock.Parse(read("foes"))) library.foes.Add(b.Name, ReadFoe(b));
+            foreach (TextBlock b in TextBlock.Parse(read("foes"))) library.foes.Add(b.Name, library.ReadFoe(b));
             foreach (TextBlock b in TextBlock.Parse(read("companions"))) library.companions.Add(Companion.Read(b));
+            library.SortGears();
             foreach (TextBlock b in TextBlock.Parse(read("wilds"))) library.AddWild(b);
             foreach (string text in sceneTexts)
             {
@@ -406,12 +420,6 @@ namespace Jianghu.Core.Journey
         {
             FieldPoint at = FieldPoint.Parse(b.Get("경위"));
             return new Landmark { Name = b.Name, Kind = b.Get("종류"), About = string.Join("\n", b.Body), Longitude = at.X, Latitude = at.Z };
-        }
-
-        private static Weapon ReadWeapon(TextBlock b)
-        {
-            if (!Weapon.TryKind(b.Get("종류"), out Discipline kind)) throw new FormatException(b.Name + ": 모르는 병기 종류다 — " + b.Get("종류"));
-            return new Weapon { Name = b.Name, Kind = kind, Attack = b.GetInt("공격", 0), Price = b.GetInt("값", 0), About = string.Join("\n", b.Body) };
         }
 
         /// <summary>자리는 '가로 세로' 두 수이거나, 그 땅에 이름 붙여 둔 자리다.</summary>
@@ -465,11 +473,11 @@ namespace Jianghu.Core.Journey
 
         private Place ReadPlace(TextBlock b, string fieldText)
         {
-            var wares = new List<Weapon>();
+            var wares = new List<Gear>();
             var sundries = new List<Goods>();
             foreach (string name in b.GetList("파는것"))
             {
-                if (weapons.TryGetValue(name, out Weapon ware)) wares.Add(ware);
+                if (gears.TryGetValue(name, out Gear ware)) wares.Add(ware);
                 else sundries.Add(goods.TryGetValue(name, out Goods thing) ? thing : throw new FormatException(b.Name + ": 없는 것을 판다 — " + name));
             }
             FieldPoint at = FieldPoint.Parse(b.Get("경위", "112 34"));
@@ -502,7 +510,7 @@ namespace Jianghu.Core.Journey
             };
         }
 
-        private static FoeTemplate ReadFoe(TextBlock b)
+        private FoeTemplate ReadFoe(TextBlock b)
         {
             return new FoeTemplate
             {
@@ -518,6 +526,7 @@ namespace Jianghu.Core.Journey
                 Arts = ReadArts(b, "무공"),
                 CrisisArts = ReadArts(b, "살초"),
                 Stances = ReadStances(b),
+                Treasures = ReadTreasures(b), TrueName = b.Get("본모습", b.Name),
             };
         }
 
@@ -692,6 +701,7 @@ namespace Jianghu.Core.Journey
                 foreach ((StoryCondition when, _) in each.Partings) foreach (string mark in when.MarksRead) read.Add((each.Name, mark));
             }
 
+            if (scenes.ContainsKey(EchoScene)) foreach (string echo in new[] { EchoScene, EchoWon, EchoLost }) reached.Add(echo);       // 화면이 직접 연다
             foreach (StoryScene scene in sceneOrder)
             {
                 void Say(string message) => found.Add("[" + scene.Name + "] " + message);

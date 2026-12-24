@@ -103,7 +103,7 @@ namespace Jianghu.Tests
             JourneyState state = HeroOf("마교");
             state.EarnExp(400);
             state.Deepen(Dantian.Upper, 3);
-            JourneyState back = JourneySave.Read(JourneySave.Write(state), StoryLibrary.FindArt, library.Weapons, a => library.HeroOf(a).Growth);
+            JourneyState back = JourneySave.Read(JourneySave.Write(state), StoryLibrary.FindArt, library.Gears, a => library.HeroOf(a).Growth);
             Assert.AreEqual(state.Level, back.Level);
             Assert.AreEqual(state.Exp, back.Exp);
             Assert.AreEqual(state.ReleasedOf(Dantian.Upper), back.ReleasedOf(Dantian.Upper));
@@ -117,7 +117,7 @@ namespace Jianghu.Tests
             state.Awaken(2);
             var kept = new List<string>();
             foreach (string line in JourneySave.Write(state).Split('\n')) if (!line.StartsWith("레벨\t")) kept.Add(line);
-            JourneyState back = JourneySave.Read(string.Join("\n", kept), StoryLibrary.FindArt, library.Weapons, a => library.HeroOf(a).Growth);
+            JourneyState back = JourneySave.Read(string.Join("\n", kept), StoryLibrary.FindArt, library.Gears, a => library.HeroOf(a).Growth);
             Assert.AreEqual(state.Realm, back.Realm);
             Assert.AreEqual(state.Level, back.Level);
         }

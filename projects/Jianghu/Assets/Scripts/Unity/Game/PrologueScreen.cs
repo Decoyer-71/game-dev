@@ -26,7 +26,7 @@ namespace Jianghu.Unity.Game
         }
 
         private readonly List<Cut> cuts = new List<Cut>();
-        private readonly string folder;
+        private readonly string folder, background;
         private readonly RawImage back, front;
         private readonly Text words, hint;
         private readonly CanvasGroup veil;
@@ -35,6 +35,7 @@ namespace Jianghu.Unity.Game
 
         public PrologueScreen(GameApp app, string background) : base(app, "Prologue")
         {
+            this.background = background;
             folder = "Opening/" + background + "/";
             TextAsset script = Resources.Load<TextAsset>(folder + "대본");
             if (script != null) foreach (string line in script.text.Split('\n')) Read(line.Trim());
@@ -104,11 +105,12 @@ namespace Jianghu.Unity.Game
 
         public IEnumerator Run()
         {
-            Score.At("오프닝");
+            Score.At("오프닝 " + background);
             Sound.Ambience("wind");
             VideoClip film = Resources.Load<VideoClip>(folder + "film");
             if (film != null) yield return Reel(film);
             else yield return Paintings();
+            if (done) App.StartCoroutine(Sound.Hush(0.4f));
             words.text = "";
             hint.text = "";
             back.color = Color.clear;
@@ -179,7 +181,12 @@ namespace Jianghu.Unity.Game
 
         private void Pass(float at, Cut cut)
         {
-            while (cut.Sounds.Count > 0 && at >= cut.Sounds[0].Key) { Sound.Play(cut.Sounds[0].Value); cut.Sounds.RemoveAt(0); }
+            while (cut.Sounds.Count > 0 && at >= cut.Sounds[0].Key) 
+            {
+                string sound = cut.Sounds[0].Value;
+                if (sound.StartsWith("Voice/")) Sound.Narrate(sound); else Sound.Play(sound);
+                cut.Sounds.RemoveAt(0);
+            }
             int now = 0;
             while (now + 1 < cut.Words.Count && at >= cut.Words[now + 1].Key) now++;
             float from = cut.Words[now].Key, until = now + 1 < cut.Words.Count ? cut.Words[now + 1].Key : cut.Seconds;

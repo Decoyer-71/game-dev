@@ -68,7 +68,7 @@ HOUSES = {
 }
 SHOPS = {'greenshop', 'redshop'}                                   # 귀퉁이 기둥이 튀어나와 있어 옆면을 안으로 들인다
 ROW = {'citywall', 'templewall', 'wall', 'citygate'}           # 옆으로 이어 세우는 것 — 옆면이 필요 없다
-SLABS = {'lamp': .05, 'fence': .06, 'railing': .10, 'chainrail': .12, 'palisade': .10, 'fortgate': .12, 'laundry': .04, 'dummy': .16, 'stele': .14, 'steles': .14,
+SLABS = {'lamp': .05, 'fence': .06, 'railing': .10, 'chainrail': .12, 'palisade': .10, 'fortgate': .12, 'laundry': .04, 'dummy': .16, 'stele': .14, 'echostele': .16, 'steles': .14,
          'stonewall': .30, 'totem': .12, 'turtle': .16, 'campfire': .10, 'fishing': .03, 'cargo': .30, 'chest': .5, 'chest_open': .5,
          'bamboo': .16, 'deadtree': .08, 'crowtree': .08}
 TOWERS = {'pagoda': .9, 'stupa': .9, 'belltower': .75, 'watchtower': .7}

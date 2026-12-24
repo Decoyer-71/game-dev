@@ -10,7 +10,7 @@ namespace Jianghu.Unity
     internal sealed class Score : MonoBehaviour
     {
         private const string BattleSong = "전투";
-        private const float Loud = 0.42f, FadeSeconds = 1.4f;
+        private const float Loud = 0.42f, FadeSeconds = 1.4f, Aside = 0.4f;
 
         private static Score player;
         private static Dictionary<string, string> songs;
@@ -93,7 +93,7 @@ namespace Jianghu.Unity
         {
             if (wanted != playing) Change();
             float step = Tick.Step / FadeSeconds * Loud;
-            now.volume = Mathf.MoveTowards(now.volume, Loud, step);
+            now.volume = Mathf.MoveTowards(now.volume, Sound.Narrating ? Loud * Aside : Loud, step);
             if (!before.isPlaying) return;
             before.volume = Mathf.MoveTowards(before.volume, 0f, step);
             if (before.volume <= 0f) before.Stop();

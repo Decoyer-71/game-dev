@@ -113,7 +113,7 @@ namespace Jianghu.Tests
         private static JourneyState Swordsman()
         {
             var state = new JourneyState("나", "청하진", 7);
-            foreach (Weapon weapon in TestWeapons.All.Values) state.Take(weapon);
+            foreach (Gear weapon in TestWeapons.All.Values) state.Take(weapon);
             state.Learn(StoryLibrary.FindArt("절정검법"));
             state.Learn(StoryLibrary.FindArt("벌중도법"));
             return state;

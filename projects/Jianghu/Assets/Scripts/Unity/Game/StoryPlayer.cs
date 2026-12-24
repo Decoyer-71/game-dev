@@ -33,11 +33,14 @@ namespace Jianghu.Unity.Game
         /// <summary>결말에 닿았으면 그 이름.</summary>
         public string Ending { get; private set; }
 
-        public StoryPlayer(GameApp app, StoryScene scene, FieldView view = null)
+        public StoryPlayer(GameApp app, StoryScene scene, FieldView view = null) : this(app, scene, new StoryRunner(app.Library, app.State, scene), view) { }
+
+        /// <param name="runner">만상비처럼 이미 상대를 고른 이야기.</param>
+        public StoryPlayer(GameApp app, StoryScene scene, StoryRunner runner, FieldView view)
         {
             this.app = app;
             waiting = scene.Waiting;
-            runner = new StoryRunner(app.Library, app.State, scene);
+            this.runner = runner;
             this.view = view;
             inField = view != null;
             home = runner.Stage;
@@ -118,7 +121,7 @@ namespace Jianghu.Unity.Game
                         bool here = present != null && !inField && app.Stage.StageName == runner.Stage;
                         if (!here) yield return app.Cover();
                         if (!here) app.Stage.Show(runner.Stage);
-                        var battle = new BattleScreen(app, runner.Battle, runner.FoeLooks, runner.Spoils, present, here, runner.AllyLooks);
+                        var battle = new BattleScreen(app, runner.Battle, runner.FoeLooks, runner.Spoils, present, here, runner.AllyLooks, () => runner.Loot);
                         yield return battle.Run();
                         yield return app.Cover();
                         battle.Close();

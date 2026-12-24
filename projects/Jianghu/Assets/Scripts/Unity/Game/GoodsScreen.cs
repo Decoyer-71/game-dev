@@ -6,23 +6,26 @@ using UnityEngine.UI;
 namespace Jianghu.Unity.Game
 {
     /// <summary>소지품. 쓰거나, 누군가에게 줄 것을 고른다.</summary>
-    internal sealed class GoodsScreen : GameScreen, IVisit
+    internal sealed class GoodsScreen : GameScreen, IPack
     {
         private readonly Passerby friend;
         private readonly Transform panel;
         private readonly Text state;
         private bool done;
 
+        public bool Turned { get; private set; }
+
         /// <param name="friend">선물을 받을 사람. 없으면 소지품을 살핀다.</param>
         public GoodsScreen(GameApp app, Passerby friend = null) : base(app, "Pack")
         {
             this.friend = friend;
             InkUi.Page(Root);
-            InkUi.Heading(Root, friend == null ? "소지품" : friend.BondName + "에게 줄 선물", 234f);
+            InkUi.Heading(Root, friend == null ? "소지품" : friend.BondName + "에게 줄 선물", friend == null ? 34f : 234f);
             state = InkUi.Label(Root, "State", "", 26, InkUi.Paper, TextAnchor.MiddleRight);
             InkUi.Pin(state.gameObject, 1f, 1f, -478, -34, 400, 56, 1f, 1f);
             Button close = InkUi.Button(Root, "ClosePack", "닫기", 24, () => done = true);
             InkUi.Pin(close.gameObject, 1f, 1f, -260, -34, 180, 56, 1f, 1f);
+            if (friend == null) GearView.Turn(Root, "장비", () => Turned = done = true);
             Image back = InkUi.Panel(Root, "List", 1f, Cut.Paper);
             InkUi.Place(back.gameObject, 0, 0, 1, 1, 260, 40, 260, 116);
             panel = back.transform;

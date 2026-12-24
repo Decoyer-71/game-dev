@@ -15,7 +15,7 @@ namespace Jianghu.Unity.Game
     {
         private const float IconSize = 52f, Speed = 5.0f, RunSpeed = 8.0f, Reach = 1.8f, StandOff = 1.15f, NameWithin = 7.5f, GlintWithin = 6f;
 
-        private enum Kind { Story, Side, Folk, House, Gate, Hidden, Board }
+        private enum Kind { Story, Side, Folk, House, Gate, Hidden, Board, Echo }
 
         private sealed class Spot
         {
@@ -238,6 +238,7 @@ namespace Jianghu.Unity.Game
             if (sect != null && sect.IsOpen(state)) Add(Kind.House, "Sect", sect.Name + " 연무장", sect.At, () => Train(sect)).Lift = Mathf.Max(1.4f, (float)sect.PropHeight * FieldStage.Stretch + 0.3f);
             foreach (FieldPiece piece in view.Field.Pieces)
             {
+                if (piece.Picture == "echostele") Add(Kind.Echo, "Echo", "만상비", view.Field.Nearest(new FieldPoint(piece.At.X, piece.At.Z - 0.9)), FaceEcho).Lift = (float)piece.Height * FieldStage.Stretch + 0.3f;
                 if (piece.Picture != "board") continue;
                 Spot board = Add(Kind.Board, "Board", "게시판", view.Field.Nearest(new FieldPoint(piece.At.X, piece.At.Z - 0.9)), () => Visit(new BoardScreen(App)));
                 board.Lift = (float)piece.Height * FieldStage.Stretch + 0.3f;
@@ -286,6 +287,7 @@ namespace Jianghu.Unity.Game
                 case Kind.Story: return Glyph.Story;
                 case Kind.Gate: return Glyph.Gate;
                 case Kind.Board: return Glyph.Notice;
+                case Kind.Echo: return Glyph.Afterimage;
                 case Kind.Hidden: return Glyph.Look;
                 case Kind.House: return name == "Inn" ? Glyph.Inn : name == "Sect" ? Glyph.Duel : title == "대장간" ? Glyph.Smith : Glyph.Shop;
                 default: return title.Contains("낚시") ? Glyph.Fish : Glyph.Quest;
@@ -591,7 +593,30 @@ namespace Jianghu.Unity.Game
         }
 
         private IEnumerator OpenArts() => Visit(new ArtsScreen(App));
-        private IEnumerator OpenGoods() => Visit(new GoodsScreen(App));
+
+        /// <summary>소지품은 장비와 물건 두 장이다. 한 장에서 다른 장으로 넘긴다.</summary>
+        private IEnumerator OpenGoods()
+        {
+            bool gears = true;
+            while (true)
+            {
+                IPack pack = gears ? new GearScreen(App) : (IPack)new GoodsScreen(App);
+                yield return Visit(pack);
+                if (!pack.Turned) yield break;
+                gears = !gears;
+            }
+        }
+
+        /// <summary>만상비 앞. 상대를 고르면 그 자리에서 겨룬다.</summary>
+        private IEnumerator FaceEcho()
+        {
+            var stele = new EchoScreen(App);
+            yield return Visit(stele);
+            if (stele.Boss == null) yield break;
+            StoryRunner runner = App.Library.FaceEcho(App.State, stele.Boss, stele.Depth);
+            yield return new StoryPlayer(App, App.Library.Echo, runner, view).Run();
+        }
+
         private IEnumerator OpenJournal() => Visit(new JournalScreen(App));
         private IEnumerator OpenRest() => Visit(new RestScreen(App, Here));
         private IEnumerator OpenShop() => Visit(new ShopScreen(App, Here));
@@ -663,6 +688,13 @@ namespace Jianghu.Unity.Game
             }
             view.Clear();
         }
+    }
+
+    /// <summary>소지품의 한 장.</summary>
+    internal interface IPack : IVisit
+    {
+        /// <summary>닫힌 것이 아니라 다음 장으로 넘겼는가.</summary>
+        bool Turned { get; }
     }
 
     /// <summary>마을에서 잠깐 들르는 화면.</summary>

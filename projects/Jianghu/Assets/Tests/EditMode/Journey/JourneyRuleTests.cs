@@ -14,9 +14,9 @@ namespace Jianghu.Tests
     {
         private const string Text = "=== 낡은 검\n종류: 검\n\n=== 좋은 검\n종류: 검\n공격: 2\n값: 30\n\n=== 창\n종류: 창\n값: 25\n\n=== 도\n종류: 도\n값: 25\n";
 
-        public static readonly IReadOnlyDictionary<string, Weapon> All =
-            StoryLibrary.Load(name => name == "items" ? Text : "", new string[0]).Weapons;
-        public static Weapon Sword => All["낡은 검"];
+        public static readonly IReadOnlyDictionary<string, Gear> All =
+            StoryLibrary.Load(name => name == "items" ? Text : "", new string[0]).Gears;
+        public static Gear Sword => All["낡은 검"];
     }
 
     /// <summary>여정의 살림 — 심득 · 은전 · 병기 · 휴식.</summary>
@@ -93,7 +93,7 @@ namespace Jianghu.Tests
             state.Learn(StoryLibrary.FindArt("자쾌창법"));
             var old = new List<string>();
             foreach (string line in JourneySave.Write(state).Split('\n'))
-                if (!line.StartsWith("주머니") && !line.StartsWith("병기")) old.Add(line);
+                if (!line.StartsWith("주머니") && !line.StartsWith("장비")) old.Add(line);
 
             JourneyState back = JourneySave.Read(string.Join("\n", old), StoryLibrary.FindArt, TestWeapons.All);
             Assert.AreEqual("절정검법", back.EquippedIn(ArtKind.Attack).Art.Name);

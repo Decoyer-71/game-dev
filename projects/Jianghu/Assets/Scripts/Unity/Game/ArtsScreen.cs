@@ -236,8 +236,8 @@ namespace Jianghu.Unity.Game
         /// <summary>이 무공을 쓸 때 손에 드는 것.</summary>
         private string Held(MartialArt art)
         {
-            Weapon weapon = Weapon.Needed(art) ? App.State.WeaponOf(art.Discipline) : null;
-            return weapon != null ? weapon.Name : Weapon.Needed(art) ? ShopScreen.KindOf(art.Discipline) + " 없음" : "맨손";
+            GearItem weapon = App.State.WeaponOf(art.Discipline);
+            return weapon != null ? weapon.Name : Gear.Needed(art) ? ShopScreen.KindOf(art.Discipline) + " 없음" : "맨손";
         }
 
         private IEnumerator OpenOrder()

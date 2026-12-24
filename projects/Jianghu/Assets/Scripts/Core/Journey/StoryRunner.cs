@@ -95,9 +95,17 @@ namespace Jianghu.Core.Journey
         private bool together;
         private string winScene;
         private string loseScene;
+        private Action<StoryRunner> challenge;
+        private FoeTemplate echo;
+        private int depth;
+        private List<GearItem> loot;
 
-        public StoryRunner(StoryLibrary library, JourneyState state, StoryScene start)
+        public StoryRunner(StoryLibrary library, JourneyState state, StoryScene start) : this(library, state, start, null) { }
+
+        /// <param name="challenge">장면의 글이 끝난 자리에서 벌어지는 싸움. 만상비처럼 상대를 그때 고르는 것에 쓴다.</param>
+        internal StoryRunner(StoryLibrary library, JourneyState state, StoryScene start, Action<StoryRunner> challenge)
         {
+            this.challenge = challenge;
             this.library = library ?? throw new ArgumentNullException(nameof(library));
             State = state ?? throw new ArgumentNullException(nameof(state));
             Enter(start ?? throw new ArgumentNullException(nameof(start)));
@@ -158,7 +166,18 @@ namespace Jianghu.Core.Journey
             {
                 int silver = 0, lore = 0;
                 foreach (FoeTemplate foe in foeTemplates) { silver += foe.Silver; lore += foe.Lore; }
-                return (silver, lore);
+                return echo == null ? (silver, lore) : (silver / 2, lore / 2);
+            }
+        }
+
+        /// <summary>이긴 싸움에서 떨어진 장비. 이기기 전에는 비어 있다.</summary>
+        public IReadOnlyList<GearItem> Loot
+        {
+            get
+            {
+                if (loot == null && battle != null && battle.Phase == LiveBattlePhase.Won)
+                    loot = Journey.Loot.Roll(library, State, foeTemplates, friendly && echo == null, depth, new XorShiftRandom(unchecked(State.Seed * 1664525u + (uint)State.Battles * 2654435761u) | 1u));
+                return loot ?? (IReadOnlyList<GearItem>)Array.Empty<GearItem>();
             }
         }
 
@@ -169,7 +188,7 @@ namespace Jianghu.Core.Journey
             {
                 int sum = 0;
                 foreach (FoeTemplate foe in foeTemplates) sum += foe.Exp;
-                return sum * (100 + State.Growth.Learning) / 100;
+                return (echo == null ? sum : sum / 2) * (100 + State.Growth.Learning + State.BonusOf(GearStat.Insight)) / 100;
             }
         }
 
@@ -212,6 +231,8 @@ namespace Jianghu.Core.Journey
 
             bool won = Battle.Phase == LiveBattlePhase.Won;
             int left = Battle.HeroHealth, max = Battle.Hero.Stats.MaxHealth;
+            List<FoeTemplate> known = library.BeatenBosses(State);
+            IReadOnlyList<GearItem> found = Loot;
             battle = null;
             if (won)
             {
@@ -219,6 +240,9 @@ namespace Jianghu.Core.Journey
                 State.EarnSilver(Spoils.silver);
                 State.EarnLore(Spoils.lore);
                 EarnExp(ExpSpoils);
+                foreach (GearItem item in found) State.Gain(item);
+                foreach (FoeTemplate boss in library.BeatenBosses(State)) if (!known.Contains(boss)) Notify("만상비에 새겨진 그림자 — " + boss.Name);
+                if (echo != null) library.ClearDepth(State, echo, depth);
                 State.LearnFromBattle(SessionsPerVictory);
                 foreach (LearnedArt art in State.TakeInsights()) Notify(Invention.InsightLine(art));
             }
@@ -269,6 +293,13 @@ namespace Jianghu.Core.Journey
 
                 StoryCommand.Find(now.Args[0]).Run(this, now.Args);
                 if (stop) return;
+            }
+            if (challenge != null)
+            {
+                Action<StoryRunner> open = challenge;
+                challenge = null;
+                open(this);
+                return;
             }
             foreach ((Companion who, string word) in library.PartWays(State)) Notify(who.Name + " — 결별. " + word);
             Beat = StoryBeat.Done;
@@ -334,7 +365,8 @@ namespace Jianghu.Core.Journey
 
         internal void Give(string weapon)
         {
-            if (State.Take(library.Weapons[weapon])) Notify("병기를 얻었다 — " + weapon);
+            Gear gear = library.Gears[weapon];
+            if (State.Take(gear)) Notify((gear.Slot == GearSlot.Weapon ? "병기" : "장비") + "를 얻었다 — " + weapon);
         }
 
         internal void Finish(string ending)
@@ -354,10 +386,19 @@ namespace Jianghu.Core.Journey
             stop = true;
         }
 
+        /// <summary>만상비의 그림자와 겨룬다. 져도 비무처럼 멍만 든다.</summary>
+        internal void StartEcho(FoeTemplate boss, int level, string win, string lose)
+        {
+            echo = boss;
+            depth = level;
+            StartBattle(new[] { boss.Name }, win, lose, true);
+        }
+
         /// <param name="spar">벗과의 비무. 져도 멍만 든다.</param>
         /// <param name="party">동료가 함께 나선다.</param>
         internal void StartBattle(string[] foeNames, string win, string lose, bool spar = false, bool party = false)
         {
+            loot = null;
             together = party;
             friendly = spar;
             winScene = win;
@@ -374,7 +415,7 @@ namespace Jianghu.Core.Journey
             {
                 FoeTemplate template = library.Foes[name];
                 used[name] = used.TryGetValue(name, out int n) ? n + 1 : 1;
-                foes.Add(template.Create(total[name] > 1 ? name + " " + "갑을병정무기"[used[name] - 1] : name, State.Level));
+                foes.Add(template.Create(total[name] > 1 ? name + " " + "갑을병정무기"[used[name] - 1] : name, State.Level, depth));
                 foeLooks.Add(template.Look);
                 foeTemplates.Add(template);
             }

@@ -240,7 +240,7 @@ def all_lands(M):
     a.path([(0, 5), (18, 4), (36, 6), (54, 4)], 5, "~"); a.path([(0, 8.4), (18, 7.4), (36, 9.4), (54, 7.4)], 2, ":", "a"); w.grow(); a.rect(14, 14, 42, 21, ",")
     w.door("화산", 52.6, 17).door("천마신교", 1.4, 18)
     a.stand("inn", 17, 22, 7, solid=3.2); a.stand("smithy", 28.6, 22.4, 4.8, solid=2.2); a.stand("house", 38.6, 22.6, 4.8, solid=2.2); a.stand("smalltile", 46.4, 21, 4.4, solid=2.2); a.stand("greenshop", 23, 13, 2.9, solid=1.1); a.stand("redshop", 33.4, 12.6, 2.8, solid=1.1)
-    a.stand("board", 24.2, 21.6, 2.3, solid=0.4); a.stand("cargo", 41.6, 14.6, 1.6, solid=0.8); a.stand("cargo", 9, 23, 1.8, solid=0.9); a.stand("well", 34, 20.6, 1.3, solid=0.8); a.stand("signpost", 47.6, 15.4, 2.1, solid=0.3)
+    a.stand("board", 24.2, 21.6, 2.3, solid=0.4); a.stand("echostele", 21.8, 22, 1.9, solid=0.5); a.stand("cargo", 41.6, 14.6, 1.6, solid=0.8); a.stand("cargo", 9, 23, 1.8, solid=0.9); a.stand("well", 34, 20.6, 1.3, solid=0.8); a.stand("signpost", 47.6, 15.4, 2.1, solid=0.3)
     w.spot("객잔 문", 16, 20.4).spot("대장간", 28.6, 20.6).spot("우물", 35.4, 19.6).spot("말 매는 곳", 41, 13).spot("강가", 24, 9.6).spot("상단 천막", 10, 21).spot("서쪽 언덕", 8, 28.6).spot("동쪽 숲", 49, 27).spot("게시판", 24.2, 20.4)
 
     # ─────────────── 천마신교 — 십만대산 ───────────────
@@ -252,7 +252,7 @@ def all_lands(M):
     a.row("cultwall", 12, 29 - k + 0.3, 11.6, 3, 0.6); a.row("cultwall", 29 + k - 0.3, 47, 11.6, 3, 0.6)
     for x in (23, 35):
         a.stand("brazier", x, 27, 1.9, solid=0.5); a.stand("brazier", x, 17, 1.9, solid=0.5); a.look("등불 %g 1.8 26.6 9 8 FFA050" % x); a.look("등불 %g 1.8 16.6 8 7 FFA050" % x)
-    a.stand("serpent", 20.6, 21.6, 2.8, solid=0.7); a.stand("serpent", 37.4, 21.6, 2.8, "뒤집기", solid=0.7); a.stand("cultbanner", 24.6, 31, 4, solid=0.3); a.stand("cultbanner", 33.4, 31, 4, solid=0.3); a.stand("board", 25.6, 18.6, 2.3, solid=0.4)
+    a.stand("serpent", 20.6, 21.6, 2.8, solid=0.7); a.stand("serpent", 37.4, 21.6, 2.8, "뒤집기", solid=0.7); a.stand("cultbanner", 24.6, 31, 4, solid=0.3); a.stand("cultbanner", 33.4, 31, 4, solid=0.3); a.stand("board", 25.6, 18.6, 2.3, solid=0.4); a.stand("echostele", 28, 17.6, 1.9, solid=0.5)
     w.spot("대전 앞", 29, 29).spot("산문 안", 29, 14).spot("게시판", 25.6, 17.4).spot("왼쪽 전각", 17.6, 27.4).spot("오른쪽 전각", 41, 27.4).spot("이무기 석상", 37.4, 20).spot("담장 밖 눈밭", 8, 8).spot("뒷담", 48, 36).spot("화로 곁", 23.4, 25.4)
 
     w = new("천마신교 연무장", 44, 32, "신교"); a = w.a
