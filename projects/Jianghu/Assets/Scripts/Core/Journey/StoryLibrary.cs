@@ -199,6 +199,12 @@ namespace Jianghu.Core.Journey
         /// <summary>겨루러 온 사람이 이 레벨보다 높으면 그만큼 벼르고 나온다. 0 이면 늘 그대로다.</summary>
         internal int Rival;
 
+        /// <summary>동료 하나가 늘 때마다 더 단단해지는 몫(%). 혼자 싸울 때와 여럿이 싸울 때의 고비가 비슷해진다.</summary>
+        internal const int CrowdHealth = 60;
+
+        private static CharacterStats Crowded(CharacterStats body, int helpers) =>
+            helpers == 0 ? body : new CharacterStats(body.MaxHealth * (100 + helpers * CrowdHealth) / 100, body.MaxQi, body.Attack, body.Defense, body.Agility);
+
         private CharacterStats Grown(int level)
         {
             int over = Rival > 0 ? Math.Max(0, level - Rival) : 0;
@@ -213,7 +219,8 @@ namespace Jianghu.Core.Journey
         }
 
         /// <param name="shownName">같은 적이 여럿일 때 구분하는 이름. 전투 기록이 이름으로 사람을 가른다.</param>
-        public LiveFoe Create(string shownName, int level = 0, int depth = 0)
+        /// <param name="helpers">맞은편에 나를 거들러 나온 동료의 수.</param>
+        public LiveFoe Create(string shownName, int level = 0, int depth = 0, int helpers = 0)
         {
             var masteries = new List<DisciplineMastery>();
             var worn = new LearnedArt[Arts.Count];
@@ -225,7 +232,7 @@ namespace Jianghu.Core.Journey
             }
             var crisis = new LearnedArt[CrisisArts.Count];
             for (int i = 0; i < crisis.Length; i++) crisis[i] = Learned(CrisisArts[i]);
-            return new LiveFoe(new Combatant(shownName, Deeper(Grown(level), depth), new Loadout(worn), masteries), Row, CrisisEvery, crisis, Stances);
+            return new LiveFoe(new Combatant(shownName, Crowded(Deeper(Grown(level), depth), helpers), new Loadout(worn), masteries), Row, CrisisEvery, crisis, Stances);
         }
 
         internal static LearnedArt Learned((MartialArt art, int stage) entry)
@@ -248,6 +255,9 @@ namespace Jianghu.Core.Journey
         /// <summary>도착하자마자 시작하는가. 아니면 지도에서 골라야 시작한다.</summary>
         public bool Automatic { get; internal set; }
         public bool Repeatable { get; internal set; }
+
+        /// <summary>끝을 볼 때까지 다시 여는 본줄기(<c>반복: 끝까지</c>) — 진 싸움의 재대결 같은 것. 지도가 새 이야기처럼 표시한다. 그냥 되풀이되는 일(<c>반복: 예</c>)은 표시하지 않는다.</summary>
+        public bool Unsettled { get; internal set; }
 
         /// <summary>한 번 보고 나서 다시 열리기까지의 날수. 0 이면 다시 열리지 않는다.</summary>
         public int Again { get; internal set; }
@@ -349,12 +359,29 @@ namespace Jianghu.Core.Journey
         public JourneyState Begin(Protagonist hero, string name, uint seed)
         {
             var state = new JourneyState(name, hero.PlaceName, seed, hero.Alignment) { Growth = hero.Growth };
+            foreach (string school in hero.Schools) state.Join(school);
             foreach (Passerby each in folk)
                 if (each.HasBond)
                     foreach ((StoryCondition who, int points) in each.FirstBonds)
                         if (who.IsMet(state)) state.SetMark(Bond.MarkOf(each.BondName), points);
             return state;
         }
+
+        /// <summary>적어 둔 여정을 되살린다. 문파의 소속이나 동료의 몸이 없던 때의 저장은 지금의 규칙에 맞춰 준다.</summary>
+        public JourneyState Restore(string text)
+        {
+            JourneyState state = JourneySave.Read(text, FindArt, gears, GrowthOf);
+            foreach (string school in HeroOf(state.Alignment).Schools) state.Join(school);
+            foreach (Sect sect in sects)
+            {
+                if (sect.IsMember(state)) state.Join(sect.Name);
+                int books = state.MarkOf("비급:" + sect.Name);           // 비급으로 남의 무공을 익히던 때의 것은 심득으로 바꿔 준다
+                state.EarnLore(books * StoryCommand.StrangeBookLore);
+                state.SetMark("비급:" + sect.Name, 0);
+            }
+            return state;
+        }
+
         public IReadOnlyList<Landmark> Landmarks => landmarks;
         public IReadOnlyList<StoryScene> Scenes => sceneOrder;
 
@@ -392,7 +419,7 @@ namespace Jianghu.Core.Journey
                 library.people.Add(b.Name, new Person { Name = b.Name, Look = b.Get("모습", b.Name), Title = b.Get("소개") });
             }
             foreach (TextBlock b in TextBlock.Parse(read("foes"))) library.foes.Add(b.Name, library.ReadFoe(b));
-            foreach (TextBlock b in TextBlock.Parse(read("companions"))) library.companions.Add(Companion.Read(b));
+            foreach (TextBlock b in TextBlock.Parse(read("companions"))) library.companions.Add(Companion.Read(b, library.gears));
             library.SortGears();
             foreach (TextBlock b in TextBlock.Parse(read("wilds"))) library.AddWild(b);
             foreach (string text in sceneTexts)
@@ -568,7 +595,7 @@ namespace Jianghu.Core.Journey
                 Stage = b.Get("배경"),
                 Condition = StoryCondition.Parse(b.Get("조건")),
                 Automatic = b.Get("시작") == "바로",
-                Repeatable = b.Get("반복") == "예",
+                Repeatable = b.Get("반복").Length > 0, Unsettled = b.Get("반복") == "끝까지",
                 Again = b.GetInt("다시", 0),
                 Side = b.Get("갈래") == "곁",
                 InPlace = b.Get("무대") == "그대로",
@@ -679,8 +706,10 @@ namespace Jianghu.Core.Journey
                 }
             }
 
+            foreach (Protagonist hero in heroes) foreach (string school in hero.Schools) if (SchoolCatalog.ByName(school) == null) found.Add(hero.Name + ": 없는 문파다 — " + school);
             foreach (Protagonist hero in heroes) if (!places.ContainsKey(hero.PlaceName)) found.Add(hero.Name + ": 없는 곳에서 시작한다 — " + hero.PlaceName);
 
+            foreach (string school in Affinity.Schools) written.Add("소속:" + school);
             foreach (Passerby each in folk)
             {
                 foreach (Word word in each.Words) foreach (string mark in word.When.MarksRead) read.Add((each.Name, mark));
@@ -877,7 +906,7 @@ namespace Jianghu.Core.Journey
         public bool HasStory(JourneyState state, string placeName, bool side)
         {
             foreach (StoryScene scene in sceneOrder)
-                if (scene.PlaceName.Length > 0 && (scene.PlaceName == placeName || places[scene.PlaceName].Town == placeName) && scene.Sort == StoryKind.Tale && scene.Side == side && !scene.Repeatable && scene.Again == 0 && !scene.Hidden && IsReady(scene, state)) return true;
+                if (scene.PlaceName.Length > 0 && (scene.PlaceName == placeName || places[scene.PlaceName].Town == placeName) && scene.Sort == StoryKind.Tale && scene.Side == side && (!scene.Repeatable || scene.Unsettled) && scene.Again == 0 && !scene.Hidden && IsReady(scene, state)) return true;
             return false;
         }
 
@@ -899,7 +928,7 @@ namespace Jianghu.Core.Journey
         {
             var topics = new List<StoryScene>();
             if (person.HasBond && Bond.IsWary(state, person.BondName)) return topics;
-            bool walking = CompanionOf(person)?.IsWith(state) ?? false;          // 함께 걷는 사람은 그 일이 있는 고을에서만 꺼낸다
+            bool walking = IsBeside(CompanionOf(person), state);          // 함께 걷는 사람은 그 일이 있는 고을에서만 꺼낸다
             foreach (StoryScene scene in sceneOrder)
                 if (scene.Companion == person.Name && scene.PlaceName.Length > 0 && (scene.PlaceName == state.Place || !walking) && IsReady(scene, state)) topics.Add(scene);
             return topics;
@@ -936,12 +965,12 @@ namespace Jianghu.Core.Journey
             return open;
         }
 
-        /// <summary>지금 이 거리에 나와 있는 사람들.</summary>
+        /// <summary>지금 이 거리에 나와 있는 사람들. 나설 차례인 동료는 어느 고을에서나 곁을 걷고, 쉬는 동료는 제 고을에 있다.</summary>
         public List<Passerby> FolkAt(JourneyState state)
         {
             var shown = new List<Passerby>();
             foreach (Passerby each in folk)
-                if (CompanionOf(each) is Companion walking && walking.IsWith(state) ? each.Shown.IsMet(state) : each.PlaceName == state.Place && each.Shown.IsMet(state)) shown.Add(each);
+                if (IsBeside(CompanionOf(each), state) ? each.Shown.IsMet(state) : each.PlaceName == state.Place && each.Shown.IsMet(state)) shown.Add(each);
             return shown;
         }
 
@@ -950,6 +979,9 @@ namespace Jianghu.Core.Journey
         /// <summary>이 사람이 될 수 있는 동료. 동료가 되지 않는 사람이면 null.</summary>
         public Companion CompanionOf(Passerby person) => companions.Find(c => c.Name == person.BondName);
         public Companion CompanionOf(string name) => companions.Find(c => c.Name == name);
+
+        /// <summary>지금 곁을 걷는가 — 함께 다니는 사람 가운데 싸움에 나설 차례인 사람이다.</summary>
+        public bool IsBeside(Companion who, JourneyState state) => who != null && Party(state).Contains(who);
 
         /// <summary>함께 걷는 사람들.</summary>
         public List<Companion> Following(JourneyState state) => companions.FindAll(c => c.IsWith(state));

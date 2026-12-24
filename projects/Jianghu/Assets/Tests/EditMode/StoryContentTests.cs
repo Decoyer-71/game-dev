@@ -126,6 +126,24 @@ namespace Jianghu.Tests
             Assert.AreNotEqual(guard.Say(ally, 0), guard.Say(foe, 0));
         }
 
+        /// <summary>진 싸움을 다시 겨룰 자리가 지도에 없어 천 일을 헤맨 여정이 있었다(2026-12-24). 재대결은 끝을 볼 때까지 표시한다.</summary>
+        [Test]
+        public void 진_싸움을_다시_겨룰_자리는_지도에_보인다()
+        {
+            StoryLibrary library = Load();
+            int count = 0;
+            foreach (StoryScene scene in library.Scenes)
+            {
+                if (!scene.Repeatable || scene.Side) continue;
+                bool again = false;
+                foreach (string mark in scene.Condition.MarksRead) again |= mark.EndsWith("_재전");
+                if (!again) continue;
+                count++;
+                Assert.IsTrue(scene.Unsettled, scene.Name);
+            }
+            Assert.GreaterOrEqual(count, 8);
+        }
+
         /// <summary>어떻게 고르든 막다른 길이 없어야 한다. 여러 난수로 끝까지 걸어 본다.</summary>
         [Test]
         public void 아무렇게나_골라도_장의_매듭에_닿는다([Values("정파", "사파", "마교")] string background)

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""장비 아이콘 넉 장(4×4)을 낱장으로 자른다 → Resources/Gear/<그림>.png
+"""4×4 로 그린 아이콘 판을 낱장으로 자른다 → Resources/Gear/<그림>.png · Resources/Traits/<특성>.png
 
-python AgentScripts/dots/cut_gear.py <그림 폴더>   (projects/Jianghu 에서)
+python AgentScripts/dots/cut_gear.py <그림 폴더> [traits]   (projects/Jianghu 에서)
 
 그림 이름은 Story/items.txt 의 이름, 또는 그 「그림」 이 가리키는 이름이다.
 """
@@ -16,13 +16,18 @@ SHEETS = [
     "월영비 총관의_학창의 군자검 매화_비녀 낙매검 백팔염주 금강권갑 침묵의_가사 달마의_신 자하관 자하신검 무영화 저승_등불 물뱀_가죽신 쌍어비 쇠사슬_띠",
     "적철도 수룡피_장화 교룡도 붉은_견갑 염왕창 은부채 독사아 무면 단죄검 혈교의_적포 혈옥_가락지 황하_철갓 황하철권 사막의_두건 봉화지기의_외투 태을창",
 ]
-HOME = "Assets/Resources/Gear/"
+TRAITS = [
+    "깊은_뿌리 우직한_숨 읽히는_검 물뱀의_눈 싸움꾼 거른_아침 천무지체 단전밀봉 천_번의_첫_수 서른_해의_팔 쓸고_또_쓴_마당 꽃_던지는_손 마흔_해의_구름 식지_않는_잔 서른_해의_보초 감은_한쪽_눈",
+    "문짝_지는_등 삼백_권의_눈 남은_한_팔 흔들리지_않는_창끝 범에게_배운_몸 젖지_않는_걸음 식은_손 손톱 한_땀 소리_없는_발 불_곁의_열한_해",
+]
 
 
 def main():
-    os.makedirs(HOME, exist_ok=True)
-    for number, names in enumerate(SHEETS):
-        sheet = Image.open(os.path.join(sys.argv[1], "gear_%d.png" % (number + 1))).convert("RGBA")
+    traits = sys.argv[2:] == ["traits"]
+    home, stem = ("Assets/Resources/Traits/", "trait") if traits else ("Assets/Resources/Gear/", "gear")
+    os.makedirs(home, exist_ok=True)
+    for number, names in enumerate(TRAITS if traits else SHEETS):
+        sheet = Image.open(os.path.join(sys.argv[1], "%s_%d.png" % (stem, number + 1))).convert("RGBA")
         cell = sheet.width // 4
         for i, name in enumerate(names.split()):
             icon = sheet.crop((i % 4 * cell, i // 4 * cell, (i % 4 + 1) * cell, (i // 4 + 1) * cell))
@@ -30,8 +35,8 @@ def main():
             side = max(icon.size) + 8
             square = Image.new("RGBA", (side, side))
             square.paste(icon, ((side - icon.width) // 2, (side - icon.height) // 2))
-            square.save(HOME + name.replace("_", " ") + ".png")
-    print(len(os.listdir(HOME)))
+            square.save(home + name.replace("_", " ") + ".png")
+    print(len(os.listdir(home)))
 
 
 if __name__ == "__main__":

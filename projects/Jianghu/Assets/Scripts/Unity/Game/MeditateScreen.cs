@@ -25,21 +25,24 @@ namespace Jianghu.Unity.Game
         private readonly string next;
         private readonly Color tint;
         private readonly bool great;
+        private readonly Texture2D still;
         private bool hurry;
 
-        public MeditateScreen(GameApp app, LearnedArt art, bool great) : base(app, "Meditate")
+        public MeditateScreen(GameApp app, Trainee who, LearnedArt art, bool great) : base(app, "Meditate")
         {
             this.great = great;
-            tint = app.State.Alignment == Alignment.Demonic ? new Color(0.92f, 0.24f, 0.30f) : app.State.Alignment == Alignment.Unorthodox ? new Color(0.98f, 0.66f, 0.24f) : new Color(0.42f, 0.78f, 1f);
+            tint = who.Body.Alignment == Alignment.Demonic ? new Color(0.92f, 0.24f, 0.30f) : who.Body.Alignment == Alignment.Unorthodox ? new Color(0.98f, 0.66f, 0.24f) : new Color(0.42f, 0.78f, 1f);
             InkUi.Place(InkUi.Fill(Root, "Night", new Color(0.02f, 0.02f, 0.035f, 1f), true).gameObject, 0, 0, 1, 1);
             for (int i = 0; i < halo.Length; i++)
             {
                 halo[i] = InkUi.Picture(Root, "Halo", Soft);
                 InkUi.Pin(halo[i].gameObject, 0.5f, 0.5f, 0, 10, 100, 100);
             }
-            Texture2D strip = Resources.Load<Texture2D>("Dots/Lotus/" + app.HeroLook);
-            body = InkUi.Picture(Root, "Body", strip);
-            body.enabled = strip != null;
+            Texture2D strip = who.Mate != null ? null : Resources.Load<Texture2D>("Dots/Lotus/" + app.HeroLook);
+            still = strip == null ? DotSheet.LoadPortrait(who.Look) : null;          // 가부좌 그림이 없는 사람은 흉상으로 앉는다
+            body = InkUi.Picture(Root, "Body", strip != null ? strip : still);
+            body.enabled = body.texture != null;
+            if (still != null) InkUi.Pin(body.gameObject, 0.5f, 0.5f, 0, 0, Tall * still.width / still.height, Tall);
             if (strip != null) InkUi.Pin(body.gameObject, 0.5f, 0.5f, 0, 0, Tall * strip.width / Frames / strip.height * 1.6f, Tall * 1.6f);
             for (int i = 0; i < Motes; i++)
             {
@@ -122,7 +125,7 @@ namespace Jianghu.Unity.Game
 
         private void Draw(float clock, float force)
         {
-            body.uvRect = new Rect((int)(clock * 7f) % Frames / (float)Frames, 0f, 1f / Frames, 1f);
+            if (still == null) body.uvRect = new Rect((int)(clock * 7f) % Frames / (float)Frames, 0f, 1f / Frames, 1f);
             body.rectTransform.anchoredPosition = new Vector2(0f, Mathf.Sin(clock * 2.2f) * 7f * force);
             for (int i = 0; i < halo.Length; i++)
             {

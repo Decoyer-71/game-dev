@@ -23,12 +23,16 @@ namespace Jianghu.Unity.Game
     {
         public static readonly Dantian[] All = { Dantian.Upper, Dantian.Middle, Dantian.Lower };
 
+        /// <summary>단전에 마우스를 올리면 뜨는 말.</summary>
+        public static string MeaningOf(Dantian which) =>
+            which == Dantian.Upper ? "무공을 이해하는 힘. 수련과 전수의 심득 절약, 실전 성취" : which == Dantian.Middle ? "초식에 싣는 힘. 공격" : "버티는 몸. 체력과 방어";
+
         public static Glyph GlyphOf(Dantian which) => which == Dantian.Upper ? Glyph.Upper : which == Dantian.Middle ? Glyph.Middle : Glyph.Lower;
 
         public static Color ColorOf(Dantian which) =>
             which == Dantian.Upper ? new Color(0.24f, 0.34f, 0.60f) : which == Dantian.Middle ? new Color(0.68f, 0.24f, 0.16f) : new Color(0.62f, 0.44f, 0.10f);
 
-        /// <summary>자라는 빠르기 셋을 한 줄에, 그 아래에 특성을 한 줄씩 적는다.</summary>
+        /// <summary>자라는 빠르기 셋을 한 줄에, 그 아래에 특성을 한 장씩 놓는다.</summary>
         public static void Draw(Transform parent, Growth growth, float width)
         {
             float each = width / All.Length;
@@ -40,23 +44,45 @@ namespace Jianghu.Unity.Game
                 InkUi.Pin(name.gameObject, 0f, 1f, i * each + 42, 2, 90, 24, 0f, 1f);
                 Stripe.Draw(parent, "Rate", i * each + 42, -26, each - 54, 10, growth.RateOf(All[i]) / 200f, 0f, ColorOf(All[i]), Color.clear);
             }
-            Traits(parent, growth, width, -52f, 20);
+            for (int i = 0; i < growth.Traits.Count; i++) Card(parent, growth.Traits[i], 0f, -56f - i * 66f, width, 60f);
         }
 
-        /// <summary>특성은 금빛, 제약은 붉은빛 이름표에 뜻 한 줄.</summary>
-        public static float Traits(Transform parent, Growth growth, float width, float y, int size)
+        /// <summary>특성을 두 줄로 늘어놓는다. 오른쪽 줄은 반 걸음 내려 앉힌다.</summary>
+        public static void Traits(Transform parent, Growth growth, float width)
         {
-            foreach (Trait trait in growth.Traits)
+            const float gap = 20f, tall = 122f;
+            float wide = (width - gap) * 0.5f;
+            for (int i = 0; i < growth.Traits.Count; i++) Card(parent, growth.Traits[i], i % 2 * (wide + gap), -(i / 2) * (tall + 12f) - i % 2 * 12f, wide, tall);
+        }
+
+        /// <summary>특성 하나 — 먹 조각 위에 문양, 이름, 하는 일. 자리가 넉넉하면 풀이까지. 짐이 되는 것은 핏빛이다.</summary>
+        private static void Card(Transform parent, Trait trait, float x, float y, float width, float tall)
+        {
+            bool roomy = tall > 100f;
+            Color ink = trait.Burden ? new Color(0.94f, 0.42f, 0.34f) : InkUi.Gold;
+            Shard card = InkUi.Panel(parent, "Trait " + trait.Name, 1f, Cut.Slab);
+            InkUi.Pin(card.gameObject, 0f, 1f, x, y, width, tall, 0f, 1f);
+            Image edge = Skew.On(InkUi.Fill(card.transform, "Edge", ink), 0.1f);
+            InkUi.Pin(edge.gameObject, 0f, 0.5f, 7, 0, roomy ? 6 : 4, tall - 26f, 0f, 0.5f);
+
+            float mark = roomy ? 104f : 58f, left = mark + (roomy ? 30f : 24f);
+            Texture2D picture = Resources.Load<Texture2D>("Traits/" + trait.Name);
+            if (picture != null)
             {
-                Text name = InkUi.Label(parent, "Trait", trait.Name, size + 2, trait.Burden ? InkUi.Crimson : InkUi.Bronze, TextAnchor.UpperLeft, true);
-                InkUi.Pin(name.gameObject, 0f, 1f, 0, y, width, size + 8, 0f, 1f);
-                y -= size + 8;
-                Text about = InkUi.Label(parent, "Meaning", trait.About, size - 1, InkUi.Black, TextAnchor.UpperLeft);
-                InkUi.Pin(about.gameObject, 0f, 1f, 0, y, width, size, 0f, 1f);
-                float tall = about.cachedTextGeneratorForLayout.GetPreferredHeight(about.text, about.GetGenerationSettings(new Vector2(width, 0f))) / about.pixelsPerUnit;
-                y -= tall + 8f;
+                RawImage seal = InkUi.Picture(card.transform, "Seal", picture);
+                InkUi.Pin(seal.gameObject, 0f, 0.5f, 18, roomy ? 4 : 0, mark, mark, 0f, 0.5f);
             }
-            return y;
+            float line = roomy ? tall * 0.5f + 32f : tall * 0.5f + 12f;
+            Line(card.transform, "Name", trait.Name, roomy ? 27 : 21, ink, left, line, true);
+            Line(card.transform, "Effect", trait.Effect, roomy ? 22 : 17, InkUi.Paper, left, roomy ? tall * 0.5f : tall * 0.5f - 12f, true);
+            if (roomy) Line(card.transform, "About", trait.About, 18, InkUi.Faint, left, tall * 0.5f - 29f, false);
+        }
+
+        private static void Line(Transform card, string name, string word, int size, Color color, float x, float y, bool bold)
+        {
+            Text text = InkUi.Label(card, name, word, size, color, TextAnchor.MiddleLeft, bold);
+            text.horizontalOverflow = HorizontalWrapMode.Overflow;
+            InkUi.Pin(text.gameObject, 0f, 0f, x, y, 240, size + 10, 0f, 0.5f);
         }
     }
 }

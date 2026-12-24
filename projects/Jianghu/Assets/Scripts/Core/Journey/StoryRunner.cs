@@ -93,6 +93,9 @@ namespace Jianghu.Core.Journey
         private bool stop;
         private bool friendly;
         private bool together;
+
+        /// <summary>동료를 데려온 만큼 적도 단단해지는 싸움. 처음부터 여럿을 맞게 짠 싸움은 그대로다.</summary>
+        private bool swelling;
         private string winScene;
         private string loseScene;
         private Action<StoryRunner> challenge;
@@ -134,9 +137,12 @@ namespace Jianghu.Core.Journey
         {
             get
             {
-                if (battle == null && Beat == StoryBeat.Battle)
-                    battle = new CombatResolver.LiveBattle(State.ToCombatant(), foes, new XorShiftRandom(State.NextBattleSeed()), State.SpendFreshness(), State.ToMoves(),
-                        together ? library.Party(State).ConvertAll(c => c.ToAlly(State)) : null);
+                if (battle != null || Beat != StoryBeat.Battle) return battle;
+                List<Companion> party = Fellows;
+                if (swelling && party.Count > 0)
+                    for (int i = 0; i < foes.Count; i++) foes[i] = foeTemplates[i].Create(foes[i].Fighter.Name, State.Level, depth, party.Count);
+                battle = new CombatResolver.LiveBattle(State.ToCombatant(), foes, new XorShiftRandom(State.NextBattleSeed()), State.SpendFreshness(), State.ToMoves(),
+                    party.Count > 0 ? party.ConvertAll(c => c.ToAlly(State)) : null);
                 return battle;
             }
         }
@@ -146,11 +152,13 @@ namespace Jianghu.Core.Journey
         /// <summary>맞붙을 적들.</summary>
         public IReadOnlyList<LiveFoe> Foes => foes;
 
-        /// <summary>동료와 함께 나서는 싸움인가. 아니면 혼자 겨룬다.</summary>
-        public bool Together => together;
+        /// <summary>동료를 데리고 나설 수 있는 싸움인가. 곁에 아무도 없거나 일대일 비무면 혼자다.</summary>
+        public bool Together => together && library.Following(State).Count > 0;
+
+        private List<Companion> Fellows => together ? library.Party(State) : new List<Companion>();
 
         /// <summary>함께 나서는 동료들의 겉모습. 싸움의 동료 차례와 같다.</summary>
-        public IReadOnlyList<string> AllyLooks => together ? library.Party(State).ConvertAll(c => c.Look) : new List<string>();
+        public IReadOnlyList<string> AllyLooks => Fellows.ConvertAll(c => c.Look);
 
         /// <summary>싸움에 나온 적들의 겉모습. <see cref="Battle"/> 의 적 순서와 같다.</summary>
         public IReadOnlyList<string> FoeLooks => foeLooks;
@@ -233,6 +241,7 @@ namespace Jianghu.Core.Journey
             int left = Battle.HeroHealth, max = Battle.Hero.Stats.MaxHealth;
             List<FoeTemplate> known = library.BeatenBosses(State);
             IReadOnlyList<GearItem> found = Loot;
+            List<Companion> fellows = Fellows;
             battle = null;
             if (won)
             {
@@ -240,6 +249,7 @@ namespace Jianghu.Core.Journey
                 State.EarnSilver(Spoils.silver);
                 State.EarnLore(Spoils.lore);
                 EarnExp(ExpSpoils);
+                ShareSpoils(ExpSpoils, Spoils.lore, fellows);
                 foreach (GearItem item in found) State.Gain(item);
                 foreach (FoeTemplate boss in library.BeatenBosses(State)) if (!known.Contains(boss)) Notify("만상비에 새겨진 그림자 — " + boss.Name);
                 if (echo != null) library.ClearDepth(State, echo, depth);
@@ -363,6 +373,22 @@ namespace Jianghu.Core.Journey
             Notify("레벨 " + State.Level + " 도달" + grown);
         }
 
+        /// <summary>함께 싸운 사람은 나만큼, 쉬던 사람은 절반을 배운다. 심득은 저마다의 것이다.</summary>
+        private void ShareSpoils(int exp, int lore, List<Companion> fought)
+        {
+            var risen = new List<string>();
+            foreach (Companion who in library.Following(State))
+            {
+                JourneyState body = who.BodyIn(State);
+                bool there = fought.Contains(who);
+                if (body.EarnExp(there ? exp : exp / 2) > 0) risen.Add(who.Name + " " + body.Level);
+                body.EarnLore(there ? lore : (lore + 1) / 2);
+                if (there) body.LearnFromBattle(SessionsPerVictory);
+                body.TakeInsights();
+            }
+            if (risen.Count > 0) Notify("동료 레벨 상승 — " + string.Join(", ", risen));
+        }
+
         internal void Give(string weapon)
         {
             Gear gear = library.Gears[weapon];
@@ -399,7 +425,8 @@ namespace Jianghu.Core.Journey
         internal void StartBattle(string[] foeNames, string win, string lose, bool spar = false, bool party = false)
         {
             loot = null;
-            together = party;
+            together = party || !spar || echo != null;          // 일대일 비무만 혼자 나선다
+            swelling = !party;
             friendly = spar;
             winScene = win;
             loseScene = lose;

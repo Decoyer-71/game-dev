@@ -77,7 +77,7 @@ namespace Jianghu.Unity.Game
             Look(true);
         }
 
-        public bool IsFollowing(Passerby person) => app.Library.CompanionOf(person)?.IsWith(app.State) ?? false;
+        public bool IsFollowing(Passerby person) => app.Library.IsBeside(app.Library.CompanionOf(person), app.State);
 
         public void Clear()
         {

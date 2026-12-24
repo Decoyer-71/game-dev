@@ -12,31 +12,31 @@ namespace Jianghu.Core.Journey
         /// <summary>전수받는 데 있어야 하는 공적. 문하생과 벗은 덜 든다(<see cref="Sect.NeedOf"/>).</summary>
         public int Merit { get; internal set; }
 
-        /// <summary>비전 — 문하생에게만 가르친다. 빼앗을 수는 있다.</summary>
+        /// <summary>비전 — 문하생에게만 가르친다.</summary>
         public bool Secret { get; internal set; }
 
-        /// <summary>절대비기 — 비전까지 익힌 문하생이 장문의 시험(<see cref="Sect.TrialScene"/>)을 이겨야 얻는다. 비급으로는 얻지 못한다.</summary>
+        /// <summary>절대비기 — 비전까지 익힌 문하생이 장문의 시험(<see cref="Sect.TrialScene"/>)을 이겨야 얻는다. 동료는 <see cref="Sect.UltimateStage"/> 까지 닦아 물려받는다.</summary>
         public bool Ultimate { get; internal set; }
     }
 
     /// <summary>지금 왜 배울 수 없는가.</summary>
-    public enum LessonBlock { None = 0, Known = 1, Grudge = 2, MembersOnly = 3, Merit = 4, Lore = 5, SecretFirst = 6, Trial = 7, Path = 8 }
+    public enum LessonBlock { None = 0, Known = 1, Grudge = 2, MembersOnly = 3, Merit = 4, Lore = 5, SecretFirst = 6, Trial = 7, Path = 8, Depth = 9 }
 
     /// <summary>
-    /// 문파의 연무장(<c>Story/sects.txt</c>). 위력적인 무공은 저마다 임자가 있고, 배우는 길은 셋이다.
-    /// <list type="bullet">
-    /// <item>공적 — 의뢰와 대련으로 쌓아 전수받는다. 입문했으면 절반이면 된다.</item>
-    /// <item>인연 — 그 문파에 벗이 있으면 덜 까다롭다.</item>
-    /// <item>도장깨기 — 산문을 연달아 이기면 비급 하나를 가져간다. 대신 원한이 남아 다시는 가르치지 않는다.</item>
-    /// </list>
+    /// 문파의 연무장(<c>Story/sects.txt</c>). 무공은 그 문파 사람만 배운다 — 입문한 나, 그리고 그 문파에서 온 동료.
+    /// 내가 의뢰와 대련으로 쌓은 공적을 배우는 사람이 함께 쓴다. 벗이 있으면 덜 까다롭다.
+    /// 도장깨기로 빼앗은 비급은 읽고 덮을 뿐이다. 이치만 심득으로 남고, 그 문파는 다시는 가르치지 않는다.
     /// </summary>
     public sealed class Sect
     {
         /// <summary>전수에 드는 날.</summary>
         public const int LessonDays = 3;
 
-        /// <summary>전수에 드는 심득 — 여느 무공과 비전.</summary>
-        public const int LessonLore = 4, SecretLore = 10;
+        /// <summary>전수에 드는 심득 — 여느 무공과 비전, 그리고 동료가 물려받는 절대비기.</summary>
+        public const int LessonLore = 4, SecretLore = 10, UltimateLore = 30;
+
+        /// <summary>동료가 절대비기를 물려받으려면 제 문파의 무공 하나를 이만큼은 닦아야 한다.</summary>
+        public const int UltimateStage = 8;
 
         /// <summary>벗 하나가 덜어 주는 공적(%)과 그 끝.</summary>
         private const int FriendDiscount = 20, MaxDiscount = 40;
@@ -72,14 +72,10 @@ namespace Jianghu.Core.Journey
 
         public static string MeritMark(string sect) => "공적:" + sect;
         public static string GrudgeMark(string sect) => "원한:" + sect;
-        public static string BookMark(string sect) => "비급:" + sect;
 
         public int MeritOf(JourneyState state) => state.MarkOf(MeritMark(Name));
         public bool IsMember(JourneyState state) => JoinMark.Length > 0 && state.MarkOf(JoinMark) != 0;
         public bool HoldsGrudge(JourneyState state) => state.MarkOf(GrudgeMark(Name)) != 0;
-
-        /// <summary>도장깨기로 얻은, 아직 고르지 않은 비급의 수.</summary>
-        public int Books(JourneyState state) => state.MarkOf(BookMark(Name));
 
         /// <summary>벗 이상인 사람들.</summary>
         public List<string> FriendsOf(JourneyState state)
@@ -89,55 +85,51 @@ namespace Jianghu.Core.Journey
             return close;
         }
 
+        // ─────────────── 배움 ───────────────
+        // state 는 나의 여정이고 learner 는 배우는 사람이다. 공적과 원한은 나의 것이고, 심득과 익힌 무공은 배우는 사람의 것이다.
+
+        /// <summary>문하생으로 배우는가. 동료는 제 문파의 연무장에서 언제나 문하생이다.</summary>
+        private bool IsMember(JourneyState state, JourneyState learner) => learner == state ? IsMember(state) : learner.BelongsTo(Name);
+
         /// <summary>이 사람에게 이 무공이 요구하는 공적.</summary>
-        public int NeedOf(JourneyState state, SectArt lesson)
+        public int NeedOf(JourneyState state, JourneyState learner, SectArt lesson)
         {
             int need = lesson.Merit * (100 - Math.Min(MaxDiscount, FriendsOf(state).Count * FriendDiscount)) / 100;
-            return IsMember(state) ? need / 2 : need;
+            return IsMember(state, learner) ? need / 2 : need;
         }
 
-        /// <summary>이 사람이 배울 수 있는 무공이 하나라도 있는 문파인가. 정파와 마교는 서로의 연무장에서 배울 것이 없다.</summary>
-        public bool Teaches(JourneyState state)
-        {
-            foreach (SectArt each in Arts) if (Affinity.CanLearn(state.Alignment, each.Art)) return true;
-            return false;
-        }
+        public int LoreOf(JourneyState learner, SectArt lesson) =>
+            learner.LoreFor(lesson.Art, lesson.Ultimate ? UltimateLore : lesson.Secret ? SecretLore : LessonLore);
 
-        public int LoreOf(JourneyState state, SectArt lesson) =>
-            Affinity.Cost(Affinity.Of(state.Alignment, lesson.Art), lesson.Secret ? SecretLore : LessonLore);
-
-        public LessonBlock BlockOf(JourneyState state, SectArt lesson)
+        public LessonBlock BlockOf(JourneyState state, JourneyState learner, SectArt lesson)
         {
-            if (state.Find(lesson.Art.Name) != null) return LessonBlock.Known;
-            if (!Affinity.CanLearn(state.Alignment, lesson.Art)) return LessonBlock.Path;
-            if (lesson.Ultimate) return BlockOfUltimate(state, lesson);
-            if (Books(state) > 0) return LessonBlock.None;
+            if (learner.Find(lesson.Art.Name) != null) return LessonBlock.Known;
+            if (!Affinity.CanLearn(learner, lesson.Art)) return LessonBlock.Path;
             if (HoldsGrudge(state)) return LessonBlock.Grudge;
-            if (lesson.Secret && !IsMember(state)) return LessonBlock.MembersOnly;
-            if (MeritOf(state) < NeedOf(state, lesson)) return LessonBlock.Merit;
-            return state.Lore < LoreOf(state, lesson) ? LessonBlock.Lore : LessonBlock.None;
+            if ((lesson.Secret || lesson.Ultimate) && !IsMember(state, learner)) return LessonBlock.MembersOnly;
+            if (lesson.Ultimate) foreach (SectArt each in Arts) if (each.Secret && learner.Find(each.Art.Name) == null) return LessonBlock.SecretFirst;
+            if (MeritOf(state) < NeedOf(state, learner, lesson)) return LessonBlock.Merit;
+            // 주인공은 장문과 겨뤄 비기를 얻고, 동료는 제 문파의 무공을 깊이 닦아 물려받는다.
+            if (lesson.Ultimate && learner == state) return LessonBlock.Trial;
+            if (lesson.Ultimate && DeepestOf(learner) < UltimateStage) return LessonBlock.Depth;
+            return learner.Lore < LoreOf(learner, lesson) ? LessonBlock.Lore : LessonBlock.None;
         }
 
-        /// <summary>절대비기의 문턱. 다 갖추었으면 <see cref="LessonBlock.Trial"/> — 남은 것은 시험뿐이다.</summary>
-        private LessonBlock BlockOfUltimate(JourneyState state, SectArt lesson)
+        /// <summary>이 문파의 무공 가운데 가장 깊이 익힌 성.</summary>
+        private int DeepestOf(JourneyState learner)
         {
-            if (HoldsGrudge(state)) return LessonBlock.Grudge;
-            if (!IsMember(state)) return LessonBlock.MembersOnly;
-            foreach (SectArt each in Arts) if (each.Secret && state.Find(each.Art.Name) == null) return LessonBlock.SecretFirst;
-            return MeritOf(state) < NeedOf(state, lesson) ? LessonBlock.Merit : LessonBlock.Trial;
+            int deepest = 0;
+            foreach (LearnedArt art in learner.Arts) if (art.Art.School == Name) deepest = Math.Max(deepest, art.Stage);
+            return deepest;
         }
 
-        /// <summary>전수받는다. 비급이 있으면 그것을 먼저 쓴다 — 심득도 날도 들지 않지만 스승도 없다.</summary>
-        public LearnedArt Teach(JourneyState state, SectArt lesson)
+        /// <summary>전수받는다. 배우는 사람의 심득이 들고, 나의 날이 간다.</summary>
+        public LearnedArt Teach(JourneyState state, JourneyState learner, SectArt lesson)
         {
-            if (BlockOf(state, lesson) != LessonBlock.None) throw new InvalidOperationException("지금은 배울 수 없다: " + lesson.Art.Name);
-            if (Books(state) > 0) state.AddMark(BookMark(Name), -1);
-            else
-            {
-                state.EarnLore(-LoreOf(state, lesson));
-                state.PassDays(LessonDays);
-            }
-            return state.Learn(lesson.Art);
+            if (BlockOf(state, learner, lesson) != LessonBlock.None) throw new InvalidOperationException("지금은 배울 수 없다: " + lesson.Art.Name);
+            learner.EarnLore(-LoreOf(learner, lesson));
+            state.PassDays(LessonDays);
+            return learner.Learn(lesson.Art);
         }
 
         internal static Sect Read(TextBlock b)

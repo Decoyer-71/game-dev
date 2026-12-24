@@ -74,7 +74,7 @@ namespace Jianghu.Core.Journey
             MartialArt old = MartialArtCatalog.ByName(name);
             if (old != null)
             {
-                problem = Affinity.CanLearn(state.Alignment, old) ? null : old.School + "의 무공이다. 이 몸은 그 길을 받지 않는다.";
+                problem = Affinity.CanLearn(state, old) ? null : old.School + "의 무공이다. 그 문파 사람이 아니면 익히지 않는 것이 강호의 법도다.";
                 return problem == null ? old : null;
             }
 
@@ -125,7 +125,7 @@ namespace Jianghu.Core.Journey
             var found = new List<MartialArt>();
             foreach (MartialArt art in MartialArtCatalog.All)
             {
-                if (art.Kind != kind || !art.IsMorphemeDerived || state.Find(art.Name) != null) continue;
+                if (art.Kind != kind || !art.IsMorphemeDerived || state.Find(art.Name) != null || !Affinity.CanLearn(state, art)) continue;
                 IReadOnlyList<Morpheme> body = LettersOf(art);
                 if (body.Count < MinLetters || body.Count > limit || NameOf(body, kind) != art.Name) continue;
                 if (kind == ArtKind.Attack && !weapons.Contains(art.Discipline)) continue;

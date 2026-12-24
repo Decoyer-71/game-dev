@@ -11,7 +11,8 @@ namespace Jianghu.Core.Journey
     /// 함께 걷는 사람(<c>Story/companions.txt</c>). 이름은 그 사람의 <b>인연</b> 이름과 같다.
     /// 합류와 이탈은 이야기의 명령(<c>> 합류 하연</c>)이 하고, 상태는 강호의 기억에 적힌다 — <c>동료:하연</c> 으로 조건을 걸 수 있다.
     ///
-    /// 몸은 주인공의 깨달음을 따라 자란다. 따로 키우지 않아도 뒤처지지 않아야 누구를 데려갈지가 취향으로 남는다.
+    /// 몸은 저마다의 <see cref="JourneyState"/> 다 — 나와 같은 규칙으로 레벨이 오르고, 제 심득으로 제 문파의 무공을 닦는다.
+    /// 처음 합류할 때는 나와 같은 레벨로 온다. 늦게 만난 사람도 바로 데려갈 수 있어야 누구를 키울지가 취향으로 남는다.
     /// </summary>
     public sealed class Companion
     {
@@ -35,17 +36,22 @@ namespace Jianghu.Core.Journey
         public CrisisAnswer Knack { get; private set; }
         public BattleRow Row { get; private set; }
 
-        /// <summary>제 절초. 지기가 되면 합공에 싣는다.</summary>
-        public MartialArt Signature { get; private set; }
+        /// <summary>몸담은 문파. 이 문파의 무공만 새로 배운다.</summary>
+        public string School { get; private set; }
 
-        /// <summary>기본 초식.</summary>
-        public MartialArt Basic { get; private set; }
+        /// <summary>자라는 결과 타고난 특성.</summary>
+        public Growth Growth { get; private set; }
 
-        /// <summary>기본 초식 위에 얹은 순서.</summary>
-        public IReadOnlyList<(TacticWhen when, MartialArt art)> Moves { get; private set; }
+        /// <summary>올 때 쥐고 온 병기.</summary>
+        internal IReadOnlyList<Gear> Arsenal { get; private set; }
 
-        private IReadOnlyList<MartialArt> supports;
-        private int stage, health, weapon;
+        /// <summary>처음 익히고 있는 무공. 맨 앞이 기본 초식이다.</summary>
+        internal IReadOnlyList<MartialArt> Arts { get; private set; }
+        private IReadOnlyList<(TacticWhen when, MartialArt art)> moves;
+        private int stage;
+
+        /// <summary>처음부터 아는 절대비기. 한 성에서 시작한다. 없으면 null.</summary>
+        private MartialArt ultimate;
 
         /// <summary>하나라도 맞으면 떠난다. 앞은 까닭, 뒤는 떠나며 남기는 말이다.</summary>
         internal IReadOnlyList<(StoryCondition when, string word)> Partings { get; private set; }
@@ -64,44 +70,78 @@ namespace Jianghu.Core.Journey
         {
             if (IsWith(state) == on) return;
             state.SetMark(JoinedMark(Name), on ? 1 : 0);
+            if (!on) GiveBack(state);
             state.AddMark(CountMark, on ? 1 : -1);
             state.SetMark(BenchMark(Name), 0);
         }
 
         public bool KnowsUnison(JourneyState state) => Bond.Level(state, Name) >= SignatureLevel;
 
-        /// <summary>지금의 주인공 옆에 설 만한 몸으로.</summary>
-        public LiveAlly ToAlly(JourneyState state)
+        /// <summary>이 사람의 몸. 처음 부를 때 지금의 나를 보고 지어진다 — 그 뒤로는 저 혼자 자란다.</summary>
+        public JourneyState BodyIn(JourneyState state)
         {
-            CharacterStats body = state.WholeStats;
-            body = new CharacterStats(Math.Max(1, body.MaxHealth * health / 100), body.MaxQi, body.Attack + weapon, body.Defense, body.Agility);
-            int reached = StageFor(state);
-            var moves = new List<TacticMove>();
-            foreach ((TacticWhen when, MartialArt art) in Moves) moves.Add(new TacticMove(when, Holding(art, body, reached)));
-            return new LiveAlly(Holding(Basic, body, reached), moves, Row, Knack, KnowsUnison(state) ? FoeTemplate.Learned((Signature, reached)) : null);
+            if (!state.Crew.TryGetValue(Name, out JourneyState body)) state.Admit(Name, body = Born(state));
+            body.Growth = Growth;
+            return body;
         }
 
-        /// <summary>주인공의 가장 깊은 공격 무공보다 한 성 아래. 처음 경지보다 낮아지지는 않는다.</summary>
-        public int StageFor(JourneyState state)
+        private JourneyState Born(JourneyState state)
         {
+            uint seed = state.Seed;
+            unchecked { foreach (char c in Name) seed = seed * 31u + c; }
+            var body = new JourneyState(Name, state.Place, seed, Affinity.SideOf(School) ?? state.Alignment) { Growth = Growth };
+            body.Join(School);
+            body.RestoreLevel(state.Level, 0);
+            foreach (Gear gear in Arsenal) body.Take(gear);
+
+            // 나의 가장 깊은 초식보다 한 성 아래에서 시작한다. 제 처음 경지보다 낮지는 않다.
             int reached = stage;
             foreach (LearnedArt art in state.Arts) if (art.Art.Kind == ArtKind.Attack) reached = Math.Max(reached, art.Stage - 1);
-            return reached;
+            foreach (MartialArt art in Arts)
+            {
+                LearnedArt learned = body.LearnAt(art, reached);
+                if (learned != null && !art.Discipline.IsSupport()) body.RestoreMastery(art.Discipline, learned.TrainingSessions);
+            }
+            if (ultimate != null) body.LearnAt(ultimate, 1);
+            var order = new List<Tactic>();
+            foreach ((TacticWhen when, MartialArt art) in moves) order.Add(new Tactic(when, body.Find(art.Name)));
+            body.RestoreTactics(order);
+            return body;
         }
 
-        private Combatant Holding(MartialArt attack, CharacterStats body, int reached)
+        /// <summary>떠나는 사람은 내가 건넨 장비를 돌려주고 간다.</summary>
+        private void GiveBack(JourneyState state)
         {
-            var worn = new LearnedArt[supports.Count + 1];
-            worn[0] = FoeTemplate.Learned((attack, reached));
-            for (int i = 0; i < supports.Count; i++) worn[i + 1] = FoeTemplate.Learned((supports[i], reached));
-            return new Combatant(Name, body, new Loadout(worn), new[] { new DisciplineMastery(attack.Discipline, worn[0].TrainingSessions) });
+            JourneyState body = BodyIn(state);
+            foreach (GearItem item in new List<GearItem>(body.Items))
+                if (!Owns(item) && body.CanHandOver(item)) body.HandOver(item, state);
         }
 
-        internal static Companion Read(TextBlock b)
+        /// <summary>올 때부터 제 것이던 장비. 내가 가져갈 수 없다.</summary>
+        public bool Owns(GearItem item)
+        {
+            foreach (Gear gear in Arsenal) if (gear == item.Origin) return true;
+            return false;
+        }
+
+        /// <summary>싸움에 나서는 꼴로. 지기가 되면 합공에 제 가장 센 초식을 싣는다.</summary>
+        public LiveAlly ToAlly(JourneyState state)
+        {
+            JourneyState body = BodyIn(state);
+            return new LiveAlly(body.ToCombatant(), body.ToMoves(), Row, Knack, KnowsUnison(state) ? body.BestAttack : null);
+        }
+
+        private static bool Contains(IReadOnlyList<string> names, string name)
+        {
+            foreach (string each in names) if (each == name) return true;
+            return false;
+        }
+
+        internal static Companion Read(TextBlock b, IReadOnlyDictionary<string, Gear> gears)
         {
             MartialArt Art(string name) => StoryLibrary.FindArt(name) ?? throw new FormatException(b.Name + ": 없는 무공이다 — " + name);
-            var supports = new List<MartialArt>();
-            foreach (string name in b.GetList("몸가짐")) supports.Add(Art(name));
+            var arts = new List<MartialArt> { Art(b.Get("초식")) };
+            foreach (string name in b.GetList("몸가짐")) arts.Add(Art(name));
             var moves = new List<(TacticWhen, MartialArt)>();
             foreach (string line in b.GetAll("순서"))
             {
@@ -109,6 +149,19 @@ namespace Jianghu.Core.Journey
                 TacticWhen? when = TacticRule.Parse(parts[0].Trim());
                 if (when == null || parts.Length != 2) throw new FormatException(b.Name + ": 순서는 '때 / 초식' 이다 — " + line);
                 moves.Add((when.Value, Art(parts[1].Trim())));
+                arts.Add(moves[moves.Count - 1].Item2);
+            }
+            var arsenal = new List<Gear>();
+            foreach (string name in b.GetList("병기")) arsenal.Add(gears.TryGetValue(name, out Gear gear) ? gear : throw new FormatException(b.Name + ": 없는 병기다 — " + name));
+            string school = b.Get("소속");
+            if (!Contains(Affinity.Schools, school)) throw new FormatException(b.Name + ": 없는 문파다 — " + school);
+            MartialArt ultimate = b.Get("비기").Length > 0 ? Art(b.Get("비기")) : null;
+            var all = new List<MartialArt>(arts);
+            if (ultimate != null) all.Add(ultimate);
+            foreach (MartialArt art in all)
+            {
+                if (!art.IsWandererArt && art.School != school) throw new FormatException(b.Name + ": 제 문파의 무공이 아니다 — " + art.Name);
+                if (Gear.Needed(art) && !arsenal.Exists(g => g.Kind == art.Discipline)) throw new FormatException(b.Name + ": 맞는 병기가 없다 — " + art.Name);
             }
             var partings = new List<(StoryCondition, string)>();
             foreach (string line in b.GetAll("떠남"))
@@ -123,8 +176,7 @@ namespace Jianghu.Core.Journey
                 Knack = knack == "방어" ? CrisisAnswer.Block : knack == "회피" ? CrisisAnswer.Dodge : knack == "반격" ? CrisisAnswer.Clash
                     : throw new FormatException(b.Name + ": 살초는 방어 · 회피 · 반격 가운데 하나다 — " + knack),
                 Row = b.Get("열", "앞") == "뒤" ? BattleRow.Rear : BattleRow.Front,
-                Basic = Art(b.Get("초식")), Signature = Art(b.Get("절초")), Moves = moves, Partings = partings, supports = supports,
-                stage = b.GetInt("경지", 3), health = b.GetInt("체력", 80), weapon = b.GetInt("병기", 0),
+                School = school, Growth = Growth.Read(b), Arsenal = arsenal, Arts = arts, moves = moves, Partings = partings, stage = b.GetInt("경지", 3), ultimate = ultimate,
             };
         }
     }

@@ -26,6 +26,7 @@ namespace Jianghu.Core.Journey
             Make("낚시", (r, a) => r.StartFishing(a[1], a[2], a[3]), Arg.Water, Arg.Scene, Arg.Scene),
             Make("공적", (r, a) => Serve(r, a[1], int.Parse(a[2])), Arg.Sect, Arg.Number),
             Make("비급", (r, a) => Plunder(r, a[1]), Arg.Sect),
+            Make("입문", (r, a) => Enroll(r, a[1]), Arg.Sect),
             Make("장면", (r, a) => r.GoTo(a[1]), Arg.Scene),
             Make("무공", (r, a) => Learn(r, a[1], a.Length > 2 ? int.Parse(a[2]) : 1), 1, Arg.Art, Arg.Number),
             Make("깃발", (r, a) => r.State.SetMark(a[1], 1), Arg.Mark),
@@ -68,8 +69,8 @@ namespace Jianghu.Core.Journey
         /// <summary>드나들고 바라보는 쪽.</summary>
         private static readonly string[] Sides = { "왼쪽", "오른쪽", "뒤", "앞" };
 
-        /// <summary>앉는 것. '바닥' 과 '방석' 은 의자를 놓지 않는다.</summary>
-        private static readonly string[] Seats = { "의자", "낮은 의자", "걸상", "밝은 의자", "밝은 걸상", "바닥" };
+        /// <summary>앉는 것. '바닥' 은 의자를 놓지 않고, '옥좌' 는 배경 그림 속 높은 자리에 정면으로 앉힌다.</summary>
+        private static readonly string[] Seats = { "의자", "낮은 의자", "걸상", "밝은 의자", "밝은 걸상", "바닥", "옥좌" };
 
         private static readonly string[] Gestures = { "찻잔", "포권", "가리킴", "생각", "놀람", "앉음", "좌선" };
 
@@ -79,24 +80,50 @@ namespace Jianghu.Core.Journey
 
         // ─────────────── 실행 ───────────────
 
-        /// <summary>몸이 받지 않는 무공은 읽고 덮는다. 적의 수를 안 만큼 심득이 남는다.</summary>
+        /// <summary>익힐 사람이 없는 남의 문파 무공은 읽고 덮는다. 수를 안 만큼 심득이 남는다.</summary>
         public const int StrangeLore = 4;
 
-        /// <summary>배울 것이 없는 산문의 비급을 읽고 얻는 심득.</summary>
-        public const int StrangeBookLore = 12;
+        /// <summary>빼앗은 비급을 읽고 얻는 심득. 익히지는 않는다.</summary>
+        public const int StrangeBookLore = 30;
 
         private static void Learn(StoryRunner r, string artName, int stage)
         {
             MartialArt art = StoryLibrary.FindArt(artName);
-            if (!Affinity.CanLearn(r.State.Alignment, art))
+            if (!Affinity.CanLearn(r.State, art)) Pass(r, art, stage);
+            else if (r.State.LearnAt(art, stage) != null) r.Notify("무공을 얻었다 — " + artName);
+        }
+
+        /// <summary>남의 문파 무공. 그 문파의 동료가 곁에 있으면 바로 익히고, 앞으로 만날 사람이면 서책을 맡아 둔다.</summary>
+        private static void Pass(StoryRunner r, MartialArt art, int stage)
+        {
+            bool someone = false;
+            foreach (Companion who in r.Library.Companions)
             {
-                r.State.EarnLore(StrangeLore);
-                r.Notify(artName + " — 다른 길의 무공. 심득 +" + StrangeLore);
+                if (who.School != art.School) continue;
+                if (who.IsWith(r.State))
+                {
+                    if (who.BodyIn(r.State).LearnAt(art, stage) == null) continue;
+                    r.Notify(who.Name + " — " + art.Name + " 습득");
+                    return;
+                }
+                someone |= !r.State.Crew.TryGetValue(who.Name, out JourneyState body) || body.Find(art.Name) == null;
+            }
+            if (someone)
+            {
+                r.State.KeepBook(art, stage);
+                r.Notify(art.Name + " 서책 — " + art.School + " 사람을 위해 보관");
                 return;
             }
-            Alignment alignment = art.Alignment ?? r.State.Alignment;
-            int sessions = AlignmentCurve.SessionsToReach(alignment, MartialStage.ProficiencyForStage(stage));
-            if (r.State.Learn(art, sessions) != null) r.Notify("무공을 얻었다 — " + artName);
+            r.State.EarnLore(StrangeLore);
+            r.Notify(art.Name + " — " + art.School + "의 무공. 심득 +" + StrangeLore);
+        }
+
+        /// <summary>문파에 이름을 올린다. 이제부터 그 문파의 무공을 배운다.</summary>
+        private static void Enroll(StoryRunner r, string sect)
+        {
+            r.State.Join(sect);
+            r.Notify(sect + " 입문");
+            foreach (LearnedArt art in r.State.HandBooks(r.State)) r.Notify("맡아 둔 서책을 익혔다 — " + art.Art.Name);
         }
 
         private static void Record(StoryRunner r, string mark, int amount)
@@ -113,18 +140,12 @@ namespace Jianghu.Core.Journey
             r.Notify(sect + " 공적 +" + amount);
         }
 
-        /// <summary>산문을 꺾고 비급을 빼앗는다. 그 문파는 잊지 않는다.</summary>
+        /// <summary>산문을 꺾고 비급을 빼앗는다. 남의 무공이라 익히지는 못하고 이치만 읽는다. 그 문파는 잊지 않는다.</summary>
         private static void Plunder(StoryRunner r, string sect)
         {
             r.State.SetMark(Sect.GrudgeMark(sect), 1);
-            if (!r.Library.SectNamed(sect).Teaches(r.State))
-            {
-                r.State.EarnLore(StrangeBookLore);
-                r.Notify(sect + "의 비급 한 권 — 읽고 덮음. 심득 +" + StrangeBookLore);
-                return;
-            }
-            r.State.AddMark(Sect.BookMark(sect), 1);
-            r.Notify(sect + "의 비급 한 권 — 연무장에서 선택");
+            r.State.EarnLore(StrangeBookLore);
+            r.Notify(sect + "의 비급 한 권 — 읽고 덮음. 심득 +" + StrangeBookLore);
         }
 
         private static void Gain(StoryRunner r, string name, int count)
@@ -142,8 +163,12 @@ namespace Jianghu.Core.Journey
 
         private static void Join(StoryRunner r, string who)
         {
-            r.Library.CompanionOf(who).SetWith(r.State, true);
+            Companion mate = r.Library.CompanionOf(who);
+            bool full = r.Library.Party(r.State).Count >= Companion.MaxParty;
+            mate.SetWith(r.State, true);
+            if (full) mate.Pick(r.State, false);          // 자리가 찼으면 제 고을에서 부를 때를 기다린다
             r.Notify(who + " — 동행");
+            foreach (LearnedArt art in r.State.HandBooks(mate.BodyIn(r.State))) r.Notify(who + " — 맡아 둔 서책으로 " + art.Art.Name + " 습득");
         }
 
         private static void Deepen(StoryRunner r, string name, int amount)
@@ -261,7 +286,6 @@ namespace Jianghu.Core.Journey
                         break;
                     case Arg.Sect:
                         written.Add(Sect.MeritMark(value));
-                        written.Add(Sect.BookMark(value));
                         written.Add(Sect.GrudgeMark(value));
                         bool known = false;
                         foreach (Sect sect in library.Sects) known |= sect.Name == value;

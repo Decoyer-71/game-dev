@@ -45,6 +45,7 @@ namespace Jianghu.Tests
             {
                 Growth g = HeroOf(hero.Background).Growth;
                 Assert.IsNotEmpty(g.Traits, hero.Name);
+                TellsTruth(hero.Name, g);
                 Assert.IsTrue(seen.Add(g.RateOf(Dantian.Upper) + "/" + g.RateOf(Dantian.Middle) + "/" + g.RateOf(Dantian.Lower)), hero.Name);
             }
         }
@@ -63,6 +64,32 @@ namespace Jianghu.Tests
             state.Deepen(Dantian.Lower, 50);
             Assert.Greater(state.WholeStats.MaxHealth, before.MaxHealth);
             Assert.Greater(state.WholeStats.Defense, before.Defense);
+        }
+
+        [Test]
+        public void 상단전이_깊으면_심득이_덜_들고_실전에서_더_는다()
+        {
+            JourneyState dull = new JourneyState("무명", "청하진", 7u), keen = new JourneyState("무명", "청하진", 7u);
+            keen.Deepen(Dantian.Upper, 80);
+            var arts = new List<LearnedArt>();
+            foreach (JourneyState each in new[] { dull, keen })
+            {
+                LearnedArt art = each.Learn(StoryLibrary.FindArt("양화신공"));
+                each.EarnLore(500);
+                while (art.Stage < 6) each.Train(art);
+                each.Equip(art);
+                arts.Add(art);
+            }
+            Assert.AreEqual(0, dull.Comprehension);
+            Assert.AreEqual(40, keen.Comprehension);
+            Assert.AreEqual(6, dull.TrainCost(arts[0]));
+            Assert.AreEqual(4, keen.TrainCost(arts[1]));
+            Assert.Greater(keen.Lore, dull.Lore, "같은 성까지 오르는 데 심득이 덜 든다.");
+            int before = arts[0].TrainingSessions, wise = arts[1].TrainingSessions;
+            dull.LearnFromBattle(10);
+            keen.LearnFromBattle(10);
+            Assert.AreEqual(10, arts[0].TrainingSessions - before);
+            Assert.AreEqual(14, arts[1].TrainingSessions - wise);
         }
 
         [Test]
@@ -133,6 +160,21 @@ namespace Jianghu.Tests
                 if (late > calm) eager++;
             }
             Assert.Greater(eager, 0, "아무도 벼르지 않는다 — 「맞수」 가 읽히지 않는다.");
+        }
+
+        [Test]
+        public void 동료의_특성이_적힌_대로_자란다()
+        {
+            foreach (Companion who in StoryContentTests.Load().Companions) { Assert.IsNotEmpty(who.Growth.Traits, who.Name); TellsTruth(who.Name, who.Growth); }
+        }
+
+        /// <summary>카드에 적힌 숫자가 실제로 자라는 빠르기와 같은가.</summary>
+        private static void TellsTruth(string who, Growth g)
+        {
+            foreach (Trait trait in g.Traits)
+                foreach (Dantian each in new[] { Dantian.Upper, Dantian.Middle, Dantian.Lower })
+                    if (trait.Effect.StartsWith(Growth.Names[(int)each] + " 성장"))
+                        Assert.AreEqual(Growth.Names[(int)each] + " 성장 " + (g.RateOf(each) - 100).ToString("+0;-0") + "%", trait.Effect, who + " · " + trait.Name);
         }
     }
 }

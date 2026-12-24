@@ -44,6 +44,9 @@ namespace Jianghu.Core.Journey
             Line("순서", order.ToArray());
             foreach (DisciplineMastery mastery in state.Masteries) Line("숙달", (int)mastery.Discipline, mastery.TrainingSessions);
             foreach (KeyValuePair<string, int> mark in state.Marks) Line("기억", mark.Key, mark.Value);
+            // 동료의 몸은 나와 같은 꼴이라, 그 글을 통째로 한 줄씩 매단다.
+            foreach (KeyValuePair<string, JourneyState> mate in state.Crew)
+                foreach (string line in Write(mate.Value).Split('\n')) if (line.Length > 0) Line("동료", mate.Key, line);
             return sb.ToString();
         }
 
@@ -54,11 +57,18 @@ namespace Jianghu.Core.Journey
         {
             JourneyState state = null;
             var own = new Dictionary<string, MartialArt>();
+            var crew = new Dictionary<string, StringBuilder>();
             bool armed = false;
             foreach (string raw in text.Replace("\r\n", "\n").Split('\n'))
             {
                 if (raw.Length == 0) continue;
                 string[] f = raw.Split('\t');
+                if (f[0] == "동료")
+                {
+                    if (!crew.TryGetValue(f[1], out StringBuilder body)) crew[f[1]] = body = new StringBuilder();
+                    body.Append(raw, f[0].Length + f[1].Length + 2, raw.Length - f[0].Length - f[1].Length - 2).Append('\n');
+                    continue;
+                }
                 switch (f[0])
                 {
                     case "판":
@@ -116,7 +126,9 @@ namespace Jianghu.Core.Journey
                         throw new FormatException("모르는 줄이다: " + f[0]);
                 }
             }
-            return state ?? throw new FormatException("저장에 무인이 없다.");
+            if (state == null) throw new FormatException("저장에 무인이 없다.");
+            foreach (KeyValuePair<string, StringBuilder> mate in crew) state.Admit(mate.Key, Read(mate.Value.ToString(), findArt, gears));
+            return state;
         }
 
         private static List<(GearStat, int)> Traits(string text)

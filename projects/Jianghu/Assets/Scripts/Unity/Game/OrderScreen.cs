@@ -33,20 +33,23 @@ namespace Jianghu.Unity.Game
         private readonly IReadOnlyList<string> looks;
         private readonly Transform left, right;
         private readonly bool together;
+        private readonly JourneyState Mine;
         private bool done, picking;
 
         private bool Fighting => foes != null;
 
+        /// <param name="of">누구의 순서인가. 비우면 나다.</param>
         /// <param name="together">동료와 함께 나서는 싸움이다.</param>
         /// <param name="foes">맞붙을 적. 무공 화면에서 열었으면 null 이고, 그때는 자세의 상성만 보인다.</param>
-        public OrderScreen(GameApp app, IReadOnlyList<LiveFoe> foes = null, IReadOnlyList<string> looks = null, bool together = false) : base(app, "Order")
+        public OrderScreen(GameApp app, IReadOnlyList<LiveFoe> foes = null, IReadOnlyList<string> looks = null, bool together = false, Trainee of = null) : base(app, "Order")
         {
             this.together = together;
+            Mine = (of ?? Trainee.Me(app)).Body;
             this.foes = foes;
             this.looks = looks;
             if (Fighting) InkUi.Place(InkUi.Fill(Root, "Dim", new Color(0.02f, 0.02f, 0.025f, 0.72f), true).gameObject, 0, 0, 1, 1);
             else InkUi.Page(Root);
-            InkUi.Heading(Root, Fighting ? "싸움 채비" : "초식 순서");
+            InkUi.Heading(Root, Fighting ? "싸움 채비" : of?.Mate == null ? "초식 순서" : "초식 순서 · " + of.Name);
 
             left = Sheet("Left", 0f, 0.46f, 40, 10);
             right = Sheet("Mine", 0.46f, 1f, 10, 40);
@@ -123,12 +126,18 @@ namespace Jianghu.Unity.Game
             Text head = InkUi.Label(row, "MateHead", "동행", 27, InkUi.Gold, TextAnchor.MiddleLeft, true);
             InkUi.Pin(head.gameObject, 0f, 1f, 4, 0, 300, 38, 0f, 1f);
             const int columns = 3;
-            for (int i = 0; i < all.Count && i < columns; i++)
+            all.Sort((a, b) => party.Contains(b).CompareTo(party.Contains(a)));          // 나설 사람이 앞에 선다
+            if (all.Count > columns)
+            {
+                row = InkUi.Scroll(InkUi.Pin(InkUi.Group(row, "Many"), 0f, 0f, 0, 0, 676, 154, 0f, 0f), "Rows");
+                ((RectTransform)row).sizeDelta = new Vector2(0f, (all.Count + columns - 1) / columns * 154f);
+            }
+            for (int i = 0; i < all.Count; i++)
             {
                 Companion who = all[i];
                 bool goes = party.Contains(who);
                 Button card = InkUi.Button(row, "Mate " + who.Name, "", 24, () => { App.Library.TogglePick(App.State, who); Refresh(); }, goes);
-                InkUi.Pin(card.gameObject, 0f, 0f, i * 222f, 0, 214, 146, 0f, 0f);
+                InkUi.Pin(card.gameObject, 0f, 1f, i % columns * 222f, (all.Count > columns ? -4f : -50f) - i / columns * 154f, 214, 146, 0f, 1f);
                 card.gameObject.AddComponent<CanvasGroup>().alpha = goes ? 1f : 0.5f;
                 Gem.Set(card.transform, "Face", who.Look, who.Name, 84f, goes ? InkUi.Gold : InkUi.Faint, 56f, 86f);
                 Text name = InkUi.Label(card.transform, "Who", who.Name, 25, InkUi.Paper, TextAnchor.MiddleLeft, true).Outlined();
@@ -191,7 +200,7 @@ namespace Jianghu.Unity.Game
         private void ShowOrder()
         {
             Head(right, "초식 순서");
-            IReadOnlyList<Tactic> lines = App.State.Tactics;
+            IReadOnlyList<Tactic> lines = Mine.Tactics;
             float y = -56f;
             for (int i = 0; i < JourneyState.MaxTactics; i++)
             {
@@ -200,11 +209,11 @@ namespace Jianghu.Unity.Game
                 {
                     Tactic line = lines[i];
                     Button when = Line(y, "When" + i, TacticRule.NameOf(line.When), () => PickWhen(index), line.Art, "Pick" + i, () => PickArt(index));
-                    Button drop = InkUi.Button(right, "Drop" + i, "빼기", 21, () => { App.State.ClearTactic(index); Refresh(); });
+                    Button drop = InkUi.Button(right, "Drop" + i, "빼기", 21, () => { Mine.ClearTactic(index); Refresh(); });
                     InkUi.Pin(drop.gameObject, 1f, 1f, 0, y - 22, 84, 44, 1f, 1f);
                     if (lines.Count == 2)
                     {
-                        Button swap = InkUi.Button(right, "Swap" + i, i == 0 ? "아래" : "위", 21, () => { App.State.SwapTactics(); Refresh(); });
+                        Button swap = InkUi.Button(right, "Swap" + i, i == 0 ? "아래" : "위", 21, () => { Mine.SwapTactics(); Refresh(); });
                         InkUi.Pin(swap.gameObject, 1f, 1f, 0, y - 76, 84, 44, 1f, 1f);
                     }
                 }
@@ -215,7 +224,7 @@ namespace Jianghu.Unity.Game
                 }
                 y -= 196f;
             }
-            LearnedArt plain = App.State.EquippedIn(ArtKind.Attack);
+            LearnedArt plain = Mine.EquippedIn(ArtKind.Attack);
             Line(y, "WhenElse", "그 밖의 모든 때", null, plain, "PickBase", () => PickArt(-1));
             Text foot = InkUi.Label(right, "Foot", "위에서부터 때가 맞는 초식이 나간다. 강공 절초와 반격은 맨 아래 초식으로 한다.", 21, InkUi.Faint);
             InkUi.Pin(foot.gameObject, 0f, 0f, 4, 0, 740, 32, 0f, 0f);
@@ -267,11 +276,11 @@ namespace Jianghu.Unity.Game
         private List<LearnedArt> Known()
         {
             var known = new List<LearnedArt>();
-            foreach (LearnedArt art in App.State.Arts) if (art.Art.Kind == ArtKind.Attack && App.State.CanWield(art.Art)) known.Add(art);
+            foreach (LearnedArt art in Mine.Arts) if (art.Art.Kind == ArtKind.Attack && Mine.CanWield(art.Art)) known.Add(art);
             return known;
         }
 
-        private List<LearnedArt> Spare() => Known().FindAll(art => !App.State.IsWorn(art));
+        private List<LearnedArt> Spare() => Known().FindAll(art => !Mine.IsWorn(art));
 
         private void PickWhen(int index)
         {
@@ -282,9 +291,9 @@ namespace Jianghu.Unity.Game
                 TacticWhen mine = when;
                 Button button = InkUi.Button(list, "Choose" + i, TacticRule.NameOf(when), 26, () =>
                 {
-                    App.State.SetTactic(index, mine, App.State.Tactics[index].Art);
+                    Mine.SetTactic(index, mine, Mine.Tactics[index].Art);
                     Refresh();
-                }, App.State.Tactics[index].When == when);
+                }, Mine.Tactics[index].When == when);
                 InkUi.Pin(button.gameObject, 0f, 1f, i % 2 * 316, -56 - i / 2 * 92, 304, 76, 0f, 1f);
                 i++;
             }
@@ -294,8 +303,8 @@ namespace Jianghu.Unity.Game
         private void PickArt(int index)
         {
             Transform list = Picker("초식");
-            bool adding = index >= App.State.Tactics.Count;
-            LearnedArt now = index < 0 ? App.State.EquippedIn(ArtKind.Attack) : adding ? null : App.State.Tactics[index].Art;
+            bool adding = index >= Mine.Tactics.Count;
+            LearnedArt now = index < 0 ? Mine.EquippedIn(ArtKind.Attack) : adding ? null : Mine.Tactics[index].Art;
             RectTransform rows = InkUi.Scroll(InkUi.Place(InkUi.Group(list, "Arts"), 0, 0, 1, 1, 0, 0, 0, 48), "Scroll");
             float y = 0f;
             foreach (LearnedArt art in adding ? Spare() : Known())
@@ -313,10 +322,10 @@ namespace Jianghu.Unity.Game
 
         private void Put(int index, LearnedArt art)
         {
-            if (index < 0) { App.State.Equip(art); return; }
-            TacticWhen when = index < App.State.Tactics.Count ? App.State.Tactics[index].When
+            if (index < 0) { Mine.Equip(art); return; }
+            TacticWhen when = index < Mine.Tactics.Count ? Mine.Tactics[index].When
                 : TacticRule.Against(StanceRule.StrongAgainst(art.Art)) ?? TacticWhen.QiAmple;
-            App.State.SetTactic(index, when, art);
+            Mine.SetTactic(index, when, art);
         }
 
         private Transform Picker(string title)

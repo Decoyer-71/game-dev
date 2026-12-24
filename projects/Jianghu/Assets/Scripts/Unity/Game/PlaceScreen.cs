@@ -216,7 +216,7 @@ namespace Jianghu.Unity.Game
                 StoryScene picked = scene;
                 FieldPoint at = scene.Waiting.Count > 1 ? new FieldPoint(scene.At.Value.X + (scene.Waiting.Count - 1) * 0.475, scene.At.Value.Z) : scene.At.Value;
                 Spot spot = Add(scene.Hidden ? Kind.Hidden : scene.Side ? Kind.Side : Kind.Story, "Scene " + scene.Name, scene.Title, at, () => Begin(picked));
-                spot.News = !scene.Hidden && scene.Again == 0 && !scene.Repeatable;
+                spot.News = !scene.Hidden && scene.Again == 0 && (!scene.Repeatable || scene.Unsettled);
                 spot.Scene = scene;
                 spot.Glyph = scene.Sort == StoryKind.Fight ? Glyph.Duel : scene.Sort == StoryKind.Drill ? Glyph.Meditate : scene.Sort == StoryKind.Lesson ? Glyph.Arts : scene.Sort == StoryKind.Find ? Glyph.Look : spot.Glyph;
                 if (scene.Waiting.Count > 0) spot.Body = view.BodyOf(scene.Name + "/" + scene.Waiting[0]);

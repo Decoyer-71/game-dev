@@ -317,7 +317,20 @@ namespace Jianghu.Core.Journey
         // ─────────────── 수련 ───────────────
 
         /// <summary>한 성 올리는 데 드는 심득. 높이 오를수록 비싸고, 몸에 맞지 않는 무공은 더 비싸다(<see cref="Affinity"/>).</summary>
-        public int TrainCost(LearnedArt art) => Affinity.Cost(Affinity.Of(Alignment, art.Art), art.Stage);
+        public int TrainCost(LearnedArt art) => LoreFor(art.Art, art.Stage);
+
+        /// <summary>
+        /// 오성(悟性) — 무공을 이해하는 힘(%). 상단전이 깊을수록 높다. 수련과 전수에 드는 심득이 이만큼 덜 들고, 실전에서 무공이 이만큼 더 는다.
+        /// 둘에 하나꼴이라 보통 사람의 끝(상단전 100)에서 50% — 심득이 셋에 둘로 준다. 70 을 넘으면 심득이 남아돌아 막아 둔다.
+        /// </summary>
+        public int Comprehension => Math.Min(70, ReleasedOf(Dantian.Upper) / 2);
+
+        /// <summary>본디 심득 <paramref name="basic"/> 이 드는 배움이 이 몸에는 얼마인가. 맞지 않는 무공은 더 들고, 오성이 높으면 덜 든다. 거저는 없다.</summary>
+        public int LoreFor(MartialArt art, int basic)
+        {
+            int whole = 100 + Comprehension;
+            return Math.Max(1, (Affinity.Cost(Affinity.Of(Alignment, art), basic) * 100 + whole / 2) / whole);
+        }
 
         /// <summary>더 오를 데가 없는가. 상극인 무공은 완숙하기 전에 막힌다.</summary>
         public bool IsAtPeak(LearnedArt art) => art.IsMastered || art.Stage >= Affinity.MaxStage(Affinity.Of(Alignment, art.Art));
@@ -360,9 +373,10 @@ namespace Jianghu.Core.Journey
             Practice(art, Math.Max(1, AlignmentCurve.SessionsToReach(art.EffectiveAlignment, goal) - art.TrainingSessions));
         }
 
-        /// <summary>실전도 수련이다 — 찬 무공이 모두 조금씩 는다.</summary>
+        /// <summary>실전도 수련이다 — 찬 무공이 모두 조금씩 는다. 오성이 높으면 같은 싸움에서 더 배운다.</summary>
         public void LearnFromBattle(int sessions)
         {
+            sessions = (sessions * (100 + Comprehension) + 50) / 100;
             foreach (LearnedArt art in equipped.Values) Practice(art, sessions);
             foreach (Tactic line in tactics) Practice(line.Art, sessions);
         }

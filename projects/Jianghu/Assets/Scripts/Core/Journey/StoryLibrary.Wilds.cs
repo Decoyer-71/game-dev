@@ -121,17 +121,18 @@ namespace Jianghu.Core.Journey
                 learned.AddRange(rewards);
                 Scene(b.Name + ":익힘", learned);
                 Scene(b.Name + ":미룸", new[] { new StoryLine { Kind = StoryLineKind.Say, Speaker = "", Text = b.Get("미룸", "서두르지 않기로 했다. 다시 오면 된다.") } });
-                string mine = PathOf(b);
+                string[] schools = SchoolsOf(b);
+                string mine = string.Concat(Array.ConvertAll(schools, s => ", 소속:" + s));
                 first.Add(Option(b.Get("고름", "익힌다") + " · " + price[0] + " " + price[1], b.Name + ":익힘", price[0] + ">=" + price[1] + mine));
-                if (mine.Length > 0)
+                foreach (string school in schools)
                 {
-                    // 정파와 마교는 서로의 무공을 배우지 못한다. 읽고 덮으면 심득이 남고, 그 자리는 끝난다
-                    Scene(b.Name + ":덮음", new[]
-                    {
-                        new StoryLine { Kind = StoryLineKind.Say, Speaker = "", Text = "따라 해 보았지만 숨이 거꾸로 돌았다. 몸이 받지 않는 길이었다. 대신 어디가 빈 곳인지는 알게 되었다." },
-                        Command("심득", StoryCommand.StrangeLore.ToString()), Command("깃발", StoryRunner.SeenMark(b.Name + ":익힘")),
-                    });
-                    first.Add(Option("눈으로만 익힌다", b.Name + ":덮음", mine.Contains("정파") ? "배경=마교" : "배경=정파"));
+                    // 남의 문파 무공이다. 옮겨 적은 것은 무공 명령이 그 문파의 동료에게 건네거나 맡아 둔다
+                    var copied = new List<StoryLine> { new StoryLine { Kind = StoryLineKind.Say, Speaker = "", Text = school + "의 무공이었다. 그 문파 사람이 아니면 익히지 않는 것이 강호의 법도다. 초식의 그림만 옮겨 적었다." } };
+                    copied.AddRange(rewards);
+                    copied.Add(Command("깃발", StoryRunner.SeenMark(b.Name + ":익힘")));
+                    Scene(b.Name + ":옮김", copied);
+                    first.Add(Option("옮겨 적는다", b.Name + ":옮김", "!소속:" + school));
+                    break;
                 }
                 first.Add(Option("다음으로 미룬다", b.Name + ":미룸"));
             }
@@ -150,17 +151,18 @@ namespace Jianghu.Core.Journey
             });
         }
 
-        /// <summary>가르치는 무공이 정파나 마교의 것이면 배울 수 있는 배경을 조건 뒤에 붙인다.</summary>
-        private static string PathOf(TextBlock b)
+        /// <summary>가르치는 무공의 임자 문파. 임자 없는 강호 무공이면 비어 있다. 한 자리에서 두 문파의 무공을 함께 내놓지 않는다.</summary>
+        private static string[] SchoolsOf(TextBlock b)
         {
+            var schools = new List<string>();
             foreach (string each in b.GetList("얻음"))
             {
                 string[] w = each.Split(' ');
-                Alignment? side = w[0] == "무공" ? FindArt(w[1]).Alignment : null;
-                if (side == Alignment.Orthodox) return ", 배경=정파|사파";
-                if (side == Alignment.Demonic) return ", 배경=사파|마교";
+                MartialArt art = w[0] == "무공" ? FindArt(w[1]) : null;
+                if (art != null && !art.IsWandererArt && !schools.Contains(art.School)) schools.Add(art.School);
             }
-            return "";
+            if (schools.Count > 1) throw new FormatException(b.Name + ": 두 문파의 무공을 함께 내놓는다 — " + string.Join(", ", schools));
+            return schools.ToArray();
         }
 
         private string TownNameOf(string placeName) => places.TryGetValue(placeName, out Place place) && place.IsDistrict ? place.Town : placeName;

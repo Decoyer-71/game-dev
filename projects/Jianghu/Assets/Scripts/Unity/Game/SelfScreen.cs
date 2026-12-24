@@ -12,17 +12,21 @@ namespace Jianghu.Unity.Game
     {
         private bool done;
 
-        public SelfScreen(GameApp app) : base(app, "Self")
+        public SelfScreen(GameApp app) : base(app, "Self") => Look(Trainee.Me(app));
+
+        private void Look(Trainee who)
         {
-            JourneyState state = app.State;
+            UiFactory.Clear(Root);
+            JourneyState state = who.Body;
             InkUi.Page(Root);
-            Texture2D bust = DotSheet.LoadPortrait(app.HeroFace);
+            Texture2D bust = DotSheet.LoadPortrait(who.Look);
             if (bust != null)
             {
                 RawImage body = InkUi.Picture(Root, "Body", bust);
                 InkUi.Pin(body.gameObject, 0f, 0f, 270, 0, 720f * bust.width / bust.height, 720, 0.5f, 0f);
             }
-            InkUi.Heading(Root, state.HeroName);
+            InkUi.Heading(Root, who.Name);
+            Roster.Switch(App, Root, who, 600f, Look);
             Button close = InkUi.Button(Root, "CloseSelf", "닫기", 24, () => done = true);
             InkUi.Pin(close.gameObject, 1f, 1f, -60, -34, 180, 56, 1f, 1f);
             Image back = InkUi.Panel(Root, "Sheet", 1f, Cut.Paper);
@@ -40,7 +44,7 @@ namespace Jianghu.Unity.Game
             foreach (Dantian each in GrowthView.All) top = Mathf.Max(top, state.DantianOf(each));
             top = top <= 25 ? 25 : top <= 50 ? 50 : top <= 100 ? 100 : Mathf.CeilToInt(top / 100f) * 100;
             CharacterStats body2 = state.WholeStats;
-            string[] gives = { "민첩 " + body2.Agility + "   대성공 " + state.GreatChance + "%", "공격 " + body2.Attack, "체력 " + body2.MaxHealth + "   방어 " + body2.Defense };
+            string[] gives = { "오성 " + state.Comprehension + "%   대성공 " + state.GreatChance + "%   민첩 " + body2.Agility, "공격 " + body2.Attack, "체력 " + body2.MaxHealth + "   방어 " + body2.Defense };
             for (int i = 0; i < GrowthView.All.Length; i++)
             {
                 Dantian which = GrowthView.All[i];
@@ -50,6 +54,7 @@ namespace Jianghu.Unity.Game
                 Word(sheet, Growth.Names[i], 144, y - 4, 120, 28, InkUi.Black, true);
                 Word(sheet, gives[i], 262, y - 4, 420, 24, InkUi.Slate, true);
                 Stripe.Draw(sheet, "Depth" + i, 144, y - 48, 650, 22, state.ReleasedOf(which) / (float)top, state.DantianOf(which) / (float)top, GrowthView.ColorOf(which), new Color(0.3f, 0.27f, 0.25f, 0.42f));
+                Word(sheet, "성장 " + state.Growth.RateOf(which) + "%", 686, y - 4, 120, 20, InkUi.Ash, false);
                 Word(sheet, state.ReleasedOf(which).ToString(), 810, y - 40, 90, 30, GrowthView.ColorOf(which), true);
             }
             if (state.Growth.Release < 100)
@@ -58,7 +63,15 @@ namespace Jianghu.Unity.Game
                 InkUi.Pin(seal.gameObject, 0f, 1f, 660, -92, 52, 52, 0f, 1f);
                 Word(sheet, "봉인된 몫", 716, -100, 140, 23, InkUi.Ash, true);
             }
-            GrowthView.Traits(InkUi.Pin(InkUi.Group(sheet, "Traits"), 0f, 1f, 44, -456, 840, 260, 0f, 1f), state.Growth, 840f, 0f, 24);
+            GrowthView.Traits(InkUi.Pin(InkUi.Group(sheet, "Traits"), 0f, 1f, 44, -456, 840, 260, 0f, 1f), state.Growth, 840f);
+
+            // 뜻풀이는 맨 나중에 얹는다. 먼저 얹으면 아래 줄에 가려진다.
+            for (int i = 0; i < GrowthView.All.Length; i++)
+            {
+                Image spot = InkUi.Fill(sheet, "About " + Growth.Names[i], Color.clear, true);
+                InkUi.Pin(spot.gameObject, 0f, 1f, 36, -100f - i * 112f, 860, 96, 0f, 1f);
+                Tooltip.Under(spot.gameObject, GrowthView.MeaningOf(GrowthView.All[i]));
+            }
         }
 
         private static void Word(Transform parent, string word, float x, float y, float width, int size, Color color, bool bold)

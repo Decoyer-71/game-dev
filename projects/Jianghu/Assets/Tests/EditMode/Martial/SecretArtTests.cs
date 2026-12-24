@@ -137,22 +137,21 @@ namespace Jianghu.Tests.Martial
                     trials++;
                     Alignment side = lesson.Art.Alignment.Value;
                     JourneyState state = Playthrough.Begin(library, side == Alignment.Orthodox ? "정파" : side == Alignment.Demonic ? "마교" : "사파", 7u);
-                    state.SetMark(Sect.BookMark(sect.Name), 1);
-                    Assert.AreEqual(LessonBlock.MembersOnly, sect.BlockOf(state, lesson), "비급으로 얻는다 — " + lesson.Art.Name);
-                    state.SetMark(Sect.BookMark(sect.Name), 0);
+                    state.Join(sect.Name);
+                    Assert.AreEqual(LessonBlock.MembersOnly, sect.BlockOf(state, state, lesson), "입문하지 않고 얻는다 — " + lesson.Art.Name);
                     state.SetMark(sect.JoinMark, 1);
                     foreach (SectArt each in sect.Arts)
                     {
                         if (!each.Secret) continue;
-                        Assert.AreEqual(LessonBlock.SecretFirst, sect.BlockOf(state, lesson));
+                        Assert.AreEqual(LessonBlock.SecretFirst, sect.BlockOf(state, state, lesson));
                         state.Learn(each.Art);
                     }
-                    Assert.AreEqual(LessonBlock.Merit, sect.BlockOf(state, lesson));
-                    state.SetMark(Sect.MeritMark(sect.Name), sect.NeedOf(state, lesson));
-                    Assert.AreEqual(LessonBlock.Trial, sect.BlockOf(state, lesson));
+                    Assert.AreEqual(LessonBlock.Merit, sect.BlockOf(state, state, lesson));
+                    state.SetMark(Sect.MeritMark(sect.Name), sect.NeedOf(state, state, lesson));
+                    Assert.AreEqual(LessonBlock.Trial, sect.BlockOf(state, state, lesson));
                     Assert.IsNotNull(library.SceneOf(sect.TrialScene), sect.Name);
                     state.Learn(lesson.Art);
-                    Assert.AreEqual(LessonBlock.Known, sect.BlockOf(state, lesson));
+                    Assert.AreEqual(LessonBlock.Known, sect.BlockOf(state, state, lesson));
                     JourneyState back = JourneySave.Read(JourneySave.Write(state), StoryLibrary.FindArt, library.Gears, a => library.HeroOf(a).Growth);
                     Assert.IsNotNull(back.Find(lesson.Art.Name)?.Art.Secret, "저장했다 되살리면 규칙이 사라진다.");
                 }
@@ -160,48 +159,56 @@ namespace Jianghu.Tests.Martial
             Assert.AreEqual(5, trials);
         }
 
+        /// <summary>다섯은 연무장의 시험으로 얻고, 열넷은 임자가 동료가 되어 함께 걷는다. 누구의 이야기에서든 만날 수 있다.</summary>
         [Test]
-        public void 열아홉_비기마다_배우는_자리가_하나씩_있고_길이_맞는_사람만_만난다()
+        public void 열아홉_비기마다_얻는_길이_하나씩_있다()
         {
             StoryLibrary library = StoryContentTests.Load();
             string script = StoryContentTests.TextOf("ch54.txt");
-            int met = 0;
+            int trials = 0, owners = 0;
             foreach (MartialArt art in SecretArts.All)
             {
-                Assert.AreEqual(2, script.Split(new[] { "> 무공 " + art.Name + " / 1" }, System.StringSplitOptions.None).Length, art.Name + " 를 배울 자리가 하나가 아니다.");
+                bool trial = false;
+                foreach (Sect sect in library.Sects) foreach (SectArt lesson in sect.Arts) trial |= lesson.Art == art;
+                if (trial)
+                {
+                    trials++;
+                    StringAssert.Contains("> 무공 " + art.Name + " / 1", script);
+                    continue;
+                }
+                owners++;
                 StoryScene door = null;
                 foreach (StoryScene scene in library.Scenes)
                     foreach (string mark in scene.Condition.MarksRead) if (mark == art.Name + "_이음") door = scene;
-                if (door == null) continue;       // 연무장의 시험으로 배우는 다섯
-                met++;
+                Assert.IsNotNull(door, art.Name);
                 foreach (string side in new[] { "정파", "사파", "마교" })
                 {
                     JourneyState state = Playthrough.Begin(library, side, 7u);
                     state.PassDays(40);
-                    Assert.AreEqual(Affinity.CanLearn(state.Alignment, art), door.Condition.IsMet(state), art.Name + " · " + side);
+                    Assert.IsTrue(door.Condition.IsMet(state), art.Name + " · " + side);
+                    int with = 0;
+                    foreach (Companion who in library.Companions) if (who.BodyIn(state).Find(art.Name) != null) { with++; Assert.AreEqual(art.School, who.School); }
+                    Assert.AreEqual(1, with, art.Name + " 를 아는 동료");
                 }
             }
-            Assert.AreEqual(SecretArts.All.Count - 5, met);
+            Assert.AreEqual(5, trials);
+            Assert.AreEqual(14, owners);
         }
 
         [Test]
-        public void 정파와_마교는_서로의_무공을_배우지_못하고_사파는_비기만_못_배운다()
+        public void 제_문파의_무공만_배운다()
         {
             StoryLibrary library = StoryContentTests.Load();
             foreach (string side in new[] { "정파", "사파", "마교" })
             {
                 JourneyState state = Playthrough.Begin(library, side, 7u);
+                foreach (MartialArt art in MartialArtCatalog.All)
+                    Assert.AreEqual(art.IsWandererArt || state.BelongsTo(art.School), Affinity.CanLearn(state, art), side + " · " + art.Name);
                 foreach (Sect sect in library.Sects)
                 {
-                    state.SetMark(Sect.BookMark(sect.Name), 1);
+                    state.SetMark(Sect.MeritMark(sect.Name), 999);
                     foreach (SectArt lesson in sect.Arts)
-                    {
-                        Alignment other = lesson.Art.Alignment.Value;
-                        bool enemy = other != state.Alignment && other != Alignment.Unorthodox && state.Alignment != Alignment.Unorthodox;
-                        bool closed = lesson.Ultimate ? other != state.Alignment : enemy;
-                        if (state.Find(lesson.Art.Name) == null) Assert.AreEqual(closed, sect.BlockOf(state, lesson) == LessonBlock.Path, side + " · " + lesson.Art.Name);
-                    }
-                    Assert.AreEqual(sect.Arts[0].Art.Alignment == state.Alignment || state.Alignment == Alignment.Unorthodox || sect.Arts[0].Art.Alignment == Alignment.Unorthodox, sect.Teaches(state));
+                        if (state.Find(lesson.Art.Name) == null) Assert.AreEqual(!state.BelongsTo(sect.Name), sect.BlockOf(state, state, lesson) == LessonBlock.Path, side + " · " + lesson.Art.Name);
                 }
             }
         }

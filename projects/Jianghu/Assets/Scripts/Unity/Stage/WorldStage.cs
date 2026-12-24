@@ -41,6 +41,9 @@ namespace Jianghu.Unity.Stage
         private GameObject shaft;
         private float split, dusk, duskTo, duskSpeed;
         private Built current;
+
+        /// <summary>지금 무대의 옥좌. 없는 무대면 null.</summary>
+        public Vector3? Throne => current?.Set?.Painted.Throne;
         private GameObject weather;
         private Vector3 weatherHome;
 

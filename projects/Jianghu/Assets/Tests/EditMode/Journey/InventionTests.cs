@@ -86,6 +86,7 @@ namespace Jianghu.Tests
                 foreach (MartialArt art in MartialArtCatalog.All)
                     if (art != old && art.Kind == ArtKind.Attack && ((List<Morpheme>)new List<Morpheme>(Invention.LettersOf(art))).Contains(letter)) { teachers.Add(art.Name); break; }
             JourneyState state = Wanderer(6, teachers.ToArray());
+            state.Join(old.School);                    // 옛 무공은 그 문파 사람에게만 되살아난다
             MartialArt made = Invention.Compose(state, Invention.LettersOf(old), ArtKind.Attack, Invention.Weapons(state)[0], out string problem);
             Assert.AreSame(old, made, problem);
         }

@@ -44,7 +44,7 @@ namespace Jianghu.Unity.Game
         public static JourneyState Read(int slot, StoryLibrary library)
         {
             if (!Has(slot)) return null;
-            try { return JourneySave.Read(File.ReadAllText(PathOf(slot)), StoryLibrary.FindArt, library.Gears, library.GrowthOf); }
+            try { return library.Restore(File.ReadAllText(PathOf(slot))); }
             catch (System.Exception problem) { Debug.LogError("[Save] " + PathOf(slot) + " — " + problem.Message); return null; }
         }
 

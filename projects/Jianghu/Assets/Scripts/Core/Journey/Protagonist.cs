@@ -28,6 +28,9 @@ namespace Jianghu.Core.Journey
         public string Nature { get; private set; }
         public string About { get; private set; }
 
+        /// <summary>처음부터 몸담은 문파들. 비어 있으면 이야기에서 한 곳에 입문한다.</summary>
+        public IReadOnlyList<string> Schools { get; private set; }
+
         /// <summary>자라는 결과 타고난 특성.</summary>
         public Growth Growth { get; private set; }
 
@@ -37,7 +40,7 @@ namespace Jianghu.Core.Journey
         internal static Protagonist Read(TextBlock b) => new Protagonist
         {
             Name = b.Name, Background = b.Get("배경"), Alignment = ParseBackground(b.Get("배경")), Look = b.Get("모습"), PlaceName = b.Get("시작"),
-            Title = b.Get("소개"), Nature = b.Get("성향"), About = string.Join("\n", b.Body), Growth = Growth.Read(b),
+            Title = b.Get("소개"), Nature = b.Get("성향"), About = string.Join("\n", b.Body), Growth = Growth.Read(b), Schools = b.GetList("소속"),
         };
     }
 }

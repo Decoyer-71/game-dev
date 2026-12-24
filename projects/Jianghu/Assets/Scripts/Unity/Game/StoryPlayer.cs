@@ -25,6 +25,8 @@ namespace Jianghu.Unity.Game
         private readonly Dictionary<string, DotActor> cast = new Dictionary<string, DotActor>();
         private readonly Dictionary<string, int> taken = new Dictionary<string, int>();
         private readonly HashSet<string> gone = new HashSet<string>();
+        /// <summary>배경 속 옥좌에 정면으로 앉은 사람. 몸짓도 앉은 채로 한다.</summary>
+        private readonly HashSet<string> throned = new HashSet<string>();
         private readonly Dictionary<string, GameObject> seats = new Dictionary<string, GameObject>();
 
         /// <summary>잠깐 한 몸짓. 그 사람이 다음 말을 하면 풀린다.</summary>
@@ -184,6 +186,7 @@ namespace Jianghu.Unity.Game
             app.Stage.ClearActors();
             foreach (GameObject seat in seats.Values) if (seat != null) Object.Destroy(seat);
             seats.Clear();
+            throned.Clear();
             gesturing.Clear();
             cast.Clear();
             taken.Clear();
@@ -278,12 +281,19 @@ namespace Jianghu.Unity.Game
         {
             gone.Add(who);
             if (!cast.TryGetValue(who, out DotActor actor) || actor == null) { cast.Remove(who); taken.Remove(who); yield break; }
+            bool high = throned.Contains(who);
             Stand(who, actor);
             // 쓰러진 사람은 걸어 나가지 않는다. 거리의 사람은 제 삶으로 돌아간다.
             if (seen && !inField && actor.Rest != DotMotion.Down && actor.Rest != DotMotion.Hurt)
             {
                 actor.Settle(DotMotion.Stand);
-                yield return Walk(actor, Beyond(actor.transform.position, side, who != Me));
+                if (high)                                        // 단 위를 걸어 기둥 뒤로 사라진다
+                {
+                    Vector3 pillar = actor.transform.position + Vector3.left * 1.6f;
+                    yield return Walk(actor, pillar);
+                    if (actor != null) yield return Walk(actor, pillar + new Vector3(-0.7f, 0f, 0.6f));
+                }
+                else yield return Walk(actor, Beyond(actor.transform.position, side, who != Me));
             }
             cast.Remove(who);
             taken.Remove(who);
@@ -294,6 +304,18 @@ namespace Jianghu.Unity.Game
         {
             gone.Remove(who);
             if (!(Placed(who) is DotActor actor)) return;
+            if (seat == "옥좌" && !inField && app.Stage.Throne is Vector3 high && Resources.Load<Texture2D>("Dots/Talk/" + LookOf(who) + "_옥좌") != null)
+            {
+                Stand(who, actor);
+                throned.Add(who);
+                taken.Remove(who);                               // 아래 자리는 다른 사람이 쓴다
+                actor.transform.position = actor.Home = high;
+                actor.Settle(DotMotion.Stand);
+                actor.Face(true);
+                actor.Hold(Strip(who), TalkFrames.Count, TalkFrames["앉음"]);
+                return;
+            }
+            if (seat == "옥좌") seat = "의자";
             Texture2D strip = Strip(who);
             if (strip == null || inField) return;                 // 앉은 그림이 없으면 서서 듣는다
             Stand(who, actor);
@@ -334,12 +356,13 @@ namespace Jianghu.Unity.Game
         {
             gesturing.Remove(who);
             actor.Hold(null);
+            throned.Remove(who);
             if (!seats.TryGetValue(who, out GameObject seat)) return;
             Object.Destroy(seat);
             seats.Remove(who);
         }
 
-        private Texture2D Strip(string who) => Resources.Load<Texture2D>("Dots/Talk/" + LookOf(who));
+        private Texture2D Strip(string who) => Resources.Load<Texture2D>("Dots/Talk/" + LookOf(who) + (throned.Contains(who) ? "_옥좌" : ""));
 
         private void Gesture(string who, string what)
         {
@@ -422,7 +445,10 @@ namespace Jianghu.Unity.Game
                         yield return Walk(fresh, spot);
                     }
                 }
-                if (gesturing.Remove(speaker) && cast.TryGetValue(speaker, out DotActor eased)) eased.Hold(null);
+                if (gesturing.Remove(speaker) && cast.TryGetValue(speaker, out DotActor eased))
+                {
+                    if (throned.Contains(speaker)) eased.Hold(Strip(speaker), TalkFrames.Count, TalkFrames["앉음"]); else eased.Hold(null);
+                }
             }
             string shown = speaker == Me ? app.State.HeroName : speaker;
             yield return talk.Say(shown, look, speaker == Me, runner.Text);
@@ -443,7 +469,7 @@ namespace Jianghu.Unity.Game
             if (name != Me) taken[name] = others;
             DotActor actor = name == Me
                 ? app.Stage.Enter(look, HeroX, true)
-                : app.Stage.Enter(look, 1.1f + others * 0.95f, false, others % 2 == 0 ? 0f : 0.7f);
+                : app.Stage.Enter(look, 1.1f + others * 1.15f, false, others % 2 == 0 ? 0f : 0.7f);
             actor.Rest = DotMotion.Stand;
             cast[name] = actor;
         }

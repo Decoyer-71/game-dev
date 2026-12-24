@@ -16,6 +16,7 @@ namespace Jianghu.Unity.Game
     {
         private readonly Sect sect;
         private readonly Transform about, arts;
+        private Trainee who;
         private bool done;
 
         /// <summary>고른 대련이나 도장깨기. 없으면 null.</summary>
@@ -24,6 +25,7 @@ namespace Jianghu.Unity.Game
         public SectScreen(GameApp app, Sect sect) : base(app, "SectHall")
         {
             this.sect = sect;
+            who = Learners()[0];
             InkUi.Page(Root);
             InkUi.Heading(Root, sect.Name);
             Image left = InkUi.Panel(Root, "Standing", 1f, Cut.Paper);
@@ -35,6 +37,14 @@ namespace Jianghu.Unity.Game
             Button close = InkUi.Button(Root, "CloseSect", "닫기", 24, () => done = true);
             InkUi.Pin(close.gameObject, 1f, 1f, -60, -34, 180, 56, 1f, 1f);
             Refresh();
+        }
+
+        /// <summary>여기서 배울 사람들. 이 문파 사람인 동료와 나 — 내가 배울 수 없는 문파면 동료가 먼저 선다.</summary>
+        private List<Trainee> Learners()
+        {
+            List<Trainee> all = Trainee.All(App).FindAll(t => t.Mate == null || t.Mate.School == sect.Name);
+            if (all.Count > 1 && !App.State.BelongsTo(sect.Name)) { all.Add(all[0]); all.RemoveAt(0); }
+            return all;
         }
 
         private void Refresh()
@@ -51,18 +61,18 @@ namespace Jianghu.Unity.Game
         {
             JourneyState state = App.State;
             bool grudge = sect.HoldsGrudge(state), member = sect.IsMember(state);
-            int books = sect.Books(state);
             Text words = InkUi.Label(about, "About", sect.About, 24, InkUi.Black, TextAnchor.UpperLeft);
             InkUi.Place(words.gameObject, 0, 1, 1, 1, 34, -150, 30, 28);
 
             Fact("사이", grudge ? "원한" : member ? "문하생" : "손님", grudge ? InkUi.Crimson : member ? InkUi.Moss : InkUi.Black, 0);
             Fact("공적", sect.MeritOf(state).ToString(), InkUi.Bronze, 1);
-            Fact("심득", state.Lore.ToString(), InkUi.Slate, 2);
+            Fact("심득", who.Body.Lore + (who.Mate == null ? "" : "   " + who.Name), InkUi.Slate, 2);
             List<string> friends = sect.FriendsOf(state);
             Fact("벗", friends.Count > 0 ? string.Join(" · ", friends) : "없음", friends.Count > 0 ? InkUi.Moss : InkUi.Ash, 3);
 
-            string note = books > 0 ? "빼앗은 비급 " + books + "권. 익힐 무공 하나를 고른다."
-                : grudge ? "이 문파는 다시는 가르치지 않는다."
+            string note = grudge ? "이 문파는 다시는 가르치지 않는다."
+                : who.Mate != null ? who.Name + "의 사문. 공적은 내가 쌓고 심득은 " + who.Name + "의 것이 든다."
+                : !state.BelongsTo(sect.Name) ? "제 문파의 무공만 배운다. 이곳의 동료가 있으면 데려와 가르칠 수 있다."
                 : member ? "문하생은 공적이 절반만 든다."
                 : sect.Friends.Count > 0 ? "공적은 부탁과 대련으로 쌓인다. 벗이 있으면 덜 든다." : "공적은 부탁과 대련으로 쌓인다.";
             Text line = InkUi.Label(about, "Note", note, 21, InkUi.Ash, TextAnchor.UpperLeft);
@@ -97,25 +107,33 @@ namespace Jianghu.Unity.Game
         private void ShowArts()
         {
             JourneyState state = App.State;
-            RectTransform rows = InkUi.Scroll(arts, "Lessons");
+            Transform top = arts;
+            List<Trainee> learners = Learners();
+            if (learners.Count > 1)
+            {
+                Button turn = InkUi.Button(top, "Learner", "배우는 사람   " + who.Name, 23, () => App.StartCoroutine(Roster.Choose(App, "누가 배울까", learners, who, t => { who = t; Refresh(); })), true);
+                InkUi.Pin(turn.gameObject, 0f, 1f, 30, -18, 420, 52, 0f, 1f);
+                top = InkUi.Place(InkUi.Group(arts, "Below"), 0, 0, 1, 1, 0, 0, 0, 76);
+            }
+            RectTransform rows = InkUi.Scroll(top, "Lessons");
             float y = -10f;
             foreach (SectArt each in sect.Arts)
             {
                 SectArt lesson = each;
                 MartialArt art = lesson.Art;
-                LessonBlock block = sect.BlockOf(state, lesson);
-                bool open = block == LessonBlock.None, book = sect.Books(state) > 0;
+                LessonBlock block = sect.BlockOf(state, who.Body, lesson);
+                bool open = block == LessonBlock.None;
                 if (lesson.Ultimate) { y = ShowUltimate(rows, lesson, block, y); continue; }
                 Text name = InkUi.Label(rows, "Name", art.Name, 29, open || block == LessonBlock.Known ? InkUi.Black : InkUi.Ash, TextAnchor.MiddleLeft, true);
                 InkUi.Pin(name.gameObject, 0f, 1f, 34, y - 4, 190, 42, 0f, 1f);
-                AffinityGrade fit = Affinity.Of(state.Alignment, art);
-                Text kind = InkUi.Label(rows, "Kind", (lesson.Secret ? "비전 · " : "") + Describe.Weapon(art.Discipline) + (art.Kind == ArtKind.Attack ? "법" : "") + " · " + (block == LessonBlock.Path ? "배울 수 없음" : Affinity.NameOf(fit)), 21,
+                AffinityGrade fit = Affinity.Of(who.Body.Alignment, art);
+                Text kind = InkUi.Label(rows, "Kind", (lesson.Secret ? "비전 · " : "") + Describe.Weapon(art.Discipline) + (art.Kind == ArtKind.Attack ? "법" : "") + " · " + (block == LessonBlock.Path ? "다른 문파" : Affinity.NameOf(fit)), 21,
                     fit == AffinityGrade.Fit ? InkUi.Moss : fit == AffinityGrade.Strange ? InkUi.Ash : InkUi.Crimson);
                 InkUi.Pin(kind.gameObject, 0f, 1f, 226, y - 4, 300, 42, 0f, 1f);
-                Text cost = InkUi.Label(rows, "Cost", block == LessonBlock.Known ? "이미 익힌 무공" : block == LessonBlock.Path ? "몸에 밴 숨과 거꾸로 도는 무공"
-                    : book ? "비급으로 혼자 익힘" : "공적 " + sect.NeedOf(state, lesson) + "   ·   심득 " + sect.LoreOf(state, lesson) + "   ·   " + Sect.LessonDays + "일", 21, InkUi.Ash);
+                Text cost = InkUi.Label(rows, "Cost", block == LessonBlock.Known ? "이미 익힌 무공" : block == LessonBlock.Path ? "이 문파 사람에게만 전한다"
+                    : "공적 " + sect.NeedOf(state, who.Body, lesson) + "   ·   심득 " + sect.LoreOf(who.Body, lesson) + "   ·   " + Sect.LessonDays + "일", 21, InkUi.Ash);
                 InkUi.Pin(cost.gameObject, 0f, 1f, 34, y - 42, 520, 34, 0f, 1f);
-                Button learn = InkUi.Button(rows, "Learn " + art.Name, open ? (book ? "비급 선택" : "전수") : Reason(block), 23, () => Learn(lesson), open);
+                Button learn = InkUi.Button(rows, "Learn " + art.Name, open ? "전수" : Reason(block), 23, () => Learn(lesson), open);
                 InkUi.Pin(learn.gameObject, 1f, 1f, -40, y - 12, 190, 56, 1f, 1f);
                 learn.interactable = open;
                 Image rule = InkUi.Fill(rows, "Rule", new Color(0f, 0f, 0f, 0.16f));
@@ -141,19 +159,22 @@ namespace Jianghu.Unity.Game
             InkUi.Pin(tale.gameObject, 0f, 1f, 48, y - 100, 700, 34, 0f, 1f);
             StoryScene trial = App.Library.SceneOf(sect.TrialScene);
             bool ready = block == LessonBlock.Trial && App.Library.IsReady(trial, App.State);
-            Button ask = InkUi.Button(rows, "Trial", block == LessonBlock.Trial ? ready ? "시험" : "며칠 뒤" : block == LessonBlock.Merit ? "공적 " + sect.NeedOf(App.State, lesson) : Reason(block), 23, () => { Chosen = trial; done = true; }, ready);
-            InkUi.Pin(ask.gameObject, 1f, 1f, -46, y - 22, 180, 56, 1f, 1f);
-            ask.interactable = ready;
+            bool inherit = block == LessonBlock.None;          // 동료는 시험 대신 제 무공을 깊이 닦아 물려받는다
+            string word = inherit ? "전수   심득 " + sect.LoreOf(who.Body, lesson) : block == LessonBlock.Trial ? ready ? "시험" : "며칠 뒤" : block == LessonBlock.Merit ? "공적 " + sect.NeedOf(App.State, who.Body, lesson)
+                : block == LessonBlock.Lore ? "심득 " + sect.LoreOf(who.Body, lesson) : Reason(block);
+            Button ask = InkUi.Button(rows, "Trial", word, 23, () => { if (inherit) Learn(lesson); else { Chosen = trial; done = true; } }, ready || inherit);
+            InkUi.Pin(ask.gameObject, 1f, 1f, -46, y - 22, inherit ? 230 : 180, 56, 1f, 1f);
+            ask.interactable = ready || inherit;
             return y - 168f;
         }
 
-        private static string Reason(LessonBlock block) => block == LessonBlock.Known ? "익힘" : block == LessonBlock.Grudge ? "원한" : block == LessonBlock.MembersOnly ? "문하생 전용" : block == LessonBlock.SecretFirst ? "비전 먼저" : block == LessonBlock.Path ? "다른 길" : block == LessonBlock.Merit ? "공적 부족" : "심득 부족";
+        private static string Reason(LessonBlock block) => block == LessonBlock.Known ? "익힘" : block == LessonBlock.Grudge ? "원한" : block == LessonBlock.MembersOnly ? "문하생 전용" : block == LessonBlock.SecretFirst ? "비전 먼저" : block == LessonBlock.Path ? "다른 문파" : block == LessonBlock.Depth ? Sect.UltimateStage + "성 먼저" : block == LessonBlock.Merit ? "공적 부족" : "심득 부족";
 
         private void Learn(SectArt lesson)
         {
-            LearnedArt art = sect.Teach(App.State, lesson);
+            LearnedArt art = sect.Teach(App.State, who.Body, lesson);
             Sound.Play("finisher", 0.5f, 1.2f);
-            App.Announce(new[] { "무공을 배웠다 — " + art.Art.Name });
+            App.Announce(new[] { (who.Mate == null ? "" : who.Name + " · ") + "무공을 배웠다 — " + art.Art.Name });
             Refresh();
         }
 

@@ -131,6 +131,8 @@ GPT 는 **동작마다 그림 한 장**을 낸다. Claude 가 `AgentScripts/dots
 
 ### 2-2. 막기와 회피
 
+`Resources/Dots/Talk/<시트>_옥좌.png` — 배경에 그려진 높은 자리에 정면으로 앉은 몸짓 여섯(차례는 Talk 와 같다). `python AgentScripts/dots/pack_dots.py strip <원본> <결과> 6 82 0`. 무대의 `set.txt` 에 `옥좌 가로 높이 깊이` 를 적고 이야기에서 `> 앉음 <사람> / 옥좌` 로 앉힌다. 의자는 배경 그림의 것이므로 따로 그리지 않는다.
+
 `Resources/Dots/Defend/<시트>.png` — 첫 줄 막기, 둘째 줄 회피. 원본은 `ArtDrafts/raw/defend/<영문 이름>/{block,evade}.png`(한 줄에 다섯, **첫 사람은 늘 「겨눔」** — 크기를 재는 자, 버린다) → `python AgentScripts/dots/bake_defends.py`. 사람을 더하려면 그 파일의 `WHO` 에 한 줄. 시트가 없는 사람은 몸을 기울이는 것으로 대신한다. 재생은 `BattleScreen.Defend.cs` — 막으면 병기가 맞닿는 자리에서 불티와 쇳소리가 나며 밀려나고, 피하면 잔영을 남기고 비켜서고, 크게 맞으면 뒤로 날아간다. ⚠ 막거나 피한 순간에 큰 이펙트를 얹으면 몸짓이 가린다(2026-12-24 밟음).
 
 ### 2-3. 오프닝
@@ -150,6 +152,10 @@ GPT 는 **동작마다 그림 한 장**을 낸다. Claude 가 `AgentScripts/dots
 ### 2-5. 장비 아이콘
 
 `Resources/Gear/<그림>.png` 한 점에 한 장. GPT 가 4×4 로 그린 판(`ArtDrafts/raw/gear/gear_1~4.png`)을 `python AgentScripts/dots/cut_gear.py ArtDrafts/raw/gear` 가 자른다. 장비의 이름과 그림 이름이 다르면 `Story/items.txt` 의 `그림:` 에 적는다. 등급의 빛깔 · 패 · 능력 줄은 `Game/GearView.cs` 한 곳이 정하고 장비 · 가게 · 만상비 · 전리품 화면이 함께 쓴다.
+
+특성 문양은 `Resources/Traits/<특성 이름>.png`. GPT 가 4×4 판(`ArtDrafts/raw/trait/trait_1~2.png`)으로 그리고 `python AgentScripts/dots/cut_gear.py ArtDrafts/raw/trait traits` 가 자른다. 새 특성을 적으면 문양도 하나 그린다. 카드는 `Game/GrowthView.cs`.
+
+흉상을 도트로 옮기면 **눈의 흰자가 살빛에 묻히기 쉽다**(위지헌 · 강운, 2026-12-24 사용자 발견). 새 흉상은 눈을 크게 열어 보고, 묻힌 칸은 `AgentScripts/dots/fix_eye.py` 에 적어 칠한다.
 
 ## 3. 무대
 

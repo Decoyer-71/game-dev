@@ -36,6 +36,9 @@ namespace Jianghu.Unity.Stage
     public sealed class PaintedSet
     {
         public string Folder;
+        /// <summary>배경 그림 속 높은 자리에 앉은 사람의 발이 놓이는 곳. 배치의 <c>옥좌 가로 높이 깊이</c>. 없으면 null.</summary>
+        public Vector3? Throne { get; private set; }
+
         public readonly List<PaintedLayer> Layers = new List<PaintedLayer>();
         public readonly List<StageLamp> Lamps = new List<StageLamp>();
 
@@ -78,6 +81,7 @@ namespace Jianghu.Unity.Stage
             {
                 case "카메라": set.Pull = Number(w[1]); break;
                 case "바닥": FloorTile = Number(w[1]); if (w.Length > 3 && w[2] == "젖음") Wet = Number(w[3]); break;
+                case "옥좌": Throne = Point(w, 1); break;
                 case "등불": Lamps.Add(ReadLamp(w)); break;
                 case "그림":
                     Vector3 at = Point(w, 2);

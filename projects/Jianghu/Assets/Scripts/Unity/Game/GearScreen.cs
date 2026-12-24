@@ -15,6 +15,9 @@ namespace Jianghu.Unity.Game
         private const float TileSize = 100f, Gap = 12f;
 
         private readonly Transform body, tabs, shelf, sheet;
+        private readonly RawImage figure;
+        private Trainee who;
+        private JourneyState Mine => who.Body;
         private GearItem chosen;
         private int filter = -1;                // 자리. 음수면 모두
         private bool done;
@@ -23,13 +26,9 @@ namespace Jianghu.Unity.Game
 
         public GearScreen(GameApp app) : base(app, "Pack")
         {
+            who = Trainee.Me(app);
             InkUi.Page(Root);
-            Texture2D bust = DotSheet.LoadPortrait(app.HeroFace);
-            if (bust != null)
-            {
-                RawImage figure = InkUi.Picture(Root, "Body", bust);
-                InkUi.Pin(figure.gameObject, 0f, 0f, 440, 120, 660f * bust.width / bust.height, 660, 0.5f, 0f);
-            }
+            figure = InkUi.Picture(Root, "Body", null);
             InkUi.Heading(Root, "장비");
             Button close = InkUi.Button(Root, "ClosePack", "닫기", 24, () => done = true);
             InkUi.Pin(close.gameObject, 1f, 1f, -60, -34, 180, 56, 1f, 1f);
@@ -41,9 +40,26 @@ namespace Jianghu.Unity.Game
             tabs = InkUi.Pin(InkUi.Group(back.transform, "Tabs"), 0f, 1f, 30, -22, 880, 48, 0f, 1f);
             shelf = InkUi.Place(InkUi.Group(back.transform, "Shelf"), 0, 0, 1, 1, 26, 286, 14, 80);
             sheet = InkUi.Place(InkUi.Group(back.transform, "Sheet"), 0, 0, 1, 0, 26, 18, 26, -276);
-            List<GearItem> items = GearView.Sorted(app.State);
-            if (items.Count > 0) chosen = items[0];
+            Look(who);
+        }
+
+        /// <summary>이 사람이 지닌 것을 펼친다.</summary>
+        private void Look(Trainee whom)
+        {
+            who = whom;
+            Texture2D bust = DotSheet.LoadPortrait(who.Look);
+            figure.texture = bust;
+            figure.enabled = bust != null;
+            if (bust != null) InkUi.Pin(figure.gameObject, 0f, 0f, 440, 120, 660f * bust.width / bust.height, 660, 0.5f, 0f);
+            Roster.Switch(App, Root, who, 600f, Look);
+            ChooseFirst();
             Refresh();
+        }
+
+        private void ChooseFirst()
+        {
+            List<GearItem> items = GearView.Sorted(Mine);
+            chosen = items.Count > 0 ? items[0] : null;
         }
 
         private void Refresh()
@@ -56,7 +72,7 @@ namespace Jianghu.Unity.Game
 
         private void ShowWorn()
         {
-            JourneyState state = App.State;
+            JourneyState state = Mine;
             UiFactory.Clear(body);
             for (int i = 0; i < Gear.SlotNames.Length; i++)
             {
@@ -110,13 +126,13 @@ namespace Jianghu.Unity.Game
             RectTransform rows = InkUi.Scroll(shelf, "Rows");
             Transform raised = null;
             int at = 0;
-            foreach (GearItem each in GearView.Sorted(App.State))
+            foreach (GearItem each in GearView.Sorted(Mine))
             {
                 if (filter >= 0 && (int)each.Origin.Slot != filter) continue;
                 GearItem item = each;
                 Shard tile = GearView.Tile(rows, "Item" + at, item.Origin, item.Grade, TileSize, () => { chosen = item; Refresh(); });
                 InkUi.Pin(tile.gameObject, 0f, 1f, 4 + at % Across * (TileSize + Gap), -6 - at / Across * (TileSize + Gap), TileSize, TileSize, 0f, 1f);
-                if (App.State.IsWorn(item)) InkUi.Chip(tile.transform, "착용", 2f, TileSize - 26f, InkUi.Gold, 24f);
+                if (Mine.IsWorn(item)) InkUi.Chip(tile.transform, "착용", 2f, TileSize - 26f, InkUi.Gold, 24f);
                 if (item == chosen)
                 {
                     tile.Light(true, false, false);
@@ -138,7 +154,7 @@ namespace Jianghu.Unity.Game
         {
             UiFactory.Clear(sheet);
             if (chosen == null) return;
-            GearItem item = chosen, beside = App.State.WornBeside(item);
+            GearItem item = chosen, beside = Mine.WornBeside(item);
             Image rule = InkUi.Fill(sheet, "Rule", new Color(0.2f, 0.18f, 0.16f, 0.35f));
             InkUi.Place(rule.gameObject, 0, 1, 1, 1, 4, -2, 4, 0);
             Shard big = GearView.Tile(sheet, "Chosen", item.Origin, item.Grade, 168f, null);
@@ -156,15 +172,39 @@ namespace Jianghu.Unity.Game
                 Text now = InkUi.Label(sheet, "Beside", "지금 찬 것   " + beside.Name, 21, GearView.Ink(beside.Grade), TextAnchor.MiddleLeft);
                 InkUi.Pin(now.gameObject, 0f, 1f, 204, -196, 480, 34, 0f, 1f);
             }
+            ShowHandOver(item);
             bool worn = beside == item;
             if (worn && !JourneyState.CanTakeOff(item)) return;
             Button act = InkUi.Button(sheet, worn ? "TakeOff" : "Wear", worn ? "해제" : "착용", 27, () =>
             {
-                if (worn) App.State.TakeOff(item); else App.State.Wear(item);
+                if (worn) Mine.TakeOff(item); else Mine.Wear(item);
                 Sound.Play(worn ? "cancel" : "heft", 0.7f);
                 Refresh();
             }, !worn);
             InkUi.Pin(act.gameObject, 1f, 0f, -10, 34, 190, 68, 1f, 0f);
+        }
+
+        /// <summary>내 것은 동료에게 건네고, 건넨 것은 돌려받는다. 동료가 들고 온 병기는 가져올 수 없다.</summary>
+        private void ShowHandOver(GearItem item)
+        {
+            List<Trainee> all = Trainee.All(App);
+            if (all.Count < 2 || !Mine.CanHandOver(item) || (who.Mate != null && who.Mate.Owns(item))) return;
+            Button give = InkUi.Button(sheet, "HandOver", who.Mate == null ? "건네기" : "돌려받기", 24, () =>
+            {
+                if (who.Mate != null) { Hand(item, all[0]); return; }
+                all.RemoveAt(0);
+                App.StartCoroutine(Roster.Choose(App, "누구에게 건넬까", all, null, to => Hand(item, to)));
+            });
+            InkUi.Pin(give.gameObject, 1f, 0f, -10, 112, 190, 56, 1f, 0f);
+        }
+
+        private void Hand(GearItem item, Trainee to)
+        {
+            Mine.HandOver(item, to.Body);
+            Sound.Play("heft", 0.7f);
+            App.Announce(new[] { item.Name + " → " + to.Name });
+            ChooseFirst();
+            Refresh();
         }
 
         public IEnumerator Run()

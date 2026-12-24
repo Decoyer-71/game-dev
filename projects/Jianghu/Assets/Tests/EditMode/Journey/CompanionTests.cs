@@ -160,20 +160,175 @@ namespace Jianghu.Tests.Journey
         }
 
         [Test]
-        public void 동료는_주인공을_따라_자라고_지기가_되어야_절초를_싣는다()
+        public void 지기가_되어야_합공에_절초를_싣는다()
         {
             StoryLibrary library = StoryContentTests.Load();
             JourneyState state = Friends(library, "하연");
             Companion who = library.CompanionOf("하연");
-            LiveAlly early = who.ToAlly(state);
-            Assert.IsNotNull(early.Signature);
+            Assert.IsNotNull(who.ToAlly(state).Signature);
             state.SetMark(Bond.MarkOf("하연"), 7);
             Assert.IsNull(who.ToAlly(state).Signature);
-            state.Learn(MartialArtCatalog.ByName("절정검법"));
-            state.EarnLore(4000);
-            foreach (LearnedArt art in new List<LearnedArt>(state.Arts)) while (state.CanTrain(art)) state.Train(art);
-            LiveAlly late = who.ToAlly(state);
-            Assert.Greater(late.Fighter.Loadout.Attack.Stage, early.Fighter.Loadout.Attack.Stage);
+        }
+
+        [Test]
+        public void 동료는_나와_같은_규칙으로_저_혼자_자란다()
+        {
+            StoryLibrary library = StoryContentTests.Load();
+            JourneyState state = Friends(library, "하연");
+            Companion who = library.CompanionOf("하연");
+            JourneyState body = who.BodyIn(state);
+            Assert.AreEqual(state.Level, body.Level);
+            int health = body.WholeStats.MaxHealth, stage = body.EquippedIn(ArtKind.Attack).Stage, mine = state.Lore, day = state.Day;
+            body.EarnExp(4000);
+            Assert.Greater(body.Level, state.Level);
+            Assert.Greater(body.WholeStats.MaxHealth, health);
+            body.EarnLore(200);
+            Assert.Greater(body.TrainEvenly(), 0);
+            Assert.Greater(body.EquippedIn(ArtKind.Attack).Stage, stage);
+            Assert.AreEqual(mine, state.Lore, "동료의 수련에 내 심득이 들었다.");
+            Assert.AreEqual(day, state.Day);
+            Assert.AreEqual(body.EquippedIn(ArtKind.Attack).Stage, who.ToAlly(state).Fighter.Loadout.Attack.Stage);
+        }
+
+        [Test]
+        public void 동료의_성장은_저장했다_되살려도_같다()
+        {
+            StoryLibrary library = StoryContentTests.Load();
+            JourneyState state = Friends(library, "하연", "당 할멈");
+            foreach (string name in new[] { "하연", "당 할멈" })
+            {
+                JourneyState body = library.CompanionOf(name).BodyIn(state);
+                body.EarnExp(900); body.EarnLore(77); body.TrainEvenly();
+            }
+            string text = JourneySave.Write(state);
+            JourneyState back = library.Restore(text);
+            Assert.AreEqual(text, JourneySave.Write(back));
+            foreach (string name in new[] { "하연", "당 할멈" })
+            {
+                JourneyState before = library.CompanionOf(name).BodyIn(state), after = library.CompanionOf(name).BodyIn(back);
+                Assert.AreEqual(before.Level, after.Level);
+                Assert.AreEqual(before.Lore, after.Lore);
+                Assert.AreEqual(before.WholeStats.Attack, after.WholeStats.Attack);
+                Assert.AreEqual(before.Tactics.Count, after.Tactics.Count);
+                Assert.AreEqual(before.EquippedIn(ArtKind.Attack).Stage, after.EquippedIn(ArtKind.Attack).Stage);
+            }
+        }
+
+        [Test]
+        public void 동료는_제_문파의_연무장에서_배우고_깊이_닦으면_비기를_물려받는다()
+        {
+            StoryLibrary library = StoryContentTests.Load();
+            JourneyState state = Playthrough.Begin(library, "마교", 5u);
+            JourneyState body = library.CompanionOf("하연").BodyIn(state);
+            Sect hwasan = null;
+            foreach (Sect sect in library.Sects) if (sect.Name == "화산파") hwasan = sect;
+            state.SetMark(Sect.MeritMark("화산파"), 999);
+            body.EarnLore(999);
+            foreach (SectArt lesson in hwasan.Arts)
+            {
+                if (lesson.Ultimate) continue;
+                Assert.AreEqual(LessonBlock.Path, hwasan.BlockOf(state, state, lesson));
+                LessonBlock block = hwasan.BlockOf(state, body, lesson);
+                if (block == LessonBlock.Known) continue;
+                Assert.AreEqual(LessonBlock.None, block, lesson.Art.Name);
+                hwasan.Teach(state, body, lesson);
+            }
+            SectArt secret = null;
+            foreach (SectArt lesson in hwasan.Arts) if (lesson.Ultimate) secret = lesson;
+            Assert.AreEqual(LessonBlock.Depth, hwasan.BlockOf(state, body, secret));
+            LearnedArt first = body.EquippedIn(ArtKind.Attack);
+            body.EarnLore(999);
+            while (first.Stage < Sect.UltimateStage) body.Train(first);
+            Assert.AreEqual(LessonBlock.None, hwasan.BlockOf(state, body, secret));
+            hwasan.Teach(state, body, secret);
+            Assert.IsNotNull(body.Find(secret.Art.Name));
+        }
+
+        [Test]
+        public void 연무장이_먼_문파의_동료는_사문_무공을_되살린다()
+        {
+            StoryLibrary library = StoryContentTests.Load();
+            JourneyState state = Playthrough.Begin(library, "정파", 5u);
+            Companion hall = library.CompanionOf("하연");
+            Assert.IsEmpty(Heritage.Of(library, hall, hall.BodyIn(state)), "화산파의 무공은 화산에 가서 배운다.");
+            Companion who = library.CompanionOf("당 할멈");
+            JourneyState body = who.BodyIn(state);
+            List<MartialArt> left = Heritage.Of(library, who, body);
+            Assert.IsNotEmpty(left);
+            body.EarnLore(-999);
+            Assert.IsFalse(Heritage.CanRecover(body, left[0]));
+            body.EarnLore(Heritage.Lore);
+            Heritage.Recover(body, left[0]);
+            Assert.AreEqual(0, body.Lore);
+            Assert.IsFalse(Heritage.Of(library, who, body).Contains(left[0]));
+        }
+
+        [Test]
+        public void 건넨_장비는_떠날_때_돌아오고_제_병기는_가지고_간다()
+        {
+            StoryLibrary library = StoryContentTests.Load();
+            JourneyState state = Friends(library, "하연");
+            Companion who = library.CompanionOf("하연");
+            JourneyState body = who.BodyIn(state);
+            Gear hat = null;
+            foreach (Gear gear in library.Gears.Values) if (gear.Slot == GearSlot.Hat && !gear.Keepsake) { hat = gear; break; }
+            state.Take(hat);
+            GearItem item = null;
+            foreach (GearItem each in state.Items) if (each.Origin == hat) item = each;
+            int before = state.Items.Count;
+            state.HandOver(item, body);
+            Assert.AreEqual(before - 1, state.Items.Count);
+            body.Wear(item);
+            who.SetWith(state, false);
+            Assert.AreEqual(before, state.Items.Count);
+            foreach (GearItem each in state.Items) Assert.IsFalse(who.Owns(each) && each.Origin.Name == "화산 매화검");
+        }
+
+        /// <summary>벗이 되어 말을 걸면 저마다 따라나서는 자리가 열리고, 끝까지 들으면 곁에 선다.</summary>
+        [Test]
+        public void 벗이_되면_어느_동료든_청해서_함께_걷는다([Values("정파", "사파", "마교")] string side)
+        {
+            StoryLibrary library = StoryContentTests.Load();
+            foreach (Companion who in library.Companions)
+            {
+                JourneyState state = Playthrough.Begin(library, side, 5u);
+                state.PassDays(30);
+                foreach (Dantian each in new[] { Dantian.Upper, Dantian.Middle, Dantian.Lower }) state.Deepen(each, 300);      // 셋은 비무에서 이겨야 따라나선다
+                state.SetMark(Bond.MarkOf(who.Name), 8);
+                foreach (string told in new[] { "둘째수_전함", "노_전함", "부목_전함", "열아홉_이음", "적심_이음" }) state.SetMark(told, 1);
+                foreach (MartialArt art in SecretArts.All) state.SetMark(art.Name + "_이음", 1);
+                foreach (Passerby each in library.Folk)
+                {
+                    if (library.CompanionOf(each) != who || who.IsWith(state)) continue;
+                    state.Place = each.PlaceName;
+                    if (!library.FolkAt(state).Contains(each)) continue;
+                    foreach (StoryScene topic in library.TopicsOf(each, state))
+                        for (uint seed = 1; seed <= 12 && !who.IsWith(state); seed++) Playthrough.For(state).Tell(library, topic, new Jianghu.Core.Rng.XorShiftRandom(seed));
+                }
+                Assert.IsTrue(who.IsWith(state), side + " · " + who.Name);
+            }
+        }
+
+        /// <summary>이름난 문파마다 적어도 한 사람은 함께 걸을 수 있다. 누구의 이야기에서든 청하는 자리가 열린다.</summary>
+        [Test]
+        public void 문파마다_영입할_동료가_있다()
+        {
+            StoryLibrary library = StoryContentTests.Load();
+            var covered = new HashSet<string>();
+            foreach (Companion who in library.Companions) covered.Add(who.School);
+            foreach (MartialArt art in SecretArts.All) Assert.IsTrue(covered.Contains(art.School), art.School);
+        }
+
+        [Test]
+        public void 셋째_동료부터는_자리가_날_때까지_쉰다()
+        {
+            StoryLibrary library = StoryContentTests.Load();
+            JourneyState state = Friends(library, "하연", "원정", "당 할멈", "열아홉");
+            Assert.AreEqual(2, library.Party(state).Count);
+            state.Place = "소림사";
+            int beside = 0;
+            foreach (Passerby each in library.FolkAt(state)) if (library.CompanionOf(each) is Companion who && library.IsBeside(who, state)) beside++;
+            Assert.AreEqual(2, beside);
         }
 
         /// <summary>셋이 나서는 싸움은 누구와 가도 해볼 만하고, 누구와 가도 질 수 있다.</summary>
