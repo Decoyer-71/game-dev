@@ -246,7 +246,7 @@ namespace Jianghu.Unity.Game
         }
     }
 
-    /// <summary>주인공 곁에 늘어서는 동료 한 사람 — 얼굴 · 체력. 기세가 차면 합공 단추가 된다.</summary>
+    /// <summary>주인공 곁에 늘어서는 동료 한 사람 — 얼굴 · 체력 · 제 기세. 내 기세가 차면 합공 단추가 된다.</summary>
     internal sealed class AllyPlate
     {
         private const float Wide = 330f, Tall = 68f;
@@ -254,7 +254,7 @@ namespace Jianghu.Unity.Game
         private readonly CombatResolver.LiveBattle battle;
         private readonly int index;
         private readonly GameObject root, call;
-        private readonly Gauge gauge;
+        private readonly Gauge gauge, spirit;
         private readonly Text health;
         private readonly CanvasGroup group;
         private readonly Button button;
@@ -274,7 +274,9 @@ namespace Jianghu.Unity.Game
             health = InkUi.Label(root.transform, "Rest", "", 22, InkUi.Paper, TextAnchor.LowerRight, true).Outlined();
             InkUi.Pin(health.gameObject, 0f, 0f, 236, 28, 70, 30, 1f, 0f);
             gauge = InkUi.Bar(root.transform, "Health", InkUi.Blood);
-            InkUi.Pin(gauge.gameObject, 0f, 0f, 80, 16, 156, 10, 0f, 0f);
+            InkUi.Pin(gauge.gameObject, 0f, 0f, 80, 19, 156, 9, 0f, 0f);
+            spirit = InkUi.Bar(root.transform, "Spirit", InkUi.Gold);          // 차면 스스로 절초를 쓴다
+            InkUi.Pin(spirit.gameObject, 0f, 0f, 80, 9, 156, 6, 0f, 0f);
             call = InkUi.Group(root.transform, "Call");
             InkUi.Pin(call, 1f, 0.5f, -12, 0, 74, 56, 1f, 0.5f);
             Text unison = InkUi.Label(call.transform, "Word", "합공", 25, InkUi.Gold, TextAnchor.UpperCenter, true).Outlined();
@@ -294,6 +296,7 @@ namespace Jianghu.Unity.Game
         public void Refresh(bool now)
         {
             Show(battle.AllyHealth(index), now);
+            spirit.Set(battle.AllySpirit(index) / (float)CombatResolver.LiveBattle.MaxMomentum, now);
             bool ready = battle.CanUseUnison(index);
             button.interactable = ready;
             call.SetActive(ready);
@@ -493,7 +496,7 @@ namespace Jianghu.Unity.Game
         {
             root = InkUi.Group(parent, "Crisis");
             MartialArt art = battle.CrisisArt;
-            int threatened = battle.CrisisAllyIndex, count = answers.Length + (threatened >= 0 ? 1 : 0);
+            int threatened = battle.CrisisAllyIndex;
 
             // 왼쪽은 등을 보인 주인공, 오른쪽 가운데는 작은 적의 자리다. 이름은 그 위 빈 하늘에 쓴다.
             GameObject sky = InkUi.Group(root.transform, "Sky");
@@ -527,18 +530,41 @@ namespace Jianghu.Unity.Game
             InkUi.Place(tell.gameObject, 0, 1, 1, 1, 20, -300, 20, 250);
 
             // 넷이면 칸이 좁다. 그림과 글자를 한 치수씩 줄인다.
+            this.battle = battle;
+            this.answers = answers;
+            Lay(threatened >= 0);
+        }
+
+        private readonly CombatResolver.LiveBattle battle;
+        private readonly (CrisisAnswer answer, string label, ArtKind needs, string missing)[] answers;
+        private readonly List<GameObject> laid = new List<GameObject>();
+
+        /// <summary>노려진 동료가 직접 받는가. 거짓이면 내가 나서서 대신 받는다.</summary>
+        public bool MateStands { get; private set; }
+
+        /// <summary>답 셋을 늘어놓는다. 동료가 노려졌으면 넷째 칸에서 받을 사람을 바꾼다.</summary>
+        private void Lay(bool mateStands)
+        {
+            foreach (GameObject old in laid) UnityEngine.Object.Destroy(old);
+            laid.Clear();
+            MateStands = mateStands;
+            int threatened = battle.CrisisAllyIndex, count = answers.Length + (threatened >= 0 ? 1 : 0);
+            LiveAlly mate = threatened >= 0 ? battle.AllyAt(threatened) : null;
+            Combatant stands = mateStands ? mate.Fighter : battle.Hero;
             bool tight = count > 3;
             float left = tight ? 90f : 122f, edge = tight ? -8f : -30f;
             for (int i = 0; i < count; i++)
             {
                 int index = i;
-                // 마지막 칸은 노려진 동료의 것이다. 제 버릇대로 받는다.
-                LiveAlly trusted = i == answers.Length ? battle.AllyAt(threatened) : null;
-                CrisisAnswer answer = trusted != null ? trusted.Knack : answers[i].answer;
-                string backing = trusted != null ? trusted.Fighter.Name : battle.Hero.Loadout.SlotOf(answers[i].needs)?.Art.Name, missing = trusted != null ? "" : answers[i].missing;
-                Button button = InkUi.Button(root.transform, trusted != null ? "AnswerEntrust" : "Answer" + answer, trusted != null ? "맡기기" : answers[i].label, tight ? 32 : 37, () => Choose(index), backing != null);
+                bool swap = i == answers.Length;
+                CrisisAnswer answer = swap ? CrisisAnswer.Block : answers[i].answer;
+                // 제 버릇이면 받쳐 줄 무공이 없어도 몸이 먼저 안다.
+                string backing = swap ? (mateStands ? battle.Hero.Name : mate.Fighter.Name) : stands.Loadout.SlotOf(answers[i].needs)?.Art.Name ?? (mateStands && mate.Knack == answer ? "몸에 밴 버릇" : null);
+                string missing = swap ? "" : answers[i].missing;
+                Button button = InkUi.Button(root.transform, swap ? "AnswerSwap" : "Answer" + answer, swap ? (mateStands ? "나서기" : "맡기기") : answers[i].label, tight ? 32 : 37, () => Choose(index), backing != null);
+                laid.Add(button.gameObject);
                 BattleHud.PlaceAction(button, i, 158, count);
-                RawImage icon = InkUi.Icon(button.transform, answer == CrisisAnswer.Block ? Glyph.Guard : answer == CrisisAnswer.Dodge ? Glyph.Dodge : Glyph.Parry);
+                RawImage icon = InkUi.Icon(button.transform, swap ? Glyph.Bond : answer == CrisisAnswer.Block ? Glyph.Guard : answer == CrisisAnswer.Dodge ? Glyph.Dodge : Glyph.Parry);
                 InkUi.Pin(icon.gameObject, 0f, 0.5f, tight ? 6 : 12, 2, tight ? 78 : 96, tight ? 78 : 96, 0f, 0.5f);
                 InkUi.Pin(InkUi.Key(button.transform, (i + 1).ToString(), 24f), 0f, 0f, tight ? 60 : 84, 32, 24, 24, 0f, 0f);
 
@@ -555,6 +581,7 @@ namespace Jianghu.Unity.Game
                 InkUi.Place(rule.gameObject, 0, 1, 1, 1, left, -78, -edge, 77);
                 float at = left;
                 if (backing == null) InkUi.Chip(button.transform, "위력 반감", at, 34f, Missing, 32f);
+                else if (swap) InkUi.Chip(button.transform, mateStands ? "내가 대신" : "동료가 직접", at, 34f, InkUi.Gold, 32f);
                 else foreach (string kind in CrisisRule.StrongForms(answer)) at = InkUi.Chip(button.transform, kind, at, 34f, InkUi.Jade, 32f);
             }
         }
@@ -605,7 +632,13 @@ namespace Jianghu.Unity.Game
             return disc;
         }
 
-        public void Choose(int index) => Chosen = index;
+        public void Choose(int index)
+        {
+            if (index < answers.Length) { Chosen = index; return; }
+            Sound.Play("cursor", 0.7f);
+            Lay(!MateStands);
+        }
+
         public void Close() => UnityEngine.Object.Destroy(root);
     }
 }

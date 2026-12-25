@@ -70,6 +70,72 @@ namespace Jianghu.Tests.Journey
             Assert.IsTrue(stood && trusted);
         }
 
+        /// <summary>이 살초는 비켜야 하는 무거운 초식이라 막으면 부러진다.</summary>
+        [Test]
+        public void 노려진_동료에게_답을_일러_준다()
+        {
+            for (uint seed = 1; seed < 40; seed++)
+            {
+                CombatResolver.LiveBattle battle = Start(seed, 2, CrisisAnswer.Clash);
+                while (battle.Phase == LiveBattlePhase.Fighting) battle.Step();
+                if (battle.Phase != LiveBattlePhase.Crisis || battle.CrisisAllyIndex < 0) continue;
+                int marked = battle.CrisisAllyIndex, mine = battle.HeroHealth;
+                Assert.AreEqual(CrisisGrade.Bad, battle.GradeOfAlly(CrisisAnswer.Block));
+                Assert.IsFalse(battle.AllyKnows(marked, CrisisAnswer.Dodge));
+                Assert.AreEqual(CrisisGrade.Fair, battle.GradeOfAlly(CrisisAnswer.Dodge), "경공이 없는데 온전히 비켰다");
+                Assert.AreEqual(CrisisGrade.Fair, battle.GradeOfAlly(CrisisAnswer.Clash));
+                IReadOnlyList<CombatLogEntry> log = battle.Entrust(CrisisAnswer.Clash);
+                Assert.AreEqual(mine, battle.HeroHealth, "동료가 받았는데 내가 다쳤다");
+                Assert.IsTrue(battle.AllyHealth(marked) <= 0 || log[log.Count - 1].Note.StartsWith("[반격]"), "맞받아친 기록이 없다");
+                return;
+            }
+            Assert.Fail("동료를 노린 살초가 한 번도 없었다");
+        }
+
+        [Test]
+        public void 동료는_제_기세가_차면_제_절초를_쓴다()
+        {
+            for (uint seed = 1; seed < 60; seed++)
+            {
+                CombatResolver.LiveBattle battle = Start(seed, 0);
+                while (!battle.IsOver && !battle.CanUseAllyFinisher(0)) battle.Step();
+                if (battle.IsOver) continue;
+                int mine = battle.Momentum, other = battle.AllySpirit(1);
+                IReadOnlyList<CombatLogEntry> log = battle.UseAllyFinisher(0);
+                Assert.AreEqual("벗1", log[0].ActorName);
+                Assert.IsTrue(log[0].Note.StartsWith("[절초]") && log[0].Damage > 0);
+                Assert.AreEqual(0, battle.AllySpirit(0));
+                Assert.AreEqual(mine, battle.Momentum, "동료의 절초가 내 기세를 썼다");
+                Assert.AreEqual(other, battle.AllySpirit(1));
+                Assert.IsFalse(battle.CanUseAllyFinisher(0));
+                Assert.Throws<InvalidOperationException>(() => battle.UseAllyFinisher(0));
+                return;
+            }
+            Assert.Fail("동료의 기세가 한 번도 차지 않았다");
+        }
+
+        [Test]
+        public void 약손의_절초는_모두를_돌본다()
+        {
+            for (uint seed = 1; seed < 60; seed++)
+            {
+                var foes = new[] { new LiveFoe(Man("적0", "벌중도법")), new LiveFoe(Man("적1", "벌중도법")) };
+                var allies = new[] { new LiveAlly(Man("의원", "절정검법", "양화신공"), role: FormationRole.Mender) };
+                var battle = new CombatResolver.LiveBattle(Man("나", "절정검법"), foes, new XorShiftRandom(seed), 0, null, allies);
+                while (!battle.IsOver && !battle.CanUseAllyFinisher(0)) battle.Step();
+                if (battle.IsOver || battle.HeroHealth >= battle.Hero.Stats.MaxHealth) continue;
+                Assert.AreEqual(ArtKind.Internal, battle.AllyFinisherKind(0));
+                bool hurt = battle.HeroHealth * 100 / battle.Hero.Stats.MaxHealth < 70 || battle.AllyHealth(0) * 100 / battle.AllyAt(0).Fighter.Stats.MaxHealth < 70;
+                Assert.AreEqual(hurt ? 0 : -1, battle.EagerAlly(), "돌볼 사람이 없으면 아껴 둔다");
+                int before = battle.HeroHealth, foe = battle.FoeHealth(0) + battle.FoeHealth(1);
+                battle.UseAllyFinisher(0);
+                Assert.Greater(battle.HeroHealth, before);
+                Assert.AreEqual(foe, battle.FoeHealth(0) + battle.FoeHealth(1));
+                return;
+            }
+            Assert.Fail("의원의 기세가 한 번도 차지 않았다");
+        }
+
         [Test]
         public void 나를_노린_살초는_맡길_수_없다()
         {

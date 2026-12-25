@@ -189,6 +189,7 @@ namespace Jianghu.Unity.Game
                 if (battle.Phase == LiveBattlePhase.Crisis) yield return Crisis();
                 else if (wanted.HasValue && battle.CanUseFinisher(wanted.Value)) { ArtKind kind = wanted.Value; wanted = null; yield return Finisher(kind); }
                 else if (battle.CanUseUnison(wantedMate)) { int index = wantedMate; wantedMate = -1; yield return Unison(index); }
+                else if (battle.Phase == LiveBattlePhase.Fighting && battle.EagerAlly() >= 0) yield return MateFinisher(battle.EagerAlly());
                 else yield return Play(battle.Step(), PlainSize);
                 Sync(false);
             }
@@ -726,7 +727,7 @@ namespace Jianghu.Unity.Game
                 (Glyph.Day, "제한 시간", "가운데 원이 한 바퀴 돌 때까지. 고르지 못하면 그대로 피격"));
             ShowTags(false);
             var panel = new CrisisPanel(Root, App.State, battle, foe.Actor.Look, Answers);
-            int threatened = battle.CrisisAllyIndex, choices = Answers.Length + (threatened >= 0 ? 1 : 0);
+            int threatened = battle.CrisisAllyIndex, choices = Answers.Length + (threatened >= 0 ? 1 : 0);          // 넷째 칸은 받을 사람을 바꾼다
             float left = CrisisPanel.Limit;
             while (panel.Chosen < 0 && left > 0f)
             {
@@ -735,15 +736,15 @@ namespace Jianghu.Unity.Game
                 yield return null;
                 left -= Tick.Step;
             }
-            bool late = panel.Chosen < 0, entrusted = late ? threatened >= 0 : panel.Chosen == Answers.Length;          // 나서지 않으면 노려진 동료가 제 버릇대로 받는다
+            bool late = panel.Chosen < 0, entrusted = threatened >= 0 && (late || panel.MateStands);          // 때를 놓치면 노려진 동료가 제 버릇대로 받는다
             Side stands = entrusted ? mates[threatened] : hero;
-            CrisisAnswer? answer = entrusted ? battle.AllyAt(threatened).Knack : late ? (CrisisAnswer?)null : Answers[panel.Chosen].answer;
+            CrisisAnswer? answer = !late ? Answers[panel.Chosen].answer : entrusted ? battle.AllyAt(threatened).Knack : (CrisisAnswer?)null;
             panel.Close();
             if (menace != null) Object.Destroy(menace.gameObject);
             hud.ShowFinishers(true);
             tally.Show(true);
-            CrisisGrade grade = entrusted ? battle.GradeOfAlly() : late ? CrisisGrade.Bad : battle.GradeOf(answer.Value);
-            IReadOnlyList<CombatLogEntry> log = entrusted ? battle.Entrust() : late ? battle.Miss() : battle.Answer(answer.Value);
+            CrisisGrade grade = entrusted ? battle.GradeOfAlly(answer.Value) : late ? CrisisGrade.Bad : battle.GradeOf(answer.Value);
+            IReadOnlyList<CombatLogEntry> log = entrusted ? battle.Entrust(answer.Value) : late ? battle.Miss() : battle.Answer(answer.Value);
 
             string word = grade == CrisisGrade.Good ? "완벽 대응" : grade == CrisisGrade.Fair ? "피해 감소" : "대응 실패";
             Color ink = grade == CrisisGrade.Good ? InkUi.Gold : grade == CrisisGrade.Fair ? InkUi.Paper : InkUi.Blood;

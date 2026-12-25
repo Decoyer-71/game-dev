@@ -87,7 +87,7 @@ namespace Jianghu.Core.Combat
         ///   ⓐ 기세가 차면 아무 때나 **절초**를 쓴다(<see cref="UseFinisher"/>)
         ///   ⓑ 적의 **살초** 앞에서 시간이 멈추고 답을 고른다(<see cref="Answer"/>)
         ///
-        /// 동료(<see cref="LiveAlly"/>)가 있으면 살초가 동료에게도 날아온다. 내가 나서서 대신 답하거나 그 사람에게 맡긴다(<see cref="Entrust"/>).
+        /// 동료(<see cref="LiveAlly"/>)가 있으면 살초가 동료에게도 날아온다. 내가 나서서 대신 답하거나 그 사람에게 답을 일러 준다(<c>Entrust</c>). 동료의 절초는 CombatResolver.Allies.cs 에 있다.
         /// 싸움은 내가 쓰러지면 진다. 쓰러진 동료는 그 싸움에서만 빠진다.
         ///
         /// 한 사람의 차례는 <see cref="TakeTurn"/> 을 그대로 쓴다. 그래서 측정으로 맞춘 무공 균형이
@@ -161,6 +161,7 @@ namespace Jianghu.Core.Combat
                 this.hero.Team = TeamSideA;
                 if (vigor < 100) this.hero.Health = Math.Max(1, this.hero.Health * Math.Max(1, vigor) / 100);
                 allyInfo = new LiveAlly[allies?.Count ?? 0];
+                spirits = new int[allyInfo.Length];
                 heroSide = new Fighter[allyInfo.Length + 1];
                 heroSide[0] = this.hero;
                 for (int i = 0; i < allyInfo.Length; i++)
@@ -466,15 +467,7 @@ namespace Jianghu.Core.Combat
                 return grade == CrisisGrade.Good && !HasArtFor(answer) ? CrisisGrade.Fair : grade;
             }
 
-            public bool HasArtFor(CrisisAnswer answer)
-            {
-                switch (answer)
-                {
-                    case CrisisAnswer.Block: return hero.Def.Loadout.Internal != null;
-                    case CrisisAnswer.Dodge: return hero.Def.Loadout.Movement != null;
-                    default: return hero.Def.Loadout.Attack != null;
-                }
-            }
+            public bool HasArtFor(CrisisAnswer answer) => HasArtFor(hero.Def, answer);
 
             /// <summary>살초에 답한다. 답의 결과를 기록으로 돌려주고 전투가 다시 흐른다. 동료를 노린 살초면 내가 나서서 대신 받는다.</summary>
             public IReadOnlyList<CombatLogEntry> Answer(CrisisAnswer answer) => Meet(hero, answer, GradeOf(answer));
@@ -486,19 +479,11 @@ namespace Jianghu.Core.Combat
                 return CrisisAllyIndex >= 0 ? Entrust() : Meet(hero, null, CrisisGrade.Bad);
             }
 
-            /// <summary>동료에게 맡겼을 때의 결과. 제 버릇대로 받는다 — 버릇이 맞으면 더할 나위 없고, 아니어도 제 몸은 지킨다.</summary>
-            public CrisisGrade GradeOfAlly()
-            {
-                if (Phase != LiveBattlePhase.Crisis || CrisisAllyIndex < 0) throw new InvalidOperationException("동료를 노린 살초가 아니다.");
-                return CrisisRule.Grade(crisisArt.Art, allyInfo[CrisisAllyIndex].Knack) == CrisisGrade.Good ? CrisisGrade.Good : CrisisGrade.Fair;
-            }
+            /// <summary>알아서 받게 두었을 때의 결과. 제 버릇대로 받는다 — 버릇이 맞으면 더할 나위 없고, 아니어도 제 몸은 지킨다.</summary>
+            public CrisisGrade GradeOfAlly() => GradeOfAlly(CrisisAllyIndex < 0 ? CrisisAnswer.Block : allyInfo[CrisisAllyIndex].Knack);
 
-            /// <summary>나서지 않고 그 동료에게 맡긴다.</summary>
-            public IReadOnlyList<CombatLogEntry> Entrust()
-            {
-                CrisisGrade grade = GradeOfAlly();
-                return Meet(crisisMark, allyInfo[CrisisAllyIndex].Knack, grade);
-            }
+            /// <summary>나서지 않고 그 동료에게 맡긴다. 제 버릇대로 받는다.</summary>
+            public IReadOnlyList<CombatLogEntry> Entrust() => Entrust(CrisisAllyIndex < 0 ? CrisisAnswer.Block : allyInfo[CrisisAllyIndex].Knack);
 
             /// <param name="who">살초를 받는 사람.</param>
             /// <param name="answer">아무것도 고르지 못했으면 null.</param>
@@ -731,6 +716,7 @@ namespace Jianghu.Core.Combat
                 {
                     CombatLogEntry e = log[i];
                     if (e.Kind != CombatLogKind.Action || e.LandedHits <= 0) continue;
+                    GainSpirit(e);
                     AddMomentum(e.ActorName == hero.Def.Name ? MomentumOfMine : e.TargetName == hero.Def.Name ? MomentumPerHitTaken : MomentumOfAlly(e.ActorName));
                 }
             }
