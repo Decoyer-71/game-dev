@@ -201,7 +201,9 @@ namespace Jianghu.Unity.Game
             while (cut.Sounds.Count > 0 && at >= cut.Sounds[0].Key) 
             {
                 string sound = cut.Sounds[0].Value;
-                if (sound.StartsWith("Voice/")) Sound.Narrate(sound); else Sound.Play(sound);
+                if (sound.StartsWith("Voice/")) Sound.Narrate(sound);
+                else if (sound.StartsWith("Scene/")) Sound.Play(sound, 0.6f, 1f, 0f);       // 영상과 한 몸인 현장 소리. 높낮이를 흔들면 그림과 어긋난다
+                else Sound.Play(sound);
                 cut.Sounds.RemoveAt(0);
             }
             int now = 0;

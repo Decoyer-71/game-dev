@@ -8,13 +8,16 @@ using UnityEditor.Build.Reporting;
 
 public static class BuildGame
 {
-    public static string Run()
+    public static string Run() => To("Gangho");
+
+    /// 시험판은 다른 폴더에 만든다 — 하던 게임을 덮지 않는다.
+    public static string To(string folder)
     {
         if (EditorApplication.isPlaying) throw new Exception("Play 를 먼저 멈춘다.");
         BuildReport report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
         {
             scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray(),
-            locationPathName = "Builds/Gangho/Gangho.exe",
+            locationPathName = "Builds/" + folder + "/Gangho.exe",
             target = BuildTarget.StandaloneWindows64,
         });
         return report.summary.result + " · 오류 " + report.summary.totalErrors + " · " + report.summary.totalSize / 1048576 + "MB · " + report.summary.totalTime.TotalSeconds.ToString("0") + "초\n"
