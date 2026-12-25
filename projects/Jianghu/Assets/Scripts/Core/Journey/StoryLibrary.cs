@@ -74,7 +74,16 @@ namespace Jianghu.Core.Journey
         /// <summary>배경마다 처음부터 얼마나 반기거나 꺼리는가.</summary>
         internal IReadOnlyList<(StoryCondition who, int points)> FirstBonds;
 
-        private string MetMark => "첫인사:" + BondName;
+        internal static string MetMarkOf(string who) => "첫인사:" + who;
+        private string MetMark => MetMarkOf(BondName);
+
+        /// <summary>이 주인공을 처음부터 얼마나 반기거나 꺼리는가.</summary>
+        internal int FirstBondIn(JourneyState state)
+        {
+            int points = 0;
+            foreach ((StoryCondition who, int each) in FirstBonds) if (who.IsMet(state)) points = each;
+            return points;
+        }
 
         /// <param name="turn">이번에 몇 번째로 말을 거는가(0부터).</param>
         public string Say(JourneyState state, int turn)
@@ -168,6 +177,9 @@ namespace Jianghu.Core.Journey
         /// <summary>겉모습의 이름. 그림은 화면이 고른다.</summary>
         public string Look { get; internal set; }
         public string Title { get; internal set; }
+
+        /// <summary>한 사람이 아니라 여럿을 부르는 이름(산적 · 교도). 여러 곳에 함께 서 있어도 된다.</summary>
+        public bool IsCrowd { get; internal set; }
     }
 
     /// <summary>적의 본. 싸움마다 새 <see cref="LiveFoe"/> 를 찍어 낸다.</summary>
@@ -409,12 +421,13 @@ namespace Jianghu.Core.Journey
 
         // ─────────────── 읽기 ───────────────
 
-        /// <param name="read">heroes · companions · sets · sects · waters · places · people · foes · items · goods · folk · quests · atlas · field/장소 를 이름으로 읽는 법. 없는 것은 빈 글이다.</param>
+        /// <param name="read">heroes · companions · bloom · sets · sects · waters · places · people · foes · items · goods · folk · quests · atlas · field/장소 를 이름으로 읽는 법. 없는 것은 빈 글이다.</param>
         /// <param name="sceneTexts">장(章) 파일들. 앞 장이 먼저다.</param>
         public static StoryLibrary Load(Func<string, string> read, IEnumerable<string> sceneTexts)
         {
             var library = new StoryLibrary();
             foreach (TextBlock b in TextBlock.Parse(read("items"))) library.gears.Add(b.Name, Gear.Read(b));
+            foreach (TextBlock b in TextBlock.Parse(read("keepsakes"))) library.gears.Add(b.Name, Gear.Read(b));       // 거리의 사람이 건네는 것과 단골에게만 파는 것
             foreach (TextBlock b in TextBlock.Parse(read("goods")))
                 library.goods.Add(b.Name, new Goods { Name = b.Name, About = string.Join("\n", b.Body), Price = b.GetInt("값", 0), Heals = b.GetInt("내상", 0) });
             foreach (TextBlock b in TextBlock.Parse(read("waters"))) library.waters.Add(b.Name, FishingWater.Read(b, library.goods));
@@ -424,13 +437,19 @@ namespace Jianghu.Core.Journey
             foreach (TextBlock b in TextBlock.Parse(read("atlas"))) library.landmarks.Add(ReadLandmark(b));
             foreach (TextBlock b in TextBlock.Parse(read("places"))) library.places.Add(b.Name, library.ReadPlace(b, read("field/" + b.Name)));
             foreach (TextBlock b in TextBlock.Parse(read("riddles"))) library.riddles.Add(library.ReadRiddle(b));
-            foreach (TextBlock b in TextBlock.Parse(read("folk"))) library.folk.Add(library.ReadPasserby(b));
+            foreach (TextBlock b in TextBlock.Parse(read("folk"))) {
+                Passerby person = library.ReadPasserby(b);
+                library.folk.Add(person);
+                library.Introduce(person, b);
+            }
+            foreach (TextBlock b in TextBlock.Parse(read("fame"))) library.fames.Add(Fame.Read(b, library));
             foreach (TextBlock b in TextBlock.Parse(read("people")))
             {
-                library.people.Add(b.Name, new Person { Name = b.Name, Look = b.Get("모습", b.Name), Title = b.Get("소개") });
+                library.people.Add(b.Name, new Person { Name = b.Name, Look = b.Get("모습", b.Name), Title = b.Get("소개"), IsCrowd = b.Get("무리") == "예" });
             }
             foreach (TextBlock b in TextBlock.Parse(read("foes"))) library.foes.Add(b.Name, library.ReadFoe(b));
             foreach (TextBlock b in TextBlock.Parse(read("companions"))) library.companions.Add(Companion.Read(b, library.gears, library));
+            Blossom.Weave(TextBlock.Parse(read("bloom")), library.Bodies());
             foreach (TextBlock b in TextBlock.Parse(read("sets"))) foreach (string line in b.GetAll("세트")) library.sets.Add(FormationSet.Read(line));
             library.SortGears();
             foreach (TextBlock b in TextBlock.Parse(read("wilds"))) library.AddWild(b);
@@ -445,6 +464,7 @@ namespace Jianghu.Core.Journey
                     library.Add(scene);
                 }
             }
+            library.SettleFolk();
             return library;
         }
 
@@ -727,6 +747,7 @@ namespace Jianghu.Core.Journey
             {
                 foreach (Word word in each.Words) foreach (string mark in word.When.MarksRead) read.Add((each.Name, mark));
                 foreach (Secret secret in each.Secrets) foreach (string mark in secret.When.MarksRead) read.Add((each.Name, mark));
+                if (each.HasBond && !people.ContainsKey(each.BondName)) found.Add(each.Name + ": 인물에 없는 사람과 인연을 맺는다 — " + each.BondName);
                 if (!places.ContainsKey(each.PlaceName)) found.Add(each.Name + ": 없는 장소에 산다 — " + each.PlaceName);
                 if (each.Words.Count == 0) found.Add(each.Name + ": 할 말이 없다.");
                 foreach (string mark in each.Shown.MarksRead) read.Add((each.Name, mark));
@@ -734,6 +755,13 @@ namespace Jianghu.Core.Journey
                 if (each.HasBond) written.Add(Bond.MarkOf(each.BondName));
                 else if (each.Secrets.Count > 0) found.Add(each.Name + ": 인연이 없는데 속말이 있다.");
                 foreach (Secret secret in each.Secrets) if (secret.Mark.Length > 0) written.Add(secret.Mark);
+            }
+
+            foreach (Acquaintance kin in circle) foreach (string mark in kin.MarksRead) read.Add((kin.Name, mark));
+            foreach (Fame fame in fames)
+            {
+                if (!places.ContainsKey(fame.Town)) found.Add(fame.Town + ": 없는 고을의 명성이다.");
+                foreach (string road in fame.Beside) if (!places.ContainsKey(road)) found.Add(fame.Town + ": 없는 길을 함께 친다 — " + road);
             }
 
             foreach (Companion each in companions)
@@ -984,16 +1012,17 @@ namespace Jianghu.Core.Journey
         {
             var open = new List<StoryScene>();
             foreach (StoryScene scene in sceneOrder) if (!scene.Automatic && IsOpen(scene, state)) open.Add(scene);
+            KeepOnePlaceEach(open, state);
             return open;
         }
 
-        /// <summary>지금 이 거리에 나와 있는 사람들. 나설 차례인 동료는 어느 고을에서나 곁을 걷고, 쉬는 동료는 제 고을에 있다.</summary>
+        /// <summary>지금 이 거리에 나와 있는 사람들. 나설 차례인 동료는 어느 고을에서나 곁을 걷고, 쉬는 동료는 제 고을에 있다. 이야기에 불려 간 사람은 제자리에 없다.</summary>
         public List<Passerby> FolkAt(JourneyState state)
         {
             var shown = new List<Passerby>();
             List<Companion> party = Party(state);
             foreach (Passerby each in folk)
-                if (Walks(party, each.BondName) ? each.Shown.IsMet(state) : each.PlaceName == state.Place && each.Shown.IsMet(state)) shown.Add(each);
+                if (Walks(party, each.BondName) ? each.Shown.IsMet(state) : each.PlaceName == state.Place && each.Shown.IsMet(state) && !IsCalledAway(each, state)) shown.Add(each);
             return shown;
         }
 
@@ -1007,6 +1036,13 @@ namespace Jianghu.Core.Journey
         // ─────────────── 동료 ───────────────
 
         /// <summary>이 사람이 될 수 있는 동료. 동료가 되지 않는 사람이면 null.</summary>
+        /// <summary>제 몸으로 자라는 사람들 — 주인공과 동료.</summary>
+        private IEnumerable<(string name, Growth growth)> Bodies()
+        {
+            foreach (Protagonist hero in heroes) yield return (hero.Name, hero.Growth);
+            foreach (Companion mate in companions) yield return (mate.Name, mate.Growth);
+        }
+
         public Companion CompanionOf(Passerby person) => companions.Find(c => c.Name == person.BondName);
         public Companion CompanionOf(string name) => companions.Find(c => c.Name == name);
 

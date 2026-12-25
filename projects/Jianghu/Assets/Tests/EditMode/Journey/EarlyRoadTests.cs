@@ -289,6 +289,7 @@ namespace Jianghu.Tests
         private void Tend()
         {
             while (State.Injury >= 10 || State.Vigor < 80) State.Rest(1);
+            State.OpenInTurn();
             foreach (GearItem item in State.Items.ToList())
             {
                 GearItem now = State.WornBeside(item);

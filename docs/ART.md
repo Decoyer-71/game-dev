@@ -188,6 +188,27 @@ GPT 는 **동작마다 그림 한 장**을 낸다. Claude 가 `AgentScripts/dots
 무대도 같은 규칙이다 — `Stage/Sets/신교_꺼짐` 은 제 폴더에 없는 그림을 `신교` 에서 빌린다. 이야기에서 `> 등장 <사람> / 곁` 은 주인공의 등 뒤에 세운다.
 붓글씨에 없는 글자는 `brush.py add <sheet_N.png> <서른 글자> Assets/Resources/Ui` 로 끝에 잇는다.
 
+### 2-3-2. 영상 요청문의 그림체 규칙 (2026-12-26)
+
+Kling 에 보내는 요청문은 언제나 **그림체 규칙 + 그 컷의 움직임** 두 덩어리다. 규칙은 아래 영문을 **한 글자도 바꾸지 않고** 앞에 붙이고, 컷마다 새로 쓰는 것은 뒤쪽뿐이다. 컷마다 규칙을 새로 적으면 선과 색이 컷마다 달라진다. 인물이 나오면 `Keep fixed:` 뒤에 그 사람의 머리 · 옷 · 병기 색을 적고, 같은 사람이면 모든 컷에 같은 줄을 쓴다. 원화를 GPT 에게 맡길 때도 같은 표를 준다.
+
+| 항목 | 애니메이션 풍 (오프닝 · 이야기 원화 · 문파와 차림의 절초) | 큰 도트 (처음 옷과 동료의 절초) |
+|---|---|---|
+| 선 | 가는 짙은 자줏빛 선. 바깥 윤곽만 조금 굵게, 끝은 뾰족하게 | 도트 한 칸의 색이 든 옅은 선. 굵은 검은 선 없음 |
+| 그림자 | 색마다 한 단, 경계는 또렷하게. 목 아래와 깊은 주름만 더 어둡게 | 두세 단, 섞지 않는다 |
+| 색 | 눌린 자연색. 인물이 배경보다 한 단 또렷하다. 장면이 바뀌어도 옷 색은 그대로 | 눌린 색, 적은 색 수 |
+| 빛 | 한쪽에서만. 네온 · 광택 · 번짐 없음 | 한쪽에서만 오는 테두리 빛 |
+| 눈 | 얼굴 높이의 5분의 1 아래. 윗선은 굵고 아랫선은 짧고 옅게, 흰 점 하나 | 흰자와 눈동자가 살빛에 묻히지 않는다 |
+| 몸 | 어른 7.5~8등신 | 6~6.5등신 |
+| 배경 | 윤곽선 없는 손칠 물감 | 초록 한 색(도려낸다) |
+
+```
+[애니메이션 풍] STYLE (identical in every shot): modern Japanese theatrical anime, hand-drawn 2D, animated on twos with crisp key poses. LINE: thin dark plum lines, slightly heavier only on the outer contour, tapered ends. SHADOW: exactly one flat shadow step per color with a sharp edge; deeper dark only under the chin and in deep folds. COLOR: muted natural colors, no texture on the figures, figures one step clearer than the background, costume colors never change. LIGHT: one light source from one side. EYES: about one fifth of the face height or smaller, heavy upper lid line, short faint lower line, a single white highlight. BODY: adults, 7.5 to 8 heads tall. BACKGROUND: opaque hand-painted, no outlines. NEVER: 3D look, brush ink, monochrome, neon, gloss, airbrush, lens flare, text.
+[큰 도트] STYLE (identical in every shot): retro 2D pixel art animation, crisp square pixels of one fixed size. LINE: one-pixel tinted outlines, no thick black lines. SHADOW: two or three flat steps, no blending. COLOR: muted limited palette, costume colors never change. LIGHT: rim light from one side only. BODY: 6 to 6.5 heads tall. CAMERA: locked, no zoom, no pan. BACKGROUND: perfectly flat solid pure green, no shadow, no particles. NEVER: 3D look, blur, gloss, text.
+```
+
+시안이 어긋나면 요청문을 새로 쓰지 않는다. **아쉬운 점만** 뒤쪽 덩어리에서 고치고 규칙은 그대로 둔다.
+
 ### 2-4. 문파의 영상 (2026-12-24)
 
 절초를 쓰면 그 무공의 문파를 상징하는 영상이 화면을 가득 채운다(`Game/SchoolFilm.cs`). 차례는 **연격 → 영상을 처음부터 끝까지 한 번에(무공 이름은 고요 위) → 기합과 함께 영상의 마지막 장 앞에서 한 칼**이다. ⭐ **차림을 갈아입었을 때만 나온다.** 처음 옷은 §2-1 의 도트 영상(여는 장면과 얼굴)을 쓰고, 한 절초에 둘을 섞지 않는다(2026-12-25 사용자). ⛔ 영상을 고요와 터짐으로 나눠 얼굴 앞뒤에 두 번 틀던 차례는 버렸다 — *"2번 나오는게 부자연스럽다"*(2026-12-24 사용자). 한 싸움에서 두 번째부터는 빨라진다. 누르면 넘어간다.
@@ -215,6 +236,8 @@ GPT 는 **동작마다 그림 한 장**을 낸다. Claude 가 `AgentScripts/dots
 도트 그림을 깊이가 다른 판으로 세우고, 빛 · 비 · 바닥의 비침 · 앞뒤 흐림은 엔진이 얹는다. 그래서 그림에는 그런 것을 그리지 않고 **고르게 밝은 색**으로 그린다.
 
 - 원본 자리 — `ArtDrafts/raw/<무대>/`. 보통 `far`(먼 배경 16:9) · `back`(정면에서 본 건물·숲, 투명, 넓게) · `floor`(위에서 본 이어지는 정사각 타일) · `front`(앞을 가리는 것) · `props`(바닥에 놓을 것을 한 줄로)
+- **뒤편의 이름 없는 사람들** — `손님 <줄> x y z [뒤집기]` 은 걸상과 함께 앉아 먹고 마시는 사람 하나(`Resources/Dots/Patrons/seated.png`, 여덟 줄 네 칸), `점소이 <왼끝> <오른끝> <깊이>` 는 쟁반을 들고 오가는 사람이다. `손님빛 <hex>` 로 어둡게 눌러 말하는 사람과 섞이지 않게 한다. 싸움이 나면 저절로 숨는다. 본보기는 `객잔_손님`
+- 이름에 `_` 가 있는 무대는 앞 이름 무대의 그림을 빌린다(`객잔_손님` → `객잔`). 바닥도 빌린다
 - `far` 와 `back` 에는 `이어짐` 을 붙인다 — 양옆으로 뒤집어 이어 붙인다. 그래서 두 그림의 좌우 끝에는 잘린 간판 · 글자처럼 뒤집히면 이상한 것을 두지 않는다
 
 - **거리의 폭** — 옆으로 이어지는 뒷그림 `back2.png` 를 `back` 양옆에 세우고, 이음매 앞에 `tree.png` 를 놓아 가린다. 소품 넷으로 빈 데를 채운다

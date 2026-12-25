@@ -35,7 +35,8 @@ namespace Jianghu.Unity.Game
             Secret secret = person.HasBond ? Bond.Confide(state, person) : null;
             if (secret != null) word = secret.Text;             // 벼르던 말이 있으면 그것부터 한다
             yield return talk.Say(person.Title, look, false, word);
-            if (secret != null && secret.Mark.Length > 0) app.Announce(new[] { "소문 — 일지에 기록" });
+            if (secret != null && secret.Mark.Length > 0) app.Announce(new[] { "새 소문   일지에 기록" });
+            yield return Receive(talk, look);
 
             var labels = new List<string>();
             var acts = new List<System.Action>();
@@ -46,7 +47,7 @@ namespace Jianghu.Unity.Game
                 acts.Add(() => Chosen = picked);
             }
             if (person.HasBond && Bond.CanGift(state, person.BondName) && GoodsScreen.Any(app)) { labels.Add("선물"); acts.Add(() => Gifting = true); }
-            if (app.Library.CanDuel(person, state)) { labels.Add("비무 — 하루 한 번"); acts.Add(() => Chosen = person.Duel); }
+            if (app.Library.CanDuel(person, state)) { labels.Add("비무"); acts.Add(() => Chosen = person.Duel); }
             if (labels.Count > 0)
             {
                 labels.Add("작별");
@@ -60,8 +61,30 @@ namespace Jianghu.Unity.Game
 
         public static string BondLine(JourneyState state, Passerby person)
         {
-            int left = Bond.ToNext(state, person.BondName);
-            return "인연 — " + person.BondName + " · " + Bond.NameOf(state, person.BondName) + (left > 0 ? " (다음까지 " + left + ")" : "");
+            return person.BondName + "   " + Bond.NameOf(state, person.BondName) + "   호감도 " + Bond.Score(state, person.BondName);
+        }
+
+        /// <summary>사이가 깊어져 받을 것이 있으면 건네받는다. 보상이 생기기 전에 이미 친해진 사람도 다음에 말을 걸 때 준다.</summary>
+        private IEnumerator Receive(TalkBox talk, string look)
+        {
+            JourneyState state = app.State;
+            Acquaintance kin = person.HasBond ? app.Library.KnownAs(person.BondName) : null;
+            if (kin == null || Bond.IsWary(state, kin.Name)) yield break;
+            for (BondGift gift = kin.NextGift(state); gift != null; gift = kin.NextGift(state))
+            {
+                if (gift.Word.Length > 0) yield return talk.Say(person.Title, look, false, gift.Word);
+                List<string> got = kin.Take(state, gift);
+                if (got.Count == 0) continue;
+                Sound.Play("coin");
+                app.Announce(got);
+            }
+            string town = kin.Town;
+            for (Fame.Tier tier = app.Library.NextTownGift(town, state); tier != null; tier = app.Library.NextTownGift(town, state))
+            {
+                yield return talk.Say("", null, false, "마을 사람들이 조금씩 모은 것을 대신 건네주었다. " + town + "에 새 이름이 퍼졌다고 한다. ‘" + tier.Name + "’.");
+                Sound.Play("coin");
+                app.Announce(app.Library.TakeTownGift(town, state));
+            }
         }
     }
 }

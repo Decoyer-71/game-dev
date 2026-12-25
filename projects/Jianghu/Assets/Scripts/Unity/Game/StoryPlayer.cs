@@ -150,6 +150,17 @@ namespace Jianghu.Unity.Game
                         yield return app.Uncover();
                         break;
 
+                    case StoryBeat.Joined:
+                        // 막을 내리지 않는다. 벤 조각이 서 있던 자리를 덮었다가 그대로 걷힌다.
+                        talk.Show(false);
+                        var welcome = new JoinScreen(app, runner.Newcomer);
+                        yield return welcome.Run();
+                        welcome.Close();
+                        runner.Next();
+                        talk.Show(true);
+                        talk.Hush();
+                        break;
+
                     case StoryBeat.Film:
                         yield return app.Cover(0.9f);
                         talk.Show(false);

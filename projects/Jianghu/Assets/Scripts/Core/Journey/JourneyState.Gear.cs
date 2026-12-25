@@ -34,13 +34,14 @@ namespace Jianghu.Core.Journey
             if (!worn.ContainsKey(GearItem.SeatOf(item.Origin))) Wear(item);
         }
 
-        public void Buy(Gear gear)
+        public void Buy(Gear gear, int? price = null)
         {
-            if (Silver < gear.Price) throw new InvalidOperationException("은전이 모자란다.");
-            if (Take(gear)) Silver -= gear.Price;
+            if (Silver < (price ?? gear.Price)) throw new InvalidOperationException("은전이 모자란다.");
+            if (Take(gear)) Silver -= price ?? gear.Price;
         }
 
-        public bool CanSell(GearItem item) => items.Contains(item) && !IsWorn(item) && !item.Origin.Keepsake;
+        /// <summary>팔거나 녹여도 되는가. 찬 것, 이야기에서 얻은 것, 잠근 것은 안 된다.</summary>
+        public bool CanSell(GearItem item) => items.Contains(item) && !IsWorn(item) && !item.Origin.Keepsake && !item.Locked;
 
         /// <summary>모루에서 녹인다.</summary>
         internal void Melt(GearItem item)
@@ -71,8 +72,9 @@ namespace Jianghu.Core.Journey
             foreach (LearnedArt art in arts) Settle(art);            // 병기가 없어 못 차던 무공이 빈 자리에 들어간다
         }
 
-        /// <summary>병기는 바꿔 쥘 뿐 내려놓지 않는다. 맨손이 되는 권갑만 벗을 수 있다.</summary>
-        public static bool CanTakeOff(GearItem item) => item.Origin.Slot != GearSlot.Weapon || item.Origin.Kind == Discipline.Fist;
+        /// <summary>지금 쓰는 초식의 병기는 바꿔 쥘 뿐 내려놓지 않는다. 맨손이 되는 권갑은 언제나 벗는다.</summary>
+        public bool CanTakeOff(GearItem item) => item.Origin.Slot != GearSlot.Weapon || item.Origin.Kind == Discipline.Fist
+            || !arts.Exists(a => a.Art.Kind == ArtKind.Attack && a.Art.Discipline == item.Origin.Kind && IsWorn(a));
 
         public void TakeOff(GearItem item)
         {
@@ -100,6 +102,32 @@ namespace Jianghu.Core.Journey
 
         private static CharacterStats Armed(CharacterStats body, GearItem weapon) => weapon == null ? body
             : new CharacterStats(body.MaxHealth, body.MaxQi, body.Attack + weapon.Attack, body.Defense + weapon.AmountOf(GearStat.Defense), body.Agility + weapon.AmountOf(GearStat.Agility), body.Ardor);
+
+        // ─────────────── 잠금 ───────────────
+
+        private static string LockMark(Goods goods) => "잠금:" + goods.Name;
+
+        /// <summary>잠근 물건은 팔거나 선물하지 않는다. 약으로 쓰는 것은 막지 않는다. 장비는 <see cref="GearItem.Locked"/> 가 저마다 안다.</summary>
+        public bool IsLocked(Goods goods) => MarkOf(LockMark(goods)) != 0;
+
+        public void Lock(Goods goods, bool on) => SetMark(LockMark(goods), on ? 1 : 0);
+
+        public bool CanSell(Goods goods) => goods.SellPrice > 0 && CountOf(goods) > 0 && !IsLocked(goods);
+
+        // ─────────────── 함께 쓰는 짐 ───────────────
+
+        /// <summary>짐에 넣는다. 빈 자리가 있어도 저절로 차지 않는다 — 동료가 벗은 모자를 내가 쓰게 되지 않도록.</summary>
+        internal void Stow(GearItem item) => items.Add(item);
+
+        /// <summary>차고 있든 아니든 내어 준다. 같은 자리에 찰 것이 남아 있으면 그것으로 바꿔 찬다.</summary>
+        internal void Surrender(GearItem item)
+        {
+            if (!items.Remove(item)) throw new ArgumentException("지니지 않은 장비다.", nameof(item));
+            int seat = GearItem.SeatOf(item.Origin);
+            if (!worn.TryGetValue(seat, out GearItem now) || now != item) return;
+            worn.Remove(seat);
+            if (Spare(item) is GearItem other) Wear(other);
+        }
 
         /// <summary>저장에서 되살린다. 무엇을 차고 있었는지는 저장이 안다.</summary>
         internal void RestoreItem(GearItem item, bool wear)

@@ -120,15 +120,16 @@ namespace Jianghu.Core.Journey
             AddMark(Goods.MarkOf(goods.Name), -count);
         }
 
-        public void Buy(Goods goods)
+        public void Buy(Goods goods, int? price = null)
         {
-            if (Silver < goods.Price) throw new InvalidOperationException("은전이 모자란다.");
-            Silver -= goods.Price;
+            if (Silver < (price ?? goods.Price)) throw new InvalidOperationException("은전이 모자란다.");
+            Silver -= price ?? goods.Price;
             Gain(goods, 1);
         }
 
         public void Sell(Goods goods)
         {
+            if (IsLocked(goods)) throw new InvalidOperationException("잠근 물건이다: " + goods.Name);
             Spend(goods, 1);
             Silver += goods.SellPrice;
         }
@@ -229,14 +230,15 @@ namespace Jianghu.Core.Journey
         private CharacterStats BodyWith(int injury)
         {
             CharacterStats from = CharacterStats.Starting(), to = CharacterStats.MaxLevel();
-            int Between(int low, int high, Dantian which) => low + (high - low) * ReleasedOf(which) / 100;
+            BloomSum bloom = Blooms;
+            int Between(int low, int high, Dantian which) => low + (high - low) * RipeOf(which) / 100;
             return new CharacterStats(
-                maxHealth: Math.Max(1, (Between(from.MaxHealth, to.MaxHealth, Dantian.Lower) + ArmorOf(GearStat.Health)) * (100 - injury) / 100),
-                maxQi: from.MaxQi + ReleasedOf(Dantian.Lower) / DantianQi,
-                attack: Between(from.Attack, to.Attack, Dantian.Middle) + ArmorOf(GearStat.Attack),
-                defense: Between(from.Defense, to.Defense, Dantian.Lower) + ArmorOf(GearStat.Defense),
-                agility: Between(from.Agility, to.Agility, Dantian.Upper) + ArmorOf(GearStat.Agility),
-                ardor: Math.Min(70, ReleasedOf(Dantian.Middle) / 2));
+                maxHealth: Math.Max(1, (Between(from.MaxHealth, to.MaxHealth, Dantian.Lower) + ArmorOf(GearStat.Health) + bloom[BloomStat.Health]) * (100 - injury) / 100),
+                maxQi: from.MaxQi + RipeOf(Dantian.Lower) / DantianQi + bloom[BloomStat.Qi],
+                attack: Between(from.Attack, to.Attack, Dantian.Middle) + ArmorOf(GearStat.Attack) + bloom[BloomStat.Attack],
+                defense: Between(from.Defense, to.Defense, Dantian.Lower) + ArmorOf(GearStat.Defense) + bloom[BloomStat.Defense],
+                agility: Between(from.Agility, to.Agility, Dantian.Upper) + ArmorOf(GearStat.Agility) + bloom[BloomStat.Agility],
+                ardor: Math.Min(70, RipeOf(Dantian.Middle) / 2 + bloom[BloomStat.Ardor]));
         }
 
         /// <summary>
@@ -347,7 +349,7 @@ namespace Jianghu.Core.Journey
         /// 오성(悟性) — 무공을 이해하는 힘(%). 상단전이 깊을수록 높다. 수련과 전수에 드는 심득이 이만큼 덜 들고, 실전에서 무공이 이만큼 더 는다.
         /// 둘에 하나꼴이라 보통 사람의 끝(상단전 100)에서 50% — 심득이 셋에 둘로 준다. 70 을 넘으면 심득이 남아돌아 막아 둔다.
         /// </summary>
-        public int Comprehension => Math.Min(70, ReleasedOf(Dantian.Upper) / 2);
+        public int Comprehension => Math.Min(70, RipeOf(Dantian.Upper) / 2 + Blooms[BloomStat.Insight]);
 
         /// <summary>본디 심득 <paramref name="basic"/> 이 드는 배움이 이 몸에는 얼마인가. 맞지 않는 무공은 더 들고, 오성이 높으면 덜 든다. 거저는 없다.</summary>
         public int LoreFor(MartialArt art, int basic)
@@ -362,7 +364,7 @@ namespace Jianghu.Core.Journey
         public bool CanTrain(LearnedArt art) => arts.Contains(art) && !IsAtPeak(art) && Lore >= TrainCost(art);
 
         /// <summary>운기조식이 대성공할 확률(%). 상단전이 깊을수록 잘 깨친다.</summary>
-        public int GreatChance => Clamp(15 + ReleasedOf(Dantian.Upper) / 5 + Growth.Fortune, 5, 60);
+        public int GreatChance => Clamp(15 + RipeOf(Dantian.Upper) / 5 + Growth.Fortune + Blooms[BloomStat.Great], 5, 60);
 
         /// <summary>이번 운기가 대성공인가. 같은 날 같은 주머니면 언제나 같다 — 저장을 되돌려도 바뀌지 않는다.</summary>
         public bool WillBeGreat()
@@ -381,10 +383,11 @@ namespace Jianghu.Core.Journey
             if (!CanTrain(art)) throw new InvalidOperationException("지금은 수련할 수 없다.");
             int cost = TrainCost(art);
             Lore -= cost;
+            NotePaid(art, cost);
             PassDays(TrainDays);
             Climb(art);
             if (!great) return;
-            if (IsAtPeak(art)) Lore += cost / 2; else Climb(art);
+            if (IsAtPeak(art)) { Lore += cost / 2; NotePaid(art, -(cost / 2)); } else Climb(art);
             Deepen(DantianUsedBy(art.Art.Kind), 1);
         }
 
@@ -421,7 +424,7 @@ namespace Jianghu.Core.Journey
             bool own = Invention.IsOwn(art.Art);
             foreach (int step in own ? OwnSteps : LetterSteps)
             {
-                if (before >= step || art.Stage < step) continue;
+                if (before >= step || art.Stage < step || own && MarkOf(SunkPrefix + art.Art.Name) >= step) continue;
                 insights.Add(art);
                 if (own) Deepen(DantianUsedBy(art.Art.Kind), Invention.OwnInsight);
             }
@@ -473,7 +476,7 @@ namespace Jianghu.Core.Journey
             var worn = new List<LearnedArt>();
             foreach (KeyValuePair<ArtKind, LearnedArt> slot in equipped) worn.Add(slot.Key == ArtKind.Attack ? attack : slot.Value);
             CharacterStats body = Armed(Stats, attack == null ? null : WeaponOf(attack.Art.Discipline));
-            return new Combatant(HeroName, body, new Loadout(worn.ToArray()), new List<DisciplineMastery>(masteries.Values));
+            return new Combatant(HeroName, body, new Loadout(worn.ToArray()), new List<DisciplineMastery>(masteries.Values), gift: Gift);
         }
 
         /// <summary>이번 싸움을 시작하는 기세. 푹 잔 덕은 한 번 쓰면 사라진다.</summary>
@@ -481,7 +484,7 @@ namespace Jianghu.Core.Journey
         {
             bool fresh = Fresh;
             Fresh = false;
-            return fresh ? FreshMomentum : 0;
+            return (fresh ? FreshMomentum : 0) + Blooms[BloomStat.Momentum];
         }
 
         /// <summary>이긴 싸움도 몸에 남는다 — 잃은 체력의 십분의 일이 내상이 되고, 한숨 돌려 되찾은 만큼을 뺀 나머지가 빈 채로 남는다.</summary>
@@ -489,7 +492,7 @@ namespace Jianghu.Core.Journey
         {
             int start = Vigor, left = Clamp(healthLeft * 100 / maxHealth, 1, 100);
             Hurt(Math.Max(0, start - left) / 10);
-            SetVigor(left + Math.Max(0, start - left) * BreathBack / 100);
+            SetVigor(left + Math.Max(0, start - left) * Math.Min(100, BreathBack + Blooms[BloomStat.Recovery]) / 100);
         }
 
         // ─────────────── 저장에서 되살리기 ───────────────

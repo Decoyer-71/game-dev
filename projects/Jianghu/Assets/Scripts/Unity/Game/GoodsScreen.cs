@@ -51,10 +51,11 @@ namespace Jianghu.Unity.Game
             {
                 Goods goods = each;
                 int count = hero.CountOf(goods);
-                if (count == 0) continue;
+                if (count == 0 || friend != null && hero.IsLocked(goods)) continue;          // 잠근 것은 선물하지 않는다
                 Line(rows, goods, count, y);
                 if (friend != null) Act(rows, "Give " + goods.Name, "선물", y, true, () => Give(goods));
                 else if (goods.Heals > 0) Act(rows, "Use " + goods.Name, "사용", y, hero.CanUse(goods), () => Use(goods));
+                if (friend == null) Bolt(rows, goods, y);
                 y -= 104f;
             }
             if (friend == null) foreach ((MartialArt art, int stage) in hero.KeptBooks())
@@ -97,6 +98,20 @@ namespace Jianghu.Unity.Game
             Button button = InkUi.Button(rows, name, label, 24, act, true);
             InkUi.Pin(button.gameObject, 1f, 1f, -44, y - 14, 170, 58, 1f, 1f);
             button.interactable = open;
+        }
+
+        /// <summary>자물쇠. 채우면 팔거나 선물하는 자리에서 빠진다.</summary>
+        private void Bolt(Transform rows, Goods goods, float y)
+        {
+            bool on = App.State.IsLocked(goods);
+            Button lockUp = InkUi.IconButton(rows, "Lock " + goods.Name, Glyph.Sealed, "", on ? "잠금 해제" : "잠금", 54f, () =>
+            {
+                App.State.Lock(goods, !on);
+                Sound.Play(on ? "cancel" : "clang", 0.5f);
+                Refresh();
+            });
+            InkUi.Pin(lockUp.gameObject, 1f, 1f, -258, y - 43, 54, 54);
+            if (!on) lockUp.gameObject.AddComponent<CanvasGroup>().alpha = 0.32f;
         }
 
         private void Use(Goods goods)

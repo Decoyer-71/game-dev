@@ -239,6 +239,9 @@ namespace Jianghu.Unity.Game
                 y -= 196f;
             }
             LearnedArt plain = Mine.EquippedIn(ArtKind.Attack);
+            (string set, Color ink) = SetBand.Line(Mine);
+            Text band = InkUi.Label(right, "SetLine", set, 21, ink, TextAnchor.MiddleRight, true);
+            InkUi.Pin(band.gameObject, 1f, 1f, 0, 0, 390, 40, 1f, 1f);
             Line(y, "WhenElse", "그 밖의 모든 때", null, plain, "PickBase", () => PickArt(-1));
             Text foot = InkUi.Label(right, "Foot", "위에서부터 때가 모두 맞는 첫 초식 발동. 강공 절초와 반격은 맨 아래 초식 사용", 21, InkUi.Faint);
             InkUi.Pin(foot.gameObject, 0f, 0f, 4, 0, 740, 32, 0f, 0f);
@@ -258,12 +261,14 @@ namespace Jianghu.Unity.Game
         }
 
         /// <summary>초식 이름 밑에 형과 상성을 늘어놓는다.</summary>
-        private static void Dress(Button button, LearnedArt art)
+        private void Dress(Button button, LearnedArt art)
         {
             var name = button.transform.Find("Text").GetComponent<Text>();
             name.alignment = TextAnchor.LowerLeft;
             InkUi.Place(name.gameObject, 0, 0.6f, 1, 1, 40, 0, 20, 6);
             Morpheme form = art == null ? null : CrisisRule.FormOf(art.Art);
+            ElementSet set = art == null ? null : SetBand.Standing(Mine, art.Art);
+            if (set != null) InkUi.Chip(button.transform, SetBand.NameOf(set), 58f + name.preferredWidth, 96f, SetBand.ColorOf(set), 28f);
             if (form == null) return;
             float x = InkUi.Chip(button.transform, form.Meaning, 40f, 50f, InkUi.Gold, 30f) + 6f;
             foreach (FoeStance stance in StanceLook.All)

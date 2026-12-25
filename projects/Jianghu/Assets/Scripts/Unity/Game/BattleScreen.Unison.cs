@@ -23,8 +23,8 @@ namespace Jianghu.Unity.Game
         public static readonly KeyCode[] UnisonKeys = { KeyCode.A, KeyCode.S };
 
         private readonly List<Side> mates = new List<Side>();
-        private readonly HashSet<string> emblemsSeen = new HashSet<string>();
         private int wantedMate = -1;
+        private string secretNamed;          // 동료가 절대비기를 치는 동안 초식 이름 대신 외치는 이름
 
         private void Muster(IReadOnlyList<string> looks)
         {
@@ -55,7 +55,7 @@ namespace Jianghu.Unity.Game
         }
 
         /// <summary>
-        /// 동료의 절초. 제 문파의 영상이 화면을 채우고 바로 친다. 스스로 쓰는 것이라 내 절초보다 짧다 — 얼굴도 연격도 없다.
+        /// 동료의 절대비기. 제 문파의 영상이 화면을 채우고 이름과 효과 한 줄이 뜬 뒤 바로 친다. 한 싸움에 한 번이라 언제나 처음부터 다 보여 준다.
         /// 영상이 없는 문파의 사람은 얼굴이 먹띠를 타고 들어와 이름을 부른다.
         /// </summary>
         private IEnumerator MateFinisher(int index)
@@ -68,10 +68,10 @@ namespace Jianghu.Unity.Game
             mate.Actor.Flash(InkUi.Gold, 1.2f);
             DotSpell.Cast("finisher_qi", mate.Actor.Chest, 3f, true, ArtLook.Glow, 0.8f);
             Impact.Flood(mate.Actor.Chest + Vector3.back, aura, 22f, 7f, 0.8f);
-            string under = mate.Name + " · 절초", school = SchoolOfMate(mate.Name) ?? art.School;
+            string named = battle.AllyFinisherName(index), under = mate.Name + " · " + battle.AllyAt(index).Secret.Words, school = SchoolOfMate(mate.Name) ?? art.School;
             SchoolFilm emblem = SchoolFilm.Load(Root, school);
-            if (emblem != null) yield return Emblem(emblem, art.Name, under, aura, mate.Actor.Home.x, emblemsSeen.Add(school));
-            if (emblem == null || emblem.At < 0f && !skipping) yield return Herald(art.Name, under, mate.Actor.Home.x, 0.95f, (mate.Actor.Look, 720f, 10f, 0f));
+            if (emblem != null) yield return Emblem(emblem, named, under, aura, mate.Actor.Home.x, true);
+            if (emblem == null || emblem.At < 0f && !skipping) yield return Herald(named, under, mate.Actor.Home.x, 1.3f, (mate.Actor.Look, 720f, 10f, 0f));
             Unskip();
             IReadOnlyList<CombatLogEntry> log = battle.UseAllyFinisher(index);
             if (heals)
@@ -83,9 +83,11 @@ namespace Jianghu.Unity.Game
                     Impact.Embrace(side.Actor.Home, HealInk, 1.6f);
                     DotSpell.Cast("heal", side.Actor.Chest, 3.4f, true, ArtLook.Glow, 1.1f);
                 }
-                hud.Refresh(false);
             }
+            hud.Refresh(false);
+            secretNamed = named;
             yield return Play(log, FinisherSize, heals ? null : "finisher_strike");
+            secretNamed = null;
             yield return App.Stage.Mute(0f, 0.3f);
         }
 
@@ -116,7 +118,7 @@ namespace Jianghu.Unity.Game
             {
                 yield return Title(art, aura, full ? 0.08f : 0.04f, made => title = made);
                 Text who = InkUi.Label(title.transform, "Who", under, 34, InkUi.Paper, TextAnchor.LowerLeft, true).Outlined();
-                InkUi.Pin(who.gameObject, 0f, 1f, 12, 6, 700, 50, 0f, 0f);
+                InkUi.Pin(who.gameObject, 0f, 1f, 12, 6, 1100, 50, 0f, 0f);
                 yield return Till(() => emblem.At >= emblem.Breaks + 0.45f || emblem.Over);
                 App.StartCoroutine(Fade(title, 0.2f));
             }

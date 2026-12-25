@@ -15,12 +15,12 @@ namespace Jianghu.Core.Journey
         /// <summary>비전 — 문하생에게만 가르친다.</summary>
         public bool Secret { get; internal set; }
 
-        /// <summary>절대비기 — 비전까지 익힌 문하생이 장문의 시험(<see cref="Sect.TrialScene"/>)을 이겨야 얻는다. 동료는 <see cref="Sect.UltimateStage"/> 까지 닦아 물려받는다.</summary>
+        /// <summary>절대비기 — 서열의 아래를 다 닦은 문하생이 장문의 시험(<see cref="Sect.TrialScene"/>)을 이겨야 얻는다. 동료는 시험 없이 물려받는다.</summary>
         public bool Ultimate { get; internal set; }
     }
 
     /// <summary>지금 왜 배울 수 없는가.</summary>
-    public enum LessonBlock { None = 0, Known = 1, Grudge = 2, MembersOnly = 3, Merit = 4, Lore = 5, SecretFirst = 6, Trial = 7, Path = 8, Depth = 9 }
+    public enum LessonBlock { None = 0, Known = 1, Grudge = 2, MembersOnly = 3, Merit = 4, Lore = 5, Ladder = 6, Trial = 7, Path = 8 }
 
     /// <summary>
     /// 문파의 연무장(<c>Story/sects.txt</c>). 무공은 그 문파 사람만 배운다 — 입문한 나, 그리고 그 문파에서 온 동료.
@@ -34,9 +34,6 @@ namespace Jianghu.Core.Journey
 
         /// <summary>전수에 드는 심득 — 여느 무공과 비전, 그리고 동료가 물려받는 절대비기.</summary>
         public const int LessonLore = 4, SecretLore = 10, UltimateLore = 30;
-
-        /// <summary>동료가 절대비기를 물려받으려면 제 문파의 무공 하나를 이만큼은 닦아야 한다.</summary>
-        public const int UltimateStage = 8;
 
         /// <summary>벗 하나가 덜어 주는 공적(%)과 그 끝.</summary>
         private const int FriendDiscount = 20, MaxDiscount = 40;
@@ -107,20 +104,11 @@ namespace Jianghu.Core.Journey
             if (!Affinity.CanLearn(learner, lesson.Art)) return LessonBlock.Path;
             if (HoldsGrudge(state)) return LessonBlock.Grudge;
             if ((lesson.Secret || lesson.Ultimate) && !IsMember(state, learner)) return LessonBlock.MembersOnly;
-            if (lesson.Ultimate) foreach (SectArt each in Arts) if (each.Secret && learner.Find(each.Art.Name) == null) return LessonBlock.SecretFirst;
+            if (!Succession.IsOpen(learner, lesson.Art)) return LessonBlock.Ladder;
             if (MeritOf(state) < NeedOf(state, learner, lesson)) return LessonBlock.Merit;
-            // 주인공은 장문과 겨뤄 비기를 얻고, 동료는 제 문파의 무공을 깊이 닦아 물려받는다.
+            // 주인공은 장문과 겨뤄 비기를 얻고, 동료는 시험 없이 물려받는다.
             if (lesson.Ultimate && learner == state) return LessonBlock.Trial;
-            if (lesson.Ultimate && DeepestOf(learner) < UltimateStage) return LessonBlock.Depth;
             return learner.Lore < LoreOf(learner, lesson) ? LessonBlock.Lore : LessonBlock.None;
-        }
-
-        /// <summary>이 문파의 무공 가운데 가장 깊이 익힌 성.</summary>
-        private int DeepestOf(JourneyState learner)
-        {
-            int deepest = 0;
-            foreach (LearnedArt art in learner.Arts) if (art.Art.School == Name) deepest = Math.Max(deepest, art.Stage);
-            return deepest;
         }
 
         /// <summary>전수받는다. 배우는 사람의 심득이 들고, 나의 날이 간다.</summary>

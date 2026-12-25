@@ -17,6 +17,9 @@ namespace Jianghu.Core.Journey
 
         /// <summary>짐이 되는 특성(제약).</summary>
         public bool Burden { get; internal set; }
+
+        /// <summary>특성망의 강화 마디가 얹은 몫. 없으면 빈 글이다.</summary>
+        public string Deeper { get; internal set; } = "";
     }
 
     /// <summary>
@@ -56,6 +59,19 @@ namespace Jianghu.Core.Journey
             foreach (Trait each in traits) if (!each.Burden) now.Add(each);
             now.Add(freed);
             return now;
+        }
+
+        /// <summary>단전마다의 특성망. 이야기 장부가 짜 준다(<see cref="Blossom.Weave"/>). 없으면 이 사람은 개화하지 않는다.</summary>
+        internal BloomWeb[] Webs;
+        public bool HasWebs => Webs != null;
+
+        /// <summary>강화 마디가 가리키는 특성. 봉인이 풀려 사라진 제약이면 그 자리에 선 특성이다.</summary>
+        internal Trait Deepened(string name, JourneyState state)
+        {
+            IReadOnlyList<Trait> now = TraitsIn(state);
+            foreach (Trait each in now) if (each.Name == name || name == Blossom.Innate) return each;
+            foreach (Trait each in traits) if (each.Name == name) return freed;
+            return null;
         }
 
         /// <summary>운기조식 대성공에 더하는 확률(%p).</summary>

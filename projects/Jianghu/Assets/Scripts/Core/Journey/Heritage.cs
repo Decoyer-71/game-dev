@@ -5,7 +5,7 @@ using Jianghu.Core.Martial;
 namespace Jianghu.Core.Journey
 {
     /// <summary>
-    /// 사문의 무공을 되살린다. 연무장이 그려지지 않은 먼 문파에서 온 동료가 어깨너머로 본 것을 제 심득으로 더듬어 익힌다.
+    /// 사문의 무공을 되살린다. 연무장이 그려지지 않은 먼 문파에서 온 동료가 어깨너머로 본 것을 제 심득으로 더듬어 익힌다. 서열은 여기서도 지킨다.
     /// 연무장이 있는 문파의 무공은 여기서 되살리지 않는다 — 그곳에 가서 배운다(<see cref="Sect"/>).
     /// </summary>
     public static class Heritage
@@ -23,7 +23,7 @@ namespace Jianghu.Core.Journey
             return left;
         }
 
-        public static bool CanRecover(JourneyState body, MartialArt art) => body.Lore >= Lore && body.Find(art.Name) == null && Affinity.CanLearn(body, art);
+        public static bool CanRecover(JourneyState body, MartialArt art) => body.Lore >= Lore && body.Find(art.Name) == null && Affinity.CanLearn(body, art) && Succession.IsOpen(body, art);
 
         public static LearnedArt Recover(JourneyState body, MartialArt art)
         {

@@ -43,7 +43,7 @@ namespace Jianghu.Unity.Game
 
         private readonly RawImage paper;
         private readonly RectTransform sheet, slip;
-        private readonly Text title, note;
+        private readonly Text title;
         private readonly Button toggle;
         private readonly List<Rect> taken = new List<Rect>();
         private int turned;
@@ -70,8 +70,6 @@ namespace Jianghu.Unity.Game
             Image card = InkUi.Panel(Root, "Slip", 0.94f, Cut.Slab);
             card.raycastTarget = false;
             slip = card.rectTransform;
-            note = InkUi.Label(card.transform, "Note", "", 21, InkUi.Paper, TextAnchor.UpperLeft);
-            InkUi.Place(note.gameObject, 0, 0, 1, 1, 34, 20, 26, 26);
             toggle = InkUi.Button(Root, "Sheet", "", 24, () => { turned = (turned + 1) % Sheets.Length; Draw(); }, true);
             InkUi.Pin(toggle.gameObject, 1f, 0f, -234, 26, 210, 60, 1f, 0f);
             Button close = InkUi.Button(Root, "Close", "닫기", 24, () => done = true);
@@ -88,11 +86,11 @@ namespace Jianghu.Unity.Game
             taken.Clear();
             title.text = Sheets[turned].name;
             toggle.GetComponentInChildren<Text>().text = Sheets[(turned + 1) % Sheets.Length].name + " 보기";
-            if (wide) { InkUi.Pin(slip.gameObject, 1f, 0f, -26, 108, 390, 300, 1f, 0f); DrawWorld(); }
+            if (wide) { InkUi.Pin(slip.gameObject, 1f, 0f, -26, 108, 390, 226, 1f, 0f); DrawWorld(); }
             else
             {
-                if (shown == Dawn) InkUi.Pin(slip.gameObject, 1f, 1f, -24, -24, 400, 218, 1f, 1f);       // 서역도는 왼쪽 아래에 신교가 있다
-                else InkUi.Pin(slip.gameObject, 0f, 0f, 24, 24, 430, 218, 0f, 0f);
+                if (shown == Dawn) InkUi.Pin(slip.gameObject, 1f, 1f, -24, -24, 390, 236, 1f, 1f);       // 서역도는 왼쪽 아래에 신교가 있다
+                else InkUi.Pin(slip.gameObject, 0f, 0f, 24, 24, 390, 236, 0f, 0f);
                 DrawNear();
             }
 
@@ -117,6 +115,54 @@ namespace Jianghu.Unity.Game
         /// <summary>핀 끝이 표식의 지붕에 닿는 높이.</summary>
         private float Rise => wide ? 12f : 30f;
 
+        // ─────────────── 쪽지 ───────────────
+
+        /// <summary>지금 있는 곳의 이름판과, 지도에 찍힌 별이 무엇인지.</summary>
+        private void Legend(Place here)
+        {
+            Plate(here.Name, "지금 있는 곳", InkUi.Jade);
+            float y = -90f;
+            Row("Map/star", Color.white, "본줄기 사건");
+            Row("Map/star2", new Color(0.80f, 0.90f, 1f), "의뢰와 곁가지");
+            Text way = InkUi.Label(slip, "Way", "이웃한 고을을 골라 출발", 21, InkUi.Faint, TextAnchor.MiddleLeft);
+            InkUi.Pin(way.gameObject, 0f, 1f, 36, y - 2f, 330, 36, 0f, 1f);
+
+            void Row(string star, Color tint, string word)
+            {
+                RawImage mark = InkUi.Picture(slip, "Mark", Resources.Load<Texture2D>(star));
+                mark.color = tint;
+                InkUi.Pin(mark.gameObject, 0f, 1f, 32, y - 2f, 36, 36, 0f, 1f);
+                Word(word, word, y);
+                y -= 42f;
+            }
+            void Word(string name, string word, float at)
+            {
+                Text text = InkUi.Label(slip, name, word, 23, InkUi.Paper, TextAnchor.MiddleLeft);
+                InkUi.Pin(text.gameObject, 0f, 1f, 82, at, 290, 40, 0f, 1f);
+            }
+        }
+
+        /// <summary>고른 곳의 이름과 풍문.</summary>
+        private void Tell(string name, string kind, string about)
+        {
+            Plate(name, kind, InkUi.Gold);
+            Text text = InkUi.Label(slip, "About", about, 21, InkUi.Paper, TextAnchor.UpperLeft);
+            InkUi.Place(text.gameObject, 0, 0, 1, 1, 34, 14, 28, 92);
+        }
+
+        /// <summary>쪽지의 머리 — 이름을 크게, 무엇인지는 작은 패로.</summary>
+        private void Plate(string name, string kind, Color ink)
+        {
+            UiFactory.Clear(slip);
+            Text word = InkUi.Label(slip, "Place", name, 34, InkUi.Paper, TextAnchor.MiddleLeft, true);
+            word.horizontalOverflow = HorizontalWrapMode.Overflow;
+            InkUi.Pin(word.gameObject, 0f, 1f, 34, -18, 200, 50, 0f, 1f);
+            RectTransform tag = InkUi.Pin(InkUi.Group(slip, "Kind"), 0f, 1f, 34f + word.preferredWidth + 18f, -28f, 10, 30, 0f, 1f);
+            InkUi.Chip(tag, kind, 0f, 0f, ink);
+            Image line = Skew.On(InkUi.Fill(slip, "Line", InkUi.Accent), 0.45f);
+            InkUi.Place(line.gameObject, 0, 1, 1, 1, 34, -80, 40, 76);
+        }
+
         // ─────────────── 중원도 ───────────────
 
         private void DrawNear()
@@ -124,13 +170,15 @@ namespace Jianghu.Unity.Game
             JourneyState state = App.State;
             StoryLibrary library = App.Library;
             Place here = Standing;
-            note.text = "현재 위치 — " + here.Name + "\n이웃한 곳을 고르면 출발\n\n금빛 별 — 본줄기 사건\n은빛 별 — 의뢰와 곁가지";
+            Legend(here);
             var towns = new List<Place>();
             foreach (Place place in library.Places.Values) if (!place.IsDistrict && !place.IsRoad && shown.Holds(place)) towns.Add(place);
             foreach (Place a in towns)
                 foreach (string to in a.Roads.Keys)
                     if (string.CompareOrdinal(a.Name, to) < 0 && towns.Contains(library.Places[to])) Road(a, library.Places[to]);
 
+            var plates = new List<Rect>();
+            Vector2 home = shown.At(here.Longitude, here.Latitude);
             foreach (Place place in towns)
             {
                 Vector2 at = shown.At(place.Longitude, place.Latitude);
@@ -141,14 +189,18 @@ namespace Jianghu.Unity.Game
                 string label = name + (current ? "" : near ? " · " + days + "일" : "");
                 Button button = InkUi.Button(sheet, "Go " + name, label, 21, () => Target = name, near);
                 float width = label.Length * 19 + 40;
-                InkUi.Pin(button.gameObject, 0f, 0f, at.x, at.y - IconSize * 0.42f, width, 40, 0.5f, 1f);
+                bool hidden = place != here && Mathf.Abs(at.x - home.x) < width && at.y > home.y && at.y < home.y + PinSize.y + 60f;       // 바로 위 고을의 이름은 내 얼굴 표식에 가린다
+                Vector2 plate = hidden ? new Vector2(at.x + IconSize * 0.5f + width * 0.5f + 8f, at.y + 20f) : new Vector2(at.x, at.y - IconSize * 0.42f);
+                while (plates.Exists(p => p.Overlaps(new Rect(plate.x - width * 0.5f, plate.y - 40f, width, 40f)))) plate.y -= 6f;       // 붙어 있는 고을의 이름끼리 겹치지 않게 내려 단다
+                plates.Add(new Rect(plate.x - width * 0.5f, plate.y - 40f, width, 40f));
+                InkUi.Pin(button.gameObject, 0f, 0f, plate.x, plate.y, width, 40, 0.5f, 1f);
                 button.interactable = near;
-                float beside = at.x - width * 0.5f - 14f;
-                if (library.HasStory(state, name, false)) { Star(beside, at.y - IconSize * 0.42f - 20f, Color.white); beside -= 32f; }
-                if (library.HasStory(state, name, true)) Star(beside, at.y - IconSize * 0.42f - 20f, new Color(0.80f, 0.90f, 1f), true);
+                float side = hidden ? 1f : -1f, beside = plate.x + side * (width * 0.5f + 14f);
+                if (library.HasStory(state, name, false)) { Star(beside, plate.y - 20f, Color.white); beside += side * 32f; }
+                if (library.HasStory(state, name, true)) Star(beside, plate.y - 20f, new Color(0.80f, 0.90f, 1f), true);
                 Button face = InkUi.Fill(sheet, "Icon " + name, Color.clear, true).gameObject.AddComponent<Button>();
                 InkUi.Pin(face.gameObject, 0f, 0f, at.x, at.y, IconSize, IconSize);
-                face.onClick.AddListener(() => { if (near) Target = name; else note.text = name + " · " + place.Kind + "\n\n" + place.Description; });
+                face.onClick.AddListener(() => { if (near) Target = name; else if (current) Legend(here); else Tell(name, place.Kind, place.Description); });
             }
         }
 
@@ -183,18 +235,18 @@ namespace Jianghu.Unity.Game
 
         private void DrawWorld()
         {
-            note.text = "이름난 도시와 문파.\n아직 길이 열리지 않은 곳은 풍문만 전해진다.\n\n표식을 고르면 풍문 표시";
+            Tell("천하", "풍문", "이름난 도시와 문파. 아직 길이 열리지 않은 곳은 풍문만 전해진다.\n\n표식을 고르면 풍문 표시");
             foreach (Place place in App.Library.Places.Values) if (!place.IsDistrict && !place.IsRoad) taken.Add(Box(Far.At(place.Longitude, place.Latitude), 20f, 20f));
             foreach (Landmark each in App.Library.Landmarks) taken.Add(Box(Far.At(each.Longitude, each.Latitude), 34f, 34f));
             foreach (Landmark each in App.Library.Landmarks)
             {
                 Landmark mark = each;
-                Pinned(mark.Kind, mark.Name, Far.At(mark.Longitude, mark.Latitude), 44f, false, () => note.text = mark.Name + " · " + mark.Kind + "\n\n" + mark.About);
+                Pinned(mark.Kind, mark.Name, Far.At(mark.Longitude, mark.Latitude), 44f, false, () => Tell(mark.Name, mark.Kind, mark.About));
             }
             foreach (Place each in App.Library.Places.Values)
             {
                 Place place = each;
-                if (!place.IsDistrict && !place.IsRoad && (place.Kind == "도성" || place.Kind == "산문" || place.Longitude < Near.West)) Pinned(place.Kind, place.Name, Far.At(place.Longitude, place.Latitude), 40f, true, () => note.text = place.Name + " · " + place.Kind + "\n\n" + place.Description);
+                if (!place.IsDistrict && !place.IsRoad && (place.Kind == "도성" || place.Kind == "산문" || place.Longitude < Near.West)) Pinned(place.Kind, place.Name, Far.At(place.Longitude, place.Latitude), 40f, true, () => Tell(place.Name, place.Kind, place.Description));
             }
         }
 

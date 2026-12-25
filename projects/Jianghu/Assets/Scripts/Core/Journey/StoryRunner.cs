@@ -34,6 +34,9 @@ namespace Jianghu.Core.Journey
 
         /// <summary>주인공의 오프닝 영상. 다 보면 <c>Next</c> 로 넘긴다.</summary>
         Film = 8,
+
+        /// <summary>새 사람이 동료가 되었다. 화면이 <see cref="StoryRunner.Newcomer"/> 를 맞이하고 <c>Next</c> 로 넘긴다.</summary>
+        Joined = 9,
     }
 
     /// <summary>무대에 선 사람의 자세.</summary>
@@ -225,7 +228,7 @@ namespace Jianghu.Core.Journey
             {
                 int sum = 0;
                 foreach (FoeTemplate foe in foeTemplates) sum += foe.Exp;
-                return (echo == null ? sum : sum / 2) * (100 + State.Growth.Learning + State.BonusOf(GearStat.Insight)) / 100;
+                return (echo == null ? sum : sum / 2) * (100 + State.Growth.Learning + State.Blooms[BloomStat.Learning] + State.BonusOf(GearStat.Insight)) / 100;
             }
         }
 
@@ -249,7 +252,7 @@ namespace Jianghu.Core.Journey
 
         public void Next()
         {
-            if (Beat != StoryBeat.Curtain && Beat != StoryBeat.Outfit && Beat != StoryBeat.Film) Require(StoryBeat.Say);
+            if (Beat != StoryBeat.Curtain && Beat != StoryBeat.Outfit && Beat != StoryBeat.Film && Beat != StoryBeat.Joined) Require(StoryBeat.Say);
             Advance();
         }
 
@@ -284,6 +287,7 @@ namespace Jianghu.Core.Journey
                 if (echo != null) library.ClearDepth(State, echo, depth);
                 State.LearnFromBattle(SessionsPerVictory);
                 foreach (LearnedArt art in State.TakeInsights()) Notify(Invention.InsightLine(art));
+                foreach ((string who, LearnedArt art) in library.OpenBooks(State)) Notify(who + " — 서책 개봉. " + art.Art.Name + " 습득");
             }
             else if (friendly)
             {
@@ -405,6 +409,16 @@ namespace Jianghu.Core.Journey
             stop = true;
         }
 
+        /// <summary>방금 동료가 된 사람.</summary>
+        public Companion Newcomer { get; private set; }
+
+        internal void Welcome(Companion mate)
+        {
+            Newcomer = mate;
+            Beat = StoryBeat.Joined;
+            stop = true;
+        }
+
         /// <summary>이야기가 다른 곳으로 옮겨 간다. 앞자리에서 하려던 몸짓은 버린다.</summary>
         internal void MoveTo(string stage)
         {
@@ -457,6 +471,7 @@ namespace Jianghu.Core.Journey
                 if (gain > 0) grown += "  " + Growth.Names[i] + " +" + gain;
             }
             Notify("레벨 " + State.Level + " 도달" + grown);
+            foreach (string bloom in State.TakeBlooms()) Notify(bloom);
         }
 
         /// <summary>함께 싸운 사람은 나만큼, 쉬던 사람은 절반을 배운다. 심득은 저마다의 것이다.</summary>
@@ -471,6 +486,7 @@ namespace Jianghu.Core.Journey
                 body.EarnLore(there ? lore : (lore + 1) / 2);
                 if (there) body.LearnFromBattle(SessionsPerVictory);
                 body.TakeInsights();
+                foreach (string bloom in body.TakeBlooms()) Notify(who.Name + "  " + bloom);
             }
             if (risen.Count > 0) Notify("동료 레벨 상승 — " + string.Join(", ", risen));
         }

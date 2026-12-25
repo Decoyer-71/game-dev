@@ -105,7 +105,7 @@ namespace Jianghu.Unity.Game
             foreach (LearnedArt art in App.State.Arts)
                 if (art.Stage < Invention.InsightStage) soon.Add(art.Art.Name + " " + art.Stage + "성");
             if (soon.Count == 0) return;
-            Text next = InkUi.Label(letters, "Soon", "습득 중 — " + string.Join(" · ", soon), 24, InkUi.Ash, TextAnchor.LowerLeft);
+            Text next = InkUi.Label(letters, "Soon", "습득 중   " + string.Join(" · ", soon), 24, InkUi.Ash, TextAnchor.LowerLeft);
             InkUi.Place(next.gameObject, 0, 0, 1, 0, 30, 24, 30, -84);
         }
 
@@ -224,7 +224,7 @@ namespace Jianghu.Unity.Game
                 MartialArt made = Invention.Compose(App.State, pair, kind, weapon, out _);
                 if (made != null && App.State.Find(made.Name) == null && !examples.Exists(e => e.Count == 2 && Has(e, a) && Has(e, b))) examples.Add(pair);       // 차례만 다른 짝은 하나만. 뒤집기 단추가 있다
             }
-            Text head = InkUi.Label(scroll, "ExampleHead", examples.Count > 0 ? "가능한 조합" : "가능한 조합 없음 — " + Missing(), 23, InkUi.Bronze, TextAnchor.MiddleLeft, true);
+            Text head = InkUi.Label(scroll, "ExampleHead", examples.Count > 0 ? "가능한 조합" : "가능한 조합 없음. " + Missing(), 23, InkUi.Bronze, TextAnchor.MiddleLeft, true);
             InkUi.Pin(head.gameObject, 0f, 0f, 32, 236, 580, 34, 0f, 0f);
             for (int i = 0; i < examples.Count; i++)
             {

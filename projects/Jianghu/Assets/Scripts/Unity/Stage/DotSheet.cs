@@ -87,7 +87,7 @@ namespace Jianghu.Unity.Stage
 
         private static readonly Dictionary<string, Texture2D> Runs = new Dictionary<string, Texture2D>();
 
-        /// <summary>달리는 그림(<c>pack_dots.py run</c>) — 여섯 칸 다섯 줄. 위에서부터 옆 · 앞 · 뒤 · 비낀 앞 · 비낀 뒤. 차림마다 그리지 못했으면 바탕 옷으로, 그것도 없으면 null.</summary>
+        /// <summary>달리는 그림(<c>pack_dots.py run</c>) — 여섯 칸 다섯 줄. 위에서부터 옆 · 앞 · 뒤 · 비낀 앞 · 비낀 뒤. 동료는 옆 한 줄만 있다. 차림마다 그리지 못했으면 바탕 옷으로, 그것도 없으면 null.</summary>
         public static Texture2D Run(string look)
         {
             if (Runs.TryGetValue(look, out Texture2D found)) return found;
@@ -97,13 +97,27 @@ namespace Jianghu.Unity.Stage
             return Runs[look] = found;
         }
 
-        private const int RunRows = 5;
+        private static int StripRows(Texture strip) => Mathf.RoundToInt(strip.height / (strip.width / (float)LifeFrames * CellHeight / CellWidth));
+
+        internal static bool RunsEveryWay(Texture strip) => StripRows(strip) > 1;
+
+        private static readonly Dictionary<string, Texture2D> Ways = new Dictionary<string, Texture2D>();
+
+        /// <summary>싸움 시트에 앞뒤 걸음이 없는 사람의 여섯 칸 두 줄(<c>Dots/Way</c>, <c>bake_mates.py</c>) — 위가 앞 · 아래가 뒤. 없으면 null.</summary>
+        public static Texture2D Way(string look)
+        {
+            if (!Ways.TryGetValue(look, out Texture2D found)) Ways[look] = found = Resources.Load<Texture2D>("Dots/Way/" + look);
+            return found;
+        }
+
+        public static Rect WayUv(DotMotion toward, int frame) =>
+            LifeUv(toward == DotMotion.WalkBack || toward == DotMotion.WalkBack34, frame);
 
         /// <param name="toward">걷는 방향의 동작. 달리기는 그 방향의 줄을 쓴다.</param>
-        public static Rect RunUv(DotMotion toward, int frame)
+        public static Rect RunUv(Texture strip, DotMotion toward, int frame)
         {
-            int row = toward < DotMotion.WalkFront ? 0 : (int)toward - (int)DotMotion.WalkFront + 1;
-            return new Rect(frame / (float)LifeFrames, (RunRows - 1 - row) / (float)RunRows, 1f / LifeFrames, 1f / RunRows);
+            int rows = StripRows(strip), row = rows == 1 || toward < DotMotion.WalkFront ? 0 : (int)toward - (int)DotMotion.WalkFront + 1;
+            return new Rect(frame / (float)LifeFrames, (rows - 1 - row) / (float)rows, 1f / LifeFrames, 1f / rows);
         }
 
         public const int LifeFrames = 6;

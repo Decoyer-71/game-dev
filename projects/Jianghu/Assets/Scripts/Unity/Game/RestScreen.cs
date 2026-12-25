@@ -24,10 +24,11 @@ namespace Jianghu.Unity.Game
             InkUi.Pin(now.gameObject, 1f, 1f, -44, -30, 560, 50, 1f, 1f);
 
             bool inn = place.InnPrice > 0;
-            Row(panel.transform, "Lodge", 0, inn ? "객잔 1박 — 은전 " + place.InnPrice : "객잔 — 이곳에는 없음",
-                "체력 100%   ·   내상 -" + JourneyState.InjuryHealedAtInn + "%   ·   다음 전투를 기세 " + JourneyState.FreshMomentum + "으로 시작",
-                inn && state.Silver >= place.InnPrice, () => slept = () => state.Lodge(place.InnPrice), true);
-            Row(panel.transform, "Camp", 1, "노숙 1박 — 무료", "체력 +" + JourneyState.VigorAtCamp + "%   ·   내상 -" + JourneyState.InjuryHealedPerDay + "%", true, () => slept = () => state.Rest(1), false);
+            int price = app.Library.InnPriceNow(state), care = app.Library.CareNow(state);          // 고을의 명성이 깎아 주고 더 돌봐 준다
+            Row(panel.transform, "Lodge", 0, inn ? "객잔 1박   은전 " + price : "객잔   이곳에는 없음",
+                "체력 100%   ·   내상 -" + (JourneyState.InjuryHealedAtInn + care) + "%   ·   다음 전투를 기세 " + JourneyState.FreshMomentum + "으로 시작",
+                inn && state.Silver >= price, () => slept = () => app.Library.Lodge(state), true);
+            Row(panel.transform, "Camp", 1, "노숙 1박 — 무료", "체력 +" + JourneyState.VigorAtCamp + "%   ·   내상 -" + (JourneyState.InjuryHealedPerDay + care) + "%", true, () => slept = () => app.Library.Camp(state, 1), false);
             Row(panel.transform, "Breather", 2, "숨 고르기 — 두 시진", "체력 +" + JourneyState.VigorPerBreather + "%", state.Vigor < 100, () =>
             {
                 state.Breathe();

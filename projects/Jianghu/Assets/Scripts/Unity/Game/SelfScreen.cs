@@ -10,9 +10,9 @@ namespace Jianghu.Unity.Game
     /// <summary>인물 화면 — 레벨과 경험, 단전 셋이 얼마나 깊은지, 그래서 몸이 어떤지, 타고난 특성이 무엇인지.</summary>
     internal sealed class SelfScreen : GameScreen, IVisit
     {
-        private bool done;
+        private bool done, away;
 
-        public SelfScreen(GameApp app) : base(app, "Self") => Look(Trainee.Me(app));
+        public SelfScreen(GameApp app, Trainee of = null) : base(app, "Self") => Look(of ?? Trainee.Me(app));
 
         private void Look(Trainee who)
         {
@@ -26,7 +26,7 @@ namespace Jianghu.Unity.Game
                 InkUi.Pin(body.gameObject, 0f, 0f, 270, 0, 720f * bust.width / bust.height, 720, 0.5f, 0f);
             }
             InkUi.Heading(Root, who.Name);
-            Roster.Switch(App, Root, who, 600f, Look);
+            Roster.Switch(App, Root, who, Look);
             Button close = InkUi.Button(Root, "CloseSelf", "닫기", 24, () => done = true);
             InkUi.Pin(close.gameObject, 1f, 1f, -60, -34, 180, 56, 1f, 1f);
             if (who.Mate == null) Wardrobe();
@@ -35,8 +35,8 @@ namespace Jianghu.Unity.Game
             Transform sheet = back.transform;
 
             bool peak = state.Level >= JourneyState.MaxLevel;
-            Word(sheet, "레벨", 44, -30, 70, 26, InkUi.Bronze, true);
-            Word(sheet, state.Level.ToString(), 112, -20, 90, 44, InkUi.Black, true);
+            Word(sheet, "레벨", 44, -26, 70, 26, InkUi.Bronze, true);
+            Word(sheet, state.Level.ToString(), 112, -14, 90, 44, InkUi.Black, true);
             Stripe.Draw(sheet, "Exp", 210, -40, 450, 18, peak ? 1f : state.Exp / (float)state.ExpNeeded, 0f, InkUi.Moss, Color.clear);
             Word(sheet, peak ? "더 오를 데 없음" : "경험 " + state.Exp + " / " + state.ExpNeeded, 676, -30, 240, 23, InkUi.Ash, false);
 
@@ -52,22 +52,49 @@ namespace Jianghu.Unity.Game
                 new[] { ("체력", body2.MaxHealth.ToString()), ("방어", body2.Defense.ToString()), ("기력", body2.MaxQi.ToString()) },
             };
             Transform bed = InkUi.Panel(sheet, "Meridian", 1f, Cut.Slab).transform;
-            InkUi.Place(bed.gameObject, 0, 1, 1, 1, 26, -442, 26, 82);
-            QiFlow.Draw(bed, 96f, 96f + 2f * GrowthView.Step, -92f);
+            InkUi.Place(bed.gameObject, 0, 1, 1, 1, 26, -446, 26, 72);
+
+            // 뜻풀이의 자리는 판의 맨 윗줄에 늘 비워 둔다. 띄우는 창이 없으니 아무것도 가리지 않는다.
+            Text caption = InkUi.Label(bed, "Caption", state.Growth.HasWebs ? "단전을 누르면 특성망" : "", 22, InkUi.Faint, TextAnchor.MiddleCenter, true);
+            InkUi.Place(caption.gameObject, 0, 1, 1, 1, 16, -46, 16, 6);
+            Image rule = InkUi.Fill(bed, "CaptionRule", new Color(1f, 1f, 1f, 0.16f));
+            InkUi.Place(rule.gameObject, 0, 1, 1, 1, 24, -49, 24, 47.5f);
+            Transform gates = InkUi.Place(InkUi.Group(bed, "Gates"), 0, 0, 1, 1, 0, 0, 0, 42).transform;
+            // 기운의 줄은 숫자를 지나지 않게, 숫자 끝에서 다음 단전까지만 긋는다.
+            for (int i = 0; i + 1 < GrowthView.All.Length; i++)
+                QiFlow.Draw(gates, 194f + i * GrowthView.Step + 29f * state.ReleasedOf(GrowthView.All[i]).ToString().Length, 18f + (i + 1) * GrowthView.Step, -92f);
             for (int i = 0; i < GrowthView.All.Length; i++)
             {
                 Dantian which = GrowthView.All[i];
-                GrowthView.Gate(bed, which, who.Woman, 24f + i * GrowthView.Step, state.ReleasedOf(which), state.DantianOf(which), top, state.Growth.RateOf(which), gives[i]);
+                GrowthView.Gate(gates, which, who, 24f + i * GrowthView.Step, top, gives[i]);
+                Spot(gates, which, who, caption);
             }
-            GrowthView.Traits(InkUi.Pin(InkUi.Group(sheet, "Traits"), 0f, 1f, 44, -456, 840, 260, 0f, 1f), state.Growth.TraitsIn(state), 840f);
+            GrowthView.Traits(InkUi.Pin(InkUi.Group(sheet, "Traits"), 0f, 1f, 44, -462, 840, GrowthView.Tall, 0f, 1f), state.Traits, 840f);
+        }
 
-            // 뜻풀이는 맨 나중에 얹는다. 먼저 얹으면 아래 줄에 가려진다.
-            for (int i = 0; i < GrowthView.All.Length; i++)
-            {
-                Image spot = InkUi.Fill(bed, "About " + Growth.Names[i], Color.clear, true);
-                InkUi.Pin(spot.gameObject, 0f, 1f, 16f + i * GrowthView.Step, -14f, GrowthView.Step - 12f, 320, 0f, 1f);
-                Tooltip.Under(spot.gameObject, GrowthView.MeaningOf(GrowthView.All[i]));
-            }
+        /// <summary>단전 하나를 덮는 자리. 올리면 뜻풀이가 윗줄에 뜨고, 누르면 그 단전의 특성망이 열린다.</summary>
+        private void Spot(Transform gates, Dantian which, Trainee who, Text caption)
+        {
+            Image spot = InkUi.Fill(gates, "Web" + (int)which, Color.clear, true);
+            InkUi.Pin(spot.gameObject, 0f, 1f, 16f + (int)which * GrowthView.Step, -8f, GrowthView.Step - 12f, 318, 0f, 1f);
+            Caption.On(spot.gameObject, caption, GrowthView.MeaningOf(which), InkUi.Gold);
+            if (who.Body.WebOf(which) == null) return;
+            var button = spot.gameObject.AddComponent<Button>();
+            button.transition = Selectable.Transition.None;
+            button.onClick.AddListener(() => { Sound.Play("page", 0.8f); App.StartCoroutine(OpenWeb(who, which)); });
+        }
+
+        private IEnumerator OpenWeb(Trainee who, Dantian which)
+        {
+            if (away) yield break;
+            away = true;
+            Root.gameObject.SetActive(false);
+            var web = new BloomScreen(App, who, which);
+            yield return web.Run();
+            web.Close();
+            Root.gameObject.SetActive(true);
+            Look(web.Who);
+            away = false;
         }
 
         /// <summary>얻은 차림을 차례로 갈아입는 단추. 처음 옷밖에 없으면 없다.</summary>
@@ -96,7 +123,7 @@ namespace Jianghu.Unity.Game
         public IEnumerator Run()
         {
             yield return null;
-            while (!done && !Dismissed(KeyCode.P)) yield return null;
+            while (!done && !(!away && Dismissed(KeyCode.P))) yield return null;
         }
     }
 }

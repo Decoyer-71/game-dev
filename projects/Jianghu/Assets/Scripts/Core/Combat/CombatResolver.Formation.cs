@@ -172,6 +172,7 @@ namespace Jianghu.Core.Combat
             {
                 if (field == null) return;
                 if (shaken == foe) shaken = null;
+                opened.Remove(foe);
                 int until = log.Count;
                 for (int i = 0; i < until && !foe.IsDown; i++)
                 {
@@ -237,7 +238,7 @@ namespace Jianghu.Core.Combat
                 if (from.Team != TeamSideA) return match;
                 if (!hitBy.TryGetValue(to, out List<Fighter> before)) hitBy[to] = before = new List<Fighter>();
                 bool strong = Round <= FormationRule.AmbushRounds && SetOf(SetRule.Ambush, from) != null;
-                strong |= to == shaken;
+                strong |= to == shaken || opened.Contains(to);
                 if (SetOf(SetRule.Overlap, from) is LitSet pair)
                     foreach (Fighter earlier in before) strong |= earlier != from && pair.Holds(IndexOf(earlier));
                 before.Add(from);
@@ -306,6 +307,11 @@ namespace Jianghu.Core.Combat
             /// <summary>쓰러질 한 방을 버틴다. 세트마다 싸움에 한 번이다.</summary>
             internal bool HoldOn(Fighter who)
             {
+                if (who.IsDown && pulsing.Remove(who))          // 유백이 되살려 둔 맥
+                {
+                    who.Health = Math.Max(1, who.Def.Stats.MaxHealth * FormationRule.HoldPercent / 100);
+                    return true;
+                }
                 if (!who.IsDown || !(SetOf(SetRule.HoldOn, who) is LitSet set) || !used.Add(set)) return false;
                 who.Health = Math.Max(1, who.Def.Stats.MaxHealth * FormationRule.HoldPercent / 100);
                 return true;

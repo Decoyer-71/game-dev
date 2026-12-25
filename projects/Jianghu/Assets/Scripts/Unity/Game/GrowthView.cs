@@ -25,16 +25,17 @@ namespace Jianghu.Unity.Game
 
         /// <summary>단전에 마우스를 올리면 뜨는 말.</summary>
         public static string MeaningOf(Dantian which) =>
-            which == Dantian.Upper ? "무공을 이해하는 힘. 수련과 전수의 심득 절약, 실전 성취" : which == Dantian.Middle ? "기를 돌리는 심장. 공격, 기백만큼 기세가 빨리 참" : "내공을 담는 그릇. 체력과 방어, 최대 기력";
+            which == Dantian.Upper ? "무공을 이해하는 힘. 수련과 전수의 심득 절약, 실전 성취, 몸놀림" : which == Dantian.Middle ? "기를 돌리는 심장. 공격, 기백만큼 기세가 빨리 참" : "내공을 담는 그릇. 체력과 방어, 최대 기력";
 
-        private static Texture2D bodies;
-
-        /// <summary>단전의 문양. 남자와 여자의 몸이 다르다(<c>Ui/dantian.png</c> — 위가 남자, 왼쪽부터 상 · 중 · 하).</summary>
-        public static RawImage Icon(Transform parent, Dantian which, bool woman)
+        /// <summary>
+        /// 단전의 문양. 남자와 여자의 몸이 다르다(<c>Ui/dantian.png</c> — 위가 남자, 왼쪽부터 상 · 중 · 하).
+        /// 제 그림이 따로 있는 사람은 그것을 쓴다(<c>Ui/dantian_모습.png</c> — 한 줄). 차림을 갈아입어도 같다.
+        /// </summary>
+        public static RawImage Icon(Transform parent, Dantian which, string look, bool woman)
         {
-            if (bodies == null) bodies = Resources.Load<Texture2D>("Ui/dantian");
-            RawImage icon = InkUi.Picture(parent, "Dantian" + (int)which, bodies);
-            icon.uvRect = new Rect((int)which / 3f, woman ? 0f : 0.5f, 1f / 3f, 0.5f);
+            Texture2D own = Resources.Load<Texture2D>("Ui/dantian_" + look.Split('_')[0]);
+            RawImage icon = InkUi.Picture(parent, "Dantian" + (int)which, own != null ? own : Resources.Load<Texture2D>("Ui/dantian"));
+            icon.uvRect = new Rect((int)which / 3f, own != null || woman ? 0f : 0.5f, 1f / 3f, own != null ? 1f : 0.5f);
             return icon;
         }
 
@@ -44,27 +45,43 @@ namespace Jianghu.Unity.Game
         /// <summary>인물 화면에서 단전 하나가 차지하는 폭.</summary>
         public const float Step = 292f;
 
-        private static Color BrightOf(Dantian which) =>
+        public static Color BrightOf(Dantian which) =>
             which == Dantian.Upper ? new Color(0.50f, 0.68f, 1f) : which == Dantian.Middle ? new Color(1f, 0.47f, 0.34f) : new Color(1f, 0.78f, 0.36f);
 
         /// <summary>단전 하나 — 고리가 깊이만큼 차오르고, 그 아래에 그 단전이 주는 능력이 선다. 봉인된 몫은 고리에 흐리게 남는다.</summary>
-        public static void Gate(Transform parent, Dantian which, bool woman, float x, int now, int whole, int top, int rate, (string word, string value)[] gives)
+        public static void Gate(Transform parent, Dantian which, Trainee who, float x, int top, (string word, string value)[] gives)
         {
+            JourneyState body = who.Body;
+            int now = body.ReleasedOf(which), whole = body.DantianOf(which), free = body.FreePoints(which);
+            bool bloomed = body.HasBloomed(which);
             Color ink = BrightOf(which);
             const float size = 144f;
             Transform dial = InkUi.Pin(InkUi.Group(parent, "Gate" + (int)which), 0f, 1f, x, -20, size, size, 0f, 1f);
+            if (bloomed)
+            {
+                Ring(dial, "Bloom", InkUi.Gold, 1f);          // 핀 단전은 금테를 한 겹 두른다
+                InkUi.Place(dial.Find("Bloom").gameObject, 0, 0, 1, 1, -5, -5, -5, -5);
+                Ring(dial, "Gap", new Color(0.05f, 0.045f, 0.05f), 1f);
+            }
             Ring(dial, "Track", new Color(1f, 1f, 1f, 0.10f), 1f);
             if (whole > now) Ring(dial, "Sealed", new Color(ink.r, ink.g, ink.b, 0.30f), whole / (float)top);
             Ring(dial, "Depth", ink, now / (float)top);
             Image core = InkUi.Fill(dial, "Core", new Color(0.05f, 0.045f, 0.05f, 1f));
             core.sprite = InkUi.Frame("disc");
             InkUi.Place(core.gameObject, 0, 0, 1, 1, 10, 10, 10, 10);
-            InkUi.Place(Icon(dial, which, woman).gameObject, 0, 0, 1, 1, 13, 13, 13, 13);
+            InkUi.Place(Icon(dial, which, who.Look, who.Woman).gameObject, 0, 0, 1, 1, 13, 13, 13, 13);
 
             float left = x + size + 14f;
             Line2(parent, "Name", Growth.Names[(int)which], left, -26f, 24, InkUi.Paper);
             Line2(parent, "Depth", now.ToString(), left, -54f, 50, ink);
-            Line2(parent, "Rate", "성장 " + rate + "%", left, -114f, 19, InkUi.Faint);
+            Line2(parent, "Rate", "성장 " + body.PaceOf(which) + "%", left, -114f, 19, InkUi.Faint);
+            if (body.WebOf(which) != null) Line2(parent, "Bloomed", bloomed ? "개화" : "개화 깊이 " + Blossom.Depth, left, whole > now ? -162f : -138f, 19, bloomed ? InkUi.Gold : InkUi.Faint);
+            if (free > 0)
+            {
+                GameObject points = InkUi.Alarm(parent, "Points", "점수 " + free, InkUi.Crimson);
+                InkUi.Pin(points, 0f, 1f, x + size * 0.5f, -140f, 92, 32, 0.5f, 1f);
+                points.SetActive(true);
+            }
             if (whole > now)
             {
                 RawImage seal = InkUi.Icon(parent, Glyph.Sealed);
@@ -101,12 +118,12 @@ namespace Jianghu.Unity.Game
         }
 
         /// <summary>자라는 빠르기 셋을 한 줄에, 그 아래에 특성을 한 장씩 놓는다.</summary>
-        public static void Draw(Transform parent, Growth growth, float width)
+        public static void Draw(Transform parent, Growth growth, string look, bool woman, float width)
         {
             float each = width / All.Length;
             for (int i = 0; i < All.Length; i++)
             {
-                RawImage icon = Icon(parent, All[i], false);
+                RawImage icon = Icon(parent, All[i], look, woman);
                 InkUi.Pin(icon.gameObject, 0f, 1f, i * each - 4, 4, 44, 44, 0f, 1f);
                 Text name = InkUi.Label(parent, "Name", Growth.Names[(int)All[i]], 19, InkUi.Ash, TextAnchor.MiddleLeft, true);
                 InkUi.Pin(name.gameObject, 0f, 1f, i * each + 42, 2, 90, 24, 0f, 1f);
@@ -115,12 +132,17 @@ namespace Jianghu.Unity.Game
             for (int i = 0; i < growth.Traits.Count; i++) Card(parent, growth.Traits[i], 0f, -56f - i * 66f, width, 60f);
         }
 
+        /// <summary>특성이 다 들어가야 하는 높이. 많아지면 한 장씩 낮아진다.</summary>
+        public const float Tall = 248f;
+
         /// <summary>특성을 두 줄로 늘어놓는다. 오른쪽 줄은 반 걸음 내려 앉힌다.</summary>
         public static void Traits(Transform parent, System.Collections.Generic.IReadOnlyList<Trait> traits, float width)
         {
-            const float gap = 20f, tall = 122f;
+            const float gap = 20f;
+            int rows = (traits.Count + 1) / 2;
+            float tall = rows < 2 ? 122f : rows == 2 ? 112f : (Tall - (rows - 1) * 6f) / rows, step = rows > 2 ? 0f : 12f;
             float wide = (width - gap) * 0.5f;
-            for (int i = 0; i < traits.Count; i++) Card(parent, traits[i], i % 2 * (wide + gap), -(i / 2) * (tall + 12f) - i % 2 * 12f, wide, tall);
+            for (int i = 0; i < traits.Count; i++) Card(parent, traits[i], i % 2 * (wide + gap), -(i / 2) * (tall + (rows > 2 ? 6f : 8f)) - i % 2 * step, wide, Mathf.Min(tall, 76f + (rows > 2 ? 0f : 46f)));
         }
 
         /// <summary>특성 하나 — 먹 조각 위에 문양, 이름, 하는 일. 자리가 넉넉하면 풀이까지. 짐이 되는 것은 핏빛이다.</summary>
@@ -133,7 +155,7 @@ namespace Jianghu.Unity.Game
             Image edge = Skew.On(InkUi.Fill(card.transform, "Edge", ink), 0.1f);
             InkUi.Pin(edge.gameObject, 0f, 0.5f, 7, 0, roomy ? 6 : 4, tall - 26f, 0f, 0.5f);
 
-            float mark = roomy ? 104f : 58f, left = mark + (roomy ? 30f : 24f);
+            float mark = roomy ? Mathf.Min(104f, tall - 14f) : Mathf.Min(58f, tall - 4f), left = mark + (roomy ? 30f : 24f);
             Texture2D picture = Resources.Load<Texture2D>("Traits/" + trait.Name);
             if (picture != null)
             {
@@ -142,14 +164,22 @@ namespace Jianghu.Unity.Game
             }
             float line = roomy ? tall * 0.5f + 32f : tall * 0.5f + 12f;
             Line(card.transform, "Name", trait.Name, roomy ? 27 : 21, ink, left, line, true);
-            Line(card.transform, "Effect", trait.Effect, roomy ? 22 : 17, InkUi.Paper, left, roomy ? tall * 0.5f : tall * 0.5f - 12f, true);
-            if (roomy) Line(card.transform, "About", trait.About, 18, InkUi.Faint, left, tall * 0.5f - 29f, false);
+            Line(card.transform, "Effect", trait.Effect, roomy ? 22 : 17, InkUi.Paper, left, roomy ? tall * 0.5f : tall * 0.5f - 12f, true, width - left - 34f);
+            if (roomy) Line(card.transform, "About", trait.Deeper.Length > 0 ? trait.Deeper : trait.About, 18, trait.Deeper.Length > 0 ? InkUi.Jade : InkUi.Faint, left, tall * 0.5f - 29f, trait.Deeper.Length > 0);
+            else if (trait.Deeper.Length > 0)
+            {
+                Text deeper = InkUi.Label(card.transform, "Deeper", trait.Deeper, 17, InkUi.Jade, TextAnchor.MiddleRight, true);
+                deeper.horizontalOverflow = HorizontalWrapMode.Overflow;
+                InkUi.Pin(deeper.gameObject, 1f, 0f, -16, tall * 0.5f + 12f, 200, 27, 1f, 0.5f);
+            }
         }
 
-        private static void Line(Transform card, string name, string word, int size, Color color, float x, float y, bool bold)
+        private static void Line(Transform card, string name, string word, int size, Color color, float x, float y, bool bold, float room = 0f)
         {
             Text text = InkUi.Label(card, name, word, size, color, TextAnchor.MiddleLeft, bold);
             text.horizontalOverflow = HorizontalWrapMode.Overflow;
+            // 벤 귀퉁이에 닿을 만큼 긴 말은 그만큼 작게 쓴다.
+            if (room > 0f) while (text.fontSize > 14 && text.preferredWidth > room) text.fontSize--;
             InkUi.Pin(text.gameObject, 0f, 0f, x, y, 240, size + 10, 0f, 0.5f);
         }
     }
@@ -157,7 +187,7 @@ namespace Jianghu.Unity.Game
     /// <summary>세 단전을 잇는 금빛 길과, 그 길을 따라 쉬지 않고 도는 기운.</summary>
     internal sealed class QiFlow : MonoBehaviour
     {
-        private const int Beads = 5;
+        private const int Beads = 2;
         private readonly RectTransform[] beads = new RectTransform[Beads];
         private readonly RawImage[] looks = new RawImage[Beads];
         private float from, to, clock;
@@ -173,7 +203,7 @@ namespace Jianghu.Unity.Game
             for (int i = 0; i < Beads; i++)
             {
                 made.looks[i] = InkUi.Picture(made.transform, "Bead", MeditateScreen.Soft);
-                made.beads[i] = InkUi.Pin(made.looks[i].gameObject, 0f, 0.5f, from, 0, 30, 30);
+                made.beads[i] = InkUi.Pin(made.looks[i].gameObject, 0f, 0.5f, from, 0, 22, 22);
             }
             made.Update();
         }
@@ -183,7 +213,7 @@ namespace Jianghu.Unity.Game
             clock += Tick.Step;
             for (int i = 0; i < Beads; i++)
             {
-                float p = (clock * 0.16f + i / (float)Beads) % 1f;
+                float p = (clock * 0.4f + i / (float)Beads) % 1f;
                 beads[i].anchoredPosition = new Vector2(Mathf.Lerp(from, to, p), 0f);
                 looks[i].color = new Color(1f, 0.86f, 0.5f, Mathf.Sin(p * Mathf.PI));
             }

@@ -65,6 +65,9 @@ namespace Jianghu.Core.Journey
             return null;
         }
 
+        /// <summary>인물 화면의 단전 그림이 본다.</summary>
+        public bool Woman { get; private set; }
+
         /// <summary>지금의 겉모습.</summary>
         public string LookIn(JourneyState state) => Outfit.WornFrom(Outfits, state)?.Look ?? Look;
 
@@ -103,7 +106,7 @@ namespace Jianghu.Core.Journey
         internal static Protagonist Read(TextBlock b) => new Protagonist
         {
             keys = KeysOf(b), LockWords = b.Get("잠금말"), WearyWords = b.Get("지친말"),
-            Name = b.Name, Background = b.Get("배경"), Alignment = ParseBackground(b.Get("배경")), Look = b.Get("모습"), PlaceName = b.Get("시작"),
+            Name = b.Name, Background = b.Get("배경"), Alignment = ParseBackground(b.Get("배경")), Look = b.Get("모습"), Woman = b.Get("성별") == "여", PlaceName = b.Get("시작"),
             Title = b.Get("소개"), Nature = b.Get("성향"), About = string.Join("\n", b.Body), Growth = Growth.Read(b), Schools = b.GetList("소속"), Outfits = Outfit.ReadAll(b),
         };
     }

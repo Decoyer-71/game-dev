@@ -53,14 +53,15 @@ namespace Jianghu.Tests.Journey
             StoryLibrary library = StoryContentTests.Load();
             Protagonist hero = library.HeroOf("마교");
             JourneyState state = library.Begin(hero, seed);
-            state.EarnExp(3000);
+            state.EarnExp(6000);
             state.SetMark(seed % 2 == 0 ? "서리_침묵" : "서리_풀어줌", 1);
             state.SetMark(StoryRunner.SeenMark("불을 꺼뜨린 사람"), 1);
             state.SetMark("마교2_끝", 1);
             state.Place = "천마신교";
             Assert.AreEqual(70, state.Growth.ReleaseIn(state));
             Assert.IsTrue(new List<Trait>(state.Growth.TraitsIn(state)).Exists(t => t.Burden));
-            int sealedAttack = state.Stats.Attack, held = state.DantianOf(Dantian.Middle);
+            int points = state.PointsOf(Dantian.Middle), held = state.DantianOf(Dantian.Middle);
+            Assert.IsTrue(state.HasBloomed(Dantian.Middle), "이 무렵이면 중단전이 핀 뒤라야 한다.");
 
             StoryScene scene = library.AutomaticScene(state);
             Assert.AreEqual("꺼진 성화", scene.Name);
@@ -70,7 +71,8 @@ namespace Jianghu.Tests.Journey
             Assert.IsTrue(hero.WornBy(state).Frees(state.Growth));
             Assert.AreEqual(100, state.Growth.ReleaseIn(state));
             Assert.GreaterOrEqual(state.ReleasedOf(Dantian.Middle), held);
-            Assert.Greater(state.Stats.Attack, sealedAttack);
+            // 핀 단전은 저절로 세지는 대신 점수를 준다. 봉인에 묶여 있던 깊이가 그날 한꺼번에 점수로 들어온다.
+            Assert.GreaterOrEqual(state.PointsOf(Dantian.Middle), points + 3);
             Assert.IsFalse(new List<Trait>(state.Growth.TraitsIn(state)).Exists(t => t.Burden), "봉인이 풀렸는데 제약이 남았다.");
             Assert.AreNotEqual("꺼진 성화", library.AutomaticScene(state)?.Name, "같은 장면이 되풀이된다.");
         }

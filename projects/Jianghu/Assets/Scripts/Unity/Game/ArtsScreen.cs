@@ -20,42 +20,47 @@ namespace Jianghu.Unity.Game
 
         private readonly RectTransform list;
         private readonly Transform detail;
-        private readonly Text lore;
+        private readonly LoreMark lore;
         private readonly Button invent, evenly, blend;
+        private readonly Transform shelf, family, tabs;
+        private readonly LineageView lineage;
+        private bool tracing;                     // 계보를 펼쳐 두었는가
         private LearnedArt picked;
         private MartialArt lost;                  // 고른 사문 무공. 아직 되살리지 않은 것이다
         private bool done;
         private Trainee who;
         private JourneyState Mine => who.Body;
 
-        public ArtsScreen(GameApp app) : base(app, "Arts")
+        public ArtsScreen(GameApp app, Trainee of = null) : base(app, "Arts")
         {
-            who = Trainee.Me(app);
+            who = of ?? Trainee.Me(app);
             InkUi.Page(Root);
             InkUi.Heading(Root, "무공");
 
-            Image left = InkUi.Panel(Root, "List", 1f, Cut.Paper);
-            InkUi.Place(left.gameObject, 0, 0, 0.38f, 1, 60, 40, 10, 116);
+            shelf = InkUi.Place(InkUi.Group(Root, "Learned"), 0, 0, 1, 1);
+            family = InkUi.Place(InkUi.Group(Root, "Lineage"), 0, 0, 1, 1);
+            Image left = InkUi.Panel(shelf, "List", 1f, Cut.Paper);
+            InkUi.Place(left.gameObject, 0, 0, 0.38f, 1, 60, 170, 10, 116);
             list = InkUi.Scroll(left.transform, "Scroll");
-            Image right = InkUi.Panel(Root, "Detail", 1f, Cut.Paper);
+            Image right = InkUi.Panel(shelf, "Detail", 1f, Cut.Paper);
             InkUi.Place(right.gameObject, 0.38f, 0, 1, 1, 10, 40, 60, 116);
             detail = InkUi.Group(right.transform, "Body").transform;
 
             // 새 무공은 나만 짓는다. 동료에게는 맡겨 두는 단추가 선다.
             invent = InkUi.Button(Root, "Invent", "무공 창안", 24, () => app.StartCoroutine(OpenInvent()), true);
-            InkUi.Pin(invent.gameObject, 1f, 1f, -256, -34, 280, 56, 1f, 1f);
+            InkUi.Pin(invent.gameObject, 1f, 1f, -200, -34, 164, 56, 1f, 1f);
             evenly = InkUi.Button(Root, "Evenly", "알아서 수련", 24, TrainEvenly, true);
-            InkUi.Pin(evenly.gameObject, 1f, 1f, -256, -34, 280, 56, 1f, 1f);
+            InkUi.Pin(evenly.gameObject, 1f, 1f, -200, -34, 164, 56, 1f, 1f);
             Button close = InkUi.Button(Root, "Close", "닫기", 24, () => done = true);
-            InkUi.Pin(close.gameObject, 1f, 1f, -60, -34, 180, 56, 1f, 1f);
+            InkUi.Pin(close.gameObject, 1f, 1f, -50, -34, 142, 56, 1f, 1f);
             Button order = InkUi.Button(Root, "OpenOrder", "초식 순서", 24, () => app.StartCoroutine(OpenOrder()), true);
-            InkUi.Pin(order.gameObject, 1f, 1f, -552, -34, 220, 56, 1f, 1f);
-
+            InkUi.Pin(order.gameObject, 1f, 1f, -372, -34, 164, 56, 1f, 1f);
             blend = InkUi.Button(Root, "Blending", "구결 혼합", 24, () => app.StartCoroutine(OpenBlend()), true);
-            InkUi.Pin(blend.gameObject, 1f, 1f, -788, -34, 200, 56, 1f, 1f);
+            InkUi.Pin(blend.gameObject, 1f, 1f, -544, -34, 164, 56, 1f, 1f);
 
-            lore = InkUi.Label(Root, "LoreLeft", "", 28, InkUi.Paper, TextAnchor.MiddleRight, true);
-            InkUi.Pin(lore.gameObject, 1f, 1f, -1036, -34, 220, 56, 1f, 1f);
+            tabs = InkUi.Pin(InkUi.Group(Root, "Tabs"), 0f, 1f, 200, -34, 340, 56, 0f, 1f);
+            lore = LoreMark.Make(Root, -750);
+            lineage = new LineageView(app, family, art => { tracing = false; picked = art; lost = null; Refresh(); });
             Look(who);
         }
 
@@ -65,6 +70,7 @@ namespace Jianghu.Unity.Game
             who = whom;
             picked = Mine.EquippedIn(ArtKind.Attack) ?? (Mine.Arts.Count > 0 ? Mine.Arts[0] : null);
             lost = null;
+            lore.Show(Mine.Lore, true);
             Refresh();
         }
 
@@ -76,19 +82,39 @@ namespace Jianghu.Unity.Game
             Sound.Play("finisher", 0.5f, 1.25f);
             Mine.TakeInsights();
             App.Announce(new[] { who.Name + " · 수련 " + times + "번" });
+            OpenBooks();
             Refresh();
+        }
+
+        /// <summary>수련으로 서열이 풀렸으면 맡아 둔 서책을 편다.</summary>
+        private void OpenBooks()
+        {
+            foreach ((string name, LearnedArt art) in App.Library.OpenBooks(App.State)) App.Announce(new[] { name + " · 서책 개봉. " + art.Art.Name + " 습득" });
         }
 
         private void Refresh()
         {
-            lore.text = "심득 " + Mine.Lore;
-            Roster.Switch(App, Root, who, 250f, Look);
+            lore.Show(Mine.Lore);
+            UiFactory.Clear(tabs);
+            for (int i = 0; i < 2; i++)
+            {
+                bool trace = i == 1;
+                Button tab = InkUi.Button(tabs, trace ? "TabLineage" : "TabLearned", trace ? "무공 계보" : "익힌 무공", 24, () => { tracing = trace; Refresh(); }, tracing == trace);
+                InkUi.Pin(tab.gameObject, 0f, 1f, i * 168, 0, 160, 56, 0f, 1f);
+            }
+            shelf.gameObject.SetActive(!tracing);
+            family.gameObject.SetActive(tracing);
+            Roster.Switch(App, Root, who, Look);
             invent.gameObject.SetActive(who.Mate == null);
             blend.gameObject.SetActive(who.Mate == null);
             evenly.gameObject.SetActive(who.Mate != null);
             evenly.interactable = who.Mate != null && Mine.CanTrainAny();
+            if (tracing) { lineage.Show(who); return; }
             UiFactory.Clear(list);
             UiFactory.Clear(detail);
+            Transform old = shelf.Find("SetBand");
+            if (old != null) { old.name = "SetBandGone"; Object.Destroy(old.gameObject); }
+            SetBand.Draw(shelf, Mine, 66, 40, 530);
             float y = -12f;
             foreach ((ArtKind kind, string label) in Kinds)
             {
@@ -155,7 +181,7 @@ namespace Jianghu.Unity.Game
         {
             Text name = InkUi.Label(detail, "Name", art.Art.Name, 48, InkUi.Black, TextAnchor.MiddleLeft, true);
             InkUi.Pin(name.gameObject, 0f, 1f, 40, -28, 560, 66, 0f, 1f);
-            Text kind = InkUi.Label(detail, "Kind", (art.Art.IsWandererArt ? "강호" : art.Art.School) + "   " + (art.Art.Secret != null ? "절대비기   " : "") + Describe.Weapon(art.Art.Discipline) + (art.Art.Kind == ArtKind.Attack ? "법   " + Held(art.Art) : "")
+            Text kind = InkUi.Label(detail, "Kind", (Invention.IsOwn(art.Art) ? "내가 지은 무공   " : art.Art.IsWandererArt ? "강호   " : art.Art.School + "   " + ArtLadder.NameOf(art.Art) + "   ") + Describe.Weapon(art.Art.Discipline) + (art.Art.Kind == ArtKind.Attack ? "법   " + Held(art.Art) : "")
                 + (art.Art.QiCost > 0 ? "   기력 " + art.Art.QiCost : ""), 24, InkUi.Ash);
             InkUi.Pin(kind.gameObject, 0f, 1f, 42, -98, 570, 34, 0f, 1f);
             // 성취는 숫자 대신 붉은 먹점으로 찬다.
@@ -192,15 +218,23 @@ namespace Jianghu.Unity.Game
                 }, true);
                 InkUi.Pin(recover.gameObject, 0f, 0f, 40, 36, 320, 64, 0f, 0f);
                 recover.interactable = Heritage.CanRecover(Mine, lost);
+                if (Succession.WhyNot(Mine, lost) is string first)
+                {
+                    Text need = InkUi.Label(detail, "Need", first, 24, InkUi.Crimson, TextAnchor.MiddleLeft, true);
+                    InkUi.Pin(need.gameObject, 0f, 0f, 380, 36, 500, 64, 0f, 0f);
+                }
                 return;
             }
             bool worn = Mine.EquippedIn(art.Art.Kind) == art, wield = Mine.CanWield(art.Art);
             Button equip = InkUi.Button(detail, "Equip", worn ? "장착 중" : wield ? "장착" : ShopScreen.KindOf(art.Art.Discipline) + " 필요", 25, () => { Mine.Equip(art); Refresh(); }, true);
             InkUi.Pin(equip.gameObject, 0f, 0f, 40, 36, 260, 64, 0f, 0f);
             equip.interactable = !worn && wield;
-            Button train = InkUi.Button(detail, "Train", Mine.IsAtPeak(art) ? "더 오를 데 없음" : "수련   심득 " + Mine.TrainCost(art) + (who.Mate == null ? "   " + JourneyState.TrainDays + "일" : ""), 25, () => { if (!training) App.StartCoroutine(Meditate(art)); });
+            Button train = InkUi.Button(detail, "Train", Mine.IsAtPeak(art) ? "더 오를 데 없음" : (Mine.Lore < Mine.TrainCost(art) ? "심득 부족   " + Mine.Lore + " / " : "수련   심득 ") + Mine.TrainCost(art) + (who.Mate == null && Mine.CanTrain(art) ? "   " + JourneyState.TrainDays + "일" : ""), 25, () => { if (!training) App.StartCoroutine(Meditate(art)); });
             InkUi.Pin(train.gameObject, 0f, 0f, 316, 36, 320, 64, 0f, 0f);
             train.interactable = Mine.CanTrain(art);
+            if (!Mine.CanForget(art)) return;
+            Button forget = InkUi.Button(detail, "Forget", "삭제", 25, () => { if (!training) App.StartCoroutine(AskForget(art)); });
+            InkUi.Pin(forget.gameObject, 0f, 0f, 652, 36, 150, 64, 0f, 0f);
         }
 
         /// <summary>
@@ -270,7 +304,7 @@ namespace Jianghu.Unity.Game
             float y = -362f;
             foreach ((Glyph glyph, string word, Color ink) in lines)
             {
-                RawImage icon = y > -363f ? GrowthView.Icon(detail, used, who.Woman) : InkUi.Icon(detail, glyph);          // 첫 줄은 단전이다
+                RawImage icon = y > -363f ? GrowthView.Icon(detail, used, who.Look, who.Woman) : InkUi.Icon(detail, glyph);          // 첫 줄은 단전이다
                 InkUi.Pin(icon.gameObject, 1f, 1f, -232, y, 38, 38, 1f, 1f);
                 Text text = InkUi.Label(detail, "Trait", word, 22, ink, TextAnchor.MiddleLeft, true);
                 text.horizontalOverflow = HorizontalWrapMode.Overflow;
@@ -299,10 +333,27 @@ namespace Jianghu.Unity.Game
             var trance = new MeditateScreen(App, who, art, great);
             yield return trance.Run();
             Mine.Train(art, great);
+            OpenBooks();
             Refresh();
             trance.Close();
             foreach (LearnedArt fresh in Mine.TakeInsights()) App.Announce(new[] { Invention.InsightLine(fresh) });
             training = false;
+        }
+
+        /// <summary>지은 무공을 버릴지 묻고, 그러기로 하면 심득의 절반을 돌려받는다.</summary>
+        private IEnumerator AskForget(LearnedArt art)
+        {
+            training = true;
+            var ask = new ForgetScreen(App, Mine, art);
+            yield return ask.Run();
+            ask.Close();
+            training = false;
+            if (!ask.Agreed) yield break;
+            int back = Mine.Forget(art);
+            Sound.Play("page", 0.9f, 0.8f);
+            App.Announce(new[] { "무공 삭제 — " + art.Art.Name + ". 심득 +" + back });
+            picked = Mine.EquippedIn(art.Art.Kind) ?? (Mine.Arts.Count > 0 ? Mine.Arts[0] : null);
+            Refresh();
         }
 
         /// <summary>이 무공을 쓸 때 손에 드는 것.</summary>

@@ -134,6 +134,7 @@ namespace Jianghu.Unity.Game
             rest.onClick.AddListener(() => Do(OpenRest));
             InkUi.PinKey(tired.transform, "R", 26f, 1f, 0.5f, 18, 0);
             dial = DayDial.Build(hud, app.Stage);
+            MateStrip.Build(hud, app, who => Do(() => Visit(new MateScreen(App, who))));
             silver = Figure(1, "Silver", Glyph.Silver, InkUi.Gold, out _);
             lore = Figure(2, "Lore", Glyph.Lore, InkUi.Sky, out _);
             level = Figure(3, "Level", Glyph.Meditate, InkUi.Paper, out _);
@@ -161,7 +162,7 @@ namespace Jianghu.Unity.Game
 
             var menu = new (string name, Glyph glyph, string key, string label, System.Func<IEnumerator> act)[]
             {
-                ("Self", Glyph.Middle, "P", "인물", OpenSelf), ("Goods", Glyph.Goods, "I", "소지품", OpenGoods), ("Arts", Glyph.Arts, "C", "무공", OpenArts), ("Journal", Glyph.Journal, "J", "일지", OpenJournal),
+                ("Self", Glyph.Middle, "P", "인물", OpenSelf), ("Goods", Glyph.Goods, "I", "소지품", OpenGoods), ("Arts", Glyph.Arts, "C", "무공", OpenArts), ("Folk", Glyph.Bond, "B", "인연", OpenFolk), ("Journal", Glyph.Journal, "J", "일지", OpenJournal),
                 ("Road", Glyph.Map, "M", "지도", OpenMap), ("Rest", Glyph.Rest, "R", "휴식", OpenRest), ("Saves", Glyph.Quest, "K", "저장", OpenSaves), ("Quit", Glyph.Leave, "", "저장 · 종료", Leave),
             };
             for (int i = 0; i < menu.Length; i++)
@@ -169,6 +170,7 @@ namespace Jianghu.Unity.Game
                 System.Func<IEnumerator> act = menu[i].act;
                 Button button = InkUi.IconButton(hud, menu[i].name, menu[i].glyph, menu[i].key, menu[i].label, 60f, () => Do(act));
                 InkUi.Pin(button.gameObject, 0f, 1f, 58, -154 - i * 70, 60, 60);          // 아이콘은 단추보다 조금 크다. 두 막대(-98 까지) 아래에서 시작한다
+                if (menu[i].name == "Self") BloomScreen.Badge(App, button.transform);
             }
 
             // 좇는 일은 오른쪽 위에 한 줄. 자세한 것은 일지에 있다.
@@ -538,7 +540,7 @@ namespace Jianghu.Unity.Game
                     spot.Glint.rectTransform.anchoredPosition = App.ToScreen(new Vector3((float)where.X, 0.25f, (float)where.Z));
                     spot.Glint.rectTransform.localScale = Vector3.one * (0.35f + pulse * 0.8f);
                 }
-                bool underHud = at.x < -half.x + 130f && at.y > half.y - 730f || at.x < -half.x + 640f && at.y > half.y - 116f;       // 왼쪽 위 단추 자리에는 아이콘을 띄우지 않는다
+                bool underHud = at.x < -half.x + 130f && at.y > half.y - 800f || at.x < -half.x + 640f && at.y > half.y - 116f;       // 왼쪽 위 단추 자리에는 아이콘을 띄우지 않는다
                 off |= underHud;
                 bool show = spot == near || pointing && (!off || banner.alpha < 0.3f) || !off && (spot.News || spot.Kind == Kind.House || spot.Kind == Kind.Gate || spot.Kind == Kind.Board || spot.Kind == Kind.Sign || spot.Kind != Kind.Hidden && !spot.Beside && far < NameWithin);
                 if (spot.Tag.gameObject.activeSelf != show) spot.Tag.gameObject.SetActive(show);
@@ -787,6 +789,7 @@ namespace Jianghu.Unity.Game
             yield return new StoryPlayer(App, App.Library.Echo, runner, view).Run();
         }
 
+        private IEnumerator OpenFolk() => Visit(new FolkScreen(App));
         private IEnumerator OpenJournal() => Visit(new JournalScreen(App));
         private IEnumerator OpenRest() => Visit(new RestScreen(App, Here));
         private IEnumerator OpenShop() => Visit(new ShopScreen(App, Here));
@@ -834,7 +837,7 @@ namespace Jianghu.Unity.Game
 
         private static readonly (KeyCode key, string button)[] Keys =
         {
-            (KeyCode.C, "Arts"), (KeyCode.I, "Goods"), (KeyCode.J, "Journal"), (KeyCode.R, "Rest"), (KeyCode.M, "Road"), (KeyCode.P, "Self"), (KeyCode.K, "Saves"),
+            (KeyCode.C, "Arts"), (KeyCode.B, "Folk"), (KeyCode.I, "Goods"), (KeyCode.J, "Journal"), (KeyCode.R, "Rest"), (KeyCode.M, "Road"), (KeyCode.P, "Self"), (KeyCode.K, "Saves"),
         };
 
         public IEnumerator Run()

@@ -465,7 +465,7 @@ namespace Jianghu.Unity.Game
             MartialArt art = ArtOf(strikes[0].ArtName, from);
             Tempo tempo = size > PlainSize ? Tempo.Grand : Tempo.Of(art);
             if (strikes[0].ArtName == "평타") hud.HideCallout();          // 이름 없는 주먹질은 외치지 않는다
-            else hud.Callout(strikes[0].ArtName, right);
+            else hud.Callout(secretNamed ?? strikes[0].ArtName, right);
 
             int cuts = 1;
             foreach (CombatLogEntry strike in strikes) cuts = Mathf.Max(cuts, Mathf.Min(MaxCuts, strike.LandedHits));

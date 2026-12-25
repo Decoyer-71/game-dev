@@ -66,6 +66,9 @@ namespace Jianghu.Core.Combat
         /// </summary>
         public ArtLineage? Lineage { get; }
 
+        /// <summary>무공이 아니라 몸에 밴 몫(단전의 개화). 없으면 <see cref="InnateGift.None"/> 이라 아래 셈이 그대로다.</summary>
+        public InnateGift Gift { get; }
+
         /// <summary>
         /// ⚠⚠ **`IReadOnlyList&lt;LearnedArt&gt;` 를 받지 않는다** (2026-09-10 · 정의서 §0-1).
         ///   원시 목록을 받으면 호출자가 *익힌 무공 전부*를 무심코 넘길 수 있고, 그 순간
@@ -75,7 +78,7 @@ namespace Jianghu.Core.Combat
         public Combatant(
             string name, CharacterStats stats, Loadout loadout,
             IReadOnlyList<DisciplineMastery> masteries = null,
-            ArtLineage? lineage = null)
+            ArtLineage? lineage = null, InnateGift gift = null)
         {
             if (string.IsNullOrEmpty(name)) throw new ArgumentException("이름은 비어 있을 수 없다.", nameof(name));
             if (stats == null) throw new ArgumentNullException(nameof(stats));
@@ -86,6 +89,7 @@ namespace Jianghu.Core.Combat
             Loadout = loadout;
             Masteries = masteries ?? NoMastery;
             Lineage = lineage;
+            Gift = gift ?? InnateGift.None;
         }
 
         /// <summary>
@@ -207,7 +211,7 @@ namespace Jianghu.Core.Combat
                     double raw = learned.Art.IsMorphemeDerived ? learned.Art.Delta.MaxQi : learned.Art.MaxQiBonus;
                     bonus += raw * learned.PowerMultiplier;
                 }
-                return Stats.MaxQi + (int)Math.Round(bonus);
+                return Stats.MaxQi + (int)Math.Round(Gift.Lift(bonus));
             }
         }
 
@@ -241,7 +245,7 @@ namespace Jianghu.Core.Combat
                     if (!learned.Art.Discipline.IsSupport()) continue;
                     sum += learned.Art.Delta.QiCostPercent * learned.PowerMultiplier;
                 }
-                return sum;
+                return -Gift.Lift(-sum) - Gift.QiSave;          // 덜 드는 쪽이 이득이다
             }
         }
 
@@ -268,7 +272,7 @@ namespace Jianghu.Core.Combat
                     if (!learned.Art.IsMorphemeDerived) continue;   // 레거시 36종엔 방어 필드가 없다
                     bonus += learned.Art.Delta.Defense * learned.PowerMultiplier;
                 }
-                return Stats.Defense + (int)Math.Round(bonus);
+                return Stats.Defense + (int)Math.Round(Gift.Lift(bonus));
             }
         }
 
@@ -323,7 +327,7 @@ namespace Jianghu.Core.Combat
 
                     bonus += learned.Art.Delta.StatusResist * learned.PowerMultiplier;
                 }
-                return (int)Math.Round(bonus);
+                return (int)Math.Round(Gift.Lift(bonus)) + Gift.Resist;
             }
         }
 
@@ -349,7 +353,7 @@ namespace Jianghu.Core.Combat
                     //   수련으로 증폭되면 후반이 교착되기 때문이다. 기력과 체력을 갈라 다룬다.
                     bonus += learned.Art.Delta.QiRegen * learned.PowerMultiplier;
                 }
-                return BaseQiRegen + (int)Math.Round(bonus);
+                return BaseQiRegen + (int)Math.Round(Gift.Lift(bonus)) + Gift.QiRegen;
             }
         }
 
@@ -370,7 +374,7 @@ namespace Jianghu.Core.Combat
                     if (!learned.Art.IsMorphemeDerived) continue;
                     bonus += learned.Art.Delta.BlockChance;
                 }
-                return (int)Math.Round(bonus);
+                return (int)Math.Round(Gift.Lift(bonus)) + Gift.Block;
             }
         }
 
@@ -391,7 +395,7 @@ namespace Jianghu.Core.Combat
                     if (!learned.Art.IsMorphemeDerived) continue;
                     bonus += learned.Art.Delta.CounterRate;
                 }
-                return (int)Math.Round(bonus);
+                return (int)Math.Round(Gift.Lift(bonus)) + Gift.Counter;
             }
         }
 
@@ -467,7 +471,7 @@ namespace Jianghu.Core.Combat
                         bonus += learned.Art.EvasionBonus * learned.PowerMultiplier;
                     }
                 }
-                return BaseEvasion + Stats.Agility / 2 + (int)Math.Round(bonus);
+                return BaseEvasion + Stats.Agility / 2 + (int)Math.Round(Gift.Lift(bonus)) + Gift.Evasion;
             }
         }
 
@@ -495,7 +499,7 @@ namespace Jianghu.Core.Combat
                 //   선공에도 속도가 들어가므로 창은 두 축을 겸한다(2026-07-31 유형 재조정).
                 // ⚠ 프로토타입 단순화는 `Initiative` 와 같다 — 창 숙달자는 다른 무기를 들어도 받는다.
                 int spearSpeed = DisciplineCurve.SpeedBonus(Discipline.Spear, MasteryOf(Discipline.Spear));
-                return Stats.Agility + (int)Math.Round(bonus) + spearSpeed;
+                return Stats.Agility + (int)Math.Round(Gift.Lift(bonus)) + spearSpeed;
             }
         }
 

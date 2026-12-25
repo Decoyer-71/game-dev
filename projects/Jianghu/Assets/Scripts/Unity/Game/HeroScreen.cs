@@ -146,7 +146,7 @@ namespace Jianghu.Unity.Game
             go.interactable = mine.Open;
             go.GetComponentInChildren<Text>().text = mine.Open ? "여정 시작" : "잠김";
             UiFactory.Clear(gifts);
-            if (mine.Open) GrowthView.Draw(gifts, hero.Growth, 416f);
+            if (mine.Open) GrowthView.Draw(gifts, hero.Growth, hero.Look, hero.Woman, 416f);
         }
 
         public IEnumerator Run()

@@ -55,7 +55,7 @@ namespace Jianghu.Core.Journey
         /// <summary>섞을 수 없으면 까닭을, 있으면 null 을 준다.</summary>
         public static string WhyNot(JourneyState state, Morpheme a, Morpheme b)
         {
-            if (!IsOpen(state)) return "상단전 " + UpperNeeded + " 필요";
+            if (!IsOpen(state)) return "상단전 부족. 지금 " + state.ReleasedOf(Dantian.Upper) + ", 필요 " + UpperNeeded;
             if (KindOf(a) == null || KindOf(b) == null) return "섞을 수 없는 구결";
             return CountOf(state, a) < (a == b ? 2 : 1) || CountOf(state, b) < 1 ? "구결 부족" : null;
         }

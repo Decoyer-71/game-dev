@@ -181,7 +181,7 @@ def check_things(tree, book):
                     use(name, f'{where}:{number}', float(w[2]))
     # 2. 이야기 · 들판 · 문파가 땅에 놓는 것
     for path in tree.list(STORY + '*.txt'):
-        if os.path.basename(path) == 'items.txt':                 # 거기의 그림은 장비 아이콘이다
+        if os.path.basename(path) in ('items.txt', 'keepsakes.txt'):       # 거기의 그림은 장비 아이콘이다
             continue
         for b in blocks(tree.text(path)):
             if b.get('그림'):
@@ -207,6 +207,8 @@ def check_things(tree, book):
         base = stage.split('_')[0]
         for number, line in lines_of(tree.text(path)):
             w = line.split()
+            if w[0] in ('손님', '점소이') and not tree.has(RES + f"Dots/Patrons/{'seated' if w[0] == '손님' else 'waiter'}.png"):
+                book.bad('무대-그림', w[0], f'Sets/{stage}/set.txt:{number}', '손님의 그림이 없다')
             if w[0] != '그림':
                 continue
             layers += 1
@@ -214,8 +216,8 @@ def check_things(tree, book):
             key = own if '_' not in stage or own in models else f'{base}/{w[1]}'
             drawn.add(key)
             where = f'Sets/{stage}/set.txt:{number}'
-            if not tree.has(RES + f'Stage/Sets/{stage}/{w[1]}.png') and not tree.has(RES + f'Stage/Sets/{base}/{w[1]}.png'):
-                book.bad('무대-그림', own, where, '그림 파일이 없다 — 모델이 있어도 게임이 건너뛴다')
+            if (key not in models or '이어짐' in w) and not tree.has(RES + f'Stage/Sets/{stage}/{w[1]}.png') and not tree.has(RES + f'Stage/Sets/{base}/{w[1]}.png'):
+                book.bad('무대-그림', own, where, '그림 파일도 모델도 없다 — 게임이 건너뛴다')
             if key in models and '이어짐' not in w:
                 use(models[key][0], where, float(w[5]) * models[key][1])
             else:
@@ -356,6 +358,12 @@ def check_people(tree, book):
         flat = [r for r in reliefs if not tree.has(RES + f'Relief/{r}.png')]
         if flat:
             book.bad('사람-굴곡', look, where, '얕은 돋을새김(Relief)이 없다 — ' + ' · '.join(flat) + '. give_relief.py 로 뽑는다')
+    for b in blocks(tree.text(STORY + 'companions.txt')):          # 함께 걷는 사람은 앞뒤로도 걷고 달리고 앉고 먹고 곁에서 잔다(bake_mates.py)
+        look, where = b.get('모습'), f'companions.txt:{b.line} {b.name}'
+        lacks = [name for name, file in (('앞뒤 걸음', f'Dots/Way/{look}'), ('달리기', f'Dots/Run/{look}'), ('몸짓', f'Dots/Talk/{look}'), ('먹기', f'Dots/Eat/{look}'), ('눕기', f'Rest/nap_{look}')) if not tree.has(RES + file + '.png')]
+        lacks += [f'{d} 의 굴곡' for d in ('Way', 'Run', 'Eat') if tree.has(RES + f'Dots/{d}/{look}.png') and not tree.has(RES + f'Relief/{d}/{look}.png')]
+        if lacks:
+            book.bad('사람-동료', look, where, '함께 다닐 그림이 없다 — ' + ' · '.join(lacks))
     for kind, spots in sorted(beasts.items()):
         for need in (dots + f'Beasts/{kind}.png', RES + f'Relief/Beasts/{kind}.png'):
             if not tree.has(need):
@@ -646,12 +654,15 @@ def check_names(tree, book):
             inside = first_argument(text, call.end())
             for name in re.findall(r'^\s*"([^"]+)"\s*$', inside) if '+' not in inside else []:
                 need('', name, KINDS.get(call.group(1), ('.png',)), '이름-그림', at(call.start()), f'그런 {call.group(1)} 이(가) 없다')
-    for b in blocks(tree.text(STORY + 'items.txt')):
-        need('Gear/', b.get('그림', b.name), pictures, '이름-그림', f'items.txt:{b.line} {b.name}', '장비 아이콘(Resources/Gear)이 없다')
+    for b in blocks(tree.text(STORY + 'items.txt')) + blocks(tree.text(STORY + 'keepsakes.txt')):
+        need('Gear/', b.get('그림', b.name), pictures, '이름-그림', f'{b.name}:{b.line}', '장비 아이콘(Resources/Gear)이 없다')
     for name in ('heroes', 'companions'):
         for b in blocks(tree.text(STORY + name + '.txt')):
             for trait in b.all('특성') + [('/'.join(h.split('/')[1:])) for h in b.all('해제')] + b.all('제약'):
                 need('Traits/', trait.split('/')[0].strip(), pictures, '이름-그림', f'{name}.txt:{b.line} {b.name}', '특성 문양(Resources/Traits)이 없다')
+    for b in blocks(tree.text(STORY + 'bloom.txt')):
+        if b.get('크기') == '특성':
+            need('Traits/', b.name, pictures, '이름-그림', f'bloom.txt:{b.line} {b.name}', '특성 문양(Resources/Traits)이 없다')
     speaking = set()
     for path in tree.list(STORY + 'ch*.txt'):
         for b in blocks(tree.text(path)):

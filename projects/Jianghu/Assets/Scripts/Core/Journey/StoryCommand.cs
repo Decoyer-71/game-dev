@@ -29,6 +29,7 @@ namespace Jianghu.Core.Journey
             Make("입문", (r, a) => Enroll(r, a[1]), Arg.Sect),
             Make("장면", (r, a) => r.GoTo(a[1]), Arg.Scene),
             Make("무공", (r, a) => Learn(r, a[1], a.Length > 2 ? int.Parse(a[2]) : 1), 1, Arg.Art, Arg.Number),
+            Make("배움", (r, a) => Study(r, a[1], a.Length > 2 ? int.Parse(a[2]) : 1), 1, Arg.Art, Arg.Number),
             Make("깃발", (r, a) => r.State.SetMark(a[1], 1), Arg.Mark),
             Make("기록", (r, a) => Record(r, a[1], int.Parse(a[2])), Arg.Mark, Arg.Number),
             Make("깨달음", (r, a) => Awaken(r, int.Parse(a[1])), Arg.Number),
@@ -51,7 +52,7 @@ namespace Jianghu.Core.Journey
             Make("은전", (r, a) => Pay(r, int.Parse(a[1])), Arg.Number),
             Make("경험", (r, a) => r.EarnExp(int.Parse(a[1])), Arg.Number),
             Make("단전", (r, a) => Deepen(r, a[1], int.Parse(a[2])), Arg.Dantian, Arg.Number),
-            Make("일감끝", (r, a) => r.State.SetMark(StoryLibrary.TakenMark(a[1]), 0), Arg.Wild),
+            Make("일감끝", (r, a) => { int more = r.Library.Settle(r.State, a[1]); if (more > 0) r.Notify("고을의 명성 덕에 은전 +" + more); }, Arg.Wild),
             Make("가르침", (r, a) => Hear(r, a[1]), Arg.Lesson),
             Make("심득", (r, a) => Ponder(r, int.Parse(a[1])), Arg.Number),
             Make("시간", (r, a) => PassDays(r, int.Parse(a[1])), Arg.Number),
@@ -88,10 +89,10 @@ namespace Jianghu.Core.Journey
 
         // ─────────────── 실행 ───────────────
 
-        /// <summary>익힐 사람이 없는 남의 문파 무공은 읽고 덮는다. 수를 안 만큼 심득이 남는다.</summary>
-        public const int StrangeLore = 4;
+        /// <summary>익힐 사람이 없는 남의 문파 무공은 읽고 덮는다. 본 만큼 경험이 남는다 — 심득은 몸을 쓴 자리에서만 나온다.</summary>
+        public const int StrangeExp = 32;
 
-        /// <summary>빼앗은 비급을 읽고 얻는 심득. 익히지는 않는다.</summary>
+        /// <summary>산문을 셋이나 꺾은 싸움의 몫. 빼앗은 비급은 읽을 뿐 익히지는 않는다.</summary>
         public const int StrangeBookLore = 30;
 
         private static void Learn(StoryRunner r, string artName, int stage)
@@ -101,6 +102,18 @@ namespace Jianghu.Core.Journey
             else if (r.State.LearnAt(art, stage) != null) r.Notify("무공을 얻었다 — " + artName);
         }
 
+        /// <summary>찾아가 배우는 무공. 서열의 아래를 다 닦지 않았으면 서책으로 두었다가 때가 되면 익힌다.</summary>
+        private static void Study(StoryRunner r, string artName, int stage)
+        {
+            MartialArt art = StoryLibrary.FindArt(artName);
+            if (Affinity.CanLearn(r.State, art) && r.State.Find(artName) == null && Succession.WhyNot(r.State, art) is string first)
+            {
+                r.State.KeepBook(art, stage);
+                r.Notify(artName + " 서책 보관 — " + first);
+            }
+            else Learn(r, artName, stage);
+        }
+
         /// <summary>남의 문파 무공. 그 문파의 동료가 곁에 있으면 바로 익히고, 앞으로 만날 사람이면 서책을 맡아 둔다.</summary>
         private static void Pass(StoryRunner r, MartialArt art, int stage)
         {
@@ -108,7 +121,7 @@ namespace Jianghu.Core.Journey
             foreach (Companion who in r.Library.Companions)
             {
                 if (who.School != art.School) continue;
-                if (who.IsWith(r.State))
+                if (who.IsWith(r.State) && Succession.IsOpen(who.BodyIn(r.State), art))
                 {
                     if (who.BodyIn(r.State).LearnAt(art, stage) == null) continue;
                     r.Notify(who.Name + " — " + art.Name + " 습득");
@@ -122,8 +135,8 @@ namespace Jianghu.Core.Journey
                 r.Notify(art.Name + " 서책 — " + art.School + " 사람을 위해 보관");
                 return;
             }
-            r.State.EarnLore(StrangeLore);
-            r.Notify(art.Name + " — " + art.School + "의 무공. 심득 +" + StrangeLore);
+            r.EarnExp(StrangeExp);
+            r.Notify(art.Name + " — " + art.School + "의 무공. 경험 +" + StrangeExp);
         }
 
         /// <summary>문파에 이름을 올린다. 이제부터 그 문파의 무공을 배운다.</summary>
@@ -172,11 +185,12 @@ namespace Jianghu.Core.Journey
         private static void Join(StoryRunner r, string who)
         {
             Companion mate = r.Library.CompanionOf(who);
+            if (mate.IsWith(r.State)) return;
             bool full = r.Library.Party(r.State).Count >= Companion.MaxParty;
             mate.SetWith(r.State, true);
             if (full) mate.Pick(r.State, false);          // 자리가 찼으면 제 고을에서 부를 때를 기다린다
-            r.Notify(who + " — 동행");
             foreach (LearnedArt art in r.State.HandBooks(mate.BodyIn(r.State))) r.Notify(who + " — 맡아 둔 서책으로 " + art.Art.Name + " 습득");
+            r.Welcome(mate);
         }
 
         private static void Deepen(StoryRunner r, string name, int amount)

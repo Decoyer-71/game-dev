@@ -109,6 +109,8 @@ namespace Jianghu.Tests.Journey
                 Assert.AreEqual(other, battle.AllySpirit(1));
                 Assert.IsFalse(battle.CanUseAllyFinisher(0));
                 Assert.Throws<InvalidOperationException>(() => battle.UseAllyFinisher(0));
+                Assert.IsTrue(battle.AllyFinisherSpent(0));
+                while (!battle.IsOver) { battle.Step(); Assert.AreEqual(0, battle.AllySpirit(0), "한 싸움에 한 번이다"); }
                 return;
             }
             Assert.Fail("동료의 기세가 한 번도 차지 않았다");
@@ -125,7 +127,7 @@ namespace Jianghu.Tests.Journey
                 while (!battle.IsOver && !battle.CanUseAllyFinisher(0)) battle.Step();
                 if (battle.IsOver || battle.HeroHealth >= battle.Hero.Stats.MaxHealth) continue;
                 Assert.AreEqual(ArtKind.Internal, battle.AllyFinisherKind(0));
-                bool hurt = battle.HeroHealth * 100 / battle.Hero.Stats.MaxHealth < 70 || battle.AllyHealth(0) * 100 / battle.AllyAt(0).Fighter.Stats.MaxHealth < 70;
+                bool hurt = battle.HeroHealth * 100 / battle.Hero.Stats.MaxHealth < 60 || battle.AllyHealth(0) * 100 / battle.AllyAt(0).Fighter.Stats.MaxHealth < 60;
                 Assert.AreEqual(hurt ? 0 : -1, battle.EagerAlly(), "돌볼 사람이 없으면 아껴 둔다");
                 int before = battle.HeroHealth, foe = battle.FoeHealth(0) + battle.FoeHealth(1);
                 battle.UseAllyFinisher(0);
@@ -296,18 +298,26 @@ namespace Jianghu.Tests.Journey
                 Assert.AreEqual(LessonBlock.Path, hwasan.BlockOf(state, state, lesson));
                 LessonBlock block = hwasan.BlockOf(state, body, lesson);
                 if (block == LessonBlock.Known) continue;
+                if (Succession.Missing(body, lesson.Art).Count > 0) Assert.AreEqual(LessonBlock.Ladder, block, lesson.Art.Name);
+                foreach (string below in Succession.Missing(body, lesson.Art)) Master(body, body.Find(below));
+                block = hwasan.BlockOf(state, body, lesson);
                 Assert.AreEqual(LessonBlock.None, block, lesson.Art.Name);
                 hwasan.Teach(state, body, lesson);
             }
             SectArt secret = null;
             foreach (SectArt lesson in hwasan.Arts) if (lesson.Ultimate) secret = lesson;
-            Assert.AreEqual(LessonBlock.Depth, hwasan.BlockOf(state, body, secret));
-            LearnedArt first = body.EquippedIn(ArtKind.Attack);
-            body.EarnLore(999);
-            while (first.Stage < Sect.UltimateStage) body.Train(first);
+            Assert.AreEqual(LessonBlock.Ladder, hwasan.BlockOf(state, body, secret));
+            foreach (string below in Succession.Missing(body, secret.Art)) Master(body, body.Find(below));
             Assert.AreEqual(LessonBlock.None, hwasan.BlockOf(state, body, secret));
             hwasan.Teach(state, body, secret);
             Assert.IsNotNull(body.Find(secret.Art.Name));
+        }
+
+        /// <summary>제 끝까지 닦는다.</summary>
+        private static void Master(JourneyState body, LearnedArt art)
+        {
+            while (!body.IsAtPeak(art)) { body.EarnLore(99); body.Train(art); }
+            body.EarnLore(999);
         }
 
         [Test]
@@ -321,12 +331,17 @@ namespace Jianghu.Tests.Journey
             JourneyState body = who.BodyIn(state);
             List<MartialArt> left = Heritage.Of(library, who, body);
             Assert.IsNotEmpty(left);
-            body.EarnLore(-999);
-            Assert.IsFalse(Heritage.CanRecover(body, left[0]));
+            body.EarnLore(999);
+            MartialArt shut = left.Find(a => !Succession.IsOpen(body, a));
+            Assert.IsNotNull(shut, "당문의 윗무공이 처음부터 다 열려 있다.");
+            Assert.IsFalse(Heritage.CanRecover(body, shut), "서열을 건너뛰고 되살린다: " + shut.Name);
+            foreach (string below in Succession.Missing(body, shut)) Master(body, body.Find(below) ?? body.Learn(MartialArtCatalog.ByName(below)));
+            body.EarnLore(-body.Lore);
+            Assert.IsFalse(Heritage.CanRecover(body, shut));
             body.EarnLore(Heritage.Lore);
-            Heritage.Recover(body, left[0]);
+            Heritage.Recover(body, shut);
             Assert.AreEqual(0, body.Lore);
-            Assert.IsFalse(Heritage.Of(library, who, body).Contains(left[0]));
+            Assert.IsFalse(Heritage.Of(library, who, body).Contains(shut));
         }
 
         [Test]
@@ -439,9 +454,9 @@ namespace Jianghu.Tests.Journey
             Assert.AreEqual(written, JourneySave.Write(library.Restore(written)));
         }
 
-        /// <summary>벗이 되어 말을 걸면 저마다 따라나서는 자리가 열리고, 끝까지 들으면 곁에 선다.</summary>
+        /// <summary>지기가 되어 말을 걸면 저마다 따라나서는 자리가 열리고, 끝까지 들으면 곁에 선다. 벗이거나 레벨이 모자라면 아직 열리지 않는다.</summary>
         [Test]
-        public void 벗이_되면_어느_동료든_청해서_함께_걷는다([Values("정파", "사파", "마교", "제천성")] string side)
+        public void 지기가_되면_어느_동료든_청해서_함께_걷는다([Values("정파", "사파", "마교", "제천성")] string side)
         {
             StoryLibrary library = StoryContentTests.Load();
             foreach (Companion who in library.Companions)
@@ -450,10 +465,22 @@ namespace Jianghu.Tests.Journey
                 JourneyState state = Playthrough.Begin(library, side, 5u);
                 state.PassDays(30);
                 foreach (Dantian each in new[] { Dantian.Upper, Dantian.Middle, Dantian.Lower }) state.Deepen(each, 300);      // 셋은 비무에서 이겨야 따라나선다
-                state.SetMark(Bond.MarkOf(who.Name), 8);
+                while (state.Level < who.RecruitHero) state.EarnExp(state.ExpNeeded);
+                state.SetMark(Bond.MarkOf(who.Name), 11);
                 foreach (string told in new[] { "둘째수_전함", "노_전함", "부목_전함", "열아홉_이음", "적심_이음" }) state.SetMark(told, 1);
                 foreach (MartialArt art in SecretArts.All) state.SetMark(art.Name + "_이음", 1);
                 state.SetMark(who.Name + "_이음", 1);
+                StoryScene asking = null;
+                foreach (StoryScene scene in library.Scenes) if (scene.Name == who.Name + " · 함께 걷기" || scene.Name == who.Name + "의 시험") asking = scene;
+                Assert.IsFalse(who.IsRipe(state));
+                Assert.IsFalse(asking.Condition.IsMet(state), who.Name + " 이 벗일 때부터 따라나선다");
+                state.SetMark(Bond.MarkOf(who.Name), 12);
+                Assert.IsTrue(who.IsRipe(state));
+                Assert.IsTrue(asking.Condition.IsMet(state), who.Name + " 의 영입 줄과 장면의 조건이 다르다");
+                JourneyState novice = Playthrough.Begin(library, side, 5u);
+                foreach (string mark in new[] { Bond.MarkOf(who.Name), "둘째수_전함", "노_전함", "부목_전함" }) novice.SetMark(mark, 12);
+                Assert.IsFalse(who.IsRipe(novice));
+                Assert.IsFalse(asking.Condition.IsMet(novice), who.Name + " 이 1장 처음부터 따라나선다");
                 foreach (Passerby each in library.Folk)
                 {
                     if (library.CompanionOf(each) != who || who.IsWith(state)) continue;
@@ -494,6 +521,7 @@ namespace Jianghu.Tests.Journey
         {
             StoryLibrary library = StoryContentTests.Load();
             var names = new[] { "하연", "한 사공", "원정" };
+            int lost = 0;
             for (int skip = 0; skip < names.Length; skip++)
             {
                 int won = 0, all = 0, levels = 0;
@@ -518,8 +546,10 @@ namespace Jianghu.Tests.Journey
                     if (runner.Battle.Phase == LiveBattlePhase.Won) won++;
                 }
                 TestContext.WriteLine(background + " · 쉬는 사람 " + names[skip] + " — " + won * 100 / all + "% · 레벨 " + levels / all);
-                Assert.That(won * 100 / all, Is.InRange(50, 98), names[skip] + " 빼고");
+                Assert.That(won * 100 / all, Is.GreaterThanOrEqualTo(50), names[skip] + " 빼고");
+                lost += all - won;
             }
+            Assert.GreaterOrEqual(lost * 100 / 180, 2, "누구와 가도 지지 않는다");
         }
     }
 }

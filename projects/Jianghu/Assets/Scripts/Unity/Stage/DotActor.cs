@@ -387,9 +387,13 @@ namespace Jianghu.Unity.Stage
         private void Draw()
         {
             DotMotion shown = playing ? motion : Rest;
+            // 서 있는 사람을 걷게 하는 것은 Pose 다. ⚠ 마을 그림(Dots/Life)이 있는 사람만 걷게 했더니 동료 스물둘 가운데 열일곱이 선 채로 미끄러졌다.
+            bool afoot = strolling && !playing && !acting && held == null && shown == DotMotion.Stand;
+            if (afoot) shown = DotMotion.Walk;
             // 걷는 그림을 따로 가진 사람은 그 걸음으로 걷는다. ⚠ 시트에 줄이 있는지보다 먼저 본다 —
             // 순서가 거꾸로였을 때 여섯 줄짜리 사람(서리 · 아낙 · 장꾼 …)이 모두 선 채로 미끄러졌다.
             Texture2D stroll = shown == DotMotion.Walk && !playing ? DotSheet.Stroll(Look) : null;
+            if (afoot && stroll == null) stroll = life;
             if (stroll == null && !DotSheet.Has(sheet, shown)) shown = DotMotion.Stand;
             bool walking = shown == DotMotion.Walk;
             if (!playing && toward != DotMotion.Walk && (walking || shown == DotMotion.Stand) && DotSheet.Has(sheet, toward)) shown = toward;
@@ -405,22 +409,25 @@ namespace Jianghu.Unity.Stage
                 sink = Breath[(int)(clock / length * Breath.Length) % Breath.Length];
                 if (shown > DotMotion.Down) frame = StillFrame;
             }
-            bool living = life != null && !playing && shown == DotMotion.Stand;
-            if (living && strolling && DotSheet.Stroll(Look) is Texture2D own) { living = false; stroll = own; shown = DotMotion.Walk; }
-            Texture2D dash = Running && !playing && !acting && held == null && Rest == DotMotion.Walk ? DotSheet.Run(Look) : null;
+            Texture2D way = !playing && !acting && held == null && toward != DotMotion.Walk && (walking || shown == DotMotion.Stand) ? DotSheet.Way(Look) : null;
+            bool living = life != null && !playing && shown == DotMotion.Stand && way == null;
+            Texture2D dash = Running && !playing && !acting && held == null && (Rest == DotMotion.Walk || afoot) ? DotSheet.Run(Look) : null;
+            if (dash != null && way != null && !DotSheet.RunsEveryWay(dash)) dash = null;      // 옆으로 달리는 그림뿐이면 앞뒤로는 걸음을 재촉한다
+            if (dash != null) way = null;
+            if (way != null) { stroll = null; frame = walking ? (int)(clock * Hurry / WalkSeconds * DotSheet.LifeFrames) % DotSheet.LifeFrames : StillFrame; }
             if (dash != null) stroll = null;
             if (dash != null) frame = (int)(clock / RunSeconds * DotSheet.LifeFrames) % DotSheet.LifeFrames;
-            if (stroll != null) frame = strolling && life != null && Rest != DotMotion.Walk ? lifeFrame : (int)(clock * Hurry / WalkSeconds * DotSheet.LifeFrames) % DotSheet.LifeFrames;
-            if (living && (strolling || lifeFrame > 0)) sink = 0;      // 움직이는 동안에는 그림이 숨을 쉰다
+            if (stroll != null) frame = afoot ? lifeFrame : (int)(clock * Hurry / WalkSeconds * DotSheet.LifeFrames) % DotSheet.LifeFrames;
+            if (living && lifeFrame > 0) sink = 0;      // 움직이는 동안에는 그림이 숨을 쉰다
             if (held != null || acting) sink = 0;
             Shape(shown == DotMotion.Kneel ? 0.27f : 0.37f, sink);
 
             if (lit != facingRight) { lit = facingRight; mesh.tangents = Along(lit); }
             if (shade != null) shade.localPosition = new Vector3(0f, 0.012f - transform.position.y / transform.localScale.y, 0.04f);      // 뛰어올라도 그림자는 땅에 남는다
 
-            Rect uv = acting ? DotActs.Uv(act, DotActs.FrameAt(act, clock / actLength)) : held != null ? new Rect(heldFrame / (float)heldFrames, 0f, 1f / heldFrames, 1f) : living ? DotSheet.LifeUv(strolling, lifeFrame) : stroll != null ? DotSheet.StrollUv(stroll, frame) : dash != null ? DotSheet.RunUv(toward, frame) : DotSheet.CellUv(sheet, shown, frame);
+            Rect uv = acting ? DotActs.Uv(act, DotActs.FrameAt(act, clock / actLength)) : held != null ? new Rect(heldFrame / (float)heldFrames, 0f, 1f / heldFrames, 1f) : living ? DotSheet.LifeUv(false, lifeFrame) : way != null ? DotSheet.WayUv(toward, frame) : stroll != null ? DotSheet.StrollUv(stroll, frame) : dash != null ? DotSheet.RunUv(dash, toward, frame) : DotSheet.CellUv(sheet, shown, frame);
             Repertoire part = acting ? Of(act) : null;
-            Texture2D now = acting ? part.Sheet : held != null ? held : living ? life : stroll != null ? stroll : dash != null ? dash : sheet, bump = acting ? part.Relief : held != null ? null : living ? lifeRelief : stroll != null ? DotSheet.Relief(DotSheet.StrollName(stroll, Look)) : dash != null ? DotSheet.Relief("Run/" + dash.name) : relief;
+            Texture2D now = acting ? part.Sheet : held != null ? held : living ? life : way != null ? way : stroll != null ? stroll : dash != null ? dash : sheet, bump = acting ? part.Relief : held != null ? null : living ? lifeRelief : way != null ? DotSheet.Relief("Way/" + way.name) : stroll != null ? DotSheet.Relief(DotSheet.StrollName(stroll, Look)) : dash != null ? DotSheet.Relief("Run/" + dash.name) : relief;
             block.SetTexture(BaseMap, now);
             block.SetTexture(EmissionMap, now);
             block.SetTexture(BumpMap, bump != null ? bump : Texture2D.normalTexture);

@@ -121,6 +121,9 @@ namespace Jianghu.Core.Journey
         /// <summary>덤으로 붙은 결.</summary>
         public IReadOnlyList<(GearStat stat, int amount)> Traits { get; }
 
+        /// <summary>잠갔는가. 잠근 것은 팔지도 녹이지도 않는다.</summary>
+        public bool Locked { get; set; }
+
         public string Name => Origin.Name;
 
         /// <summary>화면에 적는 이름. 벼린 만큼 「+2」 가 붙는다.</summary>

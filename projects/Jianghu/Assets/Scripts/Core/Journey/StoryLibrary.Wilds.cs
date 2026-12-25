@@ -171,7 +171,7 @@ namespace Jianghu.Core.Journey
         private static string[] RewardOf(TextBlock b, string text)
         {
             string[] w = text.Split(' ');
-            if (w[0] == "무공") return w.Length > 2 ? new[] { "무공", w[1], w[2] } : new[] { "무공", w[1] };
+            if (w[0] == "무공") return w.Length > 2 ? new[] { "배움", w[1], w[2] } : new[] { "배움", w[1] };
             if (w[0] == "병기") return new[] { "물건", text.Substring(3) };
             if (w[0] == "깃발") return new[] { "깃발", w[1] };
             int cut = text.LastIndexOf(' ');

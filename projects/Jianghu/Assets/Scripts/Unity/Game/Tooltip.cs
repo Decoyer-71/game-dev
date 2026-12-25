@@ -35,4 +35,25 @@ namespace Jianghu.Unity.Game
         public void OnPointerExit(PointerEventData e) => tip.SetActive(false);
         private void OnDisable() { if (tip != null) tip.SetActive(false); }
     }
+
+    /// <summary>커서를 올린 동안 정해 둔 줄에 뜻풀이를 쓴다. 띄우지 않으므로 아무것도 가리지 않는다. 벗어나면 본디 글로 돌아간다.</summary>
+    internal sealed class Caption : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
+    {
+        private Text line;
+        private string word, idle;
+        private Color ink, faint;
+
+        public static void On(GameObject spot, Text line, string word, Color ink)
+        {
+            var made = spot.AddComponent<Caption>();
+            made.line = line;
+            made.word = word;
+            made.idle = line.text;
+            made.ink = ink;
+            made.faint = line.color;
+        }
+
+        public void OnPointerEnter(PointerEventData e) { line.text = word; line.color = ink; }
+        public void OnPointerExit(PointerEventData e) { if (line.text == word) { line.text = idle; line.color = faint; } }
+    }
 }

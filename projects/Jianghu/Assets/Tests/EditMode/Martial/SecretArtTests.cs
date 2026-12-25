@@ -140,11 +140,12 @@ namespace Jianghu.Tests.Martial
                     state.Join(sect.Name);
                     Assert.AreEqual(LessonBlock.MembersOnly, sect.BlockOf(state, state, lesson), "입문하지 않고 얻는다 — " + lesson.Art.Name);
                     state.SetMark(sect.JoinMark, 1);
-                    foreach (SectArt each in sect.Arts)
+                    foreach (string below in Succession.Missing(state, lesson.Art))
                     {
-                        if (!each.Secret) continue;
-                        Assert.AreEqual(LessonBlock.SecretFirst, sect.BlockOf(state, state, lesson));
-                        state.Learn(each.Art);
+                        Assert.AreEqual(LessonBlock.Ladder, sect.BlockOf(state, state, lesson));
+                        LearnedArt art = state.Find(below) ?? state.Learn(MartialArtCatalog.ByName(below));
+                        Assert.AreEqual(LessonBlock.Ladder, sect.BlockOf(state, state, lesson), below + " 을 배우기만 하고 비기가 열린다.");
+                        while (!state.IsAtPeak(art)) { state.EarnLore(99); state.Train(art); }
                     }
                     Assert.AreEqual(LessonBlock.Merit, sect.BlockOf(state, state, lesson));
                     state.SetMark(Sect.MeritMark(sect.Name), sect.NeedOf(state, state, lesson));

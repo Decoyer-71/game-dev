@@ -49,7 +49,7 @@ namespace Jianghu.Core.Journey
             var learned = new List<LearnedArt>();
             foreach ((MartialArt art, int stage) in KeptBooks())
             {
-                if (!Affinity.CanLearn(to, art)) continue;
+                if (!Affinity.CanLearn(to, art) || !Succession.IsOpen(to, art)) continue;
                 SetMark(BookPrefix + art.Name, 0);
                 if (to.LearnAt(art, stage) is LearnedArt fresh) learned.Add(fresh);
             }

@@ -162,7 +162,7 @@ namespace Jianghu.Core.Combat
             //
             // ⚠ 파급 — 범위 형태소(다 −1 · 군 −2 · 전 −3)도 음수 공격이라 함께 배율에서 빠진다.
             //   지금 죽어 있는 범위 무공이 후반에 덜 나빠진다. 의도한 방향이지만 측정으로 확인할 것.
-            double artPower = ArtPower(art);
+            double artPower = actor.Gift.Lift(ArtPower(art));
 
             // ⚠⚠ **무공은 아무리 대가가 커도 맨손보다 약해질 수 없다** (2026-08-02 신설 · 사용자 확정).
             //   그전까지 공격 합이 음수인 무공이 **7종** 있었고(궤암포독·궤암척혈·환한투독·궤야척혈·
@@ -191,6 +191,8 @@ namespace Jianghu.Core.Combat
             //   ⚠ 이 축은 지금 범위 형태소만 쓴다. 다른 글자가 쓰기 시작하면 합산(%p)이 되므로
             //     그때 상한을 다시 봐야 한다 — 지금은 카테고리당 1자 규칙이 겹침을 막는다.
             totalPower = totalPower * ScopePowerFactor(art.Art);
+            if (actor.Loadout.SetWith(art.Art) != null) totalPower = totalPower * (100 + ElementSet.PowerPercent) / 100.0;      // 자연 속성의 합일
+            if (actor.Gift.Power != 0) totalPower = totalPower * (100 + actor.Gift.Power) / 100.0;
 
             // ⚠ 실험(2026-08-02): 쌍(雙) 2회 행동에 위력 −50% — 되돌리거나 확정할 것
             if (actor.ActsTwice) totalPower = totalPower * DoubleActionPowerPercent / 100.0;
@@ -210,7 +212,7 @@ namespace Jianghu.Core.Combat
             //   이것이 2026-07-31 에 실제로 밟은 실패다(방어관통 160% — CLAUDE.md §5-C).
             int penetration = Clamp(
                 DisciplineCurve.DefensePenetrationPercent(art.Art.Discipline, mastery)
-                + (int)Math.Round(art.Art.Delta.DefenseIgnore, MidpointRounding.AwayFromZero), 0, 100);
+                + (int)Math.Round(actor.Gift.Lift(art.Art.Delta.DefenseIgnore), MidpointRounding.AwayFromZero) + actor.Gift.Pierce, 0, 100);
             double effectiveDefense = target.EffectiveDefense * (100 - penetration) / 100.0;
 
             // ⚠⚠ 2026-07-31 — **뺄셈에서 비율 경감으로 바꿨다** (사용자 확정).

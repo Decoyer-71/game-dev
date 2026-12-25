@@ -89,6 +89,7 @@ namespace Jianghu.Core.Journey
             if (old != null)
             {
                 problem = Affinity.CanLearn(state, old) ? null : "이미 있는 " + old.School + "의 무공. 해당 문파에 소속된 사람만 배울 수 있음.";
+                if (problem == null && Succession.WhyNot(state, old) is string first) problem = "이미 있는 " + old.School + "의 " + ArtLadder.NameOf(old) + ". " + first;
                 return problem == null ? old : null;
             }
 
@@ -139,7 +140,7 @@ namespace Jianghu.Core.Journey
             var found = new List<MartialArt>();
             foreach (MartialArt art in MartialArtCatalog.All)
             {
-                if (art.Kind != kind || !art.IsMorphemeDerived || state.Find(art.Name) != null || !Affinity.CanLearn(state, art)) continue;
+                if (art.Kind != kind || !art.IsMorphemeDerived || state.Find(art.Name) != null || !Affinity.CanLearn(state, art) || !Succession.IsOpen(state, art)) continue;
                 IReadOnlyList<Morpheme> body = LettersOf(art);
                 if (body.Count < MinLetters || body.Count > limit || NameOf(body, kind) != art.Name) continue;
                 if (kind == ArtKind.Attack && !weapons.Contains(art.Discipline)) continue;
@@ -156,7 +157,9 @@ namespace Jianghu.Core.Journey
             MartialArt art = Compose(state, letters, kind, weapon, out string problem);
             if (art == null) throw new InvalidOperationException(problem);
             state.PassDays(Days);
-            return state.Learn(art);
+            LearnedArt made = state.Learn(art);
+            state.BeginLedger(made);
+            return made;
         }
 
         /// <summary>그 자리의 글자가 제 힘의 몇 %를 내는가. 옛사람이 지은 이름은 자리를 타지 않는다.</summary>

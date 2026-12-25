@@ -18,6 +18,7 @@ namespace Jianghu.Unity.Game
         private readonly Transform tabs, shelf, anvil;
         private readonly List<GearItem> feed = new List<GearItem>();
         private readonly Image flash;
+        private readonly SharedBag bag;
         private GearItem target, made;
         private bool tempering, done, striking;
         private int raisedFrom;
@@ -25,6 +26,7 @@ namespace Jianghu.Unity.Game
         /// <param name="target">벼리려고 들고 온 장비. 없으면 합성부터 편다.</param>
         public ForgeScreen(GameApp app, GearItem target = null) : base(app, "ForgeRoom")
         {
+            bag = new SharedBag(app.Library, app.State);
             this.target = target;
             tempering = target != null;
             InkUi.Page(Root);
@@ -92,17 +94,27 @@ namespace Jianghu.Unity.Game
         private void ShowBag()
         {
             RectTransform rows = InkUi.Scroll(shelf, "Rows");
-            int at = 0;
-            foreach (GearItem each in GearView.Sorted(App.State))
+            List<Trainee> all = Trainee.All(App);
+            bool choosing = tempering && target == null;                // 벼릴 것을 고를 때는 동료가 찬 것까지, 재료를 고를 때는 녹일 수 있는 것만
+            int at = 0, locked = 0;
+            foreach (GearItem each in GearView.Sorted(choosing ? bag.All() : new List<GearItem>(App.State.Items), i => bag.IsWorn(i) ? 0 : 1))
             {
                 GearItem item = each;
-                if (!tempering && !App.State.CanSell(item)) continue;       // 합성에 못 쓰는 것은 늘어놓지 않는다
+                if (!choosing && !App.State.CanSell(item))
+                {
+                    if (item.Locked && !App.State.IsWorn(item)) locked++;
+                    if (item != target) continue;
+                }
                 Shard tile = GearView.Tile(rows, "Item" + at, item.Origin, item.Grade, TileSize, () => Tap(item));
                 InkUi.Pin(tile.gameObject, 0f, 1f, 4 + at % Across * (TileSize + Gap), -6 - at / Across * (TileSize + Gap), TileSize, TileSize, 0f, 1f);
                 GearView.Badge(tile.transform, item);
-                if (item == target) InkUi.Chip(tile.transform, "대상", 2f, 2f, InkUi.Gold, 24f);
-                else if (feed.Contains(item)) InkUi.Chip(tile.transform, "재료", 2f, 2f, InkUi.Blood, 24f);
-                else if (App.State.IsWorn(item)) InkUi.Chip(tile.transform, "착용", 2f, TileSize - 26f, InkUi.Sky, 24f);
+                if (item == target) Mark(tile.transform, "대상", InkUi.Gold);
+                else if (feed.Contains(item)) Mark(tile.transform, "재료", new Color(1f, 0.62f, 0.52f));
+                if (bag.IsWorn(item))
+                {
+                    Companion holder = bag.HolderOf(item);
+                    GearView.Wearer(tile.transform, all.Find(t => t.Mate == holder), item, TileSize);
+                }
                 if (item == target || feed.Contains(item)) { tile.Light(true, false, false); tile.transform.localScale = Vector3.one * 1.06f; }
                 else if (!Fits(item)) tile.gameObject.AddComponent<CanvasGroup>().alpha = 0.35f;
                 at++;
@@ -112,7 +124,16 @@ namespace Jianghu.Unity.Game
                 Text none = InkUi.Label(rows, "None", "녹일 장비 없음", 26, InkUi.Ash, TextAnchor.UpperCenter);
                 InkUi.Place(none.gameObject, 0, 1, 1, 1, 0, -120, 0, 60);
             }
-            rows.sizeDelta = new Vector2(0f, (at + Across - 1) / Across * (TileSize + Gap) + 12f);
+            float tall = Mathf.Max(at == 0 ? 130f : 0f, (at + Across - 1) / Across * (TileSize + Gap) + 12f);
+            if (locked > 0)
+            {
+                Text kept = InkUi.Label(rows, "Kept", "잠근 장비 " + locked + "개 제외", 22, InkUi.Ash, TextAnchor.MiddleLeft, true);
+                InkUi.Pin(kept.gameObject, 0f, 1f, 50, -tall - 4f, 400, 36, 0f, 1f);
+                RawImage bolt = InkUi.Icon(rows, Glyph.Sealed);
+                InkUi.Pin(bolt.gameObject, 0f, 1f, 6, -tall - 4f, 36, 36, 0f, 1f);
+                tall += 52f;
+            }
+            rows.sizeDelta = new Vector2(0f, tall);
         }
 
         // ─────────────── 합성 ───────────────
@@ -183,6 +204,14 @@ namespace Jianghu.Unity.Game
             striking = false;
             Refresh();
             yield return Shine(made.Grade >= GearGrade.Rare);
+        }
+
+        /// <summary>그림 위에 얹는 표. 먹을 깔아 글자가 그림에 묻히지 않게 한다.</summary>
+        private static void Mark(Transform tile, string word, Color color)
+        {
+            Image under = Skew.On(InkUi.Fill(tile, "Under", new Color(0.03f, 0.03f, 0.035f, 0.92f)), 0.3f);
+            float end = InkUi.Chip(tile, word, 0f, 4f, color, 24f);
+            InkUi.Pin(under.gameObject, 0f, 0f, 0f, 4f, end - 8f, 24f, 0f, 0f);
         }
 
         // ─────────────── 강화 ───────────────

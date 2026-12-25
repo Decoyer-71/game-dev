@@ -136,9 +136,17 @@ namespace Jianghu.Unity.Game
             // 상단전이 얼마나 찼는가.
             int upper = App.State.ReleasedOf(Dantian.Upper);
             bool open = Blending.IsOpen(App.State);
-            Text need = InkUi.Label(pot, "Need", open ? "상단전 " + upper : "상단전 " + upper + "   " + Blending.UpperNeeded + "부터 가능", 23, open ? InkUi.Moss : InkUi.Crimson, TextAnchor.MiddleCenter, true);
-            InkUi.Pin(need.gameObject, 0.5f, 0f, 0, 138, 500, 34, 0.5f, 0f);
-            if (!open) Stripe.Draw(pot, "Upper", 160, -610, 340, 12, Mathf.Clamp01(upper / (float)Blending.UpperNeeded), 0f, InkUi.Bronze, new Color(0.2f, 0.18f, 0.16f, 0.25f));
+            if (!open)
+            {
+                Transform bar = InkUi.Pin(InkUi.Group(pot, "Upper"), 0.5f, 0f, 0, 128, 460, 104, 0.5f, 0f);
+                Text name = InkUi.Label(bar, "Name", "나의 상단전", 24, InkUi.Black, TextAnchor.MiddleLeft, true);
+                InkUi.Pin(name.gameObject, 0f, 1f, 0, 0, 220, 40, 0f, 1f);
+                Text now = InkUi.Label(bar, "Now", upper + " / " + Blending.UpperNeeded, 32, InkUi.Crimson, TextAnchor.MiddleRight, true);
+                InkUi.Pin(now.gameObject, 1f, 1f, 0, 0, 200, 40, 1f, 1f);
+                Stripe.Draw(bar, "Fill", 0, -46, 460, 18, Mathf.Clamp01(upper / (float)Blending.UpperNeeded), 0f, InkUi.Crimson, Color.clear);
+                Text need = InkUi.Label(bar, "Need", "상단전이 " + (Blending.UpperNeeded - upper) + " 더 깊어지면 혼합 개방", 22, InkUi.Black, TextAnchor.MiddleCenter);
+                InkUi.Pin(need.gameObject, 0.5f, 1f, 0, -70, 460, 32, 0.5f, 1f);
+            }
 
             Button go = InkUi.Button(pot, "Blend", "혼합 · " + Blending.Days + "일", 28, () => App.StartCoroutine(Mix()), true);
             InkUi.Pin(go.gameObject, 0.5f, 0f, 0, 40, 280, 74, 0.5f, 0f);

@@ -20,6 +20,7 @@ namespace Jianghu.Unity.Game
             this.place = place;
             InkUi.Page(Root);
             InkUi.Heading(Root, place.ShopName);
+            new SharedBag(app.Library, app.State);          // 동료가 벗어 둔 것까지 짐으로 거둔다
             purse = InkUi.Label(Root, "Purse", "", 28, InkUi.Gold, TextAnchor.MiddleRight, true);
             InkUi.Pin(purse.gameObject, 1f, 1f, -500, -34, 300, 56, 1f, 1f);
             Button forge = InkUi.Button(Root, "OpenForge", "합성 · 강화", 24, () => app.StartCoroutine(OpenForge()), true);
@@ -39,15 +40,17 @@ namespace Jianghu.Unity.Game
         private void Refresh()
         {
             JourneyState state = App.State;
-            purse.text = "은전 " + state.Silver;
+            int cut = App.Library.ShopCut(state);
+            purse.text = (cut > 0 ? cut + "% 할인   " : "") + "은전 " + state.Silver;
             UiFactory.Clear(wares);
             UiFactory.Clear(owned);
 
             RectTransform shelf = InkUi.Scroll(wares, "Shelf");
             float y = -12f;
-            foreach (Gear each in place.Wares)
+            foreach (Gear each in App.Library.WaresNow(state))
             {
                 Gear gear = each;
+                int price = App.Library.PriceNow(state, gear.Price);
                 bool mine = state.Has(gear);
                 var item = new GearItem(gear, gear.Low);
                 Shard tile = GearView.Tile(shelf, "Ware " + gear.Name, gear, gear.Low, 96f, null);
@@ -59,24 +62,25 @@ namespace Jianghu.Unity.Game
                 InkUi.Pin(kind.gameObject, 0f, 1f, 160 + name.preferredWidth, y - 3, 320, 36, 0f, 1f);
                 Text about = InkUi.Label(shelf, "About", gear.About, 21, InkUi.Ash, TextAnchor.UpperLeft);
                 InkUi.Pin(about.gameObject, 0f, 1f, 144, y - 42, 500, 56, 0f, 1f);
-                Button buy = InkUi.Button(shelf, "Buy " + gear.Name, mine ? "보유 중" : "구입 · " + gear.Price, 24, () =>
+                Button buy = InkUi.Button(shelf, "Buy " + gear.Name, mine ? "보유 중" : "구입 · " + price, 24, () =>
                 {
-                    state.Buy(gear);
+                    state.Buy(gear, price);
                     Sound.Play("coin");
                     App.Announce(new[] { "구입 — " + gear.Name });
                     Refresh();
                 }, true);
                 InkUi.Pin(buy.gameObject, 1f, 1f, -44, y - 18, 180, 58, 1f, 1f);
-                buy.interactable = !mine && state.Silver >= gear.Price;
+                buy.interactable = !mine && state.Silver >= price;
                 y -= 116f;
             }
-            foreach (Goods each in place.Sundries)
+            foreach (Goods each in App.Library.SundriesNow(state))
             {
                 Goods goods = each;
+                int price = App.Library.PriceNow(state, goods.Price);
                 GoodsScreen.Line(shelf, goods, 0, y);
-                GoodsScreen.Act(shelf, "Buy " + goods.Name, "구입 · " + goods.Price, y, state.Silver >= goods.Price, () =>
+                GoodsScreen.Act(shelf, "Buy " + goods.Name, "구입 · " + price, y, state.Silver >= price, () =>
                 {
-                    state.Buy(goods);
+                    state.Buy(goods, price);
                     Sound.Play("coin");
                     Refresh();
                 });
@@ -100,7 +104,8 @@ namespace Jianghu.Unity.Game
                 if (count == 0) continue;
                 Text name = InkUi.Label(bag, "Name", goods.Name + "  ×" + count, 24, InkUi.Black, TextAnchor.MiddleLeft);
                 InkUi.Pin(name.gameObject, 0f, 1f, 34, down, 260, 48, 0f, 1f);
-                if (goods.SellPrice > 0)
+                if (state.IsLocked(goods)) Note(bag, "잠금", down);
+                else if (state.CanSell(goods))
                 {
                     Button sell = InkUi.Button(bag, "Sell " + goods.Name, "판매 · " + goods.SellPrice, 22, () =>
                     {
@@ -128,11 +133,12 @@ namespace Jianghu.Unity.Game
                 InkUi.Pin(all.gameObject, 0f, 1f, 30, down, 400, 50, 0f, 1f);
                 down -= 64f;
             }
-            foreach (GearItem each in GearView.Sorted(state))
+            foreach (GearItem each in GearView.Sorted(state.Items, i => state.IsWorn(i) ? 0 : 1))
             {
                 GearItem item = each;
                 Shard tile = GearView.Tile(bag, "Mine", item.Origin, item.Grade, 60f, null);
                 InkUi.Pin(tile.gameObject, 0f, 1f, 30, down, 60, 60, 0f, 1f);
+                GearView.Badge(tile.transform, item);
                 Text name = InkUi.Label(bag, "Name", item.Title, 23, GearView.Ink(item.Grade), TextAnchor.MiddleLeft, true);
                 InkUi.Pin(name.gameObject, 0f, 1f, 102, down + 2, 230, 32, 0f, 1f);
                 Text gives = InkUi.Label(bag, "Gives", GearView.Words(item), 18, InkUi.Ash, TextAnchor.MiddleLeft);
@@ -147,17 +153,20 @@ namespace Jianghu.Unity.Game
                     });
                     InkUi.Pin(sell.gameObject, 1f, 1f, -32, down - 6, 150, 48, 1f, 1f);
                 }
-                else if (state.IsWorn(item))
-                {
-                    Text worn = InkUi.Label(bag, "Worn", "착용", 21, InkUi.Bronze, TextAnchor.MiddleCenter, true);
-                    InkUi.Pin(worn.gameObject, 1f, 1f, -32, down - 6, 150, 48, 1f, 1f);
-                }
+                else if (state.IsWorn(item) || item.Locked) Note(bag, item.Locked ? "잠금" : "착용", down - 6);
                 down -= 74f;
             }
             bag.sizeDelta = new Vector2(0f, -down + 20f);
         }
 
-        /// <summary>한꺼번에 팔아도 아쉽지 않은 것 — 차지 않은 일반과 고급.</summary>
+        /// <summary>팔지 않는 까닭을 단추 자리에 적는다.</summary>
+        private static void Note(Transform bag, string word, float y)
+        {
+            Text note = InkUi.Label(bag, "Note", word, 21, InkUi.Bronze, TextAnchor.MiddleCenter, true);
+            InkUi.Pin(note.gameObject, 1f, 1f, -32, y, 150, 48, 1f, 1f);
+        }
+
+        /// <summary>한꺼번에 팔아도 아쉽지 않은 것 — 차지 않고 잠그지 않은 일반과 고급.</summary>
         private List<GearItem> Plain()
         {
             var plain = new List<GearItem>();

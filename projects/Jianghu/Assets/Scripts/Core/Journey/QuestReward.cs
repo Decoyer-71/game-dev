@@ -43,7 +43,7 @@ namespace Jianghu.Core.Journey
             int many = args.Length > 1 && int.TryParse(args[args.Length - 1], out int number) ? number : 1;
             switch (args[0])
             {
-                case "무공": return BookIn(state, what);
+                case "무공": case "배움": return BookIn(state, what);
                 case "물건": return what;
                 case "얻음": return many > 1 ? what + " ×" + many : what;
                 case "은전": case "경험": case "심득": return many > 0 ? args[0] + " +" + many : null;
@@ -65,10 +65,10 @@ namespace Jianghu.Core.Journey
             if (art == null) return null;
             if (state.Find(name) != null) return "무공 " + name + "   습득";
             foreach ((MartialArt kept, int _) in state.KeptBooks())
-                if (kept.Name == name) return "무공 " + name + " 서책   소지품에 보관 중. " + art.School + " 사람만 습득 가능";
+                if (kept.Name == name) return "무공 " + name + " 서책   소지품에 보관 중. " + (Affinity.CanLearn(state, art) ? Succession.WhyNot(state, art) ?? "곧 습득" : art.School + " 사람만 습득 가능");
             foreach (Companion who in companions)
                 if (state.Crew.TryGetValue(who.Name, out JourneyState body) && body.Find(name) != null) return "무공 " + name + "   " + who.Name + " 습득";
-            return "무공 " + name + "   심득으로 전환";
+            return "무공 " + name + "   경험으로 전환";
         }
     }
 }

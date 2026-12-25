@@ -48,9 +48,15 @@ namespace Jianghu.Unity.Game
             return back;
         }
 
-        /// <summary>벼린 단계를 패 귀퉁이에 적는다.</summary>
+        /// <summary>패 귀퉁이의 표 — 오른쪽 위에 벼린 단계, 오른쪽 아래에 자물쇠.</summary>
         public static void Badge(Transform tile, GearItem item)
         {
+            if (item.Locked)
+            {
+                RawImage bolt = InkUi.Icon(tile, Glyph.Sealed);
+                bolt.name = "Locked";
+                InkUi.Pin(bolt.gameObject, 1f, 0f, 3, 5, 36, 36, 1f, 0f);
+            }
             if (item.Level == 0) return;
             Text level = InkUi.Label(tile, "Level", "+" + item.Level, 25, InkUi.Gold, TextAnchor.UpperRight, true).Outlined();
             InkUi.Pin(level.gameObject, 1f, 1f, -7, -3, 60, 34, 1f, 1f);
@@ -88,13 +94,21 @@ namespace Jianghu.Unity.Game
             return string.Join("   ", words);
         }
 
-        /// <summary>지닌 것을 늘어놓는 차례 — 찬 것, 귀한 것, 자리.</summary>
-        public static List<GearItem> Sorted(JourneyState state)
+        /// <summary>차고 있는 사람의 얼굴을 패의 왼쪽 위에 단다. 지금 쥔 병기는 테가 금빛이고, 갖춰만 둔 병기는 테가 흐리다.</summary>
+        public static void Wearer(Transform tile, Trainee who, GearItem item, float size)
         {
-            var items = new List<GearItem>(state.Items);
+            bool spare = item.Origin.Slot == GearSlot.Weapon && item != who.Body.HeldWeapon;
+            float face = size * 0.44f, inset = face * 0.36f;
+            Gem.Set(tile, "Wearer", who.Look, who.Name, face, spare ? InkUi.Faint : InkUi.Gold, inset, size - inset);
+        }
+
+        /// <summary>지닌 것을 늘어놓는 차례 — 나에게 가까운 것(<paramref name="rank"/>), 귀한 것, 자리.</summary>
+        public static List<GearItem> Sorted(IEnumerable<GearItem> some, System.Func<GearItem, int> rank)
+        {
+            var items = new List<GearItem>(some);
             items.Sort((a, b) =>
             {
-                int order = state.IsWorn(b).CompareTo(state.IsWorn(a));
+                int order = rank(a).CompareTo(rank(b));
                 if (order == 0) order = b.Grade.CompareTo(a.Grade);
                 if (order == 0) order = a.Origin.Slot.CompareTo(b.Origin.Slot);
                 return order != 0 ? order : string.CompareOrdinal(a.Name, b.Name);

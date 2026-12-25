@@ -31,7 +31,7 @@ namespace Jianghu.Core.Journey
             {
                 var traits = new List<string>();
                 foreach ((GearStat stat, int amount) in item.Traits) traits.Add((int)stat + ":" + amount);
-                Line("장비", item.Name, (int)item.Grade, state.IsWorn(item) ? 1 : 0, string.Join(",", traits), item.Heat);
+                Line("장비", item.Name, (int)item.Grade, state.IsWorn(item) ? 1 : 0, string.Join(",", traits), item.Heat, item.Locked ? 1 : 0);
             }
             foreach (LearnedArt art in state.Arts)
             {
@@ -95,7 +95,7 @@ namespace Jianghu.Core.Journey
                         if (gears.TryGetValue(f[1], out Gear weapon)) state.Take(weapon);
                         break;
                     case "장비":
-                        if (gears.TryGetValue(f[1], out Gear gear)) state.RestoreItem(new GearItem(gear, (GearGrade)int.Parse(f[2]), Traits(f[4])) { Heat = f.Length > 5 ? int.Parse(f[5]) : 0 }, f[3] == "1");          // 벼리기가 없던 때의 저장에는 끝 칸이 없다
+                        if (gears.TryGetValue(f[1], out Gear gear)) state.RestoreItem(new GearItem(gear, (GearGrade)int.Parse(f[2]), Traits(f[4])) { Heat = f.Length > 5 ? int.Parse(f[5]) : 0, Locked = f.Length > 6 && f[6] == "1" }, f[3] == "1");          // 벼리기와 잠금이 없던 때의 저장에는 끝 칸들이 없다
                         break;
                     case "창안":
                         own[f[1]] = Invention.Rebuild(f[1], (ArtKind)int.Parse(f[2]), (Discipline)int.Parse(f[3]));

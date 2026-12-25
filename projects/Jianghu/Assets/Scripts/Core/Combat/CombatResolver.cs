@@ -342,10 +342,10 @@ namespace Jianghu.Core.Combat
             //   이전에는 형태소 무공의 명중이 통째로 0 이라, **수식 12자가 민감도표에서 전부 승률 0%** 였다.
             //   글자를 넣으면 기력만 4 더 쓰고 효과는 없었으니 당연한 결과였다.
             int artAccuracy = chosen.Art.IsMorphemeDerived
-                ? (int)System.Math.Round(chosen.Art.Delta.Accuracy * AccuracyPointToPercent)
+                ? (int)System.Math.Round(actor.Def.Gift.Lift(chosen.Art.Delta.Accuracy) * AccuracyPointToPercent)
                 : chosen.Art.AccuracyBonus;
 
-            int accuracy = artAccuracy
+            int accuracy = artAccuracy + actor.Def.Gift.Accuracy
                            + DisciplineCurve.AccuracyBonus(chosen.Art.Discipline, mastery)  // 검 숙달
                            + (stroke ? LiveBattle.StrokeAccuracy : 0)
                            - StaggerPenalty(actor);                                          // 자기가 경직이면 빗나간다
@@ -381,11 +381,12 @@ namespace Jianghu.Core.Combat
                                           chosen.Art.Discipline, chosen.Proficiency);
             if (chosen.Art.IsMorphemeDerived)
             {
-                critChance += (int)Math.Round(chosen.Art.Delta.CritChance, MidpointRounding.AwayFromZero);
-                critMultiplier += chosen.Art.Delta.CritMultiplier;
+                critChance += (int)Math.Round(actor.Def.Gift.Lift(chosen.Art.Delta.CritChance), MidpointRounding.AwayFromZero);
+                critMultiplier += actor.Def.Gift.Lift(chosen.Art.Delta.CritMultiplier);
             }
-            critChance = Clamp(critChance, 0, 100);
+            critChance = Clamp(critChance + actor.Def.Gift.Crit, 0, 100);
             if (critMultiplier < MinCritMultiplier) critMultiplier = MinCritMultiplier;
+            critMultiplier = critMultiplier * (100 + actor.Def.Gift.CritPower) / 100.0;
 
             // ⚠⚠ 2026-07-31 — 막기 축 연결. 방어자의 무공 수치를 읽는 첫 경로다.
             //   회피(빗나감 = 피해 0)와 갈리는 지점이 여기다 — **막기는 피해를 절반으로 줄인다.**

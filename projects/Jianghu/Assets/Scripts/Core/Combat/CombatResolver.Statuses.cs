@@ -120,7 +120,7 @@ namespace Jianghu.Core.Combat
         }
 
         /// <summary>명중한 초식의 상태이상 부여를 판정한다. 로그에 붙일 설명을 돌려준다.</summary>
-        private static string ApplyEffects(
+        private static string ApplyArtEffects(
             int turn, Fighter actor, Fighter target, MartialArt art, int mastery, int artProficiency,
             IRandomSource rng, List<CombatLogEntry> log)
         {
@@ -143,7 +143,7 @@ namespace Jianghu.Core.Combat
             if (art.IsMorphemeDerived)
             {
                 // 극한경지 왕(王) — 모든 상태이상 부여확률 +15%p. 여기가 그 축이 붙는 유일한 자리다.
-                chanceBonus += (int)Math.Round(art.Delta.StatusApplyBonus, MidpointRounding.AwayFromZero);
+                chanceBonus += (int)Math.Round(actor.Def.Gift.Lift(art.Delta.StatusApplyBonus), MidpointRounding.AwayFromZero);
 
                 // 비도 숙달 → 상태이상이 더 **세게** 걸린다 (2026-08-05 신설).
                 // ⚠ 확률 축은 이미 90%(상한 100)로 포화라 크기를 못 준다. **가산**이다 —
@@ -152,7 +152,7 @@ namespace Jianghu.Core.Combat
                 //   비도가 후반에만 시들던 원인이 여기였다. 같은 주석에 전문이 있다.
                 //   ⚠ 위 확률 축(`chanceBonus`)은 여전히 `mastery`(유형 숙련도)를 탄다. 둘은 다른 축이다.
                 int potencyBonus = DisciplineCurve.StatusPotencyBonus(art.Discipline, artProficiency);
-                return ApplyMorphemeStatus(turn, target, art, chanceBonus, potencyBonus, rng, log);
+                return ApplyMorphemeStatus(turn, actor.Def.Gift, target, art, chanceBonus, potencyBonus, rng, log);
             }
 
             if (art.Effects.Count == 0) return null;
@@ -191,7 +191,7 @@ namespace Jianghu.Core.Combat
         ///   위 문단의 원칙은 그대로다.
         /// </summary>
         private static string ApplyMorphemeStatus(
-            int turn, Fighter target, MartialArt art, int chanceBonus, int potencyBonus,
+            int turn, InnateGift gift, Fighter target, MartialArt art, int chanceBonus, int potencyBonus,
             IRandomSource rng, List<CombatLogEntry> log)
         {
             ArtStatDelta d = art.Delta;
@@ -253,7 +253,7 @@ namespace Jianghu.Core.Combat
             //   단위를 `%p` 로 적었고, 부여확률 자체가 `기본 30 + 형태소 10 + …` 인 덧셈 축이라
             //   같은 단위로 맞춰야 이름이 뜻하는 대로 읽힌다(곱셈 누적 금지 — HANDOFF §5).
             int chance = Clamp(
-                BaseStatusChance + (int)Math.Round(points, MidpointRounding.AwayFromZero) + chanceBonus
+                BaseStatusChance + (int)Math.Round(gift.Lift(points), MidpointRounding.AwayFromZero) + chanceBonus
                 - target.Def.StatusResistPercent, 0, 100);
             if (!rng.Chance(chance)) return null;
 

@@ -48,6 +48,14 @@ namespace Jianghu.Core.Journey
 
         public static string NameOf(JourneyState state, string who) => IsWary(state, who) ? WaryName : Names[Level(state, who)];
 
+        /// <summary>화면에 적는 호감도 0~100. 지기의 문턱에서 100 이다. 기억에 적힌 수와 이야기의 조건은 그대로 둔다.</summary>
+        public static int Score(JourneyState state, string who) => ScoreOf(Points(state, who));
+
+        /// <summary>그 단계의 문턱이 100 가운데 어디인가.</summary>
+        public static int ScoreAt(int level) => ScoreOf(Needs[level]);
+
+        private static int ScoreOf(int points) => Math.Max(0, Math.Min(100, points * 100 / Needs[Needs.Length - 1]));
+
         /// <summary>다음 단계까지 남은 만큼. 끝이면 0.</summary>
         public static int ToNext(JourneyState state, string who)
         {

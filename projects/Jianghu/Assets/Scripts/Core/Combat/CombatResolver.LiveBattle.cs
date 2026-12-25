@@ -45,6 +45,10 @@ namespace Jianghu.Core.Combat
         /// <summary>맡겼을 때 살초를 받아 내는 버릇.</summary>
         public CrisisAnswer Knack { get; }
 
+        /// <summary>한 싸움에 한 번 쓰는 제 비기와, 그것을 싣는 무공(없으면 기본 초식).</summary>
+        public MateSecret Secret { get; }
+        public LearnedArt Finisher { get; }
+
         /// <summary>합공에 싣는 제 절초. 아직 마음을 다 터놓지 않았으면 null 이고, 그때는 기본 초식으로 친다.</summary>
         public LearnedArt Signature { get; }
 
@@ -55,7 +59,7 @@ namespace Jianghu.Core.Combat
         public Formation Formation { get; }
 
         public LiveAlly(Combatant fighter, IReadOnlyList<TacticMove> moves = null, BattleRow row = BattleRow.Front, CrisisAnswer knack = CrisisAnswer.Block, LearnedArt signature = null,
-            FormationRole role = FormationRole.None, Formation formation = null)
+            FormationRole role = FormationRole.None, Formation formation = null, MateSecret secret = null, LearnedArt finisher = null)
         {
             Role = role;
             Formation = formation;
@@ -64,6 +68,8 @@ namespace Jianghu.Core.Combat
             Row = row;
             Knack = knack;
             Signature = signature;
+            Secret = secret ?? MateSecret.Plain(role);
+            Finisher = finisher ?? signature;
         }
     }
 
@@ -614,7 +620,7 @@ namespace Jianghu.Core.Combat
                     for (int i = 0; i < struck.Count; i++)
                     {
                         int before = struck[i].Health;
-                        Strike(hero, struck[i], art, FinisherPowerPercent * SecretPower(secret, struck[i]) / 100, "[절초]", log, secret != null && secret.Through, secret != null && secret.Exposes);
+                        Strike(hero, struck[i], art, FinisherPowerPercent * SecretPower(secret, struck[i], hero) / 100, "[절초]", log, secret != null && secret.Through, secret != null && secret.Exposes);
                         if (secret != null) Aftermath(secret, struck[i], before - struck[i].Health, log);
                     }
                     if (secret != null && secret.Afterimage) HasAfterimage = true;
@@ -659,12 +665,12 @@ namespace Jianghu.Core.Combat
             private SecretRule Worn(ArtKind kind) => hero.Def.Loadout.SlotOf(kind)?.Art.Secret;
 
             /// <summary>이 적에게 이 비기의 절초가 갖는 위력(%).</summary>
-            private int SecretPower(SecretRule secret, Fighter to)
+            private int SecretPower(SecretRule secret, Fighter to, Fighter from)
             {
                 if (secret == null) return 100;
                 int power = secret.PowerPercent;
                 if (to.Health * 2 < to.Def.Stats.MaxHealth) power += secret.WornPower;
-                return power + secret.DesperatePower * (hero.Def.Stats.MaxHealth - hero.Health) / hero.Def.Stats.MaxHealth;
+                return power + secret.DesperatePower * (from.Def.Stats.MaxHealth - from.Health) / from.Def.Stats.MaxHealth;
             }
 
             /// <summary>비기에 맞은 뒤. 걸고, 끊고, 빼앗고, 거둔다.</summary>
@@ -758,11 +764,11 @@ namespace Jianghu.Core.Combat
 
             private void GainMomentum(List<CombatLogEntry> log)
             {
+                GainSpirit(log);
                 for (int i = 0; i < log.Count; i++)
                 {
                     CombatLogEntry e = log[i];
                     if (e.Kind != CombatLogKind.Action || e.LandedHits <= 0) continue;
-                    GainSpirit(e);
                     AddMomentum(e.ActorName == hero.Def.Name ? MomentumOfMine : e.TargetName == hero.Def.Name ? MomentumPerHitTaken : MomentumOfAlly(e.ActorName));
                 }
             }

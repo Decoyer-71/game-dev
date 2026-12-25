@@ -47,7 +47,7 @@ namespace Jianghu.Unity.Game
         {
             papers.Clear();
             foreach (StoryLibrary.Notice job in App.Library.NoticesAt(App.State))
-                papers.Add(new Paper { Head = job.Name, Body = job.Text, Where = job.PlaceName, Reward = job.Reward, Look = job.Hunt ? 4 : 1 + job.Name.Length % 2, Job = job });
+                papers.Add(new Paper { Head = job.Name, Body = job.Text, Where = job.PlaceName, Reward = job.Reward + (App.Library.ExtraFor(App.State, job) is int more && more > 0 ? ", 명성으로 은전 " + more + " 추가" : ""), Look = job.Hunt ? 4 : 1 + job.Name.Length % 2, Job = job });
             foreach ((Quest quest, string who, string place) in App.Library.OffersAt(App.State))
                 papers.Add(new Paper { Head = quest.Name, Body = "일손을 구함.\n자세한 말은 만나서.", Where = place, Reward = "찾는 이 " + who, Look = 3 });
             page = Mathf.Clamp(page, 0, Mathf.Max(0, (papers.Count - 1) / PerPage));

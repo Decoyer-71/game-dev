@@ -248,7 +248,7 @@ namespace Jianghu.Tests
         }
 
         /// <param name="last">이 기억이 남은 뒤의 매듭에서 멈춘다. 비어 있으면 처음 만나는 매듭에서 멈춘다.</param>
-        public static Playthrough Random(StoryLibrary library, int seed, double skill = 0.6, string background = "정파", string last = "")
+        public static Playthrough Random(StoryLibrary library, int seed, double skill = 0.6, string background = "정파", string last = "", Action<JourneyState> look = null)
         {
             var rng = new Jianghu.Core.Rng.XorShiftRandom((uint)seed * 7919u + 13u);
             var run = new Playthrough { State = Begin(library, background, (uint)seed) };
@@ -263,9 +263,11 @@ namespace Jianghu.Tests
                     run.Ending = null;
                 }
                 run.Steps++;
+                state.OpenInTurn();
                 StoryScene next = library.AutomaticScene(state);
                 if (next == null)
                 {
+                    look?.Invoke(state);
                     List<StoryScene> open = library.OpenScenes(state);
                     // 다쳤으면 쉬고, 가끔 수련하고, 고를 장면이 있으면 고르고, 아니면 길을 떠난다.
                     int inn = library.Places[state.Place].InnPrice;
@@ -303,7 +305,7 @@ namespace Jianghu.Tests
                 Steps++;
                 switch (runner.Beat)
                 {
-                    case StoryBeat.Say: case StoryBeat.Curtain: case StoryBeat.Outfit: case StoryBeat.Film: runner.Next(); break;
+                    case StoryBeat.Say: case StoryBeat.Curtain: case StoryBeat.Outfit: case StoryBeat.Film: case StoryBeat.Joined: runner.Next(); break;
                     case StoryBeat.Choice: runner.Choose((int)(rng.NextUInt() % (uint)runner.Options.Count)); break;
                     case StoryBeat.Battle:
                         string foe = runner.Battle.FoeAt(0).Name + (runner.Battle.FoeCount > 1 ? " 외 " + (runner.Battle.FoeCount - 1) : "");
@@ -337,6 +339,7 @@ namespace Jianghu.Tests
                     continue;
                 }
 
+                if (battle.EagerAlly() >= 0) { battle.UseAllyFinisher(battle.EagerAlly()); continue; }          // 전투 화면처럼 동료의 절초는 저절로 나간다
                 if (skill > 0)
                 {
                     bool hurt = battle.HeroHealth * 2 < battle.Hero.Stats.MaxHealth;

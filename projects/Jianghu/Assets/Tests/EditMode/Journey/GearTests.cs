@@ -79,6 +79,8 @@ namespace Jianghu.Tests
             var given = new HashSet<string>();      // 이야기와 궤짝이 건네는 것 — '> 물건 이름' 과 들판의 '얻음: 병기 이름'
             foreach (string file in Directory.GetFiles(Path.Combine(StoryContentTests.Resources(), "Story"), "*.txt", SearchOption.AllDirectories))
                 foreach (Match m in Regex.Matches(File.ReadAllText(file), @"(?:^> 물건 |^얻음: (?:.*, )?병기 )([^,\r\n]+)", RegexOptions.Multiline)) given.Add(m.Groups[1].Value.Trim());
+            foreach (Acquaintance kin in Library.Circle) foreach (BondGift gift in kin.Gifts) foreach (Boon boon in gift.Boons) if (boon.Gear != null) given.Add(boon.Gear.Name);       // 사이가 깊어져 받는 것
+            foreach (Fame fame in Library.Fames) foreach (Fame.Tier tier in fame.Tiers) foreach (Boon boon in tier.Boons) if (boon.Gear != null) given.Add(boon.Gear.Name);           // 이름난 고을의 가게에 놓이는 것
             foreach (Gear gear in Library.Gears.Values)
                 if (gear.Slot != GearSlot.Weapon) Assert.IsTrue(gear.Everywhere || owners.ContainsKey(gear) || given.Contains(gear.Name), "얻을 길이 없다 — " + gear.Name);
         }

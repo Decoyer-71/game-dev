@@ -273,6 +273,7 @@ namespace Jianghu.Unity.Game
         private readonly GameObject root, call;
         private readonly Gauge gauge, spirit;
         private readonly Text health;
+        private readonly RawImage secret;
         private readonly CanvasGroup group;
         private readonly Button button;
 
@@ -294,6 +295,9 @@ namespace Jianghu.Unity.Game
             InkUi.Pin(gauge.gameObject, 0f, 0f, 80, 19, 156, 9, 0f, 0f);
             spirit = InkUi.Bar(root.transform, "Spirit", InkUi.Gold);          // 차면 스스로 절초를 쓴다
             InkUi.Pin(spirit.gameObject, 0f, 0f, 80, 9, 156, 6, 0f, 0f);
+            secret = InkUi.Picture(root.transform, "Secret", Resources.Load<Texture2D>("Ui/secret"));          // 얼굴 모서리의 인장. 왼칸은 남은 비기, 오른칸은 깨진 인장이다
+            InkUi.Pin(secret.gameObject, 0f, 0.5f, 60, -17, 36, 36, 0.5f, 0.5f);
+            secret.raycastTarget = false;
             call = InkUi.Group(root.transform, "Call");
             InkUi.Pin(call, 1f, 0.5f, -12, 0, 74, 56, 1f, 0.5f);
             Text unison = InkUi.Label(call.transform, "Word", "합공", 25, InkUi.Gold, TextAnchor.UpperCenter, true).Outlined();
@@ -314,6 +318,10 @@ namespace Jianghu.Unity.Game
         {
             Show(battle.AllyHealth(index), now);
             spirit.Set(battle.AllySpirit(index) / (float)CombatResolver.LiveBattle.MaxMomentum, now);
+            bool done = battle.AllyFinisherSpent(index);          // 한 싸움에 한 번이다. 쓰고 나면 인장이 깨지고 차지 않는 막대는 거둔다
+            spirit.gameObject.SetActive(!done);
+            secret.uvRect = new Rect(done ? 0.5f : 0f, 0f, 0.5f, 1f);
+            secret.color = Color.Lerp(new Color(0.86f, 0.82f, 0.74f), Color.white, done ? 1f : battle.AllySpirit(index) / (float)CombatResolver.LiveBattle.MaxMomentum);
             bool ready = battle.CanUseUnison(index);
             button.interactable = ready;
             call.SetActive(ready);

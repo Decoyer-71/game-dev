@@ -7,7 +7,7 @@ namespace Jianghu.Core.Journey
     /// <summary>
     /// 대장간의 모루 — 팔기 아까운 장비를 녹여 쓴다.
     /// **합성**은 같은 등급 셋을 녹여 한 등급 위의 하나를 얻는다. **강화**는 한 장비에 다른 장비를 녹여 넣어 +5 까지 올린다.
-    /// 몸에 찬 것과 이야기에서 얻은 것은 녹이지 않는다(<see cref="JourneyState.CanSell"/> 과 같다).
+    /// 몸에 찬 것, 이야기에서 얻은 것, 잠근 것은 녹이지 않는다(<see cref="JourneyState.CanSell"/> 과 같다).
     /// </summary>
     public static class Forge
     {

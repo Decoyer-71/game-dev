@@ -64,6 +64,14 @@ namespace Jianghu.Unity.Stage
             { "흑문", new Color(1.10f, 0.40f, 0.14f) },
         };
 
+        /// <summary>화면에 칠하는 문파의 빛깔. 이펙트의 밝기(1 위)는 덜어 낸다.</summary>
+        public static Color OfSchool(string school)
+        {
+            if (!Schools.TryGetValue(school, out Color ink)) return new Color(0.62f, 0.56f, 0.46f);
+            float top = Mathf.Max(1f, ink.maxColorComponent);
+            return Color.Lerp(new Color(ink.r / top, ink.g / top, ink.b / top), new Color(0.3f, 0.27f, 0.27f), 0.18f);
+        }
+
         private static readonly Dictionary<Discipline, (string slash, string thrust)> Marks = new Dictionary<Discipline, (string, string)>
         {
             { Discipline.Sword, ("sword_slash", "sword_thrust") }, { Discipline.Blade, ("blade_slash", "blade_slash") },

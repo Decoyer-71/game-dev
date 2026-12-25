@@ -63,6 +63,27 @@ namespace Jianghu.Core.Journey
         /// <summary>처음부터 아는 절대비기. 한 성에서 시작한다. 없으면 null.</summary>
         private MartialArt ultimate;
 
+        // ─────────────── 영입 ───────────────
+
+        /// <summary>함께 걷자고 할 수 있는 사이(<see cref="Bond.Names"/> 의 순번)와 그때 내가 이르러야 하는 레벨.</summary>
+        public int RecruitLevel { get; private set; }
+        public int RecruitHero { get; private set; }
+
+        /// <summary>청해서가 아니라 이야기가 제 대목에서 들이는 사람인가.</summary>
+        public bool ByStory { get; private set; }
+
+        /// <summary>영입의 조건이 찼는가. 부탁과 비무는 이야기가 따로 묻는다.</summary>
+        public bool IsRipe(JourneyState state) => !ByStory && Bond.Level(state, Name) >= RecruitLevel && state.Level >= RecruitHero;
+
+        /// <summary>화면에 적는 조건 한 줄.</summary>
+        public string RecruitText => ByStory ? "이야기에서 동행" : Bond.Names[RecruitLevel] + " 사이 · 레벨 " + RecruitHero + " 이상";
+
+        /// <summary>동료가 되는 순간의 한마디.</summary>
+        public string Word { get; private set; }
+
+        /// <summary>한 싸움에 한 번 쓰는 제 비기.</summary>
+        public MateSecret Secret { get; private set; }
+
         /// <summary>하나라도 맞으면 떠난다. 앞은 까닭, 뒤는 떠나며 남기는 말이다.</summary>
         internal IReadOnlyList<(StoryCondition when, string word)> Partings { get; private set; }
 
@@ -116,6 +137,8 @@ namespace Jianghu.Core.Journey
             var order = new List<Tactic>();
             foreach ((IReadOnlyList<TacticWhen> whens, MartialArt art) in moves) order.Add(new Tactic(whens, body.Find(art.Name)));
             body.RestoreTactics(order);
+            body.OpenInTurn();          // 새로 온 사람은 제 특성망을 이미 찍어 온다
+            body.TakeBlooms();
             return body;
         }
 
@@ -124,7 +147,7 @@ namespace Jianghu.Core.Journey
         {
             JourneyState body = BodyIn(state);
             foreach (GearItem item in new List<GearItem>(body.Items))
-                if (!Owns(item) && body.CanHandOver(item)) body.HandOver(item, state);
+                if (!SharedBag.IsOwn(this, body, item)) { body.Surrender(item); state.Gain(item); }
         }
 
         /// <summary>올 때부터 제 것이던 장비. 내가 가져갈 수 없다.</summary>
@@ -138,7 +161,7 @@ namespace Jianghu.Core.Journey
         public LiveAlly ToAlly(JourneyState state)
         {
             JourneyState body = BodyIn(state);
-            return new LiveAlly(body.ToCombatant(), body.ToMoves(), Formations.RowOf(state, this), Knack, KnowsUnison(state) ? body.BestAttack : null, Role, Formations.Of(library, state));
+            return new LiveAlly(body.ToCombatant(), body.ToMoves(), Formations.RowOf(state, this), Knack, KnowsUnison(state) ? body.BestAttack : null, Role, Formations.Of(library, state), Secret, body.BestAttack);
         }
 
         private static bool Contains(IReadOnlyList<string> names, string name)
@@ -183,6 +206,11 @@ namespace Jianghu.Core.Journey
                 partings.Add((when, word));
             }
             string knack = b.Get("살초");
+            string[] recruit = b.Get("영입").Split('/');
+            bool byStory = recruit[0].Trim() == "이야기";
+            int bond = Array.IndexOf(Bond.Names, recruit[0].Trim()), least = 0;
+            if (!byStory && (bond < 1 || recruit.Length != 2 || !int.TryParse(recruit[1], out least))) throw new FormatException(b.Name + ": 영입은 '지기 / 12' 나 '이야기' 다 — " + b.Get("영입"));
+            if (b.Get("한마디").Length == 0) throw new FormatException(b.Name + ": 동료가 될 때의 한마디가 없다");
             return new Companion
             {
                 Name = b.Name, Look = b.Get("모습", b.Name), Woman = b.Get("성별") == "여", About = string.Join("\n", b.Body), Style = b.Get("싸움법"),
@@ -190,6 +218,7 @@ namespace Jianghu.Core.Journey
                     : throw new FormatException(b.Name + ": 살초는 방어 · 회피 · 반격 가운데 하나다 — " + knack),
                 Role = role, library = library, Row = b.Get("열").Length == 0 ? FormationRule.RowOf(role) : b.Get("열") == "뒤" ? BattleRow.Rear : BattleRow.Front,
                 School = school, Growth = Growth.Read(b), Arsenal = arsenal, Arts = arts, moves = moves, Partings = partings, stage = b.GetInt("경지", 3), ultimate = ultimate,
+                ByStory = byStory, RecruitLevel = byStory ? 0 : bond, RecruitHero = least, Word = b.Get("한마디"), Secret = MateSecret.Read(b.Name, b.Get("절초"), b.Get("절초의 때")),
             };
         }
     }

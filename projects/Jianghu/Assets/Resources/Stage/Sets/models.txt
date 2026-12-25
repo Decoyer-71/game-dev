@@ -5,6 +5,8 @@
 객잔/screen = folding_screen
 객잔/table = dining_table
 객잔/front = near_inn
+객잔/feast = feast_table
+객잔/wine = wine_table
 나루/boat = upturned_boat
 나루/bollard = bollard
 나루/bow = boat_prow

@@ -89,6 +89,10 @@ namespace Jianghu.Tests
                     if (art != old && art.Kind == ArtKind.Attack && ((List<Morpheme>)new List<Morpheme>(Invention.LettersOf(art))).Contains(letter)) { teachers.Add(art.Name); break; }
             JourneyState state = Wanderer(6, teachers.ToArray());
             state.Join(old.School);                    // 옛 무공은 그 문파 사람에게만 되살아난다
+            Assert.IsNull(Invention.Compose(state, Invention.LettersOf(old), ArtKind.Attack, Invention.Weapons(state)[0], out string early), "서열을 건너뛰고 되살아났다.");
+            StringAssert.Contains("궤독벌", early);
+            LearnedArt below = state.Find("궤독벌") ?? state.Learn(StoryLibrary.FindArt("궤독벌"));
+            while (!state.IsAtPeak(below)) { state.EarnLore(99); state.Train(below); }
             MartialArt made = Invention.Compose(state, Invention.LettersOf(old), ArtKind.Attack, Invention.Weapons(state)[0], out string problem);
             Assert.AreSame(old, made, problem);
         }

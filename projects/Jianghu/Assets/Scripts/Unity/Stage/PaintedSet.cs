@@ -42,6 +42,13 @@ namespace Jianghu.Unity.Stage
         public readonly List<PaintedLayer> Layers = new List<PaintedLayer>();
         public readonly List<StageLamp> Lamps = new List<StageLamp>();
 
+        /// <summary>이야기 뒤편의 손님들(배치의 <c>손님</c> · <c>점소이</c>). 싸움이 나면 자리를 피한다.</summary>
+        private readonly List<System.Func<Transform, Patron>> guests = new List<System.Func<Transform, Patron>>();
+        private readonly List<Patron> seated = new List<Patron>();
+
+        /// <summary>손님을 물들이는 빛깔. 윤곽만 남도록 어둡다.</summary>
+        private Color crowd = StageMood.Hex("4A3338");
+
         /// <summary>바닥 그림 한 장이 덮는 너비(m).</summary>
         public float FloorTile = 4f;
         public float FloorNear = -12f, FloorFar = 9f, FloorWidth = 44f;
@@ -81,6 +88,17 @@ namespace Jianghu.Unity.Stage
             {
                 case "카메라": set.Pull = Number(w[1]); break;
                 case "바닥": FloorTile = Number(w[1]); if (w.Length > 3 && w[2] == "젖음") Wet = Number(w[3]); break;
+                case "손님빛": crowd = StageMood.Hex(w[1]); break;
+                case "손님":           // 손님 <줄> 가로 높이 깊이 [뒤집기]
+                    int who = int.Parse(w[1], CultureInfo.InvariantCulture) - 1;
+                    Vector3 seat = Point(w, 2);
+                    bool west = w.Length > 5 && w[5] == "뒤집기";
+                    guests.Add(root => Patron.Sit(root, who, seat, !west, crowd));
+                    break;
+                case "점소이":         // 점소이 왼끝 오른끝 깊이
+                    float left = Number(w[1]), right = Number(w[2]), depth = Number(w[3]);
+                    guests.Add(root => Patron.Serve(root, left, right, depth, crowd));
+                    break;
                 case "옥좌": Throne = Point(w, 1); break;
                 case "등불": Lamps.Add(ReadLamp(w)); break;
                 case "그림":
@@ -115,11 +133,12 @@ namespace Jianghu.Unity.Stage
             foreach (PaintedLayer layer in Layers)
             {
                 Texture2D picture = Take(layer.Picture);
-                if (picture == null) { Debug.LogWarning("[Stage] 그림이 없다: " + Folder + "/" + layer.Picture); continue; }
+                if (picture == null && !Models.ContainsKey(Path(layer.Picture))) { Debug.LogWarning("[Stage] 그림이 없다: " + Folder + "/" + layer.Picture); continue; }
                 Stand(root, layer, picture, false);
                 if (Wet > 0f && layer.Mirrored) Stand(root, layer, picture, true);
             }
             LayFloor(root);
+            foreach (System.Func<Transform, Patron> come in guests) if (come(root) is Patron guest) seated.Add(guest);
             foreach (StageLamp lamp in Lamps) Hang(root, lamp);
             WaterSheet.Behind(root, System.IO.Path.GetFileName(Folder));      // 뒤에 그려진 강도 흐른다
         }
@@ -226,7 +245,7 @@ namespace Jianghu.Unity.Stage
 
         private void Stand(Transform root, PaintedLayer layer, Texture2D picture, bool mirror)
         {
-            if (!layer.Spread && Solid(root, layer, mirror)) return;
+            if ((!layer.Spread && Solid(root, layer, mirror)) || picture == null) return;
             float width = layer.Height * picture.width / picture.height * (layer.Spread ? 1.5f : 0.5f);
             float low = mirror ? -layer.Y : layer.Y, high = mirror ? low - layer.Height : low + layer.Height;
             // 거울 쪽은 위아래를 바꾼 판이다. 법선은 조금 위를 보게 해 위에서 오는 빛도 받는다.
@@ -258,6 +277,7 @@ namespace Jianghu.Unity.Stage
         public void Shade(float amount, bool night)
         {
             foreach (var piece in painted) Paint(piece.body, piece.layer, amount, night);
+            foreach (Patron guest in seated) guest.gameObject.SetActive(amount < 0.5f);
             if (floor != null) floor.SetColor(BaseColor, Dim(new Color(1f, 1f, 1f, 1f - Wet * 0.45f), night ? 0.12f : 0.42f, amount));
         }
 
@@ -278,7 +298,7 @@ namespace Jianghu.Unity.Stage
 
         private void LayFloor(Transform root)
         {
-            Texture2D picture = Resources.Load<Texture2D>(Folder + "/floor");
+            Texture2D picture = Take("floor");
             if (picture == null) return;
             float w = FloorWidth * 0.5f;
             var mesh = new Mesh { name = "floor" };

@@ -57,6 +57,9 @@ SOURCE = {
     "piece": "GAMEBoard_Game Play Piece Action Organic Connect Dots",
     "stick": "WEAPBlnt_Spear And Stick Impact, Wooden MKH 2",
     "gravel": "FFG002",
+    "pub_scouse": "CRWDWalla_Pub Walla Atmos, Restaurant, Liverpool",
+    "pub_bar": "CRWDWalla_Pub Walla, Crowd, Bar",
+    "bar_e": "SBbra_Bar E 001",
     "rummage": "Newspaper Static Foley Rummage",
     "lock": "OBJLug_Suitcase Being Locked, Antique Suitcase 1",
     "suitcase": "OBJLug_Suitcase Opening and Closing, Antique",
@@ -210,6 +213,8 @@ BEDS = {
     "rain":  (-28, 25, [bed("rain_heavy", 1.5, high=9000, hard=10), bed("rain_square", 88, gain=-3, low=700, hard=10)]),
     "town":  (-32, 28, [bed("crowd_ship", 20, low=200, high=1800, far=0.4), bed("crowd_spain", 33, gain=-3, low=200, high=1500, far=0.75),
                         bed("crowd_nigeria", 55, gain=-5, low=200, high=1300, far=0.85)]),
+    "inn":   (-31, 28, [bed("pub_scouse", 30, low=160, high=950, far=0.55), bed("pub_bar", 40, gain=-3, low=160, high=800, far=0.75),
+                        bed("bar_e", 120, gain=-9, low=1400, high=5200, far=0.35)]),          # 말소리는 알아들을 수 없게 웅성거림만, 그릇 부딪는 소리는 위쪽만 얹는다
     "river": (-31, 28, [bed("lake", 24, low=120, hard=14), bed("shore", 88, gain=-5, low=250)]),
     "crow":  (-30, 28, [bed("storm_eye", 40, low=80, high=2500), bed("chimney", 22, gain=-3, low=70)]),
 }

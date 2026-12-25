@@ -52,7 +52,7 @@ namespace Jianghu.Unity.Game
             }
             for (int i = 0; i < gates.Length; i++)
             {
-                gates[i] = GrowthView.Icon(Root, (Dantian)(2 - i), who.Woman);
+                gates[i] = GrowthView.Icon(Root, (Dantian)(2 - i), who.Look, who.Woman);
                 InkUi.Pin(gates[i].gameObject, 0.5f, 0.5f, 330, -150 + i * 150, 110, 110);
             }
             word = InkUi.Label(Root, "Art", art.Art.Name, 34, InkUi.Paper, TextAnchor.MiddleCenter, true).Outlined();
@@ -61,7 +61,7 @@ namespace Jianghu.Unity.Game
             InkUi.Pin(stage.gameObject, 0.5f, 1f, 0, -112, 700, 96, 0.5f, 1f);
             int after = who.Body.StageAfterTraining(art, great);
             string gate = Growth.Names[(int)JourneyState.DantianUsedBy(art.Art.Kind)];
-            next = art.Stage + "성  →  " + after + "성" + (!great ? "" : after - art.Stage >= 2 ? "\n한 번에 두 성 · " + gate + " +1" : "\n심득 절반 환급 · " + gate + " +1");
+            next = after + "성 달성" + (!great ? "" : after - art.Stage >= 2 ? "\n한 번에 두 성 · " + gate + " +1" : "\n심득 절반 환급 · " + gate + " +1");
             veil = InkUi.Fill(Root, "Flash", new Color(1f, 1f, 1f, 0f));
             InkUi.Place(veil.gameObject, 0, 0, 1, 1);
         }
