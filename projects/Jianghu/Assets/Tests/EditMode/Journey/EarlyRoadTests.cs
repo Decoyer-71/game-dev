@@ -201,6 +201,9 @@ namespace Jianghu.Tests
         public string[] FoeNames;
         public int Level, Index, Chapter;
         public bool Side;
+
+        /// <summary>동료가 함께 나서는 싸움인가. 서리와 여울처럼 이야기가 들인 사람도 곁에서 싸운다.</summary>
+        public bool Together;
     }
 
     /// <summary>
@@ -378,7 +381,7 @@ namespace Jianghu.Tests
                         Met.Add(new Encounter
                         {
                             Scene = runner.SceneName, FoeNames = names, Foes = string.Join(" · ", names), Place = State.Place, Save = JourneySave.Write(State),
-                            Level = State.Level, Index = Met.Count, Side = scene.Side,
+                            Level = State.Level, Index = Met.Count, Side = scene.Side, Together = runner.Together,
                         });
                         Fight(runner.Battle, rng, Skill);
                         runner.FinishBattle();
@@ -450,18 +453,20 @@ namespace Jianghu.Tests
             arrange(state);
             Combatant me = state.ToCombatant();
             IReadOnlyList<TacticMove> moves = state.ToMoves();
+            List<Companion> party = met.Together ? library.Party(state) : new List<Companion>();
+            List<LiveAlly> allies = party.Count > 0 ? party.ConvertAll(c => c.ToAlly(state)) : null;
             var used = new Dictionary<string, int>();
             var foes = new List<LiveFoe>();
             foreach (string n in met.FoeNames)
             {
                 used[n] = used.TryGetValue(n, out int k) ? k + 1 : 1;
-                foes.Add(library.Foes[n].Create(met.FoeNames.Count(x => x == n) > 1 ? n + " " + "갑을병정무기"[used[n] - 1] : n, state.Level));
+                foes.Add(library.Foes[n].Create(met.FoeNames.Count(x => x == n) > 1 ? n + " " + "갑을병정무기"[used[n] - 1] : n, state.Level, 0, party.Count));
             }
             var sum = new Result();
             for (int i = 0; i < rounds; i++)
             {
                 uint s = unchecked(seed + (uint)i * 2654435761u + (uint)met.Index * 97u) | 1u;
-                var battle = new CombatResolver.LiveBattle(me, foes, new XorShiftRandom(s), 0, moves, null, state.Vigor);
+                var battle = new CombatResolver.LiveBattle(me, foes, new XorShiftRandom(s), 0, moves, allies, state.Vigor);
                 sum.Beats += Fight(battle, new XorShiftRandom(unchecked(s * 40503u) | 1u), Skill);
                 sum.All++;
                 if (battle.Phase != LiveBattlePhase.Won) continue;

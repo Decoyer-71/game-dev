@@ -237,7 +237,7 @@ namespace Jianghu.Unity.Game
                 spot.Scene = scene;
                 spot.Glyph = scene.Sort == StoryKind.Fight ? Glyph.Duel : scene.Sort == StoryKind.Drill ? Glyph.Meditate : scene.Sort == StoryKind.Lesson ? Glyph.Arts : scene.Sort == StoryKind.Find ? Glyph.Look : spot.Glyph;
                 if (scene.Waiting.Count > 0) spot.Body = view.BodyOf(scene.Name + "/" + scene.Waiting[0]);
-                else spot.Lift = scene.Prop.Length > 0 ? (float)scene.PropHeight * FieldStage.Stretch + 0.35f : 1.2f;
+                if (spot.Body == null) spot.Lift = scene.Prop.Length > 0 ? (float)scene.PropHeight * FieldStage.Stretch + 0.35f : 1.2f;
             }
             foreach (Passerby each in App.Library.FolkAt(state))
             {

@@ -194,8 +194,8 @@ namespace Jianghu.Tests.Journey
         public void 동료의_성장은_저장했다_되살려도_같다()
         {
             StoryLibrary library = StoryContentTests.Load();
-            JourneyState state = Friends(library, "하연", "당 할멈");
-            foreach (string name in new[] { "하연", "당 할멈" })
+            JourneyState state = Friends(library, "하연", "당유화");
+            foreach (string name in new[] { "하연", "당유화" })
             {
                 JourneyState body = library.CompanionOf(name).BodyIn(state);
                 body.EarnExp(900); body.EarnLore(77); body.TrainEvenly();
@@ -203,7 +203,7 @@ namespace Jianghu.Tests.Journey
             string text = JourneySave.Write(state);
             JourneyState back = library.Restore(text);
             Assert.AreEqual(text, JourneySave.Write(back));
-            foreach (string name in new[] { "하연", "당 할멈" })
+            foreach (string name in new[] { "하연", "당유화" })
             {
                 JourneyState before = library.CompanionOf(name).BodyIn(state), after = library.CompanionOf(name).BodyIn(back);
                 Assert.AreEqual(before.Level, after.Level);
@@ -251,7 +251,7 @@ namespace Jianghu.Tests.Journey
             JourneyState state = Playthrough.Begin(library, "정파", 5u);
             Companion hall = library.CompanionOf("하연");
             Assert.IsEmpty(Heritage.Of(library, hall, hall.BodyIn(state)), "화산파의 무공은 화산에 가서 배운다.");
-            Companion who = library.CompanionOf("당 할멈");
+            Companion who = library.CompanionOf("당유화");
             JourneyState body = who.BodyIn(state);
             List<MartialArt> left = Heritage.Of(library, who, body);
             Assert.IsNotEmpty(left);
@@ -284,6 +284,94 @@ namespace Jianghu.Tests.Journey
             foreach (GearItem each in state.Items) Assert.IsFalse(who.Owns(each) && each.Origin.Name == "화산 매화검");
         }
 
+        /// <summary>이야기에서 이미 곁에 있던 사람들. 청해서가 아니라 제 주인공의 이야기가 들인다.</summary>
+        private static readonly string[] StoryMates = { "서리", "곰치", "여울" };
+
+        [Test]
+        public void 이야기의_사람은_제_대목에서_동료가_된다()
+        {
+            StoryLibrary library = StoryContentTests.Load();
+            foreach ((string side, string scene, string who) in new[] { ("마교", "문 앞의 그림자", "서리"), ("사파", "배를 띄우다, 낙양으로", "곰치"), ("사파", "유령이 나오는 부두", "여울") })
+            {
+                Companion mate = library.CompanionOf(who);
+                JourneyState state = Playthrough.Begin(library, side, 5u);
+                Assert.IsFalse(mate.IsWith(state), who + " 이 이야기보다 먼저 와 있다");
+                Playthrough.For(state).Tell(library, library.SceneOf(scene), new XorShiftRandom(3));
+                Assert.IsTrue(mate.IsWith(state), who);
+                Assert.Greater(Bond.Points(state, who), 3, who);
+            }
+        }
+
+        [Test]
+        public void 여울을_벤_이야기에서는_여울이_따라오지_않는다()
+        {
+            StoryLibrary library = StoryContentTests.Load();
+            Companion mate = library.CompanionOf("여울");
+            int slain = 0;
+            for (int seed = 1; seed <= 60; seed++)
+            {
+                JourneyState state = Playthrough.Random(library, seed, 0.6, "사파", "사파2_끝").State;
+                if (state.MarkOf("여울_죽음") == 0) continue;
+                slain++;
+                Assert.IsFalse(mate.IsWith(state), "씨앗 " + seed);
+                Assert.IsFalse(library.OpenScenes(state).Exists(s => s.Name == "갈 데를 안 정한 사람"));
+            }
+            Assert.Greater(slain, 0);
+        }
+
+        /// <summary>동료가 되기 전에 그 대목을 지나온 저장도 다시 만나 들일 수 있다.</summary>
+        [Test]
+        public void 지난_저장에서도_이야기의_사람을_들일_수_있다()
+        {
+            StoryLibrary library = StoryContentTests.Load();
+            foreach ((string side, string place, string scene, string who, string[] past) in new[]
+            {
+                ("마교", "낙양", "그림자의 자리", "서리", new[] { "신교_하산" }),
+                ("사파", "낙수나루", "배 앞에 선 곰치", "곰치", new[] { "사파1_끝", "곰치_살림" }),
+                ("사파", "낙수나루", "갈 데를 안 정한 사람", "여울", new[] { "여울_도움", "장쇠_끝" }),
+            })
+            {
+                JourneyState state = Playthrough.Begin(library, side, 5u);
+                state.Place = place;
+                Assert.IsFalse(library.OpenScenes(state).Exists(s => s.Name == scene), scene);
+                foreach (string mark in past) state.SetMark(mark, 1);
+                Assert.IsTrue(library.OpenScenes(state).Exists(s => s.Name == scene), scene);
+                Playthrough.For(state).Tell(library, library.SceneOf(scene), new XorShiftRandom(3));
+                Assert.IsTrue(library.CompanionOf(who).IsWith(state), who);
+                Assert.IsFalse(library.OpenScenes(state).Exists(s => s.Name == scene), scene);
+            }
+        }
+
+        [Test]
+        public void 옛_저장의_동료는_같은_비기를_이은_사람으로_옮겨지고_어른과의_인연은_남는다()
+        {
+            StoryLibrary library = StoryContentTests.Load();
+            JourneyState state = Friends(library, "하연", "당유화", "석태중");
+            Companion heir = library.CompanionOf("당유화"), keeper = library.CompanionOf("석태중");
+            heir.BodyIn(state).EarnLore(77);
+            keeper.BodyIn(state);
+            state.SetMark("대기:석태중", 1);
+            Formations.Place(state, heir, BattleRow.Front);
+            string old = JourneySave.Write(state).Replace("당유화", "당 할멈").Replace("석태중", "봉화지기");
+            StringAssert.Contains("동료\t당 할멈\t무인\t당 할멈\t", old);
+
+            JourneyState back = library.Restore(old);
+            Assert.IsTrue(heir.IsWith(back));
+            Assert.IsTrue(keeper.IsWith(back));
+            Assert.IsFalse(keeper.IsPicked(back), "쉬던 사람은 그대로 쉰다");
+            Assert.AreEqual(BattleRow.Front, Formations.RowOf(back, heir));
+            Assert.AreEqual(77, heir.BodyIn(back).Lore);
+            Assert.AreEqual("당유화", heir.BodyIn(back).HeroName);
+            Assert.AreEqual(state.MarkOf(Companion.CountMark), back.MarkOf(Companion.CountMark));
+            Assert.AreEqual(Bond.Points(state, "당유화"), Bond.Points(back, "당유화"));
+            Assert.AreEqual(Bond.Points(state, "당유화"), Bond.Points(back, "당 할멈"), "어른과의 인연이 사라졌다");
+            Assert.AreEqual(0, back.MarkOf(Companion.JoinedMark("당 할멈")));
+            back.Place = "위수 길";
+            Assert.IsTrue(library.FolkAt(back).Exists(f => f.BondName == "석태중"), "쉬는 동료가 제자리에 없다");
+            string written = JourneySave.Write(back);
+            Assert.AreEqual(written, JourneySave.Write(library.Restore(written)));
+        }
+
         /// <summary>벗이 되어 말을 걸면 저마다 따라나서는 자리가 열리고, 끝까지 들으면 곁에 선다.</summary>
         [Test]
         public void 벗이_되면_어느_동료든_청해서_함께_걷는다([Values("정파", "사파", "마교")] string side)
@@ -291,12 +379,14 @@ namespace Jianghu.Tests.Journey
             StoryLibrary library = StoryContentTests.Load();
             foreach (Companion who in library.Companions)
             {
+                if (Array.IndexOf(StoryMates, who.Name) >= 0) continue;
                 JourneyState state = Playthrough.Begin(library, side, 5u);
                 state.PassDays(30);
                 foreach (Dantian each in new[] { Dantian.Upper, Dantian.Middle, Dantian.Lower }) state.Deepen(each, 300);      // 셋은 비무에서 이겨야 따라나선다
                 state.SetMark(Bond.MarkOf(who.Name), 8);
                 foreach (string told in new[] { "둘째수_전함", "노_전함", "부목_전함", "열아홉_이음", "적심_이음" }) state.SetMark(told, 1);
                 foreach (MartialArt art in SecretArts.All) state.SetMark(art.Name + "_이음", 1);
+                state.SetMark(who.Name + "_이음", 1);
                 foreach (Passerby each in library.Folk)
                 {
                     if (library.CompanionOf(each) != who || who.IsWith(state)) continue;
@@ -323,7 +413,7 @@ namespace Jianghu.Tests.Journey
         public void 셋째_동료부터는_자리가_날_때까지_쉰다()
         {
             StoryLibrary library = StoryContentTests.Load();
-            JourneyState state = Friends(library, "하연", "원정", "당 할멈", "열아홉");
+            JourneyState state = Friends(library, "하연", "원정", "당유화", "열아홉");
             Assert.AreEqual(2, library.Party(state).Count);
             state.Place = "소림사";
             int beside = 0;

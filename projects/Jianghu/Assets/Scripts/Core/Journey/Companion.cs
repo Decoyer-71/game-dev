@@ -66,7 +66,7 @@ namespace Jianghu.Core.Journey
         internal IReadOnlyList<(StoryCondition when, string word)> Partings { get; private set; }
 
         public static string JoinedMark(string who) => "동료:" + who;
-        private static string BenchMark(string who) => "대기:" + who;
+        internal static string BenchMark(string who) => "대기:" + who;
 
         public bool IsWith(JourneyState state) => state.MarkOf(JoinedMark(Name)) != 0;
 

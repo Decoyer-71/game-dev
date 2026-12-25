@@ -77,7 +77,7 @@ namespace Jianghu.Unity.Game
             {
                 if (scene.At == null) continue;
                 FieldPoint at = scene.At.Value;
-                for (int i = 0; i < scene.Waiting.Count; i++) bodies[scene.Name + "/" + scene.Waiting[i]] = Person(app.Library.People[scene.Waiting[i]].Look, new FieldPoint(at.X + i * 0.95, at.Z + (i % 2) * 0.3));
+                for (int i = 0; i < scene.Waiting.Count; i++) if (!IsHere(scene.Waiting[i])) bodies[scene.Name + "/" + scene.Waiting[i]] = Person(app.Library.People[scene.Waiting[i]].Look, new FieldPoint(at.X + i * 0.95, at.Z + (i % 2) * 0.3));
                 if (scene.Sort == StoryKind.Drill || scene.Sort == StoryKind.Lesson) Beacon.Raise(things.transform, World(at), scene.Sort == StoryKind.Drill ? DrillLight : LessonLight);
                 if (scene.Prop.Length > 0 && !scene.Hidden)
                 {
@@ -89,6 +89,13 @@ namespace Jianghu.Unity.Game
             Sect sect = app.Library.SectAt(Place.Name);
             if (sect != null && sect.Prop.Length > 0 && sect.IsOpen(app.State)) Thing(sect.Prop, sect.At, (float)sect.PropHeight);
             Look(true);
+        }
+
+        /// <summary>함께 걷는 사람이 이미 이 땅에 서 있는가. 그러면 이야기가 같은 사람을 또 세우지 않는다.</summary>
+        private bool IsHere(string name)
+        {
+            Companion who = app.Library.CompanionOf(name);
+            return who != null && who.IsWith(app.State) && app.Library.FolkAt(app.State).Exists(f => f.BondName == name);
         }
 
         public bool IsFollowing(Passerby person) => app.Library.IsBeside(app.Library.CompanionOf(person), app.State);

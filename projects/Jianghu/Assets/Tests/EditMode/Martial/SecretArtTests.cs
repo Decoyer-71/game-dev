@@ -179,7 +179,7 @@ namespace Jianghu.Tests.Martial
                 owners++;
                 StoryScene door = null;
                 foreach (StoryScene scene in library.Scenes)
-                    foreach (string mark in scene.Condition.MarksRead) if (mark == art.Name + "_이음") door = scene;
+                    foreach (string mark in scene.Condition.MarksRead) if (door == null && mark == art.Name + "_이음") door = scene;      // 맨 앞의 것이 겨루는 자리다. 뒤에는 그 비기를 이은 젊은 쪽의 만남이 온다(ch56)
                 Assert.IsNotNull(door, art.Name);
                 foreach (string side in new[] { "정파", "사파", "마교" })
                 {

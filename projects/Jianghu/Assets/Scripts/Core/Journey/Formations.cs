@@ -61,7 +61,7 @@ namespace Jianghu.Core.Journey
     {
         private const string HeroKey = "나";
 
-        private static string RowMark(string who) => "줄:" + who;
+        internal static string RowMark(string who) => "줄:" + who;
 
         // 0 은 고른 적 없음 — 옛 저장이 그렇다. 그때는 그 사람의 처음 줄에 선다.
         private static BattleRow RowIn(JourneyState state, string who, BattleRow first)

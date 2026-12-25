@@ -81,7 +81,7 @@ namespace Jianghu.Tests.Journey
         public void 동료_모두가_구실_하나와_세트_하나쯤을_갖는다()
         {
             StoryLibrary library = StoryContentTests.Load();
-            Assert.AreEqual(19, library.Companions.Count);
+            Assert.AreEqual(22, library.Companions.Count);
             foreach (Companion who in library.Companions)
             {
                 Assert.AreNotEqual(FormationRole.None, who.Role, who.Name);
@@ -152,7 +152,7 @@ namespace Jianghu.Tests.Journey
         public void 한_사람만_더_있으면_켜질_세트를_알려_준다()
         {
             StoryLibrary library = StoryContentTests.Load();
-            JourneyState state = Friends(library, "정파", "하연", "한 사공", "원정", "당 할멈");
+            JourneyState state = Friends(library, "정파", "하연", "한 사공", "원정", "당유화");
             List<Formations.Hint> near = Formations.Near(library, state, library.Party(state));
             Assert.IsTrue(near.Exists(h => h.Set.Name == "산문을 나선 둘" && h.Missing == library.CompanionOf("원정")));
             Assert.IsFalse(near.Exists(h => h.Set.Name == "독과 약"), "두 사람이 모자란 세트다.");
@@ -165,7 +165,7 @@ namespace Jianghu.Tests.Journey
             StoryLibrary library = StoryContentTests.Load();
             int followed = 0;
             foreach (string side in new[] { "정파", "사파", "마교" })
-                foreach (string[] party in new[] { new[] { "하연", "한 사공", "원정", "당 할멈", "무덤 의원" }, new[] { "적심", "붉은 손", "수놓는 아낙", "봉화지기" }, new[] { "남궁 노인", "모이 주는 창수", "열아홉", "붉은 우산" } })
+                foreach (string[] party in new[] { new[] { "하연", "한 사공", "원정", "당유화", "유백" }, new[] { "적심", "독고한", "묵련", "석태중" }, new[] { "남궁진", "마운희", "열아홉", "단목비" } })
                 {
                     int count = Formations.Near(library, Friends(library, side, party), library.Party(Friends(library, side, party))).Count;
                     for (int i = 0; i < count; i++)
@@ -217,7 +217,7 @@ namespace Jianghu.Tests.Journey
         public void 줄을_모르는_옛_저장은_처음_줄로_열린다()
         {
             StoryLibrary library = StoryContentTests.Load();
-            JourneyState state = Friends(library, "정파", "하연", "당 할멈");
+            JourneyState state = Friends(library, "정파", "하연", "당유화");
             string text = JourneySave.Write(state);
             Assert.IsFalse(text.Contains("줄:"), "고르지도 않은 줄이 저장에 적혔다.");
             JourneyState back = library.Restore(text);

@@ -65,8 +65,10 @@ namespace Jianghu.Core.Journey
                 string[] f = raw.Split('\t');
                 if (f[0] == "동료")
                 {
-                    if (!crew.TryGetValue(f[1], out StringBuilder body)) crew[f[1]] = body = new StringBuilder();
-                    body.Append(raw, f[0].Length + f[1].Length + 2, raw.Length - f[0].Length - f[1].Length - 2).Append('\n');
+                    string who = Renamed(f[1]);
+                    if (!crew.TryGetValue(who, out StringBuilder body)) crew[who] = body = new StringBuilder();
+                    string line = raw.Substring(f[0].Length + f[1].Length + 2), named = "무인\t" + f[1] + "\t";
+                    body.Append(who != f[1] && line.StartsWith(named, StringComparison.Ordinal) ? "무인\t" + who + "\t" + line.Substring(named.Length) : line).Append('\n');
                     continue;
                 }
                 switch (f[0])
@@ -127,8 +129,45 @@ namespace Jianghu.Core.Journey
                 }
             }
             if (state == null) throw new FormatException("저장에 무인이 없다.");
+            HandOver(state);
             foreach (KeyValuePair<string, StringBuilder> mate in crew) state.Admit(mate.Key, Read(mate.Value.ToString(), findArt, gears));
             return state;
+        }
+
+        /// <summary>
+        /// 강호의 어른들이 직접 함께 걷던 때의 저장 — 그 자리는 같은 비기를 이은 젊은 쪽이 물려받는다.
+        /// 어른과 쌓은 인연 · 들은 말 · 비무는 어른의 것이라 그대로 둔다. 앞이 옛 동료, 뒤가 지금 동료다.
+        /// </summary>
+        private static readonly (string elder, string heir)[] Heirs =
+        {
+            ("당 할멈", "당유화"), ("남궁 노인", "남궁진"), ("찻잔 도사", "청류"), ("봉화지기", "석태중"), ("해 쏘는 검객", "예강"),
+            ("팽 목수", "팽무강"), ("서고지기", "제갈윤"), ("외팔 노름꾼", "서문혁"), ("모이 주는 창수", "마운희"), ("흑호 영감", "호연표"),
+            ("붉은 우산", "단목비"), ("붉은 손", "독고한"), ("무덤 의원", "유백"), ("수놓는 아낙", "묵련"),
+        };
+
+        private static string Renamed(string mate)
+        {
+            foreach ((string elder, string heir) in Heirs) if (elder == mate) return heir;
+            return mate;
+        }
+
+        private static void HandOver(JourneyState state)
+        {
+            foreach ((string elder, string heir) in Heirs)
+            {
+                if (state.MarkOf(Companion.JoinedMark(elder)) != 0)
+                {
+                    state.SetMark(Bond.MarkOf(heir), Math.Max(Bond.Points(state, heir), Bond.Points(state, elder)));
+                    state.SetMark(heir + "_이음", 1);          // 이미 만난 사람이다 — 쉬는 동안 제자리에 서 있어야 한다
+                }
+                foreach (Func<string, string> mark in new Func<string, string>[] { Companion.JoinedMark, Companion.BenchMark, Formations.RowMark })
+                {
+                    int old = state.MarkOf(mark(elder));
+                    if (old == 0) continue;
+                    state.SetMark(mark(heir), old);
+                    state.SetMark(mark(elder), 0);
+                }
+            }
         }
 
         private static List<(GearStat, int)> Traits(string text)

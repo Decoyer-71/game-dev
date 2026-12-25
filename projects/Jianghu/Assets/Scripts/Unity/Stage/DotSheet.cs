@@ -63,7 +63,7 @@ namespace Jianghu.Unity.Stage
         /// <summary>마을의 걸음(<c>Dots/Life</c> 의 아랫줄)을 어디서나 쓰는 사람. 나머지는 <c>Dots/Walk</c> 의 여섯 장이거나 싸움 시트의 걷기 줄이다.
         /// 누구나 셋 중 하나는 있어야 한다 — <c>AgentScripts/check/audit.py</c> 가 전원을 센다.</summary>
         private static readonly HashSet<string> Strollers = new HashSet<string> { "노인", "맹무사", "무승", "산적", "화산여협", "사공", "하연", "원정",
-            "서리", "곰치", "동자승", "아낙", "약초꾼", "여자아이", "유생", "장꾼" };
+            "한사공", "서리", "곰치", "동자승", "아낙", "약초꾼", "여자아이", "유생", "장꾼" };
 
         private static readonly Dictionary<string, Texture2D> Strolls = new Dictionary<string, Texture2D>();
 

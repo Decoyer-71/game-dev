@@ -1,12 +1,15 @@
 """이야기 파일(Resources/Story/ch*.txt)을 사람이 읽는 글로 옮긴다 → docs/story/N장.md
 
 python AgentScripts/story/write_story.py   (projects/Jianghu 에서)
-이야기를 고치면 다시 돌린다. 이 글을 직접 고치지 않는다.
+이야기를 고치면 다시 돌린다. 사용자가 직접 고친 글은 덮어쓰지 않고 알려 준다.
 """
+import hashlib
 import glob
 import io
+import json
 import os
 import re
+import sys
 
 SOURCE = 'Assets/Resources/Story'
 TARGET = '../../docs/story'
@@ -137,9 +140,34 @@ def chapter(path):
     close_head()
     os.makedirs(TARGET, exist_ok=True)
     target = TARGET + '/' + name + '.md'
-    io.open(target, 'w', encoding='utf-8', newline='\n').write(re.sub(r'\n{3,}', '\n\n', '\n'.join(out)))
+    keep(target, re.sub(r'\n{3,}', '\n\n', '\n'.join(out)))
     return target
+
+
+# 사용자는 이 md 를 읽으며 바로 고친다(2026-12-25). 지난번에 뽑은 것과 다르면 사람이 고친 것이므로 덮어쓰지 않는다.
+MADE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'made.json')
+made = json.load(io.open(MADE, encoding='utf-8')) if os.path.exists(MADE) else {}
+touched = []
+
+
+def mark(text):
+    return hashlib.sha1(text.encode('utf-8')).hexdigest()
+
+
+def keep(target, text):
+    name = os.path.basename(target)
+    if os.path.exists(target) and '--force' not in sys.argv:
+        old = io.open(target, encoding='utf-8').read()          # 줄끝은 읽으며 하나로 맞춰진다
+        if old != text and made.get(name) != mark(old):
+            touched.append(name)
+            return
+    io.open(target, 'w', encoding='utf-8', newline='\n').write(text)
+    made[name] = mark(text)
 
 
 for source in sorted(glob.glob(SOURCE + '/ch*.txt')):
     print(chapter(source).encode('ascii', 'replace').decode())
+
+json.dump(made, io.open(MADE, 'w', encoding='utf-8', newline='\n'), ensure_ascii=False, indent=1, sort_keys=True)
+if touched:
+    sys.exit('사람이 고친 글이라 덮어쓰지 않았다: ' + ', '.join(touched) + ' — 고친 곳을 원본(Resources/Story)으로 옮긴 뒤 --force 로 다시 뽑는다')
