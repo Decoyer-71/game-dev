@@ -364,7 +364,7 @@ namespace Jianghu.Core.Combat
                 TakeTurn(Round, me, against, rng, targets, log);
                 me.Def = basic;
                 me.Stroke = 0;
-                Count(me, log);
+                Count(me, log, true);
             }
 
             /// <summary>그 때에 들어맞는 살아 있는 적들. 나를 보는 조건이면 모두이거나 아무도 아니다.</summary>
@@ -411,8 +411,11 @@ namespace Jianghu.Core.Combat
                 if (stances.Count > 0) foe.Stance = stances[++stanceStep[i] % stances.Count];
             }
 
-            /// <summary>내 기록을 초식별로 센다. 한 번에 여럿을 쳐도 쓴 횟수는 하나다.</summary>
-            private void Count(Fighter me, List<CombatLogEntry> log)
+            /// <summary>
+            /// 내 기록을 초식별로 센다. 한 번에 여럿을 쳐도 쓴 횟수는 하나다.
+            /// 절초와 반격은 세기만 하고 기세를 벌지 않는다(<paramref name="earns"/>).
+            /// </summary>
+            private void Count(Fighter me, List<CombatLogEntry> log, bool earns)
             {
                 string last = null;
                 bool mine = me == hero;
@@ -427,7 +430,7 @@ namespace Jianghu.Core.Combat
                     last = entry.ArtName;
                     tally.Damage += entry.Damage;
                     if (entry.Note == null) continue;
-                    if (entry.Note.Contains("[허점]")) { tally.Strong++; if (mine) AddMomentum(MomentumOnStrong); }
+                    if (entry.Note.Contains("[허점]")) { tally.Strong++; if (mine && earns) AddMomentum(MomentumOnStrong); }
                     else if (entry.Note.Contains("[막힘]")) tally.Weak++;
                 }
             }
@@ -546,6 +549,7 @@ namespace Jianghu.Core.Combat
                     if (grade == CrisisGrade.Good) Rebound(foe, log);
                 }
 
+                Count(who, log, false);
                 ShiftStance(foe);
                 Settle(log);
                 return log;
@@ -624,6 +628,7 @@ namespace Jianghu.Core.Combat
                     HasAfterimage = true;
                 }
 
+                Count(hero, log, false);
                 Settle(log);
                 return log;
             }

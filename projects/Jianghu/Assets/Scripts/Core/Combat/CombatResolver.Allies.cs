@@ -84,6 +84,7 @@ namespace Jianghu.Core.Combat
                     PickTargets(foes, art.Art, TargetCount(art.Art.Scope), rng, struck);
                     foreach (Fighter foe in struck) Strike(who, foe, art, AllyFinisherPercent, "[절초]", log, true);
                 }
+                Count(who, log, false);
                 Settle(log);
                 return log;
             }

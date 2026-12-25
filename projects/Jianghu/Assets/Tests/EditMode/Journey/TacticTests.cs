@@ -102,6 +102,19 @@ namespace Jianghu.Tests
             Assert.Greater(tally.Damage, 0);
         }
 
+        [Test]
+        public void 절초로_준_피해도_셈에_남는다()
+        {
+            var foe = new LiveFoe(new Combatant("적", new CharacterStats(2000, 40, 3, 5, 10), new Loadout(Art("벌중도법"))));
+            var battle = new CombatResolver.LiveBattle(Me("벌중도법"), new[] { foe }, new XorShiftRandom(5), CombatResolver.LiveBattle.MaxMomentum);
+            int dealt = 0;
+            foreach (CombatLogEntry entry in battle.UseFinisher(ArtKind.Attack)) if (entry.Kind == CombatLogKind.Action) dealt += entry.Damage;
+            MoveTally tally = Find(battle);
+            Assert.Greater(dealt, 0);
+            Assert.AreEqual(dealt, tally.Damage);
+            Assert.AreEqual(1, tally.Uses);
+        }
+
         private static MoveTally Find(CombatResolver.LiveBattle battle)
         {
             foreach (MoveTally tally in battle.Tallies) if (tally.ArtName == "벌중도법") return tally;
