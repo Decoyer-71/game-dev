@@ -16,7 +16,7 @@ namespace Jianghu.Tests.Journey
             foreach (Protagonist hero in library.Heroes)
                 foreach (Outfit outfit in hero.Outfits)
                 {
-                    JourneyState state = library.Begin(hero, hero.Name, 5u);
+                    JourneyState state = library.Begin(hero, 5u);
                     Assert.IsNull(hero.Claim(state), hero.Name + " 은 떠나는 날부터 차림이 있다.");
                     Assert.AreEqual(hero.Look, hero.LookIn(state));
                     hero.Wear(state, outfit);
@@ -28,8 +28,8 @@ namespace Jianghu.Tests.Journey
         public void 첫_장을_맺은_위지헌은_법을_든_손의_옷을_입는다()
         {
             StoryLibrary library = StoryContentTests.Load();
-            Protagonist hero = library.HeroOf(Alignment.Demonic);
-            JourneyState state = library.Begin(hero, hero.Name, 5u);
+            Protagonist hero = library.HeroOf("마교");
+            JourneyState state = library.Begin(hero, 5u);
             state.SetMark("마교1_끝", 1);
             Outfit fresh = hero.Claim(state);
             Assert.AreEqual("법을 든 손", fresh.Name);
@@ -51,8 +51,8 @@ namespace Jianghu.Tests.Journey
         public void 소교주가_되는_날_단전의_봉인이_풀린다(uint seed)
         {
             StoryLibrary library = StoryContentTests.Load();
-            Protagonist hero = library.HeroOf(Alignment.Demonic);
-            JourneyState state = library.Begin(hero, hero.Name, seed);
+            Protagonist hero = library.HeroOf("마교");
+            JourneyState state = library.Begin(hero, seed);
             state.EarnExp(3000);
             state.SetMark(seed % 2 == 0 ? "서리_침묵" : "서리_풀어줌", 1);
             state.SetMark(StoryRunner.SeenMark("불을 꺼뜨린 사람"), 1);

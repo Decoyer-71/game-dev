@@ -31,6 +31,12 @@ namespace Jianghu.Core.Journey
         /// <summary>이대로 싸우면 위험한 몸인가.</summary>
         public bool Weary => Vigor < 40;
 
+        /// <summary>내상이 이만큼이면 깊다. 한 번 쓰러지면 바로 여기다.</summary>
+        public const int GraveInjury = 20;
+
+        /// <summary>쉬어야 하는 몸인가. 지쳤거나 내상이 깊다.</summary>
+        public bool NeedsRest => Weary || Injury >= GraveInjury;
+
         public void Refresh(int percent) => SetVigor(Vigor + percent);
 
         private void SetVigor(int percent) => SetMark(LostMark, 100 - Clamp(percent, 1, 100));

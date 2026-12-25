@@ -15,12 +15,7 @@ namespace Jianghu.Unity.Game
         /// <param name="opened">다른 세계를 먼저 연 사람(위지헌)은 그 세계를 넘긴다. 받은 쪽이 닫는다.</param>
         private IEnumerator Unsheathe(bool full, bool whole, System.Action<Otherworld> opened)
         {
-            switch (App.State.Alignment)
-            {
-                case Alignment.Unorthodox: return Shouldering(full, whole);
-                case Alignment.Demonic: return Descend(full, opened);
-                default: return Drawing(full);
-            }
+            return Mocking ? Shouldering(full, whole) : Lordly ? Descend(full, opened) : Drawing(full);
         }
 
         /// <summary>도경 — 등 뒤에서 멀리 선 적을 바라본다. 도를 당기는 순간 뛰쳐나간다.</summary>
@@ -65,7 +60,7 @@ namespace Jianghu.Unity.Game
         private IEnumerator Descend(bool full, System.Action<Otherworld> opened)
         {
             if (!skipping) yield return App.Stage.Mute(0.9f, 0.18f);
-            Otherworld world = Otherworld.Open(App.Stage, App.HeroSelf, AuraOf(App.State.Alignment));
+            Otherworld world = Otherworld.Open(App.Stage, App.HeroSelf, Tone.Aura);
             yield return App.Stage.Mute(0f, 0f);
             if (world == null) yield break;
             opened(world);

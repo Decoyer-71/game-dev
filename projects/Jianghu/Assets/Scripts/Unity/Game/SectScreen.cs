@@ -43,7 +43,7 @@ namespace Jianghu.Unity.Game
         private List<Trainee> Learners()
         {
             List<Trainee> all = Trainee.All(App).FindAll(t => t.Mate == null || t.Mate.School == sect.Name);
-            if (all.Count > 1 && !App.State.BelongsTo(sect.Name)) { all.Add(all[0]); all.RemoveAt(0); }
+            if (all.Count > 1 && !App.State.BelongsTo(sect.Name) && !App.State.Growth.Roams) { all.Add(all[0]); all.RemoveAt(0); }
             return all;
         }
 
@@ -72,6 +72,7 @@ namespace Jianghu.Unity.Game
 
             string note = grudge ? "원한 관계. 전수 불가"
                 : who.Mate != null ? who.Name + "의 사문. 공적은 내 것, 심득은 " + who.Name + "의 것을 사용"
+                : state.Growth.Roams && !state.BelongsTo(sect.Name) ? "제천성의 은패로 열람. " + Affinity.StrangeStage + "성이 끝, 비전과 절대비기는 제외"
                 : !state.BelongsTo(sect.Name) ? "해당 문파에 소속된 사람만 배울 수 있음. 이 문파의 동료가 있으면 전수 가능"
                 : member ? "문하생은 필요 공적 절반"
                 : sect.Friends.Count > 0 ? "공적은 부탁과 대련으로 획득. 벗이 있으면 필요 공적 감소" : "공적은 부탁과 대련으로 획득";
@@ -126,7 +127,7 @@ namespace Jianghu.Unity.Game
                 if (lesson.Ultimate) { y = ShowUltimate(rows, lesson, block, y); continue; }
                 Text name = InkUi.Label(rows, "Name", art.Name, 29, open || block == LessonBlock.Known ? InkUi.Black : InkUi.Ash, TextAnchor.MiddleLeft, true);
                 InkUi.Pin(name.gameObject, 0f, 1f, 34, y - 4, 190, 42, 0f, 1f);
-                AffinityGrade fit = Affinity.Of(who.Body.Alignment, art);
+                AffinityGrade fit = Affinity.Of(who.Body, art);
                 Text kind = InkUi.Label(rows, "Kind", (lesson.Secret ? "비전 · " : "") + Describe.Weapon(art.Discipline) + (art.Kind == ArtKind.Attack ? "법" : "") + " · " + (block == LessonBlock.Path ? "다른 문파" : Affinity.NameOf(fit)), 21,
                     fit == AffinityGrade.Fit ? InkUi.Moss : fit == AffinityGrade.Strange ? InkUi.Ash : InkUi.Crimson);
                 InkUi.Pin(kind.gameObject, 0f, 1f, 226, y - 4, 300, 42, 0f, 1f);

@@ -410,7 +410,7 @@ namespace Jianghu.Unity.Game
         /// <summary>무대 위에서 바로 쓰는 절초가 닿는 순간. 다른 세계를 열지 않아도 결은 보인다.</summary>
         private void Flourish(Way way, Vector3 chest, Vector3 foot, bool right)
         {
-            Color aura = AuraOf(App.State.Alignment);
+            Color aura = Tone.Aura;
             switch (way)
             {
                 case Way.Heavy: Quake(foot, aura, right, 0.85f); break;

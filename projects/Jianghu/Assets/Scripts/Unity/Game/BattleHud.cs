@@ -30,12 +30,15 @@ namespace Jianghu.Unity.Game
         /// <summary>두 배 속도. 한 번 고르면 다음 싸움에서도 그대로다.</summary>
         public static bool Fast { get; private set; }
         private bool wasFull;
+        private readonly DangerEdge edge;
+        private readonly GameObject dying, spent;
 
         public BattleHud(Transform parent, CombatResolver.LiveBattle battle, string heroLook, IReadOnlyList<string> foeLooks, Action<ArtKind> onFinisher, (ArtKind kind, Glyph glyph, string label, string effect, KeyCode key)[] kinds,
             IReadOnlyList<string> allyLooks = null, Action<int> onUnison = null)
         {
             this.battle = battle;
             controls = InkUi.Group(parent, "Hud");
+            edge = DangerEdge.Build(controls.transform, 0.6f);
 
             Image panel = InkUi.Panel(controls.transform, "Hero");
             panel.raycastTarget = false;
@@ -51,6 +54,11 @@ namespace Jianghu.Unity.Game
             InkUi.Pin(Health.gameObject, 0f, 0f, 146, 70, 296, 14, 0f, 0f);
             (qi, qiText) = Line(panel.transform, "기력", InkUi.Sky, 42);
             (momentum, momentumText) = Line(panel.transform, "기세", InkUi.Gold, 16);
+            // 위태로운 것은 내 판 바로 위에 뜬다.
+            dying = InkUi.Alarm(controls.transform, "Dying", "체력 위급", InkUi.Blood);
+            InkUi.Pin(dying, 0f, 0f, 30, 164, 150, 38, 0f, 0f);
+            spent = InkUi.Alarm(controls.transform, "Spent", "기력 부족", new Color(0.13f, 0.36f, 0.62f));
+            InkUi.Pin(spent, 0f, 0f, 192, 164, 150, 38, 0f, 0f);
             turns = TurnStrip.Build(controls.transform, battle, heroLook, foeLooks, allyLooks);
             for (int i = 0; i < battle.AllyCount; i++) allies.Add(new AllyPlate(controls.transform, battle, i, allyLooks[i], onUnison));
 
@@ -108,7 +116,11 @@ namespace Jianghu.Unity.Game
             int max = battle.Hero.Stats.MaxHealth;
             Health.Set(health / (float)max, now);
             healthText.text = Mathf.Max(0, health).ToString();
-            healthText.color = health * 4 <= max ? new Color(1f, 0.5f, 0.42f) : InkUi.Paper;       // 넷에 하나 남으면 붉다
+            bool low = health * 4 <= max;           // 넷에 하나 남으면 붉다
+            healthText.color = low ? new Color(1f, 0.5f, 0.42f) : InkUi.Paper;
+            if (low && health > 0 && !dying.activeSelf) Sound.Play("notice", 0.8f);
+            dying.SetActive(low && health > 0);
+            edge.Show(low && health > 0);
             healthMost.text = "/ " + max;
         }
 
@@ -120,6 +132,9 @@ namespace Jianghu.Unity.Game
             int maxQi = battle.Hero.EffectiveMaxQi;
             ShowHealth(battle.HeroHealth, now);
             qiText.text = battle.HeroQi.ToString();
+            bool dry = battle.HeroOutOfQi;
+            qiText.color = dry ? new Color(1f, 0.5f, 0.42f) : InkUi.Paper;
+            spent.SetActive(dry);
             turns.Refresh();
             qi.Set(battle.HeroQi / (float)Mathf.Max(1, maxQi), now);
             momentum.Set(battle.Momentum / (float)CombatResolver.LiveBattle.MaxMomentum, now);

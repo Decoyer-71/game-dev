@@ -41,6 +41,26 @@ namespace Jianghu.Tests.Journey
         }
 
         [Test]
+        public void 지치거나_내상이_깊으면_쉬어야_하는_몸이다()
+        {
+            JourneyState worn = Fresh(), hurt = Fresh(), fallen = Fresh();
+            Assert.IsFalse(worn.NeedsRest, "아침의 몸은 멀쩡하다.");
+            worn.Refresh(-60);
+            Assert.IsFalse(worn.NeedsRest, "체력 40%");
+            worn.Refresh(-1);
+            Assert.IsTrue(worn.NeedsRest, "체력 39%");
+            worn.Refresh(60);
+            Assert.IsFalse(worn.NeedsRest, "쉬고 나면 경고가 걷힌다.");
+
+            hurt.Hurt(JourneyState.GraveInjury - 1);
+            Assert.IsFalse(hurt.NeedsRest);
+            hurt.Hurt(1);
+            Assert.IsTrue(hurt.NeedsRest);
+
+            Assert.LessOrEqual(JourneyState.GraveInjury, JourneyState.DefeatInjury, "한 번 쓰러진 몸은 언제나 쉬어야 한다.");
+        }
+
+        [Test]
         public void 쓰러지면_지친_몸으로_깬다()
         {
             JourneyState state = Fresh();

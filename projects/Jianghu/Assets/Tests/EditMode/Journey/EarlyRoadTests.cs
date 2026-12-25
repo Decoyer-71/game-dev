@@ -21,19 +21,19 @@ namespace Jianghu.Tests
     {
         private const int Roads = 40, Rounds = 400;
         private const double Slack = 3;
-        private static readonly string[] Backgrounds = { "정파", "사파", "마교" };
+        private static readonly string[] Backgrounds = { "정파", "사파", "마교", "제천성" };
 
         /// <summary>시작 초식이 잘 듣는 자세만 나오는 첫 싸움들.</summary>
-        private static readonly string[] Openers = { "막아서다", "말을 붙이다", "산길의 싸움", "붉은 밀랍의 술", "호미 든 채주", "두 번 말하지 않는다", "노인을 벤 사람", "못 본 것으로" };
+        private static readonly string[] Openers = { "막아서다", "말을 붙이다", "산길의 싸움", "붉은 밀랍의 술", "호미 든 채주", "두 번 말하지 않는다", "노인을 벤 사람", "못 본 것으로", "버선을 파러 온 사람" };
 
         /// <summary>자세를 읽고 순서를 바꿔야 하는 보스. 위지연은 세 갈래 가운데 어디서든 만난다.</summary>
-        private static readonly string[] Bosses = { "곽대산", "월영", "선우현", "여울", "붉은 장쇠", "위지강", "위지연" };
+        private static readonly string[] Bosses = { "곽대산", "월영", "선우현", "여울", "붉은 장쇠", "위지강", "위지연", "구양척" };
 
         /// <summary>져도 이야기가 이어지는 겨루기. 1장 첫머리에 만날 수도 있어 반반이면 된다.</summary>
         private const string Spar = "유설";
 
         /// <summary>한 번 진 사람만 모인 판이라 잣대가 다르다. 쉬고 익혀서 돌아오라는 자리다.</summary>
-        private static readonly string[] Rematches = { "다시 앞마당에서", "다시 매화 아래에서", "여울을 다시 만나다", "다시 부두로", "위지강과 다시 겨루다", "솔밭으로 다시 오르다", "누이에게 다시 묻다" };
+        private static readonly string[] Rematches = { "다시 앞마당에서", "다시 매화 아래에서", "여울을 다시 만나다", "다시 부두로", "위지강과 다시 겨루다", "솔밭으로 다시 오르다", "누이에게 다시 묻다", "다시 뽑는 칼" };
 
         private static readonly Lazy<Dictionary<string, EarlyRoad[]>> Walked = new Lazy<Dictionary<string, EarlyRoad[]>>(() => Backgrounds.ToDictionary(b => b, b => Walk(b, Stride.Looking, Roads)));
 
@@ -65,6 +65,7 @@ namespace Jianghu.Tests
         [TestCase("정파")]
         [TestCase("사파")]
         [TestCase("마교")]
+        [TestCase("제천성")]
         public void 초반의_모든_싸움이_정한_기준_안에_있다(string background)
         {
             Assert.IsEmpty(Walked.Value[background].Where(r => r.Stuck != null).Select(r => r.Stuck), "2장 끝까지 걷지 못했다.");
@@ -82,8 +83,8 @@ namespace Jianghu.Tests
                 if (!fine) wrong.Add(line);
             }
             Assert.IsEmpty(wrong, string.Join("\n", wrong));
-            Assert.That(openers, Is.GreaterThanOrEqualTo(2), "첫 싸움의 이름이 바뀌었다.");
-            Assert.That(bosses, Is.GreaterThanOrEqualTo(2), "보스의 이름이 바뀌었다.");
+            Assert.That(openers, Is.GreaterThanOrEqualTo(background == "제천성" ? 1 : 2), "첫 싸움의 이름이 바뀌었다.");
+            Assert.That(bosses, Is.GreaterThanOrEqualTo(background == "제천성" ? 1 : 2), "보스의 이름이 바뀌었다.");
         }
 
         // ─────────────── 발견할 거리 ───────────────
@@ -94,7 +95,7 @@ namespace Jianghu.Tests
         /// <summary>그 땅에서 눈에 보이는 것을 모두 열어 얻은 장비와, 무엇이라도 얻은 곳의 수.</summary>
         private static (List<GearItem> gear, int finds) Search(StoryLibrary library, string background, string land)
         {
-            JourneyState state = library.Begin(library.HeroOf(Protagonist.ParseBackground(background)), "나", 1u);
+            JourneyState state = library.Begin(library.HeroOf(background), 1u);
             state.Place = land;
             int had = state.Items.Count, finds = 0;
             foreach (StoryScene scene in library.OpenScenes(state).Where(IsFind).ToList())
@@ -147,6 +148,7 @@ namespace Jianghu.Tests
         [TestCase("정파")]
         [TestCase("사파")]
         [TestCase("마교")]
+        [TestCase("제천성")]
         public void 초반에_얻는_장비로_부위마다_하나씩_찰_수_있다(string background)
         {
             StoryLibrary library = StoryContentTests.Load();
@@ -226,7 +228,7 @@ namespace Jianghu.Tests
         public string Stuck { get; private set; }
         private int steps;
 
-        private static readonly Dictionary<string, string> Lasts = new Dictionary<string, string> { { "정파", "" }, { "사파", "사파2_끝" }, { "마교", "마교2_끝" } };
+        private static readonly Dictionary<string, string> Lasts = new Dictionary<string, string> { { "정파", "" }, { "사파", "사파2_끝" }, { "마교", "마교2_끝" }, { "제천성", "" } };
 
         public EarlyRoad(StoryLibrary library, string background, int seed, Stride stride)
         {
@@ -234,7 +236,7 @@ namespace Jianghu.Tests
             this.stride = stride;
             last = Lasts[background];
             rng = new XorShiftRandom((uint)seed * 7919u + 13u);
-            State = library.Begin(library.HeroOf(Protagonist.ParseBackground(background)), "나", (uint)seed);
+            State = library.Begin(library.HeroOf(background), (uint)seed);
             Walk();
         }
 

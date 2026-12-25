@@ -28,7 +28,7 @@ namespace Jianghu.Unity.Game
         public BirthScene(GameApp app, MartialArt art) : base(app, "Birth")
         {
             this.art = art;
-            aura = app.State.Alignment == Alignment.Demonic ? new Color(0.95f, 0.16f, 0.20f) : app.State.Alignment == Alignment.Unorthodox ? new Color(1f, 0.62f, 0.20f) : new Color(0.40f, 0.74f, 1f);
+            aura = HeroTone.Of(app.State.Background).Birth;
             InkUi.Place(InkUi.Fill(Root, "Night", new Color(0.015f, 0.014f, 0.022f), true).gameObject, 0, 0, 1, 1);
             rays = InkUi.Picture(Root, "Rays", Resources.Load<Texture2D>("Cutin/rays"));
             InkUi.Place(rays.gameObject, 0, 0, 1, 1);

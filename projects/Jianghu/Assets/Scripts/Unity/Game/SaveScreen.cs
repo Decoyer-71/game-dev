@@ -67,7 +67,7 @@ namespace Jianghu.Unity.Game
             }
             else
             {
-                Gem.Set(row.transform, "Face", App.Library.HeroOf(state.Alignment).LookIn(state), state.HeroName, 78f, InkUi.Gold, 170f, 48f);
+                Gem.Set(row.transform, "Face", App.Library.HeroOf(state).LookIn(state), state.HeroName, 78f, InkUi.Gold, 170f, 48f);
                 Text name = InkUi.Label(row.transform, "Name", state.HeroName, 28, InkUi.Paper, TextAnchor.MiddleLeft, true);
                 InkUi.Pin(name.gameObject, 0f, 1f, 226, -10, 250, 40, 0f, 1f);
                 Text where = InkUi.Label(row.transform, "Where", state.Place, 24, InkUi.Jade);

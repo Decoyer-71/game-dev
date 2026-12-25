@@ -27,13 +27,9 @@ namespace Jianghu.Unity.Game
         public static readonly Color Crimson = new Color(0.62f, 0.12f, 0.09f);
 
         /// <summary>주인공의 빛깔. 고른 단추, 판 뒤에 어긋난 조각, 목록 화면의 뒤가 모두 이 색을 따른다.</summary>
-        public static Color Accent { get; private set; } = Tint(Alignment.Demonic);
+        public static Color Accent { get; private set; } = HeroTone.Of("마교").Tint;
 
-        public static void Follow(Alignment side) => Accent = Tint(side);
-
-        public static Color Tint(Alignment side) =>
-            side == Alignment.Orthodox ? new Color(0.11f, 0.30f, 0.72f) :
-            side == Alignment.Unorthodox ? new Color(0.80f, 0.35f, 0.03f) : new Color(0.74f, 0.05f, 0.10f);
+        public static void Follow(string background) => Accent = HeroTone.Of(background).Tint;
 
         private static float opened = -1f;
         /// <summary>화면이 막 열렸는가. 이때 세운 조각만 베이듯 펼쳐진다. 줄을 새로 그릴 때마다 펼치면 어지럽다.</summary>
@@ -274,6 +270,18 @@ namespace Jianghu.Unity.Game
             float width = text.preferredWidth + 25f;
             Pin(back.gameObject, 0f, 0f, x, y, width, height, 0f, 0f);
             return x + width + 8f;
+        }
+
+        /// <summary>위태로움을 알리는 패. 숨 쉬듯 밝아졌다 어두워진다. 자리는 부르는 쪽이 정하고, 처음에는 꺼져 있다.</summary>
+        public static GameObject Alarm(Transform parent, string name, string word, Color color)
+        {
+            Image back = Skew.On(Fill(parent, name, color), 0.3f);
+            Text text = Label(back.transform, "Word", word, 24, Color.white, TextAnchor.MiddleCenter, true).Outlined();
+            text.horizontalOverflow = HorizontalWrapMode.Overflow;
+            Place(text.gameObject, 0, 0, 1, 1);
+            back.gameObject.AddComponent<Breathing>();
+            back.gameObject.SetActive(false);
+            return back.gameObject;
         }
 
         /// <summary>자판 글쇠 하나. 아이콘 귀퉁이에 붙인다.</summary>

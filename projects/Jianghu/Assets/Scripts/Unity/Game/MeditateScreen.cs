@@ -31,7 +31,7 @@ namespace Jianghu.Unity.Game
         public MeditateScreen(GameApp app, Trainee who, LearnedArt art, bool great) : base(app, "Meditate")
         {
             this.great = great;
-            tint = who.Body.Alignment == Alignment.Demonic ? new Color(0.92f, 0.24f, 0.30f) : who.Body.Alignment == Alignment.Unorthodox ? new Color(0.98f, 0.66f, 0.24f) : new Color(0.42f, 0.78f, 1f);
+            tint = HeroTone.Of(who.Body.Background).Breath;
             InkUi.Place(InkUi.Fill(Root, "Night", new Color(0.02f, 0.02f, 0.035f, 1f), true).gameObject, 0, 0, 1, 1);
             for (int i = 0; i < halo.Length; i++)
             {

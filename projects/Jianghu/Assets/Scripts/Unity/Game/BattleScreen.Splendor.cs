@@ -32,8 +32,7 @@ namespace Jianghu.Unity.Game
         /// <summary>문파의 무공이거나, 제 손으로 끝(10성)까지 닦은 무공이면 온 힘을 다한 모습을 보인다.</summary>
         private static bool IsSplendid(LearnedArt art) => art.Art.Tier >= ArtTier.Major || art.Stage >= MartialStage.MaxStage;
 
-        private static Color AuraOf(Alignment side) =>
-            side == Alignment.Orthodox ? new Color(0.30f, 0.62f, 1.15f) : side == Alignment.Unorthodox ? new Color(1.2f, 0.52f, 0.14f) : new Color(0.92f, 0.05f, 0.12f);       // 마공은 핏빛이다. 더 밝히면 분홍으로 뜬다
+        private HeroTone Tone => HeroTone.Of(App.State.Background);
 
         /// <summary>컷신 동안 판과 이름표를 치운다. 그림 위에 글자가 겹치지 않게.</summary>
         private void Bare(bool bare)
@@ -98,10 +97,16 @@ namespace Jianghu.Unity.Game
             }
 
             foreach (CombatLogEntry strike in strikes) sides[strike.TargetName].Actor.transform.position = sides[strike.TargetName].Actor.Home;      // 앞서 밀려난 자리에 있으면 칼이 빈 곳을 벤다
+            // 맞는 사람보다 앞에 선 이들은 비켜선다. 카메라가 가까이 붙으면 그 등이 칼을 통째로 가린다.
+            var aside = new List<DotActor>();
+            if (!heals && strikes.Count > 0)
+                foreach (Side side in sides.Values)
+                    if (side != hero && !strikes.Exists(strike => strike.TargetName == side.Name) && side.Actor.gameObject.activeSelf && side.Actor.Home.z < mark.z) aside.Add(side.Actor);
+            foreach (DotActor one in aside) one.gameObject.SetActive(false);
             var bout = new Bout { Full = full, Turn = turn, World = world, Mark = mark, Aura = aura, Strikes = strikes, Blow = Blow };
             if (!heals && strikes.Count > 0)
             {
-                if (App.State.Alignment != Alignment.Demonic) Sound.Voice(App.HeroSelf, "short", 0.85f);      // 위지헌은 끝까지 입을 다물고 있다
+                if (!Lordly) Sound.Voice(App.HeroSelf, "short", 0.85f);      // 위지헌은 끝까지 입을 다물고 있다
                 yield return Assault(way, bout);
                 hero.Actor.gameObject.SetActive(true);          // 속이는 결은 사라졌다 나타난다. 건너뛰면 사라진 채로 끝날 수 있다
             }
@@ -139,7 +144,7 @@ namespace Jianghu.Unity.Game
             else yield return Faced(used.Art.Name, aura, full, world);
             world.Shatter();
             tally.Show(true);
-            foreach (Side side in sides.Values) if (side != hero) side.Actor.gameObject.SetActive(true);
+            foreach (Side side in sides.Values) if (side != hero && !aside.Contains(side.Actor)) side.Actor.gameObject.SetActive(true);
             if (heals)
             {
                 Otherworld.Burst(hero.Actor.Chest, aura, 160, 11f);
@@ -169,6 +174,7 @@ namespace Jianghu.Unity.Game
             world.Close();
             App.StartCoroutine(Sound.Hush(Mocking ? 0.55f : 0.34f));
             yield return Beat(0.34f);
+            foreach (DotActor one in aside) one.gameObject.SetActive(true);
             App.Stage.Aim(StageShot.Battle, 0.5f);
             // 연기 속에서 뛰어 돌아와, 웅크려 내려앉고 미끄러지며 겨눈다.
             if (heals) Do(DotAct.Land, 0.5f, hero.Actor.Home, hero.Actor.Home, true);
@@ -197,8 +203,8 @@ namespace Jianghu.Unity.Game
             foreach (Side side in sides.Values) side.Numbers.Clear();
         }
 
-        private bool Mocking => App.State.Alignment == Alignment.Unorthodox;
-        private bool Lordly => App.State.Alignment == Alignment.Demonic;
+        private bool Mocking => App.State.Background == "사파";
+        private bool Lordly => App.State.Background == "마교";
 
         /// <summary>얼굴 영상에서 눈이 있는 자리(화면 가운데에서 잰 화면의 배).</summary>
         private Vector2 Eyes => Lordly ? new Vector2(0.05f, 0.26f) : Mocking ? new Vector2(0.13f, 0.06f) : new Vector2(0.2f, 0.09f);
@@ -210,7 +216,7 @@ namespace Jianghu.Unity.Game
         private IEnumerator Called(string art, Color aura, bool full, Otherworld world, SchoolFilm emblem)
         {
             App.Stage.Aim(StageShot.Corner, 0f);
-            if (full)
+            if (full && world.Faced)
             {
                 App.StartCoroutine(Blaze(0.5f, 0.18f));
                 Reel film = world.Film(0.35f, 3f, 1.12f * Pace, 1.02f, 1.08f);
@@ -232,7 +238,8 @@ namespace Jianghu.Unity.Game
             // 터진 기운이 그대로 얼굴로 몰려든다. 입이 벌어지고, 칼이 따라 나간다.
             App.StartCoroutine(Blaze(1f, 0.22f));
             Sound.Play("gather", 0.75f, 1f, 0f);
-            yield return Shouted(world.Film(full ? 2.5f : 2.8f, 5f, (full ? 1.12f : 1.4f) * Pace, 1.1f, 1.2f), () => emblem.Leave());
+            if (!world.Faced) emblem.Leave();
+            else yield return Shouted(world.Film(full ? 2.5f : 2.8f, 5f, (full ? 1.12f : 1.4f) * Pace, 1.1f, 1.2f), () => emblem.Leave());
             if (!skipping) yield return Beat(Mocking ? 0.5f : 0.3f);
             if (emblem.Last != null) world.Still(emblem.Last);          // 마지막 한 칼은 문파의 상징을 등지고 떨어진다
             App.StartCoroutine(Blaze(1f, 0.3f));
@@ -241,6 +248,7 @@ namespace Jianghu.Unity.Game
         /// <summary>문파의 영상이 없을 때 — 얼굴 영상 한 편이 눈을 뜨는 데서 기합까지 끊기지 않고 간다.</summary>
         private IEnumerator Faced(string art, Color aura, bool full, Otherworld world)
         {
+            if (!world.Faced) { yield return Quiet(art, aura, full, world); yield break; }
             App.Stage.Aim(StageShot.Gather, 0.2f);
             App.StartCoroutine(Blaze(0.7f, 0.18f));
             Reel film = world.Film(full ? 0.35f : 1.9f, 5f, (full ? 1.12f : 1.7f) * Pace, 1.02f, 1.13f);
@@ -256,6 +264,22 @@ namespace Jianghu.Unity.Game
             yield return Till(() => film.At >= 3.05f);
             App.StartCoroutine(Fade(title, 0.12f));
             yield return Shouted(film, null);
+        }
+
+        /// <summary>얼굴 영상이 없는 사람 — 하늘 앞에 칼을 들고 선 도트를 천천히 돌아보는 동안 초식 이름이 찍힌다.</summary>
+        private IEnumerator Quiet(string art, Color aura, bool full, Otherworld world)
+        {
+            Vector3 heart = hero.Actor.Home + Vector3.up * 1.4f;
+            world.Scene("sky", 1.12f, 1.22f, 1.6f, 4.5f);
+            hero.Actor.gameObject.SetActive(true);
+            App.Stage.Aim(StageShot.Orbit(heart, -14f, -4f, 6.4f), 0f);
+            App.Stage.Aim(StageShot.Orbit(heart, 6f, -6f, 5.0f), 1.4f);
+            CanvasGroup title = null;
+            Sound.Play("blade_song", 1f, 0.9f, 0f);
+            yield return Title(art, aura, full ? 0.09f : 0.05f, made => title = made);
+            yield return Beat(full ? 0.6f : 0.25f);
+            App.StartCoroutine(Fade(title, 0.12f));
+            App.StartCoroutine(Blaze(1f, 0.22f));
         }
 
         /// <summary>눈을 뜬다. 세 사람 모두 1.2초다.</summary>

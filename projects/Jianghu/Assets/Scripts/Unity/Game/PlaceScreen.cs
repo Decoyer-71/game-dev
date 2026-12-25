@@ -67,6 +67,14 @@ namespace Jianghu.Unity.Game
         private readonly FieldView view;
         private readonly List<FieldPoint> path = new List<FieldPoint>();
         private Spot heading, speaking;
+
+        /// <summary>주인공의 혼잣말이 뜨는 자리. 걸음을 따라다닌다.</summary>
+        private readonly Spot self = new Spot { Lift = 2.5f };
+        private readonly DangerEdge edge;
+        private readonly GameObject tired;
+
+        /// <summary>쉬어야 한다고 이미 말했는가. 몸이 나으면 지운다. 화면이 바뀌어도 되풀이하지 않는다.</summary>
+        private static bool warned;
         private float speakLeft, stepLeft;
         private bool done, busy;
 
@@ -98,6 +106,7 @@ namespace Jianghu.Unity.Game
             walk.onClick.AddListener(() => WalkTo(App.ToGround(Input.mousePosition), null));
             street = InkUi.Group(Root, "Street").transform;
             hud = InkUi.Group(Root, "Hud").transform;
+            edge = DangerEdge.Build(hud, 0.42f);
 
             // 왼쪽 위에는 지닌 것을 아이콘과 수로만, 그 아래로 단추를 세로로 모은다.
             // 숫자들이 놓일 먹 한 획
@@ -110,6 +119,16 @@ namespace Jianghu.Unity.Game
             windBar = InkUi.Bar(hud, "WindBar", WindBlue);
             InkUi.Pin(windBar.gameObject, 0f, 1f, 20, -89, 240, 9, 0f, 1f);
             windBar.Set(wind, true);
+            // 쉬어야 하는 몸이면 체력 줄 옆에 패가 뜬다. 눌러도 휴식 화면이 열린다.
+            tired = InkUi.Alarm(hud, "Tired", "휴식 필요", InkUi.Blood);
+            InkUi.Pin(tired, 0f, 1f, 340, -68, 164, 38, 0f, 1f);
+            Image press = tired.GetComponent<Image>();
+            press.raycastTarget = true;
+            Button rest = tired.AddComponent<Button>();
+            rest.transition = Selectable.Transition.None;
+            rest.navigation = new Navigation { mode = Navigation.Mode.None };
+            rest.onClick.AddListener(() => Do(OpenRest));
+            InkUi.Pin(InkUi.Key(tired.transform, "R", 24f), 1f, 0.5f, 16, 0, 24, 24, 0.5f, 0.5f);
             dial = DayDial.Build(hud);
             silver = Figure(1, "Silver", Glyph.Silver, InkUi.Gold, out _);
             lore = Figure(2, "Lore", Glyph.Lore, InkUi.Sky, out _);
@@ -298,7 +317,20 @@ namespace Jianghu.Unity.Game
             vigor.color = state.Weary ? new Color(1f, 0.45f, 0.38f) : state.Vigor < 70 ? InkUi.Gold : InkUi.Jade;
             vigorBar.Tint(state.Weary ? new Color(0.82f, 0.22f, 0.18f) : state.Vigor < 70 ? new Color(0.86f, 0.62f, 0.22f) : VigorGreen);
             vigorBar.Set(state.Vigor / 100f);
+            tired.SetActive(state.NeedsRest);
+            edge.Show(state.NeedsRest);
+            warned &= state.NeedsRest;
             vigorTip.Say(state.Weary ? "체력   이대로 싸우면 위험. 휴식이나 약 필요" : "체력   전투는 남은 체력으로 시작");
+        }
+
+        /// <summary>쉬어야 하는 몸이 되면 주인공이 한 번 혼잣말을 한다.</summary>
+        private void Warn()
+        {
+            if (warned || !App.State.NeedsRest || banner.alpha > 0.05f || speaking != null && speakLeft > 0f) return;
+            warned = true;
+            Sound.Play("notice", 0.8f);
+            Speak(self, App.Library.HeroOf(App.State).WearyWords);
+            speaking = self;
         }
 
         /// <summary>시진이 흐른다. 하늘과 빛이 따라간다.</summary>
@@ -526,7 +558,7 @@ namespace Jianghu.Unity.Game
             if (bubble.gameObject.activeSelf != talking) bubble.gameObject.SetActive(talking);
             if (!talking) return;
             speakLeft -= Time.deltaTime;
-            FieldPoint mouth = PointOf(speaking);
+            FieldPoint mouth = speaking == self ? App.At : PointOf(speaking);
             Vector2 over = App.ToScreen(new Vector3((float)mouth.X, speaking.Lift, (float)mouth.Z));
             bubble.anchoredPosition = new Vector2(Mathf.Clamp(over.x, -half.x + 280f, half.x - 280f), over.y + 56f);
         }
@@ -561,7 +593,7 @@ namespace Jianghu.Unity.Game
             if (Ending == null && App.State.Place == Here.Name)
             {
                 string before = App.HeroFace;
-                Outfit fresh = App.Library.HeroOf(App.State.Alignment).Claim(App.State);
+                Outfit fresh = App.Library.HeroOf(App.State).Claim(App.State);
                 if (fresh != null)
                 {
                     yield return App.Cover();
@@ -646,7 +678,7 @@ namespace Jianghu.Unity.Game
             Place town = App.Library.TownOf(Here.Name), road = Here.IsRoad ? null : App.Library.RoadBetween(town.Name, to);
             int days = App.Library.DaysTo(App.State.Place, to);
             var talk = new TalkBox(App);
-            string asked = to + "까지 " + days + "일 길.";
+            string asked = (App.State.NeedsRest ? "몸이 성하지 않다. 쉬었다 가는 편이 좋다. " : "") + to + "까지 " + days + "일 길.";
             if (road != null)
             {
                 yield return talk.Ask("", asked + " " + road.Name + (Final(road.Name) ? "이" : "가") + " 앞에 놓여 있다.", "길을 따라 걷기", "서둘러 가기", "조금 더 머물기");
@@ -811,6 +843,7 @@ namespace Jianghu.Unity.Game
                     if (!busy) DrawTags(near);
                     DrawBanner();
                     foreach ((KeyCode key, string button) in Keys) if (Press.Down(key)) hud.Find(button).GetComponent<Button>().onClick.Invoke();
+                    if (!busy) Warn();
                     if (!busy) Beset();
                     if (!busy && near != null && Press.Go()) { taught = true; Do(() => Meet(near)); }
                 }

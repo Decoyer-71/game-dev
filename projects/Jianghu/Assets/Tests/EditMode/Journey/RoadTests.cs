@@ -33,7 +33,7 @@ namespace Jianghu.Tests
         }
 
         [Test]
-        public void 게시판의_일감은_맡으면_내려가고_일지에_남는다([Values("정파", "사파", "마교")] string background)
+        public void 게시판의_일감은_맡으면_내려가고_일지에_남는다([Values("정파", "사파", "마교", "제천성")] string background)
         {
             StoryLibrary library = StoryContentTests.Load();
             int seen = 0;

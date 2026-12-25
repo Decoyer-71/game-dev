@@ -114,7 +114,7 @@ namespace Jianghu.Tests.Journey
                     bool seated = false;
                     foreach (FormationSet.Seat seat in set.Seats)
                     {
-                        if (!seated && (seat.Who == library.HeroOf(state.Alignment).Name || seat.Side == state.Alignment)) { seated = true; Formations.Place(state, null, seat.Row ?? Front); continue; }
+                        if (!seated && (seat.Who == library.HeroOf(state).Name || seat.Side == state.Alignment)) { seated = true; Formations.Place(state, null, seat.Row ?? Front); continue; }
                         foreach (Companion each in library.Companions)
                         {
                             if (picked.Contains(each) || each.Name != seat.Who && (seat.Side == null || Affinity.SideOf(each.School) != seat.Side)) continue;

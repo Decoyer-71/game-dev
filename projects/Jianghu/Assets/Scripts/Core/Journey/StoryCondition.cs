@@ -79,9 +79,9 @@ namespace Jianghu.Core.Journey
 
                 if (left == "배경")
                 {
-                    var wanted = new List<Martial.Alignment>();
-                    foreach (string one in right.Split('|')) wanted.Add(Protagonist.ParseBackground(one));
-                    tests.Add(s => wanted.Contains(s.Alignment));
+                    var wanted = new List<string>();
+                    foreach (string one in right.Split('|')) { Protagonist.ParseBackground(one); wanted.Add(one.Trim()); }
+                    tests.Add(s => wanted.Contains(s.Background));
                     continue;
                 }
 

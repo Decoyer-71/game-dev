@@ -56,7 +56,7 @@ namespace Jianghu.Tests
         /// 배경마다 꺼리는 사람이 다르므로, 경계를 풀고 전부 끝낼 수 있는지도 함께 본다.
         /// </summary>
         [Test]
-        public void 본줄기를_덮어_두어도_의뢰를_전부_끝낼_수_있다([Values("정파", "사파", "마교")] string background)
+        public void 본줄기를_덮어_두어도_의뢰를_전부_끝낼_수_있다([Values("정파", "사파", "마교", "제천성")] string background)
         {
             StoryLibrary library = Load();
             var rng = new Jianghu.Core.Rng.XorShiftRandom(77u);
@@ -103,17 +103,17 @@ namespace Jianghu.Tests
         }
 
         [Test]
-        public void 세_주인공은_저마다_다른_곳에서_다른_이야기로_시작한다()
+        public void 네_주인공은_저마다_다른_곳에서_다른_이야기로_시작한다()
         {
             StoryLibrary library = Load();
             var openings = new HashSet<string>();
-            foreach (string background in new[] { "정파", "사파", "마교" })
+            foreach (string background in new[] { "정파", "사파", "마교", "제천성" })
             {
                 JourneyState state = Playthrough.Begin(library, background, 1u);
-                Assert.AreEqual(library.HeroOf(state.Alignment).PlaceName, state.Place);
+                Assert.AreEqual(library.HeroOf(state).PlaceName, state.Place);
                 openings.Add(library.AutomaticScene(state).Name);
             }
-            Assert.AreEqual(3, openings.Count);
+            Assert.AreEqual(4, openings.Count);
         }
 
         [Test]
@@ -149,7 +149,7 @@ namespace Jianghu.Tests
 
         /// <summary>어떻게 고르든 막다른 길이 없어야 한다. 여러 난수로 끝까지 걸어 본다.</summary>
         [Test]
-        public void 아무렇게나_골라도_장의_매듭에_닿는다([Values("정파", "사파", "마교")] string background)
+        public void 아무렇게나_골라도_장의_매듭에_닿는다([Values("정파", "사파", "마교", "제천성")] string background)
         {
             StoryLibrary library = Load();
             var endings = new HashSet<string>();
@@ -207,8 +207,8 @@ namespace Jianghu.Tests
 
         public static JourneyState Begin(StoryLibrary library, string background, uint seed)
         {
-            Protagonist hero = library.HeroOf(Protagonist.ParseBackground(background));
-            return library.Begin(hero, hero.Name, seed);
+            Protagonist hero = library.HeroOf(background);
+            return library.Begin(hero, seed);
         }
 
         /// <param name="last">이 기억이 남은 뒤의 매듭에서 멈춘다. 비어 있으면 처음 만나는 매듭에서 멈춘다.</param>

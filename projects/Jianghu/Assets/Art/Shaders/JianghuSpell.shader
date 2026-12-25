@@ -9,6 +9,7 @@ Shader "Jianghu/Spell"
         _SrcBlend ("Src", Float) = 1
         _DstBlend ("Dst", Float) = 0
         _ZWrite ("ZWrite", Float) = 1
+        _Footed ("땅 위로 당긴다. 화면을 다 덮는 배경판은 끈다", Float) = 1
     }
     SubShader
     {
@@ -20,14 +21,15 @@ Shader "Jianghu/Spell"
         TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
         CBUFFER_START(UnityPerMaterial)
             float4 _BaseMap_ST, _BaseColor;
-            float _Cutoff, _SrcBlend, _DstBlend, _ZWrite;
+            float _Cutoff, _SrcBlend, _DstBlend, _ZWrite, _Footed;
         CBUFFER_END
         struct Attributes { float4 positionOS : POSITION; float2 uv : TEXCOORD0; };
         struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; };
         Varyings Vert(Attributes input)
         {
             Varyings output;
-            output.positionCS = AboveGround(TransformObjectToWorld(input.positionOS.xyz));
+            float3 world = TransformObjectToWorld(input.positionOS.xyz);
+            output.positionCS = _Footed > 0.5 ? AboveGround(world) : TransformWorldToHClip(world);
             output.uv = input.uv * _BaseMap_ST.xy + _BaseMap_ST.zw;
             return output;
         }

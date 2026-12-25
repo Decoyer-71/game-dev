@@ -48,7 +48,7 @@ namespace Jianghu.Unity.Game
         {
             const float wide = 197f;
             BattleRow other = row == BattleRow.Front ? BattleRow.Rear : BattleRow.Front;
-            string name = who?.Name ?? app.Library.HeroOf(app.State.Alignment).Name;
+            string name = who?.Name ?? app.Library.HeroOf(app.State).Name;
             Button card = InkUi.Button(lane, "Stand " + (who?.Name ?? "Me"), "", 24, () => { Formations.Place(app.State, who, other); refresh(); }, true);
             InkUi.Pin(card.gameObject, 0f, 1f, x, -8, wide, LaneTall - 16f, 0f, 1f);
             Gem.Set(card.transform, "Face", who?.Look ?? app.HeroFace, name, 78f, who == null ? InkUi.Paper : InkUi.Gold, 46f, 58f);
@@ -153,7 +153,7 @@ namespace Jianghu.Unity.Game
             var needs = new List<string>();
             if (hint.Missing != null) needs.Add(hint.Missing.Name + " 합류");
             foreach ((Companion who, BattleRow row) in hint.Posts)
-                if (row != (who == null ? Formations.HeroRow(state) : Formations.RowOf(state, who))) needs.Add((who?.Name ?? app.Library.HeroOf(state.Alignment).Name) + (row == BattleRow.Front ? " 앞줄" : " 뒷줄"));
+                if (row != (who == null ? Formations.HeroRow(state) : Formations.RowOf(state, who))) needs.Add((who?.Name ?? app.Library.HeroOf(state).Name) + (row == BattleRow.Front ? " 앞줄" : " 뒷줄"));
             return string.Join(" · ", needs);
         }
     }

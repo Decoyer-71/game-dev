@@ -355,15 +355,16 @@ namespace Jianghu.Core.Journey
         public Sect SectAt(string placeName) => sects.Find(s => s.PlaceName == placeName);
         public Sect SectNamed(string name) => sects.Find(s => s.Name == name);
 
-        public Protagonist HeroOf(Alignment background) => heroes.Find(h => h.Alignment == background) ?? heroes[0];
+        public Protagonist HeroOf(string background) => heroes.Find(h => h.Background == background) ?? heroes[0];
+        public Protagonist HeroOf(JourneyState state) => HeroOf(state.Background);
 
         /// <summary>저장을 되읽을 때 주인공의 자라는 결을 되찾는 법.</summary>
-        public Growth GrowthOf(Alignment background) => HeroOf(background).Growth;
+        public Growth GrowthOf(string background) => HeroOf(background).Growth;
 
         /// <summary>새 여정. 사람들은 주인공의 배경을 보고 처음부터 반기거나 꺼린다.</summary>
-        public JourneyState Begin(Protagonist hero, string name, uint seed)
+        public JourneyState Begin(Protagonist hero, uint seed)
         {
-            var state = new JourneyState(name, hero.PlaceName, seed, hero.Alignment) { Growth = hero.Growth };
+            var state = new JourneyState(hero.Name, hero.PlaceName, seed, hero.Alignment) { Growth = hero.Growth, Background = hero.Background };
             foreach (string school in hero.Schools) state.Join(school);
             foreach (Passerby each in folk)
                 if (each.HasBond)
@@ -376,7 +377,7 @@ namespace Jianghu.Core.Journey
         public JourneyState Restore(string text)
         {
             JourneyState state = JourneySave.Read(text, FindArt, gears, GrowthOf);
-            foreach (string school in HeroOf(state.Alignment).Schools) state.Join(school);
+            foreach (string school in HeroOf(state).Schools) state.Join(school);
             foreach (Sect sect in sects)
             {
                 if (sect.IsMember(state)) state.Join(sect.Name);
@@ -714,7 +715,7 @@ namespace Jianghu.Core.Journey
                 }
             }
 
-            foreach (Protagonist hero in heroes) foreach (string school in hero.Schools) if (SchoolCatalog.ByName(school) == null) found.Add(hero.Name + ": 없는 문파다 — " + school);
+            foreach (Protagonist hero in heroes) foreach (string school in hero.Schools) if (!new List<string>(Affinity.Schools).Contains(school)) found.Add(hero.Name + ": 없는 문파다 — " + school);
             foreach (Protagonist hero in heroes) if (!places.ContainsKey(hero.PlaceName)) found.Add(hero.Name + ": 없는 곳에서 시작한다 — " + hero.PlaceName);
 
             foreach (string school in Affinity.Schools) written.Add("소속:" + school);

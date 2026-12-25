@@ -195,7 +195,7 @@ namespace Jianghu.Core.Journey
         private static bool Fits(StoryLibrary library, JourneyState state, Companion who, FormationSet.Seat seat)
         {
             if (seat.Side != null) return seat.Side == (who == null ? state.Alignment : Affinity.SideOf(who.School));
-            return who == null ? library.HeroOf(state.Alignment).Name == seat.Who : who.Name == seat.Who;
+            return who == null ? library.HeroOf(state).Name == seat.Who : who.Name == seat.Who;
         }
     }
 }

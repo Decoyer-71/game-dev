@@ -23,9 +23,12 @@ namespace Jianghu.Core.Journey
         public static readonly string[] SlotNames = { "병기", "모자", "옷", "신발", "장신구" };
         public static readonly string[] StatNames = { "공격", "방어", "체력", "민첩", "횡재", "깨침" };
 
+        /// <summary>장검. 검의 무공을 쓰지만 싸우는 박자가 다르다(CombatResolver.LongSword.cs).</summary>
+        public const string LongSword = "장검";
+
         private static readonly Dictionary<string, Discipline> Kinds = new Dictionary<string, Discipline>
         {
-            { "검", Discipline.Sword }, { "도", Discipline.Blade }, { "창", Discipline.Spear }, { "단검", Discipline.Dagger }, { "권갑", Discipline.Fist },
+            { "검", Discipline.Sword }, { LongSword, Discipline.Sword }, { "도", Discipline.Blade }, { "창", Discipline.Spear }, { "단검", Discipline.Dagger }, { "권갑", Discipline.Fist },
         };
 
         private readonly int[][] amounts = new int[StatNames.Length][];
@@ -39,6 +42,9 @@ namespace Jianghu.Core.Journey
 
         /// <summary>검 · 도 · 모자 처럼 무엇인지 부르는 말.</summary>
         public string KindName { get; private set; }
+
+        /// <summary>한 차례 숨을 고르고 다음 차례에 몰아 베는 병기인가.</summary>
+        public bool IsLong => KindName == LongSword;
 
         /// <summary>병기의 종류. 병기가 아니면 뜻이 없다.</summary>
         public Discipline Kind { get; private set; }

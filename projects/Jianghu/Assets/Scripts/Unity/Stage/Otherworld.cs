@@ -46,11 +46,10 @@ namespace Jianghu.Unity.Stage
         private float rockClock, smokeClock = -1f;
         private bool cleared;
 
-        /// <summary>무대를 걷고 어둠을 연다. 이 사람의 얼굴 영상이 없으면 null.</summary>
+        /// <summary>무대를 걷고 어둠을 연다. 이 사람의 얼굴 영상이 없으면 하늘과 기운만으로 간다(<see cref="Faced"/>).</summary>
         public static Otherworld Open(WorldStage stage, string look, Color aura)
         {
             Reel film = Reel.Load(look + "_film", Reel.FaceCell);
-            if (film == null) return null;
             var go = new GameObject("Otherworld");
             go.transform.SetParent(stage.Eye.transform, false);
             var made = go.AddComponent<Otherworld>();
@@ -61,6 +60,7 @@ namespace Jianghu.Unity.Stage
             made.block = new MaterialPropertyBlock();
             made.film = film;
             made.world = made.NewBoard("World");
+            made.world.Body.material.SetFloat("_Footed", 0f);          // 카메라가 땅에 붙으면 배경이 사람 앞까지 끌려 나온다
             made.face = made.NewBoard("Face");
             made.face.Body.enabled = false;
             stage.Vanish(true);
@@ -109,6 +109,9 @@ namespace Jianghu.Unity.Stage
         // ─────────────── 영상 ───────────────
 
         private Reel film;
+
+        /// <summary>이 사람의 얼굴 영상이 있는가. 없으면 <see cref="Film"/> 을 부르지 않는다.</summary>
+        public bool Faced => film != null;
 
         /// <summary>얼굴 영상을 배경에 가득, 끊지 않고 튼다. 돌려받은 영상의 자리(<see cref="Reel.At"/>)를 보고 소리와 글씨를 맞춘다.</summary>
         /// <param name="from">시작하는 자리와 끝나는 자리(영상의 초).</param>

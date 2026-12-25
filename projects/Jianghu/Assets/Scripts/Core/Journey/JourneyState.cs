@@ -52,10 +52,14 @@ namespace Jianghu.Core.Journey
             Place = startPlace;
             Seed = seed;
             Alignment = alignment;
+            Background = Protagonist.BackgroundOf(alignment);
         }
 
         public string HeroName { get; }
         public Alignment Alignment { get; set; }
+
+        /// <summary>누구의 여정인가(정파 · 사파 · 마교 · 제천성). 성향은 무공이 자라는 결일 뿐이다.</summary>
+        public string Background { get; internal set; }
         public string Place { get; set; }
         public uint Seed { get; }
 
@@ -349,11 +353,11 @@ namespace Jianghu.Core.Journey
         public int LoreFor(MartialArt art, int basic)
         {
             int whole = 100 + Comprehension;
-            return Math.Max(1, (Affinity.Cost(Affinity.Of(Alignment, art), basic) * 100 + whole / 2) / whole);
+            return Math.Max(1, (Affinity.Cost(Affinity.Of(this, art), basic) * 100 + whole / 2) / whole);
         }
 
         /// <summary>더 오를 데가 없는가. 상극인 무공은 완숙하기 전에 막힌다.</summary>
-        public bool IsAtPeak(LearnedArt art) => art.IsMastered || art.Stage >= Affinity.MaxStage(Affinity.Of(Alignment, art.Art));
+        public bool IsAtPeak(LearnedArt art) => art.IsMastered || art.Stage >= Affinity.MaxStage(Affinity.Of(this, art.Art));
 
         public bool CanTrain(LearnedArt art) => arts.Contains(art) && !IsAtPeak(art) && Lore >= TrainCost(art);
 
@@ -387,7 +391,7 @@ namespace Jianghu.Core.Journey
         /// <summary>수련을 마치면 몇 성인가. 대성공은 두 성이다.</summary>
         public int StageAfterTraining(LearnedArt art, bool great)
         {
-            int peak = Math.Min(MartialStage.MaxStage, Affinity.MaxStage(Affinity.Of(Alignment, art.Art)));
+            int peak = Math.Min(MartialStage.MaxStage, Affinity.MaxStage(Affinity.Of(this, art.Art)));
             return Math.Max(art.Stage, Math.Min(peak, art.Stage + (great ? 2 : 1)));
         }
 

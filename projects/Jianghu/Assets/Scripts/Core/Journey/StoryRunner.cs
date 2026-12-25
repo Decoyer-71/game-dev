@@ -151,7 +151,7 @@ namespace Jianghu.Core.Journey
                 if (swelling && party.Count > 0)
                     for (int i = 0; i < foes.Count; i++) foes[i] = foeTemplates[i].Create(foes[i].Fighter.Name, State.Level, depth, party.Count);
                 battle = new CombatResolver.LiveBattle(State.ToCombatant(), foes, new XorShiftRandom(State.NextBattleSeed()), State.SpendFreshness(), State.ToMoves(),
-                    party.Count > 0 ? party.ConvertAll(c => c.ToAlly(State)) : null, State.Vigor);
+                    party.Count > 0 ? party.ConvertAll(c => c.ToAlly(State)) : null, State.Vigor, State.HeldWeapon?.Origin.IsLong == true);
                 return battle;
             }
         }
@@ -379,7 +379,7 @@ namespace Jianghu.Core.Journey
 
         internal void PutOn(Outfit outfit)
         {
-            library.HeroOf(State.Alignment).Bestow(State, outfit);
+            library.HeroOf(State).Bestow(State, outfit);
             Dress = outfit;
             Beat = StoryBeat.Outfit;
             stop = true;

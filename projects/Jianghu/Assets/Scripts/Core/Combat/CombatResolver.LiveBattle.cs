@@ -148,9 +148,10 @@ namespace Jianghu.Core.Combat
 
             /// <param name="momentum">싸움을 시작하는 기세.</param>
             /// <param name="vigor">싸움을 시작하는 주인공의 체력(최대의 %).</param>
+            /// <param name="longSword">장검을 쥐었는가. 한 차례 걸러 한 번 벤다(CombatResolver.LongSword.cs).</param>
             /// <param name="moves">초식 순서. 위에서부터 보고 때가 맞는 첫 초식을 낸다. 맞는 것이 없으면 <paramref name="hero"/> 가 쥔 기본 초식이다.</param>
             public LiveBattle(Combatant hero, IReadOnlyList<LiveFoe> foes, IRandomSource rng, int momentum = 0, IReadOnlyList<TacticMove> moves = null,
-                IReadOnlyList<LiveAlly> allies = null, int vigor = 100)
+                IReadOnlyList<LiveAlly> allies = null, int vigor = 100, bool longSword = false)
             {
                 Momentum = Clamp(momentum, 0, MaxMomentum);
                 if (hero == null) throw new ArgumentNullException(nameof(hero));
@@ -173,6 +174,7 @@ namespace Jianghu.Core.Combat
                     heroSide[i + 1] = ally;
                 }
                 Hero = hero;
+                ready = this.longSword = longSword;
                 if (Worn(ArtKind.Attack)?.OpensFull == true) Momentum = MaxMomentum;
                 this.moves = moves ?? new TacticMove[0];
 
@@ -202,6 +204,24 @@ namespace Jianghu.Core.Combat
 
             public int HeroHealth => hero.Health;
             public int HeroQi => hero.Qi;
+
+            /// <summary>기력이 모자라 쥔 초식을 하나도 못 내는가. 차례가 올 때 돌아올 기력까지 셈해도 모자라면 다음은 평타다.</summary>
+            public bool HeroOutOfQi
+            {
+                get
+                {
+                    int coming = hero.Qi + Hero.QiRegenPerTurn;
+                    if (!Beyond(Hero)) return false;
+                    foreach (TacticMove move in moves) if (!Beyond(move.Fighter)) return false;
+                    return true;
+
+                    bool Beyond(Combatant holder)
+                    {
+                        LearnedArt art = holder.Loadout.Attack;
+                        return art != null && EffectiveQiCost(art.Art, holder.MasteryOf(art.Art.Discipline), holder) > coming;
+                    }
+                }
+            }
             /// <summary>기본 초식을 쥔 나. 싸움 내내 같은 사람이다.</summary>
             public Combatant Hero { get; }
             public int FoeCount => foes.Length;
@@ -326,6 +346,7 @@ namespace Jianghu.Core.Combat
             /// <summary>나나 동료의 차례. 고른 초식을 쥐고 움직인 뒤 기본 초식으로 돌아온다. 몸가짐(방어 · 속도)은 언제나 기본 초식의 것이다.</summary>
             private void TakeOwnTurn(Fighter me, List<CombatLogEntry> log)
             {
+                if (me == hero && longSword && !Draw(log)) return;
                 Fighter[] against = foes;
                 Combatant basic = me.Def;
                 foreach (TacticMove move in me == hero ? moves : allyInfo[Array.IndexOf(heroSide, me) - 1].Moves)
@@ -342,6 +363,7 @@ namespace Jianghu.Core.Combat
 
                 TakeTurn(Round, me, against, rng, targets, log);
                 me.Def = basic;
+                me.Stroke = 0;
                 Count(me, log);
             }
 

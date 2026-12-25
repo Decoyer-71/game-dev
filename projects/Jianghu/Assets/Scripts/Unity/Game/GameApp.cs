@@ -17,7 +17,7 @@ namespace Jianghu.Unity.Game
     {
         public StoryLibrary Library { get; private set; }
         private JourneyState state;
-        public JourneyState State { get => state; private set { state = value; if (value != null) InkUi.Follow(value.Alignment); } }
+        public JourneyState State { get => state; private set { state = value; if (value != null) InkUi.Follow(value.Background); } }
         public WorldStage Stage { get; private set; }
 
         /// <summary>화면들이 붙는 자리.</summary>
@@ -54,10 +54,10 @@ namespace Jianghu.Unity.Game
         }
 
         /// <summary>목소리와 영상의 이름. 무엇을 입든 같은 사람이다.</summary>
-        public string HeroSelf => Library.HeroOf(State.Alignment).Look;
+        public string HeroSelf => Library.HeroOf(State).Look;
 
         /// <summary>지금 차림의 주인공 — 대화 그림과 지도의 얼굴.</summary>
-        public string HeroFace => Library.HeroOf(State.Alignment).LookIn(State);
+        public string HeroFace => Library.HeroOf(State).LookIn(State);
 
         /// <summary>든 병기에 맞는 주인공의 모습. 그려 두지 않은 병기는 지금 차림으로 선다.</summary>
         public string HeroLook
@@ -82,7 +82,7 @@ namespace Jianghu.Unity.Game
         public IEnumerator Attire()
         {
             string before = HeroFace;
-            Outfit fresh = Library.HeroOf(State.Alignment).Claim(State);
+            Outfit fresh = Library.HeroOf(State).Claim(State);
             if (fresh != null) yield return PutOn(fresh, before);
         }
 
@@ -161,7 +161,7 @@ namespace Jianghu.Unity.Game
                     yield return heroes.Run();
                     heroes.Close();
                     if (heroes.Chosen == null) continue;
-                    State = Library.Begin(heroes.Chosen, heroes.HeroName, (uint)System.Environment.TickCount | 1u);
+                    State = Library.Begin(heroes.Chosen, (uint)System.Environment.TickCount | 1u);
                     yield return Cover();
                     yield return Prologue(heroes.Chosen.Background, false);
                 }
@@ -247,7 +247,12 @@ namespace Jianghu.Unity.Game
         }
 
         /// <summary>자동 저장. 한 칸을 계속 새로 적는다(2026-12-25 사용자 지시).</summary>
-        public void Save() => JourneySlots.Write(0, State);
+        public void Save()
+        {
+            JourneySlots.Write(0, State);
+            List<Protagonist> opened = Unlocks.Note(Library, State);
+            if (opened.Count > 0) Announce(opened.ConvertAll(h => "새 주인공 — " + h.Background + " " + h.Name));
+        }
 
         // ─────────────── 화면 사이 ───────────────
 

@@ -38,6 +38,45 @@ namespace Jianghu.Tests.Combat
             Assert.AreEqual(LiveBattlePhase.Crisis, battle.Phase);
         }
 
+        [Test]
+        public void 장검은_첫_차례에_바로_뽑고_한_차례씩_걸러_벤다()
+        {
+            var foe = new LiveFoe(new Combatant("적", CharacterStats.MaxLevel(), new Loadout(Art("벌중도법"))));
+            var battle = new CombatResolver.LiveBattle(new Combatant("나", CharacterStats.Starting(), new Loadout(Art("절정검법"))), new[] { foe }, new XorShiftRandom(11u), longSword: true);
+            var beats = new List<bool>();
+            while (beats.Count < 6 && !battle.IsOver)
+                foreach (CombatLogEntry entry in battle.Step())
+                {
+                    if (entry.ActorName != "나") continue;
+                    if (entry.ArtName == CombatResolver.LiveBattle.BreathName) beats.Add(false);
+                    else if (entry.Kind == CombatLogKind.Action && entry.AttemptedHits == 1 && entry.QiSpent > 0) beats.Add(true);
+                }
+            Assert.IsTrue(beats[0], "첫 차례에는 기다리지 않는다.");
+            for (int i = 1; i < beats.Count; i++) Assert.AreNotEqual(beats[i - 1], beats[i], i + "번째 박자");
+        }
+
+        [Test]
+        public void 기력이_모자라다고_알린_차례에는_평타가_나간다()
+        {
+            int dry = 0, wet = 0;
+            for (uint seed = 1; seed <= 20; seed++)
+            {
+                CombatResolver.LiveBattle battle = Start(seed, "벌중도법", 99, 1, "존풍쾌절");
+                while (!battle.IsOver)
+                {
+                    bool warned = battle.HeroOutOfQi;
+                    foreach (CombatLogEntry entry in battle.Step())
+                    {
+                        if (entry.ActorName != "나" || entry.Kind != CombatLogKind.Action) continue;
+                        if (warned) { Assert.AreEqual(0, entry.QiSpent, "기력이 모자란데 초식을 냈다."); dry++; }
+                        else if (entry.QiSpent > 0) wet++;
+                    }
+                }
+            }
+            Assert.Greater(dry, 0, "기력이 마르는 순간이 있어야 잰 것이다.");
+            Assert.Greater(wet, 0);
+        }
+
         private static readonly string[] FullSet = { "절정검법", "양화신공", "피신보" };
 
         [Test]

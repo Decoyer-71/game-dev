@@ -148,7 +148,7 @@ namespace Jianghu.Unity.Game
                     case StoryBeat.Film:
                         yield return app.Cover(0.9f);
                         talk.Show(false);
-                        yield return app.Prologue(app.Library.HeroOf(app.State.Alignment).Background, true);
+                        yield return app.Prologue(app.State.Background, true);
                         runner.Next();
                         if (runner.Beat == StoryBeat.Done) break;       // 영상으로 끝나는 장면은 어두운 채로 다음으로 넘어간다
                         talk.Show(true);

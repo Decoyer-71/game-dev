@@ -45,7 +45,7 @@ namespace Jianghu.Unity.Game
             yield return Until(hero);
             yield return Until(mate);
             MartialArt art = (battle.AllyAt(index).Signature ?? battle.AllyAt(index).Fighter.Loadout.Attack).Art;
-            hero.Actor.Flash(AuraOf(App.State.Alignment), 1.1f);
+            hero.Actor.Flash(Tone.Aura, 1.1f);
             mate.Actor.Flash(InkUi.Gold, 1.1f);
             yield return Herald(art.Name, mate.Name + " · 합공", hero.Actor.Home.x, 1.2f, (mate.Actor.Look, 660f, 420f, 0.12f), (App.HeroFace, 720f, 10f, 0f));
             yield return Play(battle.UseUnison(index), FinisherSize, "finisher_strike");
@@ -61,7 +61,7 @@ namespace Jianghu.Unity.Game
             yield return Until(mate);
             MartialArt art = battle.AllyFinisherArt(index).Art;
             bool heals = battle.AllyFinisherKind(index) == ArtKind.Internal;
-            Color aura = ArtLook.Of(art).Aura ?? AuraOf(App.State.Alignment);
+            Color aura = ArtLook.Of(art).Aura ?? Tone.Aura;
             mate.Actor.Flash(InkUi.Gold, 1.2f);
             DotSpell.Cast("finisher_qi", mate.Actor.Chest, 3f, true, ArtLook.Glow, 0.8f);
             Impact.Flood(mate.Actor.Chest + Vector3.back, aura, 22f, 7f, 0.8f);

@@ -388,7 +388,7 @@ namespace Jianghu.Unity.Game
                         break;
 
                     case CombatLogKind.Incapacitated:
-                        Pop(actor.Actor.OverHead, entry.ArtName, InkUi.Faint, 26);
+                        Pop(actor.Actor.OverHead, entry.ArtName, entry.ArtName == CombatResolver.LiveBattle.BreathName ? InkUi.Jade : InkUi.Faint, 26);
                         yield return Wait(0.45f);
                         break;
 
@@ -446,7 +446,7 @@ namespace Jianghu.Unity.Game
             Way way = finisher != null ? WayOf(art) : Way.Straight;
             if (way == Way.Feint)
             {
-                Color aura = AuraOf(App.State.Alignment);
+                Color aura = Tone.Aura;
                 Vector3 lure = target.Actor.Chest + new Vector3(right ? -0.4f : 0.4f, 0f, 0f);
                 from.Actor.Play(DotMotion.Thrust, 0.5f);
                 Slash.Reach(from.Actor.Chest, lure, 0.18f, aura, 0.6f);
@@ -464,6 +464,8 @@ namespace Jianghu.Unity.Game
             }
 
             Vector3 back = right ? Vector3.left : Vector3.right, reach = target.Actor.Home + back * 1.25f + Vector3.back * 0.4f;
+            foreach (Side other in sides.Values)          // 뒷줄을 벨 때 앞줄에 선 몸이 베는 사람을 가리지 않게, 그보다 앞에 내려선다
+                if (other != from && other != target && other.Actor.Home.z < reach.z && Mathf.Abs(other.Actor.Home.x - reach.x) < 1.5f) reach.z = other.Actor.Home.z - 0.35f;
             Vector3 set = move == Move.Chop ? reach + back * 0.5f + Vector3.up * ChopHeight : reach;      // 내려찍으려면 머리 위까지 솟는다
             from.Actor.Play(DotMotion.Leap, tempo.Dash + 0.04f);
             DotSpell.Cast("dust", from.Actor.Chest, 2.6f, right, new Color(0.9f, 0.86f, 0.8f), 0.45f);
@@ -481,7 +483,7 @@ namespace Jianghu.Unity.Game
                 float lead = spell * DotSpell.HitAt;
                 if (way == Way.Heavy && last)
                 {
-                    Heft(DotAct.Dive, target.Actor.Chest, right, 1.3f, 0.75f, AuraOf(App.State.Alignment), meet, 0.45f);
+                    Heft(DotAct.Dive, target.Actor.Chest, right, 1.3f, 0.75f, Tone.Aura, meet, 0.45f);
                     Sound.Play("heft", 1f, 0.61f / meet, 0f);
                 }
                 yield return Wait(meet - lead);
@@ -500,7 +502,7 @@ namespace Jianghu.Unity.Game
                     bool blocked = Blocks(struck, strike);
                     float burst = blocked ? 0.55f : 1f;                      // 막아 낸 칼은 병기가 부딪친 자리에서 작게 터진다
                     if (blocked) chest += back * 0.7f;
-                    if (finisher != null && last && way != Way.Heavy) DotSpell.Cast(MarkOf(way) ?? finisher, chest, size, right, way == Way.Straight ? ArtLook.Glow : Glowing(AuraOf(App.State.Alignment)), 1.1f);
+                    if (finisher != null && last && way != Way.Heavy) DotSpell.Cast(MarkOf(way) ?? finisher, chest, size, right, way == Way.Straight ? ArtLook.Glow : Glowing(Tone.Aura), 1.1f);
                     if (last && look.Edge != null)
                     {
                         // 문파의 무늬 — 여느 초식은 칼끝에서 터지고, 절초와 살초는 크게 핀다
@@ -586,7 +588,7 @@ namespace Jianghu.Unity.Game
             }
             else if (last && dull) Splash(target.Actor.OverHead + Vector3.up * 0.75f, "막힘", InkUi.Faint, 62f);
             ShowHealth(target, healthLeft);
-            Color blood = target.Ours ? new Color(1.1f, 0.24f, 0.2f) : AuraOf(App.State.Alignment);
+            Color blood = target.Ours ? new Color(1.1f, 0.24f, 0.2f) : Tone.Aura;
             if (touch != Touch.None) { if (!guarded && !blocked) Bite(target.Actor.Chest, right, last, heavy, blood); }
             else if (lastShare == 0 && !guarded)
                 Slash.Spray(target.Actor.Chest, last ? heavy ? 5 : 3 : 1, heavy && last ? 7f : 4.2f, heavy && last ? 0.075f : 0.045f,
@@ -597,7 +599,7 @@ namespace Jianghu.Unity.Game
 
             target.Actor.Flash(Color.white, blocked ? 0.35f : 1f);
             // 가벼운 칼질은 작은 불꽃, 큰 초식은 꽃처럼 터지며 온 무대를 물들인다. 절초의 마지막 한 칼은 화면의 빛깔까지 가른다.
-            Color ink = target.Ours ? new Color(1.25f, 0.3f, 0.16f) : AuraOf(App.State.Alignment);
+            Color ink = target.Ours ? new Color(1.25f, 0.3f, 0.16f) : Tone.Aura;
             float heft = lastShare > 0 ? last ? 2f : 0.3f : !last ? 0.1f : heavy || crit || tempo.Swing >= Tempo.Grand.Swing ? 1f : 0.4f;
             if (guarded || blocked) heft *= 0.4f;
             float bloom = touch == Touch.Thrown ? 0.55f : touch == Touch.None || touch == Touch.Blunt ? 1f : 0.72f;       // 불꽃이 칼자국과 박힌 암기를 덮지 않게 한다
@@ -652,8 +654,8 @@ namespace Jianghu.Unity.Game
             Impact.Embers(at + Vector3.up * 0.3f, gold, 28, 7f);
         }
 
-        /// <summary>큰 타격의 불꽃. 정파는 차고, 사파와 적은 뜨겁고, 마교는 검붉다.</summary>
-        private string BurstOf(bool mine) => !mine ? "burst" : App.State.Alignment == Alignment.Orthodox ? "burst_cold" : App.State.Alignment == Alignment.Demonic ? "burst_dark" : "burst";
+        /// <summary>큰 타격의 불꽃. 적은 언제나 뜨겁다.</summary>
+        private string BurstOf(bool mine) => mine ? Tone.Burst : "burst";
 
         /// <summary>연격 옆에 뜨는 한마디.</summary>
         private static string Remark(string note)
@@ -663,6 +665,7 @@ namespace Jianghu.Unity.Game
             if (note.StartsWith("[파훼]")) return "파훼!";
             if (note.Contains("치명")) return "급소!";
             if (note.Contains("속공")) return "속공";
+            if (note.StartsWith(CombatResolver.LiveBattle.StrokeTag)) return "한 칼";
             return note.StartsWith("[절초]") ? "절초" : note.StartsWith("[합공]") ? "합공" : null;
         }
 
@@ -793,7 +796,7 @@ namespace Jianghu.Unity.Game
             yield return Until(hero);
             if (IsSplendid(used))
             {
-                yield return Splendor(used, kind, ArtLook.Of(used.Art).Aura ?? AuraOf(App.State.Alignment));
+                yield return Splendor(used, kind, ArtLook.Of(used.Art).Aura ?? Tone.Aura);
                 yield break;
             }
             Time.timeScale = 0.15f;
@@ -811,7 +814,7 @@ namespace Jianghu.Unity.Game
             }
             else
             {
-                if (App.State.Alignment == Alignment.Unorthodox) App.StartCoroutine(App.Stage.Mute(0.55f, 0.25f));
+                if (Mocking) App.StartCoroutine(App.Stage.Mute(0.55f, 0.25f));
                 Bare(true);
                 tally.Show(false);
                 yield return Unsheathe(true, true, made => world = made);

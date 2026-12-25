@@ -29,13 +29,17 @@ namespace Jianghu.Core.Journey
         }
 
         /// <summary>이 사람이 새로 배울 수 있는 무공인가. 다른 문파의 무공은 그 문파의 동료가 익힌다.</summary>
-        public static bool CanLearn(JourneyState who, MartialArt art) => art.IsWandererArt || who.BelongsTo(art.School);
+        public static bool CanLearn(JourneyState who, MartialArt art) => art.IsWandererArt || who.BelongsTo(art.School) || (who.Growth.Roams && art.School != null && art.Secret == null);
 
         /// <summary>이질 · 상극의 심득 배율(%). 상극은 옛 저장에 남은 것에만 쓴다.</summary>
         public const int StrangeCost = 130, ClashCost = 180;
 
         /// <summary>이질 · 상극이 오를 수 있는 끝(성).</summary>
         public const int StrangeStage = 9, ClashStage = 7;
+
+        /// <summary>어디서나 배우는 사람은 제 곳의 무공이 아니면 모두 이질이다. 상극도 없고 끝도 없다.</summary>
+        public static AffinityGrade Of(JourneyState who, MartialArt art) =>
+            !who.Growth.Roams ? Of(who.Alignment, art) : art.IsWandererArt || art.Alignment == null || who.BelongsTo(art.School) ? AffinityGrade.Fit : AffinityGrade.Strange;
 
         public static AffinityGrade Of(Alignment hero, MartialArt art)
         {

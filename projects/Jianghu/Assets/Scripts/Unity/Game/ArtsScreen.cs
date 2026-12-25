@@ -261,7 +261,7 @@ namespace Jianghu.Unity.Game
             lines.Add(of.Kind == ArtKind.Attack ? (Glyph.Duel, "절초  필중의 강공", InkUi.Black) : of.Kind == ArtKind.Internal ? (Glyph.Guard, "절초  회복과 막기", InkUi.Black) : (Glyph.Dodge, "절초  모두 베기와 잔영", InkUi.Black));
             lines.Add((Glyph.Arts, Invention.IsOwn(of) ? art.Stage >= Invention.MasteryStage ? "몸에 밴 나의 무공" : (art.Stage >= Invention.InsightStage ? Invention.MasteryStage : Invention.InsightStage) + "성에 " + Growth.Names[(int)used] + " +" + Invention.OwnInsight
                 : art.Stage >= Invention.InsightStage ? "습득 구결" : Invention.InsightStage + "성에 구결 습득", art.Stage >= Invention.InsightStage ? InkUi.Moss : InkUi.Ash));
-            AffinityGrade fit = Affinity.Of(Mine.Alignment, of);
+            AffinityGrade fit = Affinity.Of(Mine, of);
             if (fit != AffinityGrade.Fit) lines.Add((Glyph.Sealed, Affinity.NameOf(fit) + "  " + Affinity.MaxStage(fit) + "성이 끝", InkUi.Crimson));
             float y = -362f;
             foreach ((Glyph glyph, string word, Color ink) in lines)

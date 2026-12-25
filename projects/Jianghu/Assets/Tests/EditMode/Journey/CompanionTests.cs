@@ -440,7 +440,7 @@ namespace Jianghu.Tests.Journey
 
         /// <summary>벗이 되어 말을 걸면 저마다 따라나서는 자리가 열리고, 끝까지 들으면 곁에 선다.</summary>
         [Test]
-        public void 벗이_되면_어느_동료든_청해서_함께_걷는다([Values("정파", "사파", "마교")] string side)
+        public void 벗이_되면_어느_동료든_청해서_함께_걷는다([Values("정파", "사파", "마교", "제천성")] string side)
         {
             StoryLibrary library = StoryContentTests.Load();
             foreach (Companion who in library.Companions)
@@ -489,7 +489,7 @@ namespace Jianghu.Tests.Journey
 
         /// <summary>셋이 나서는 싸움은 누구와 가도 해볼 만하고, 누구와 가도 질 수 있다.</summary>
         [Test]
-        public void 황하삼웅은_누구와_가도_해볼_만하다([Values("정파", "사파", "마교")] string background)
+        public void 황하삼웅은_누구와_가도_해볼_만하다([Values("정파", "사파", "마교", "제천성")] string background)
         {
             StoryLibrary library = StoryContentTests.Load();
             var names = new[] { "하연", "한 사공", "원정" };

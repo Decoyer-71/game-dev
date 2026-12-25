@@ -7,7 +7,9 @@ namespace Jianghu.Unity.Game
     /// <summary>하룻밤. 누워 숨 쉬고, 창이 밝고, 일어나 기지개를 켠다. 누르면 바로 아침이다.</summary>
     internal sealed class SleepScene : GameScreen
     {
-        private const int Poses = 5;
+        /// <summary>일어나는 그림의 칸 — 일어나 앉음 · 걸터앉음 · 기지개. bake_people.py 의 rise 와 같은 값이다.</summary>
+        private const int Risings = 3, Lyings = 2;
+        private const float RiseWide = 200f, RiseTall = 232f, RiseSeat = 48f, NapWide = 172f, Length = 500f;
 
         private readonly RawImage morning, body;
         private readonly Texture2D lying, rising;
@@ -27,7 +29,7 @@ namespace Jianghu.Unity.Game
             morning = Full(where + "_morning");
             morning.color = new Color(1f, 1f, 1f, 0f);
             lying = Resources.Load<Texture2D>("Rest/nap_" + app.HeroSelf);
-            rising = Resources.Load<Texture2D>("Rest/sleep_" + app.HeroSelf);
+            rising = Resources.Load<Texture2D>("Rest/rise_" + app.HeroSelf);
             body = InkUi.Picture(Root, "Body", lying);
             body.enabled = lying != null && rising != null;
             Pose(0);
@@ -40,28 +42,27 @@ namespace Jianghu.Unity.Game
             return picture;
         }
 
-        /// <summary>누운 두 장과 일어나는 세 장. 잠자리(침상 620)에 몸 길이가 들어가고, 앉은 키의 머리도 누운 머리와 같은 크기다.
-        /// 일어나는 그림은 이불 밑줄(아래에서 24.7%)이 잠자리에 닿게 놓는다.</summary>
+        /// <summary>누운 두 장과 일어나는 세 장. 잠자리(침상 620)에 몸 길이가 들어가고, 도트의 굵기가 같아 머리 크기도 이어진다.
+        /// 일어나는 그림은 엉덩이가 잠자리에 닿게 놓는다. 일어나 앉은 발끝은 누운 발끝과 같은 자리다.</summary>
         private void Pose(int index)
         {
             if (!body.enabled) return;
-            if (index < 2)
+            if (index < Lyings)
             {
                 body.texture = lying;
-                body.uvRect = new Rect(index * 0.5f, 0f, 0.5f, 1f);
-                float length = 500f;
-                RectTransform bed = InkUi.Pin(body.gameObject, pillow, mat, 0, 0, length, length * lying.height / (lying.width * 0.5f));
+                body.uvRect = new Rect(index / (float)Lyings, 0f, 1f / Lyings, 1f);
+                RectTransform bed = InkUi.Pin(body.gameObject, pillow, mat, 0, 0, Length, Length * lying.height / NapWide);
                 bed.pivot = new Vector2(0.5f, 0f);
                 bed.anchoredPosition = Vector2.zero;
                 return;
             }
-            const float tall = 500f, seat = 0.247f;
+            bool abed = index == Lyings;
+            const float dot = Length / NapWide;
             body.texture = rising;
-            body.uvRect = new Rect(index / (float)Poses, 0f, 1f / Poses, 1f);
-            float wide = tall * body.texture.width / Poses / body.texture.height;
-            RectTransform at = InkUi.Pin(body.gameObject, index < 3 ? pillow : 0.5f, mat, 0, 0, wide, tall);
-            at.pivot = new Vector2(0.5f, seat);
-            at.anchoredPosition = Vector2.zero;
+            body.uvRect = new Rect((index - Lyings) / (float)Risings, 0f, 1f / Risings, 1f);
+            RectTransform at = InkUi.Pin(body.gameObject, abed ? pillow : 0.5f, mat, 0, 0, RiseWide * dot, RiseTall * dot);
+            at.pivot = new Vector2(abed ? 1f : 0.5f, RiseSeat / RiseTall);
+            at.anchoredPosition = new Vector2(abed ? Length * 0.5f : 0f, 0f);
         }
 
         private static bool Hurried => Press.Go() || Press.Back() || Input.GetMouseButtonDown(0);

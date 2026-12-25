@@ -23,7 +23,7 @@ namespace Jianghu.Core.Journey
             }
 
             Line("판", Version);
-            Line("무인", state.HeroName, state.Place, state.Seed, (int)state.Alignment);
+            Line("무인", state.HeroName, state.Place, state.Seed, (int)state.Alignment, state.Background);
             Line("몸", state.Day, state.Realm, state.Injury, state.Battles);
             Line("레벨", state.Level, state.Exp);
             Line("주머니", state.Silver, state.Lore, state.Fresh ? 1 : 0);
@@ -53,7 +53,7 @@ namespace Jianghu.Core.Journey
         /// <param name="findArt">이름으로 옛 무공을 찾는 법. 스스로 지은 무공은 저장에 따로 적혀 있다.</param>
         /// <param name="gears">이야기에 있는 장비들. 병기가 생기기 전의 저장이면 익힌 무공에 맞는 병기를 쥐여 준다.</param>
         /// <param name="growthOf">그 배경의 주인공이 자라는 결. 없으면 보통 사람이다.</param>
-        public static JourneyState Read(string text, Func<string, MartialArt> findArt, IReadOnlyDictionary<string, Gear> gears, Func<Alignment, Growth> growthOf = null)
+        public static JourneyState Read(string text, Func<string, MartialArt> findArt, IReadOnlyDictionary<string, Gear> gears, Func<string, Growth> growthOf = null)
         {
             JourneyState state = null;
             var own = new Dictionary<string, MartialArt>();
@@ -78,7 +78,8 @@ namespace Jianghu.Core.Journey
                         break;
                     case "무인":
                         state = new JourneyState(f[1], f[2], uint.Parse(f[3]), (Alignment)int.Parse(f[4]));
-                        if (growthOf != null) state.Growth = growthOf(state.Alignment);
+                        if (f.Length > 5) state.Background = f[5];                  // 배경을 적지 않던 때의 저장은 성향이 곧 배경이다
+                        if (growthOf != null) state.Growth = growthOf(state.Background);
                         break;
                     case "레벨":
                         state.RestoreLevel(int.Parse(f[1]), int.Parse(f[2]));

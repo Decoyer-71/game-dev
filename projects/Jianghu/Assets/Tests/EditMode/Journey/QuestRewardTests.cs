@@ -13,7 +13,7 @@ namespace Jianghu.Tests.Journey
             StoryLibrary library = StoryContentTests.Load();
             var silent = new List<string>();
             var told = new HashSet<string>();
-            foreach (string background in new[] { "정파", "사파", "마교" })
+            foreach (string background in new[] { "정파", "사파", "마교", "제천성" })
             {
                 JourneyState state = Playthrough.Random(library, 7, 1.0, background).State;
                 foreach (Quest quest in library.Quests)

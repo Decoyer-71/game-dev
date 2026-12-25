@@ -64,12 +64,15 @@ namespace Jianghu.Core.Journey
         /// <summary>싸움에서 얻는 경험에 더하는 몫(%).</summary>
         public int Learning { get; private set; }
 
+        /// <summary>몸담은 곳 없이 어느 문파의 무공이든 배우는가. 대신 끝까지 오르지는 못한다(<see cref="Affinity.Of"/>).</summary>
+        public bool Roams { get; private set; }
+
         public IReadOnlyList<Trait> Traits => traits;
 
         /// <summary><c>성장: 상 200, 중 200, 하 200</c> · <c>발휘: 70</c> · <c>특성: 이름 / 하는 일 / 풀이</c> · <c>제약:</c> 도 같다 · <c>해제: 기억 / 이름 / 하는 일 / 풀이</c></summary>
         internal static Growth Read(TextBlock b)
         {
-            var growth = new Growth { Release = b.GetInt("발휘", 100), Fortune = b.GetInt("운기", 0), Learning = b.GetInt("경험", 0) };
+            var growth = new Growth { Release = b.GetInt("발휘", 100), Fortune = b.GetInt("운기", 0), Learning = b.GetInt("경험", 0), Roams = b.Get("배움") == "모든 문파" };
             foreach (string each in b.GetList("성장"))
             {
                 int which = "상중하".IndexOf(each[0]);

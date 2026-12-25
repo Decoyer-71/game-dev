@@ -73,7 +73,7 @@ namespace Jianghu.Unity.Game
         /// <summary>얻은 차림을 차례로 갈아입는 단추. 처음 옷밖에 없으면 없다.</summary>
         private void Wardrobe()
         {
-            Protagonist hero = App.Library.HeroOf(App.State.Alignment);
+            Protagonist hero = App.Library.HeroOf(App.State);
             var owned = new System.Collections.Generic.List<Outfit> { null };
             foreach (Outfit each in hero.Outfits) if (each.IsEarned(App.State)) owned.Add(each);
             if (owned.Count < 2) return;

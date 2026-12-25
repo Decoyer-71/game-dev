@@ -53,6 +53,12 @@ namespace Jianghu.Core.Combat
             /// <summary>개입 전투의 적만 자세를 갖는다. 나머지 싸움은 None 이라 피해가 그대로다.</summary>
             public FoeStance Stance;
 
+            /// <summary>장검의 한 칼에 실은 위력(%). 0 이면 보통 공격이다.</summary>
+            public int Stroke;
+
+            /// <summary>장검을 든 채 숨을 고르는 중인가. 그동안은 덜 맞는다.</summary>
+            public bool Settled;
+
             /// <summary>낸 행동 수 — 평타 전락률의 분모.</summary>
             public int Actions;
 
@@ -315,7 +321,8 @@ namespace Jianghu.Core.Combat
             bool shielded = false;
             if (field != null) target = field.Shield(target, out shielded);
 
-            int attempts = chosen.Art.HitCount < 1 ? 1 : chosen.Art.HitCount;
+            bool stroke = actor.Stroke > 0 && !extra;
+            int attempts = stroke || chosen.Art.HitCount < 1 ? 1 : chosen.Art.HitCount;
             int basePerHit = DamagePerHit(actor.Def, target.Def, chosen, attempts, mastery);
 
             // ⚠⚠ 2026-07-30 — 명중도 형태소에서 읽는다(수식 '맞히다' 적·확, 무공형태 '정직' 등).
@@ -329,6 +336,7 @@ namespace Jianghu.Core.Combat
 
             int accuracy = artAccuracy
                            + DisciplineCurve.AccuracyBonus(chosen.Art.Discipline, mastery)  // 검 숙달
+                           + (stroke ? LiveBattle.StrokeAccuracy : 0)
                            - StaggerPenalty(actor);                                          // 자기가 경직이면 빗나간다
             int hitChance = Clamp(BaseHitChance + accuracy - target.Def.Evasion, MinHitChance, MaxHitChance);
 
@@ -419,6 +427,9 @@ namespace Jianghu.Core.Combat
                 damage = (int)Math.Round(damage * (100 + vulnerability) / 100.0, MidpointRounding.AwayFromZero);
             }
 
+            if (stroke) damage = damage * actor.Stroke / 100;
+            if (target.Settled && damage > 0) damage = Math.Max(1, damage * LiveBattle.SettledPercent / 100);
+
             StanceMatch match = StanceRule.Of(chosen.Art, target.Stance);
             if (field != null && landed > 0)
             {
@@ -462,6 +473,8 @@ namespace Jianghu.Core.Combat
 
             if (shielded) note = FormationRule.Tag(FormationRule.NameOf(FormationRole.Shield)) + (string.IsNullOrEmpty(note) ? "" : " " + note);
             if (held) note = FormationRule.Tag(FormationRule.NameOf(SetRule.HoldOn)) + (string.IsNullOrEmpty(note) ? "" : " " + note);
+
+            if (stroke && landed > 0) note = LiveBattle.StrokeTag + (string.IsNullOrEmpty(note) ? "" : " " + note);
 
             // ⚠ 추가 행동도 보여야 한다. 안 보이면 "왜 두 번 맞았지" 가 남는다.
             if (extra) note = string.IsNullOrEmpty(note) ? "[속공]" : "[속공] " + note;
