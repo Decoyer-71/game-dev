@@ -64,8 +64,8 @@ namespace Jianghu.Unity.Game
         /// </summary>
         private IEnumerator Seated(string art, Bout bout)
         {
-            Sound.Stillness = 0.75f;          // 곡이 멀어진다. 이 뒤로는 소리가 하나씩만 난다
             bool full = bout.Full;
+            Sound.Still(1f, (full ? 3.2f : 1.1f) / Pace);          // 졸음에 끌려가듯 곡이 스미어 사라진다. 칼이 나갈 때쯤에는 소리가 하나씩만 남는다
             hero.Actor.transform.position = hero.Actor.Home;
             tally.Show(false);
             App.StartCoroutine(App.Stage.Mute(0.5f, 0.35f));
@@ -85,7 +85,6 @@ namespace Jianghu.Unity.Game
                 yield return Till(() => view.At >= Settled);
                 Sound.Play("sheath", 0.8f, 0.8f, 0f);
                 yield return Till(() => view.Done);
-                Sound.Stillness = 1f;
                 App.StartCoroutine(App.Stage.Mute(0.9f, 0.3f));          // 숨을 멈춘 사이 싸움터가 가라앉는다
                 yield return Beat(full ? 0.4f : 0.1f);
                 App.StartCoroutine(Fade(title, 0.12f));
@@ -159,7 +158,7 @@ namespace Jianghu.Unity.Game
             bout.Blow(5);
             yield return Hold(skipping ? 0.05f : 0.18f);
             yield return Till(() => view == null || view.Done);
-            Sound.Stillness = 0f;
+            Sound.Still(0f, 2.4f);
             yield return Beat(full ? 0.5f : 0.2f);
             if (view != null) view.Leave(0.3f);
             if (petals != null) Object.Destroy(petals.gameObject);

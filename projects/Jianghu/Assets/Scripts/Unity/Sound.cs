@@ -87,20 +87,36 @@ namespace Jianghu.Unity
 
         private static AudioSource speaker;
 
-        /// <summary>고요의 깊이. 1 이면 곡이 사라지고 바탕의 바람만 가늘게 남는다. 소리 하나를 또렷이 들려줄 때 쓰고, 끝나면 0 으로 돌린다.</summary>
-        public static float Stillness
+        /// <summary>
+        /// 고요의 깊이. 1 이면 곡이 사라지고 바탕의 바람만 가늘게 남는다. 소리 하나를 또렷이 들려줄 때 쓰고, 끝나면 0 으로 돌린다.
+        /// 여기에는 갈 곳만 적는다. 실제로는 <see cref="Calm"/> 이 <paramref name="seconds"/> 에 걸쳐 스민다 — 뚝 줄이면 소리가 고장 난 것처럼 들린다(2026-12-26 사용자).
+        /// </summary>
+        public static void Still(float depth, float seconds)
         {
-            get => stillness;
-            set
-            {
-                stillness = Mathf.Clamp01(value);
-                Ready();
-                air.volume = AirLoud * (1f - 0.7f * stillness);
-            }
+            from = Calm;
+            to = Mathf.Clamp01(depth);
+            spent = 0f;
+            taking = Mathf.Max(0.01f, seconds);
+        }
+
+        /// <summary>지금 얼마나 고요한가.</summary>
+        public static float Calm { get; private set; }
+
+        /// <summary>귀에 고르게 줄어드는 크기. 크기를 곧게 줄이면 끝에서 갑자기 사라진 것처럼 들린다.</summary>
+        public static float Left => (1f - Calm) * (1f - Calm);
+
+        /// <summary>고요를 한 걸음 옮긴다. 곡을 맡은 <c>Score</c> 가 장면마다 부른다.</summary>
+        public static void Breathe(float step)
+        {
+            if (spent >= taking) return;
+            spent += step;
+            Calm = Mathf.Lerp(from, to, Mathf.SmoothStep(0f, 1f, spent / taking));
+            Ready();
+            air.volume = AirLoud * (0.3f + 0.7f * Left);
         }
 
         private const float AirLoud = 0.5f;
-        private static float stillness;
+        private static float from, to, spent, taking;
 
         /// <summary>무대의 바탕 소리를 바꾼다.</summary>
         public static void Ambience(string name)

@@ -16,6 +16,7 @@ namespace Jianghu.Unity
         private static Dictionary<string, string> songs;
 
         private AudioSource now, before;
+        private float level;          // 고요가 덜어 내기 전의 크기
         private string place = "", playing = "", wanted = "";
         private readonly Dictionary<string, int> fought = new Dictionary<string, int>();
 
@@ -80,7 +81,7 @@ namespace Jianghu.Unity
         private void Turn(string song)
         {
             wanted = song;
-            Sound.Stillness = 0f;          // 고요한 절초 도중에 싸움을 떠나도 다음 자리의 곡은 들린다
+            Sound.Still(0f, FadeSeconds);          // 고요한 절초 도중에 싸움을 떠나도 다음 자리의 곡은 들린다
         }
 
         private void Change()
@@ -89,7 +90,7 @@ namespace Jianghu.Unity
             (now, before) = (before, now);
             now.Stop();
             now.clip = Clip(playing);
-            now.volume = 0f;
+            now.volume = level = 0f;
             if (now.clip != null) now.Play();
         }
 
@@ -97,8 +98,9 @@ namespace Jianghu.Unity
         {
             if (wanted != playing) Change();
             float step = Tick.Step / FadeSeconds * Loud;
-            float aim = (Sound.Narrating ? Loud * Aside : Loud) * (1f - Sound.Stillness);
-            now.volume = Mathf.MoveTowards(now.volume, aim, Sound.Stillness > 0f ? step * 4f : step);          // 물러날 때는 빠르게, 돌아올 때는 스미듯
+            Sound.Breathe(Tick.Step);
+            level = Mathf.MoveTowards(level, Sound.Narrating ? Loud * Aside : Loud, step);
+            now.volume = level * Sound.Left;
             if (!before.isPlaying) return;
             before.volume = Mathf.MoveTowards(before.volume, 0f, step);
             if (before.volume <= 0f) before.Stop();
