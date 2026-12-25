@@ -14,7 +14,7 @@ namespace Jianghu.Tests
     /// <summary>장비 — 등급과 덤, 떨어지는 것, 차고 벗고 팔기, 저장, 만상비.</summary>
     public class GearTests
     {
-        private static readonly StoryLibrary Library = StoryContentTests.Load();
+        private static StoryLibrary Library => StoryContentTests.Load();
 
         private static JourneyState Hero(uint seed = 7u) => Playthrough.Begin(Library, "정파", seed);
 

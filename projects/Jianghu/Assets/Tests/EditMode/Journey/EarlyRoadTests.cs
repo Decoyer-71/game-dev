@@ -35,30 +35,44 @@ namespace Jianghu.Tests
         /// <summary>한 번 진 사람만 모인 판이라 잣대가 다르다. 쉬고 익혀서 돌아오라는 자리다.</summary>
         private static readonly string[] Rematches = { "다시 앞마당에서", "다시 매화 아래에서", "여울을 다시 만나다", "다시 부두로", "위지강과 다시 겨루다", "솔밭으로 다시 오르다", "누이에게 다시 묻다", "다시 뽑는 칼" };
 
-        private static readonly Lazy<Dictionary<string, EarlyRoad[]>> Walked = new Lazy<Dictionary<string, EarlyRoad[]>>(() => Backgrounds.ToDictionary(b => b, b => Walk(b, Stride.Looking, Roads)));
+        /// <summary>보통 초보자의 손으로 걸은 길들. 시험 넷이 나눠 본다.</summary>
+        private static readonly Dictionary<string, EarlyRoad[]> Walked = new Dictionary<string, EarlyRoad[]>();
+        private static StoryLibrary walkedIn;
+
+        private static EarlyRoad[] Looked(string background)
+        {
+            StoryLibrary library = StoryContentTests.Load();
+            if (walkedIn != library) { Walked.Clear(); walkedIn = library; }
+            if (!Walked.TryGetValue(background, out EarlyRoad[] roads)) Walked.Add(background, roads = Walk(background, Stride.Looking, Roads));
+            return roads;
+        }
+
+        [OneTimeTearDown]
+        public void 걸은_길을_놓아_준다() { Walked.Clear(); walkedIn = null; }
 
         private static EarlyRoad[] Walk(string background, Stride stride, int count)
         {
+            StoryLibrary library = StoryContentTests.Load();
             var roads = new EarlyRoad[count];
-            Parallel.For(0, count, StoryContentTests.Load, (i, _, library) => { roads[i] = new EarlyRoad(library, background, i + 1, stride); return library; }, _ => { });
+            Parallel.For(0, count, Playthrough.Hands, i => roads[i] = new EarlyRoad(library, background, i + 1, stride));
             return roads;
         }
 
         /// <summary>싸움마다 처음 만난 순간을 모아 세 가지 순서로 잰다. 재대결은 뺀다.</summary>
         private static List<(string key, Encounter first, EarlyRoad.Result[] by)> Measure(string background)
         {
-            var fights = Walked.Value[background].SelectMany(r => r.Met.GroupBy(m => m.Scene + "|" + m.Foes).Select(g => g.First()))
+            StoryLibrary library = StoryContentTests.Load();
+            var fights = Looked(background).SelectMany(r => r.Met.GroupBy(m => m.Scene + "|" + m.Foes).Select(g => g.First()))
                 .Where(m => !Rematches.Contains(m.Scene)).GroupBy(m => Bosses.Contains(m.Foes) ? m.Foes : m.Scene + " — " + m.Foes).ToList();
             var found = new (string, Encounter, EarlyRoad.Result[])[fights.Count];
-            Parallel.For(0, fights.Count, StoryContentTests.Load, (i, _, library) =>
+            Parallel.For(0, fights.Count, Playthrough.Hands, i =>
             {
                 List<Encounter> met = fights[i].Take(40).ToList();
                 var by = new[] { new EarlyRoad.Result(), new EarlyRoad.Result(), new EarlyRoad.Result() };
                 foreach (Encounter each in met)
                     for (int order = 0; order < 3; order++) by[order].Add(EarlyRoad.Replay(library, each, (Order)order, Rounds / met.Count + 1));
                 found[i] = (fights[i].Key, met[0], by);
-                return library;
-            }, _ => { });
+            });
             return found.ToList();
         }
 
@@ -68,7 +82,7 @@ namespace Jianghu.Tests
         [TestCase("제천성")]
         public void 초반의_모든_싸움이_정한_기준_안에_있다(string background)
         {
-            Assert.IsEmpty(Walked.Value[background].Where(r => r.Stuck != null).Select(r => r.Stuck), "2장 끝까지 걷지 못했다.");
+            Assert.IsEmpty(Looked(background).Where(r => r.Stuck != null).Select(r => r.Stuck), "2장 끝까지 걷지 못했다.");
             var wrong = new List<string>();
             int openers = 0, bosses = 0;
             foreach ((string key, Encounter first, EarlyRoad.Result[] by) in Measure(background))
@@ -117,7 +131,7 @@ namespace Jianghu.Tests
             var empty = new List<string>();
             foreach (string background in Backgrounds)
             {
-                var lands = new HashSet<string>(Walk(background, Stride.Roaming, 12).Concat(Walked.Value[background]).SelectMany(r => r.Visited));
+                var lands = new HashSet<string>(Walk(background, Stride.Roaming, 12).Concat(Looked(background)).SelectMany(r => r.Visited));
                 Assert.That(lands.Count, Is.GreaterThanOrEqualTo(15), background);
                 foreach (string land in lands) if (Search(library, background, land).finds == 0) empty.Add(background + " " + land);
             }
@@ -154,7 +168,7 @@ namespace Jianghu.Tests
             StoryLibrary library = StoryContentTests.Load();
             var by = new Dictionary<string, List<GearItem>>();
             var missing = new List<string>();
-            foreach (EarlyRoad road in Walked.Value[background])
+            foreach (EarlyRoad road in Looked(background))
             {
                 Discipline own = road.State.Arts.First(a => a.Art.Kind == ArtKind.Attack).Art.Discipline;
                 var got = new List<GearItem>();

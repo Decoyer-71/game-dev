@@ -147,6 +147,9 @@ D:\Tools\dotnet\dotnet.exe build D:\GameDev\projects\Jianghu\Tools\UnityLayerChe
   - ⚠ 같은 형태가 **리깅을 사 오는 모든 값**에 적용된다 — 본 이름만 같다고 좌표계가 같다고 가정하지 말 것
 
 - **⚠⚠ 오래 켜 둔 에디터에서 `VideoPlayer` 가 굳는다 (2026-12-24 밟음)** — `Prepare` 는 되는데 `Play()` 를 불러도 `isPlaying` 이 False 이고 시각이 0 에 머문다. 오류도 없다. 멀쩡하던 오프닝까지 같이 멈췄고, **에디터를 껐다 켜니 바로 돌았다.** 시계 방식 · 소리 연결을 의심해 코드를 고치기 전에 **이미 잘 돌던 영상도 멈췄는지부터 본다**
+- **⚠⚠ EditMode 시험이 "갑자기 느려졌다" 면 그전이 가짜로 빨랐는지부터 본다 (2026-12-25 밟음)** — 41초에 끝나던 판은 이야기 파일이 코드보다 새것이라 98건 넘게 장부를 읽다 바로 죽은 판이었다(그때 코드로 재현). **걸린 시간보다 실패 건수를 먼저 센다**
+  - 진짜 원인은 `Parallel.For` 가 스레드마다 `StoryContentTests.Load` 로 장부를 새로 읽은 것이다. 시험 하나가 142권을 읽고 833MB 를 붙들었다. **장부는 `Load()` 가 주는 한 권을 나눠 읽고, 완주를 여러 번 할 때는 `Playthrough.Many`, 직접 나눌 때는 `Playthrough.Hands` 를 쓴다**
+  - ⚠ 에디터는 Code Optimization 이 Debug 라 같은 계산이 순수 Mono 의 약 5배 걸린다. `dotnet test` 가 빠르다고 에디터도 빠르지는 않다
 - **⚠ 이 템플릿은 URP 다** (Built-in 아님). 인터넷 강좌 상당수가 구형 Built-in 기준이라 렌더링·셰이더·조명 자료를 그대로 따라 하면 안 된다. 새 렌더링 API 를 쓰기 전 `docs-lookup` 으로 URP 17.x 기준 대조
 - **⚠ 에디터 버전을 올리지 말 것.** `6000.0.58f1 LTS` 고정. Hub 가 6.2 설치를 권해도 무시한다. 버전이 섞이면 "어느 버전 문법인지" 가 흐려진다(`../../CLAUDE.md` §4)
 - **⚠ `Library\` `Temp\` `Logs\` 를 직접 읽지 말 것.** 훅이 차단한다. 로그 진단은 `diagnosis` sub-agent 에 위임

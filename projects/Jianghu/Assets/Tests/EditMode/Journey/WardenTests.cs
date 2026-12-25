@@ -9,7 +9,7 @@ namespace Jianghu.Tests
     /// <summary>잠긴 주인공 은휴 — 여는 조건 · 성향과 따로 적는 배경 · 어디서나 배우되 9성이 끝인 몸.</summary>
     public class WardenTests
     {
-        private static readonly StoryLibrary Library = StoryContentTests.Load();
+        private static StoryLibrary Library => StoryContentTests.Load();
         private static JourneyState Warden() => Playthrough.Begin(Library, "제천성", 7u);
 
         [Test]
@@ -40,9 +40,10 @@ namespace Jianghu.Tests
         [TestCase("마교", "마교2_끝")]
         public void 둘째_장을_마친_사람은_누구나_은휴를_만났다(string side, string end)
         {
+            Playthrough[] runs = Playthrough.Many(Library, 12, 0.6, side, end);
             for (int seed = 1; seed <= 12; seed++)
             {
-                Playthrough run = Playthrough.Random(StoryContentTests.Load(), seed, 0.6, side, end);
+                Playthrough run = runs[seed - 1];
                 Assert.IsNotNull(run.Ending, side + " 시드 " + seed);
                 Assert.Greater(run.State.MarkOf("은휴_만남"), 0, side + " 시드 " + seed);
             }

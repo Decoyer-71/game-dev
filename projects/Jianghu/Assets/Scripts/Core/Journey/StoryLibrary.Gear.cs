@@ -55,15 +55,17 @@ namespace Jianghu.Core.Journey
         {
             if (winScenes == null)
             {
-                winScenes = new Dictionary<string, List<string>>();
-                foreach (FoeTemplate foe in foes.Values) if (foe.Treasures.Count > 0) winScenes[foe.Name] = new List<string>();
+                // 다 적은 뒤에 내건다 — 장부 한 권을 여러 스레드가 나눠 읽는다
+                var wins = new Dictionary<string, List<string>>();
+                foreach (FoeTemplate foe in foes.Values) if (foe.Treasures.Count > 0) wins[foe.Name] = new List<string>();
                 foreach (StoryScene scene in sceneOrder)
                     foreach (StoryLine line in scene.Lines)
                     {
                         if (line.Kind != StoryLineKind.Command || !StoryCommand.IsBattle(line.Args[0])) continue;
                         foreach (string name in TextBlock.SplitList(line.Args[1]))
-                            if (foes.TryGetValue(name, out FoeTemplate foe) && BossOf(foe) is FoeTemplate self) winScenes[self.Name].Add(line.Args[2]);
+                            if (foes.TryGetValue(name, out FoeTemplate foe) && BossOf(foe) is FoeTemplate self) wins[self.Name].Add(line.Args[2]);
                     }
+                System.Threading.Volatile.Write(ref winScenes, wins);
             }
             return winScenes[boss];
         }

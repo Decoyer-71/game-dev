@@ -25,7 +25,8 @@ namespace Jianghu.Core.Journey
         /// <summary>합공에 제 절초를 싣기 시작하는 사이 — 지기.</summary>
         private const int SignatureLevel = 3;
 
-        public string Name { get; private set; }
+        public string Name { get => name; private set { name = value; joined = JoinedMark(value); benched = BenchMark(value); } }
+        private string name, joined, benched;      // 표의 이름은 걸음마다 묻는다. 물을 때마다 잇지 않는다
         public string Look { get; private set; }
         public string About { get; private set; }
 
@@ -68,20 +69,20 @@ namespace Jianghu.Core.Journey
         public static string JoinedMark(string who) => "동료:" + who;
         internal static string BenchMark(string who) => "대기:" + who;
 
-        public bool IsWith(JourneyState state) => state.MarkOf(JoinedMark(Name)) != 0;
+        public bool IsWith(JourneyState state) => state.MarkOf(joined) != 0;
 
         /// <summary>다음 단체 싸움에 나설 사람으로 골라 두었는가.</summary>
-        public bool IsPicked(JourneyState state) => IsWith(state) && state.MarkOf(BenchMark(Name)) == 0;
+        public bool IsPicked(JourneyState state) => IsWith(state) && state.MarkOf(benched) == 0;
 
-        internal void Pick(JourneyState state, bool on) => state.SetMark(BenchMark(Name), on ? 0 : 1);
+        internal void Pick(JourneyState state, bool on) => state.SetMark(benched, on ? 0 : 1);
 
         public void SetWith(JourneyState state, bool on)
         {
             if (IsWith(state) == on) return;
-            state.SetMark(JoinedMark(Name), on ? 1 : 0);
+            state.SetMark(joined, on ? 1 : 0);
             if (!on) GiveBack(state);
             state.AddMark(CountMark, on ? 1 : -1);
-            state.SetMark(BenchMark(Name), 0);
+            state.SetMark(benched, 0);
         }
 
         public bool KnowsUnison(JourneyState state) => Bond.Level(state, Name) >= SignatureLevel;

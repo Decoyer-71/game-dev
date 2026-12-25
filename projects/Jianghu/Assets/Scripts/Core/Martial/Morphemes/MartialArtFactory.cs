@@ -113,10 +113,11 @@ namespace Jianghu.Core.Martial.Morphemes
         public static ParsedArtName Decompose(MartialArt art)
         {
             if (art == null) throw new ArgumentNullException(nameof(art));
+            if (art.Decomposed != null) return art.Decomposed;       // 싸움은 살초와 자세를 볼 때마다 묻는다. 매번 풀면 모의 시간의 넷 중 하나가 여기로 간다(2026-12-25)
 
             // 강호무학만 무기 접미사로 종류를 밝힌다(정의서 §2-4). `TryCreate` 와 같은 줄이다.
             ArtKind? parseKind = art.Tier == ArtTier.Wanderer ? (ArtKind?)null : art.Kind;
-            return MorphemeParser.Parse(art.Roots, parseKind);       // 절대비기는 이름이 아니라 글자를 읽는다
+            return art.Decomposed = MorphemeParser.Parse(art.Roots, parseKind);       // 절대비기는 이름이 아니라 글자를 읽는다
         }
     }
 }

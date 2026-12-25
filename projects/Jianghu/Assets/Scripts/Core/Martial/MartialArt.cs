@@ -282,6 +282,9 @@ namespace Jianghu.Core.Martial
         /// <summary>수치가 나오는 글자들. 보통은 이름이 곧 글자이고, 절대비기만 세상에 알려진 이름과 글자가 다르다.</summary>
         public string Roots { get; private set; }
 
+        /// <summary>글자를 푼 결과. <see cref="MartialArtFactory.Decompose"/> 가 처음 풀 때 적어 둔다. 글자와 종류가 바뀌지 않으니 결과도 늘 같다.</summary>
+        internal ParsedArtName Decomposed;
+
         /// <summary>절대비기의 규칙. 절대비기가 아니면 null.</summary>
         public SecretRule Secret { get; private set; }
 

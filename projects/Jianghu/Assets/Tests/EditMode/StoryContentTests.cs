@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Runtime.CompilerServices;
+using System.Threading.Tasks;
 using Jianghu.Core.Combat;
 using Jianghu.Core.Journey;
 using Jianghu.Core.Martial;
@@ -27,7 +28,27 @@ namespace Jianghu.Tests
         /// <summary>이야기 파일 하나의 글.</summary>
         internal static string TextOf(string file) => File.ReadAllText(Path.Combine(Folder(), file));
 
+        private static readonly object Gate = new object();
+        private static StoryLibrary shared;
+        private static string sharedStamp;
+
+        /// <summary>
+        /// 이야기 장부. **한 권을 모든 시험이 나눠 읽는다** — 읽은 뒤에는 아무도 고치지 않으니 여러 스레드가 함께 봐도 된다.
+        /// 에디터의 Mono 에서는 한 권을 읽는 데 0.15초 · 5MB 가 든다. 병렬로 걷는 시험 하나가 142권을 읽어 833MB 를 붙들고 있었다(2026-12-25).
+        /// 이야기 파일이 바뀌면 다시 읽는다. 에디터는 글만 고쳤을 때 정적 필드를 비우지 않는다.
+        /// </summary>
         internal static StoryLibrary Load()
+        {
+            var stamp = new System.Text.StringBuilder();
+            foreach (FileInfo file in new DirectoryInfo(Folder()).GetFiles("*.txt", SearchOption.AllDirectories)) stamp.Append(file.FullName).Append(file.LastWriteTimeUtc.Ticks).Append(' ').Append(file.Length);
+            lock (Gate)
+            {
+                if (shared == null || sharedStamp != stamp.ToString()) { shared = Read(); sharedStamp = stamp.ToString(); }
+                return shared;
+            }
+        }
+
+        private static StoryLibrary Read()
         {
             string folder = Folder();
             var scenes = new List<string>();
@@ -153,9 +174,10 @@ namespace Jianghu.Tests
         {
             StoryLibrary library = Load();
             var endings = new HashSet<string>();
+            Playthrough[] runs = Playthrough.Many(library, 150, 0.6, background);
             for (int seed = 1; seed <= 150; seed++)
             {
-                Playthrough run = Playthrough.Random(library, seed, 0.6, background);
+                Playthrough run = runs[seed - 1];
                 Assert.IsNotNull(run.Ending, "시드 " + seed + " 은 " + run.Steps + "걸음 안에 끝나지 않았다. 마지막: " + run.LastScene);
                 endings.Add(run.Ending);
             }
@@ -170,9 +192,10 @@ namespace Jianghu.Tests
             StoryLibrary library = Load();
             var endings = new HashSet<string>();
             var fights = new SortedDictionary<string, (int won, int all, int left)>(StringComparer.Ordinal);
+            Playthrough[] runs = Playthrough.Many(library, 150, 0.6, background, last);
             for (int seed = 1; seed <= 150; seed++)
             {
-                Playthrough run = Playthrough.Random(library, seed, 0.6, background, last);
+                Playthrough run = runs[seed - 1];
                 Assert.IsNotNull(run.Ending, "시드 " + seed + " 은 " + run.Steps + "걸음 안에 끝나지 않았다. 마지막: " + run.LastScene);
                 endings.Add(run.Ending);
                 foreach ((string foe, bool won, int left) in run.Fights)
@@ -199,6 +222,19 @@ namespace Jianghu.Tests
 
         /// <summary>싸움마다 (적 이름, 이겼는가, 남은 체력 %).</summary>
         public List<(string foe, bool won, int left)> Fights { get; } = new List<(string, bool, int)>();
+
+        /// <summary>
+        /// 시험이 나눠 쓰는 손의 수. 에디터의 Mono 는 메모리를 나눠 주는 곳이 하나라 여덟을 넘기면 서로 기다리기만 한다(2026-12-25 에디터에서 잼).
+        /// </summary>
+        internal static readonly ParallelOptions Hands = new ParallelOptions { MaxDegreeOfParallelism = Type.GetType("Mono.Runtime") != null ? 8 : -1 };
+
+        /// <summary>난수 1번부터 <paramref name="count"/>번까지 나란히 걷는다. 길마다 난수와 여정이 따로라 하나씩 걸은 것과 같다.</summary>
+        public static Playthrough[] Many(StoryLibrary library, int count, double skill, string background, string last = "")
+        {
+            var runs = new Playthrough[count];
+            Parallel.For(0, count, Hands, i => runs[i] = Random(library, i + 1, skill, background, last));
+            return runs;
+        }
 
         public static Playthrough For(JourneyState state) => new Playthrough { State = state };
 

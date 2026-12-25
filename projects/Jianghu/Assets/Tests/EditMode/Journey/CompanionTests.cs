@@ -374,9 +374,10 @@ namespace Jianghu.Tests.Journey
             StoryLibrary library = StoryContentTests.Load();
             Companion mate = library.CompanionOf("여울");
             int slain = 0;
+            Playthrough[] runs = Playthrough.Many(library, 60, 0.6, "사파", "사파2_끝");
             for (int seed = 1; seed <= 60; seed++)
             {
-                JourneyState state = Playthrough.Random(library, seed, 0.6, "사파", "사파2_끝").State;
+                JourneyState state = runs[seed - 1].State;
                 if (state.MarkOf("여울_죽음") == 0) continue;
                 slain++;
                 Assert.IsFalse(mate.IsWith(state), "씨앗 " + seed);
@@ -496,9 +497,10 @@ namespace Jianghu.Tests.Journey
             for (int skip = 0; skip < names.Length; skip++)
             {
                 int won = 0, all = 0, levels = 0;
+                Playthrough[] runs = Playthrough.Many(library, 60, 0.6, background);
                 for (int seed = 1; seed <= 60; seed++)
                 {
-                    JourneyState state = Playthrough.Random(library, seed, 0.6, background).State;
+                    JourneyState state = runs[seed - 1].State;
                     state.Heal(100); state.Refresh(100); levels += state.Level;
                     for (int i = 0; i < names.Length; i++)
                     {

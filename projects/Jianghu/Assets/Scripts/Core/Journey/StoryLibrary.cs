@@ -246,7 +246,11 @@ namespace Jianghu.Core.Journey
     /// <summary>한 장면. 장소가 있으면 지도에서 고를 수 있고, 없으면 다른 장면에서만 이어진다.</summary>
     public sealed class StoryScene
     {
-        public string Name { get; internal set; }
+        public string Name { get => name; internal set { name = value; Seen = StoryRunner.SeenMark(value); } }
+        private string name;
+
+        /// <summary>이 장면을 본 날이 적히는 기억.</summary>
+        internal string Seen { get; private set; }
         public string Title { get; internal set; }
         public string PlaceName { get; internal set; }
         public string Stage { get; internal set; }
@@ -924,7 +928,7 @@ namespace Jianghu.Core.Journey
         public bool HasStory(JourneyState state, string placeName, bool side)
         {
             foreach (StoryScene scene in sceneOrder)
-                if (scene.PlaceName.Length > 0 && (scene.PlaceName == placeName || places[scene.PlaceName].Town == placeName) && scene.Sort == StoryKind.Tale && scene.Side == side && (!scene.Repeatable || scene.Unsettled) && scene.Again == 0 && !scene.Hidden && IsReady(scene, state)) return true;
+                if (scene.Side == side && scene.Sort == StoryKind.Tale && scene.PlaceName.Length > 0 && (!scene.Repeatable || scene.Unsettled) && scene.Again == 0 && !scene.Hidden && (scene.PlaceName == placeName || places[scene.PlaceName].Town == placeName) && IsReady(scene, state)) return true;
             return false;
         }
 
@@ -937,7 +941,7 @@ namespace Jianghu.Core.Journey
         private static bool IsDue(StoryScene scene, JourneyState state)
         {
             if (scene.Repeatable) return true;
-            int seen = state.MarkOf(scene.Until.Length > 0 ? scene.Until : StoryRunner.SeenMark(scene.Name));
+            int seen = state.MarkOf(scene.Until.Length > 0 ? scene.Until : scene.Seen);
             return seen == 0 || (scene.Again > 0 && state.Day - seen >= scene.Again);
         }
 
@@ -987,9 +991,17 @@ namespace Jianghu.Core.Journey
         public List<Passerby> FolkAt(JourneyState state)
         {
             var shown = new List<Passerby>();
+            List<Companion> party = Party(state);
             foreach (Passerby each in folk)
-                if (IsBeside(CompanionOf(each), state) ? each.Shown.IsMet(state) : each.PlaceName == state.Place && each.Shown.IsMet(state)) shown.Add(each);
+                if (Walks(party, each.BondName) ? each.Shown.IsMet(state) : each.PlaceName == state.Place && each.Shown.IsMet(state)) shown.Add(each);
             return shown;
+        }
+
+        /// <summary>곁을 걷는 사람들 가운데 이 이름이 있는가. 행인 백여 명을 걸음마다 묻는 자리라 명부를 뒤지지 않는다.</summary>
+        private static bool Walks(List<Companion> party, string name)
+        {
+            foreach (Companion each in party) if (each.Name == name) return true;
+            return false;
         }
 
         // ─────────────── 동료 ───────────────
