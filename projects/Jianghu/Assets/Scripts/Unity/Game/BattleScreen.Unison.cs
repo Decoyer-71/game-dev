@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using Jianghu.Core.Combat;
+using Jianghu.Core.Journey;
 using Jianghu.Core.Martial;
 using Jianghu.Core.Martial.Morphemes;
 using Jianghu.Unity.Stage;
@@ -22,6 +23,7 @@ namespace Jianghu.Unity.Game
         public static readonly KeyCode[] UnisonKeys = { KeyCode.A, KeyCode.S };
 
         private readonly List<Side> mates = new List<Side>();
+        private readonly HashSet<string> emblemsSeen = new HashSet<string>();
         private int wantedMate = -1;
 
         private void Muster(IReadOnlyList<string> looks)
@@ -53,7 +55,8 @@ namespace Jianghu.Unity.Game
         }
 
         /// <summary>
-        /// 동료의 절초. 얼굴이 먹띠를 타고 들어와 이름을 부르고 바로 친다. 스스로 쓰는 것이라 자주 나오므로 내 절초보다 훨씬 짧다.
+        /// 동료의 절초. 제 문파의 영상이 화면을 채우고 바로 친다. 스스로 쓰는 것이라 내 절초보다 짧다 — 얼굴도 연격도 없다.
+        /// 영상이 없는 문파의 사람은 얼굴이 먹띠를 타고 들어와 이름을 부른다.
         /// </summary>
         private IEnumerator MateFinisher(int index)
         {
@@ -65,7 +68,11 @@ namespace Jianghu.Unity.Game
             mate.Actor.Flash(InkUi.Gold, 1.2f);
             DotSpell.Cast("finisher_qi", mate.Actor.Chest, 3f, true, ArtLook.Glow, 0.8f);
             Impact.Flood(mate.Actor.Chest + Vector3.back, aura, 22f, 7f, 0.8f);
-            yield return Herald(art.Name, mate.Name + " · 절초", mate.Actor.Home.x, 0.95f, (mate.Actor.Look, 720f, 10f, 0f));
+            string under = mate.Name + " · 절초", school = SchoolOfMate(mate.Name) ?? art.School;
+            SchoolFilm emblem = SchoolFilm.Load(Root, school);
+            if (emblem != null) yield return Emblem(emblem, art.Name, under, aura, mate.Actor.Home.x, emblemsSeen.Add(school));
+            if (emblem == null || emblem.At < 0f && !skipping) yield return Herald(art.Name, under, mate.Actor.Home.x, 0.95f, (mate.Actor.Look, 720f, 10f, 0f));
+            Unskip();
             IReadOnlyList<CombatLogEntry> log = battle.UseAllyFinisher(index);
             if (heals)
             {
@@ -80,6 +87,46 @@ namespace Jianghu.Unity.Game
             }
             yield return Play(log, FinisherSize, heals ? null : "finisher_strike");
             yield return App.Stage.Mute(0f, 0.3f);
+        }
+
+        /// <summary>동료가 몸담은 문파. 익힌 무공이 임자 없는 강호 무공이어도 제 문파의 영상이 나온다.</summary>
+        private string SchoolOfMate(string name)
+        {
+            foreach (Companion who in App.Library.Companions) if (who.Name == name) return who.School;
+            return null;
+        }
+
+        /// <summary>문파의 영상을 튼다. 한 싸움에서 그 문파가 처음이면 처음부터, 다시 나오면 터지기 직전부터다.</summary>
+        private IEnumerator Emblem(SchoolFilm emblem, string art, string under, Color aura, float at, bool full)
+        {
+            Time.timeScale = 0.15f;
+            hud.HideCallout();
+            Sound.Play("finisher", 0.9f, 1f, 0f);
+            Unskip();
+            Bare(true);
+            tally.Show(false);
+            App.Stage.Aim(StageShot.CloseOn(at), 0.35f);
+            App.StartCoroutine(App.Stage.Mute(0.8f, 0.25f));
+            yield return Beat(0.3f);
+            Time.timeScale = Pace;          // 화면을 받아 적을 때는 영상이 게임의 시간을 따라간다. 늦춘 채로 두지 않는다
+            App.StartCoroutine(emblem.Play(full ? 0f : Mathf.Max(0f, emblem.Breaks - 0.5f), float.MaxValue, (full ? 1.2f : 1.35f) * Pace, 0.2f, Skipped));
+            yield return Till(() => emblem.At >= 0f || emblem.Over);
+            CanvasGroup title = null;
+            if (emblem.At >= 0f && !skipping)
+            {
+                yield return Title(art, aura, full ? 0.08f : 0.04f, made => title = made);
+                Text who = InkUi.Label(title.transform, "Who", under, 34, InkUi.Paper, TextAnchor.LowerLeft, true).Outlined();
+                InkUi.Pin(who.gameObject, 0f, 1f, 12, 6, 700, 50, 0f, 0f);
+                yield return Till(() => emblem.At >= emblem.Breaks + 0.45f || emblem.Over);
+                App.StartCoroutine(Fade(title, 0.2f));
+            }
+            yield return Till(() => emblem.Over);
+            App.StartCoroutine(Blaze(1f, 0.25f));
+            emblem.Leave();
+            Bare(false);
+            tally.Show(true);
+            Time.timeScale = Pace;
+            App.Stage.Aim(StageShot.Battle, 0f);
         }
 
         /// <summary>시간을 늦추고 먹띠 위로 얼굴과 초식 이름을 보인다. 합공과 동료의 절초가 함께 쓴다.</summary>

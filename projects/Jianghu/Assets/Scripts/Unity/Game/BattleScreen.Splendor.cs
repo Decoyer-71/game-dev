@@ -48,9 +48,9 @@ namespace Jianghu.Unity.Game
             Shader.SetGlobalFloat(DotRound, 1f);          // 크게 비추는 동안은 도트의 계단을 깎는다
             hud.HideCallout();
             Bare(true);
-            SchoolFilm own = heals ? null : SchoolFilm.Load(Root, App.HeroSelf);          // 제 칼을 담은 영상이 있으면 단 한 칼로 끝낸다(Single)
-            bool once = own != null;
-            SchoolFilm emblem = once ? null : SchoolFilm.Load(Root, used.Art.School);
+            SchoolFilm own = heals ? null : SchoolFilm.Load(Root, App.HeroSelf);          // 제 모습을 담은 영상이 있으면 문파의 것 대신 튼다
+            bool once = own != null && own.Whole;          // 단 한 칼로 끝낸다(Single)
+            SchoolFilm emblem = once ? null : own ?? SchoolFilm.Load(Root, used.Art.School);
 
             // 기를 끌어올리고, 무대가 꺼진다.
             Sound.Rehearse(App.HeroSelf);
@@ -236,7 +236,7 @@ namespace Jianghu.Unity.Game
                 yield return Till(() => film.At >= 2.05f);
             }
 
-            App.StartCoroutine(emblem.Play(full ? 0f : Mathf.Max(0f, emblem.Breaks - 0.5f), 5f, (full ? 1.1f : 1.35f) * Pace, full ? 0.32f : 0f, Skipped));
+            App.StartCoroutine(emblem.Play(full ? 0f : Mathf.Max(0f, emblem.Breaks - 0.5f), emblem.Length, (full ? 1.1f : 1.35f) * Pace, full ? 0.32f : 0f, Skipped));
             yield return Till(() => emblem.At >= (full ? 0.4f : 0f) || emblem.Over);
             CanvasGroup title = null;
             Sound.Play("blade_song", 0.8f, Lordly ? 0.8f : 1f, 0f);

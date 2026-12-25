@@ -8,7 +8,7 @@ namespace Jianghu.Unity.Game
 {
     /// <summary>
     /// 문파의 상징이 화면을 가득 채우는 짧은 영상. <c>Resources/Cutin/Schools/문파.mp4</c> 를 넣기만 하면 그 문파의 절초에 나온다.
-    /// 주인공의 모습 이름(<c>제천주인공.mp4</c>)으로 두면 그 사람이 제 칼로 끝내는 영상이 된다(<c>BattleScreen.Once</c>).
+    /// 주인공의 모습 이름(<c>주인공.mp4</c>)으로 두면 어느 문파의 무공을 쓰든 그 사람은 제 영상이 나온다. <c>한칼</c> 이라고 적은 것은 그 칼로 끝난다(<c>BattleScreen.Once</c>).
     /// 모두 같은 차례다 — 고요 다음에 터진다. 터지기 시작하는 자리(<see cref="Breaks"/>)는 <c>자리.txt</c> 에 적는다. 한 절초에 한 번, 처음부터 끝까지 끊지 않고 튼다.
     /// 소리는 영상과 한 몸으로 뽑혀 나온 것을 <c>문파.ogg</c> 로 떼어 나란히 튼다 — 영상에 묶어 두면 소리 장치를 기다리느라 그림까지 멈춘다.
     /// </summary>
@@ -27,6 +27,12 @@ namespace Jianghu.Unity.Game
 
         /// <summary>고요가 끝나고 터지기 시작하는 자리(영상의 초).</summary>
         public float Breaks { get; private set; } = 2.1f;
+
+        /// <summary>이 영상의 한 칼이 곧 절초의 전부인가(<c>자리.txt</c> 의 <c>한칼</c>). 은휴가 그렇다.</summary>
+        public bool Whole { get; private set; }
+
+        /// <summary>영상의 길이(초). 문파마다 다를 수 있다.</summary>
+        public float Length => (float)player.clip.length;
 
         private VideoPlayer player;
         private AudioSource voice;
@@ -98,6 +104,7 @@ namespace Jianghu.Unity.Game
                 if (cut < 0 || line.StartsWith("//") || line.Substring(0, cut).Trim() != school) continue;
                 string[] at = line.Substring(cut + 1).Trim().Split(' ');
                 Breaks = float.Parse(at[0], CultureInfo.InvariantCulture);
+                Whole = at.Length > 1 && at[1] == "한칼";
             }
         }
 
