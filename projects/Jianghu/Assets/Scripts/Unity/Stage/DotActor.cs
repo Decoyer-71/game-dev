@@ -37,6 +37,9 @@ namespace Jianghu.Unity.Stage
         private float motionLength;
         private bool playing;
 
+        /// <summary>착지 그림이 없는 사람이 도약의 뒤 절반으로 내려앉는 중이면 일어설 때(동작 길이에 견준 몫). ⚠ 도약을 처음부터 틀면 땅에 닿은 뒤 다시 뛰어오른다.</summary>
+        private float landUntil;
+
         public string Look { get; private set; }
 
         /// <summary>젖은 바닥에 비친 모습도 그린다.</summary>
@@ -159,7 +162,15 @@ namespace Jianghu.Unity.Stage
         /// <summary>절초의 몸짓을 한다. 끝나면 마지막 장으로 머문다 — 다른 동작을 시키거나 <see cref="Ease"/> 하면 풀린다.</summary>
         internal void Perform(DotAct wanted, float seconds, float skip = 0f)
         {
-            if (!Can(wanted)) { Play(DotActs.Instead(wanted), seconds); return; }
+            if (!Can(wanted))
+            {
+                Play(DotActs.Instead(wanted), seconds);
+                if (wanted != DotAct.Land) return;
+                landUntil = Mathf.Max(0.72f, skip + 0.42f);
+                clock = seconds * skip;
+                Draw();
+                return;
+            }
             acting = true;
             act = wanted;
             actLength = Mathf.Max(0.01f, seconds);
@@ -270,6 +281,7 @@ namespace Jianghu.Unity.Stage
         public void Play(DotMotion wanted, float seconds)
         {
             acting = false;
+            landUntil = 0f;
             motion = wanted;
             motionLength = seconds;
             clock = 0f;
@@ -364,7 +376,7 @@ namespace Jianghu.Unity.Stage
                 ghostAt = ghostGap;
                 DotGhost.Leave(body, mesh, block, ghostTint, 0.2f);
             }
-            if (playing && clock >= motionLength) { playing = false; clock = 0f; }
+            if (playing && clock >= motionLength * (landUntil > 0f ? landUntil : 1f)) { playing = false; clock = 0f; }
             Draw();
         }
 
@@ -378,7 +390,8 @@ namespace Jianghu.Unity.Stage
             bool walking = shown == DotMotion.Walk;
             if (!playing && toward != DotMotion.Walk && (walking || shown == DotMotion.Stand) && DotSheet.Has(sheet, toward)) shown = toward;
             int frames = DotSheet.FramesOf(shown), frame = 0, sink = 0;
-            if (playing) frame = Mathf.Min(frames - 1, (int)(clock / Mathf.Max(0.01f, motionLength) * frames));
+            if (playing && landUntil > 0f && shown == DotMotion.Leap) frame = DotActs.FrameAt(DotAct.Land, clock / motionLength) == 0 ? frames - 3 : frames - 1;      // 웅크려 떨어지다 땅을 짚는다
+            else if (playing) frame = Mathf.Min(frames - 1, (int)(clock / Mathf.Max(0.01f, motionLength) * frames));
             else if (walking) frame = (int)(clock * Hurry / WalkSeconds * frames) % frames;
             else if (shown == DotMotion.Hurt) frame = frames - 1;
             else if (shown != DotMotion.Down)
