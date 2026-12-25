@@ -38,6 +38,23 @@ namespace Jianghu.Tests.Combat
             Assert.AreEqual(LiveBattlePhase.Crisis, battle.Phase);
         }
 
+        [TestCase(Surprise.Ours, "나")]
+        [TestCase(Surprise.Theirs, "적")]
+        public void 기습당한_쪽은_첫_바퀴에_움직이지_못한다(Surprise how, string first)
+        {
+            for (uint seed = 1; seed < 12; seed++)
+            {
+                CombatResolver.LiveBattle battle = Start(seed, "벌중도법", 99, 2, FullSet);
+                int whole = battle.FoeHealth(0);
+                battle.Catch(how);
+                Assert.AreEqual(how == Surprise.Ours, battle.FoeHealth(0) < whole, "먼저 맞은 적만 상처를 입고 시작한다.");
+                while (battle.Round <= 1 && !battle.IsOver)
+                    foreach (CombatLogEntry entry in battle.Step())
+                        if (battle.Round <= 1 && entry.Kind == CombatLogKind.Action) StringAssert.StartsWith(first, entry.ActorName);
+                Assert.Throws<System.InvalidOperationException>(() => battle.Catch(how));
+            }
+        }
+
         [Test]
         public void 장검은_첫_차례에_바로_뽑고_한_차례씩_걸러_벤다()
         {

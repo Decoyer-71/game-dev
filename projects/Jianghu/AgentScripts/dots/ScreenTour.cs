@@ -2,6 +2,7 @@ using Jianghu.Core.Martial;
 // 저장을 이어서 단추를 차례로 누르고, 적어 준 자리에서 찍는다. Play 를 막 켠 표지에서 실행한다.
 // 실행:  unity command script run --file AgentScripts/dots/ScreenTour.cs --entry ScreenTour.Run --args '["<폴더>","Continue|~2|Arts|#무공|Back"]' --timeout 100
 // 걸음:  단추 이름(앞부분만 맞아도 된다) 누르기 · "#이름" 찍기 · "~초" 기다리기 · "@x z" 그 자리로 옮겨 서기 · "?이름" 있으면 누르기 · "^" 이야기를 넘겨 마을로 · "!이름 초" 0.25초마다 이어 찍기
+//        "<F" 는 그 글쇠를 누른다.
 //        "*기세" 는 싸우는 중에 기세를 가득 채운다(절초를 바로 찍는다).
 //        "*동료기세" 는 동료의 기세를 채우고, "*살초" 는 적이 다음 차례에 살초를 쓰게 한다.
 //        "*걸기 3,1" 은 적마다 상태이상을 건다(번호는 StatusEffectKind).
@@ -131,6 +132,12 @@ public static class ScreenTour
         {
             string rest = step.Length > 1 ? step.Substring(1) : "";
             if (step[0] == '#') { await Shot(folder, rest); continue; }
+            if (step[0] == '<')      // "<글쇠" — 자판을 한 번 누른 것으로 친다(F · Escape …)
+            {
+                System.AppDomain.CurrentDomain.GetAssemblies().Select(a => a.GetType("Jianghu.Unity.Game.Press")).First(t => t != null).GetField("Tapped").SetValue(null, System.Enum.Parse(typeof(KeyCode), rest));
+                await Task.Delay(30);
+                continue;
+            }
             if (step[0] == '~') { await Task.Delay((int)(float.Parse(rest) * 1000)); continue; }
             if (step[0] == '!')
             {
@@ -222,7 +229,7 @@ public static class ScreenTour
                 else
                 {
                     var state = (JourneyState)app.GetType().GetProperty("State").GetValue(app);
-                    if (w[0] == "심득") state.EarnLore(int.Parse(w[1])); else if (w[0] == "깨달음") state.Awaken(int.Parse(w[1]));
+                    if (w[0] == "심득") state.EarnLore(int.Parse(w[1])); else if (w[0] == "은전") state.EarnSilver(int.Parse(w[1])); else if (w[0] == "깨달음") state.Awaken(int.Parse(w[1]));
                     else foreach (MartialArt art in MartialArtCatalog.All) if (art.Name == w[0]) state.Equip(state.Find(art.Name) ?? state.Learn(art, int.Parse(w[1])));      // "*무공 익힌횟수" — 익혀서 찬다
                 }
                 continue;

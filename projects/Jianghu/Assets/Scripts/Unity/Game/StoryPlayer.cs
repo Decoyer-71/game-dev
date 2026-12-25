@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using Jianghu.Core.Combat;
 using Jianghu.Core.Journey;
 using Jianghu.Unity.Stage;
 using UnityEngine;
@@ -77,8 +78,12 @@ namespace Jianghu.Unity.Game
         /// <summary>무대에 선 주인공의 차림. 이야기가 옷을 갈아입히면 이것이 갈아입기 전이다.</summary>
         private string dressed;
 
+        /// <summary>땅에서 먼저 친 쪽. 있으면 말을 나누지 않고 바로 싸움으로 들어간다.</summary>
+        public Surprise Surprise { get; set; }
+
         public IEnumerator Run()
         {
+            if (Surprise != Surprise.None) runner.Clash(Surprise);
             var talk = new TalkBox(app);
             SetStage();
             if (!inField) foreach (string who in waiting) Join(who, app.Library.People[who].Look);     // 거리에서 보고 다가간 사람은 이미 거기 있다
@@ -87,7 +92,7 @@ namespace Jianghu.Unity.Game
             if (inField && scene.Prop.Length > 0)
             {
                 bool chest = scene.Prop == "chest";
-                if (chest) view.Thing("chest_open", scene.At.Value, 1.2f);
+                if (chest) view.Swap(scene, "chest_open", 1.2f);
                 Sound.Play(chest ? "chest" : "pick");
             }
             yield return app.Uncover();
@@ -171,7 +176,7 @@ namespace Jianghu.Unity.Game
                         // 이야기하던 자리에서 그대로 붙는 싸움은 막을 내리지 않는다. 아무도 없던 길에서 맞닥뜨린 싸움만 양쪽이 들어선다.
                         talk.Show(false);
                         app.Announce(runner.TakeNotices());
-                        var order = new OrderScreen(app, runner.Foes, runner.FoeLooks, runner.Together);
+                        var order = new OrderScreen(app, runner.Foes, runner.FoeLooks, runner.Together, null, runner.Surprise);
                         yield return order.Run();
                         order.Close();
                         Dictionary<string, Vector3> present = Present();
@@ -241,7 +246,8 @@ namespace Jianghu.Unity.Game
             beside.Clear();
             risen.Clear();
             eastward.Clear();
-            heard = null;
+            heard = last = null;
+            pair = default;
             if (inField)
             {
                 dressed = app.HeroFace;
@@ -282,7 +288,7 @@ namespace Jianghu.Unity.Game
                     if (!walkers.Contains(who) && !gone.Contains(who) && !cues.Exists(c => c.Act == StoryAct.Enter && c.Who == who)) Join(who, LookOf(who));
             foreach (StoryCue cue in cues)
             {
-                if (walkers.Contains(cue.Who) || walkers.Contains(cue.Detail) || (cue.Act == StoryAct.Stroll && walkers.Count > 0)) late.Add(cue);
+                if (walkers.Contains(cue.Who) || walkers.Contains(cue.Detail) || (cue.Act == StoryAct.Stroll && walkers.Count > 0) || cue.Detail == "수련") late.Add(cue);
                 else yield return Act(cue, false);
             }
             if (walkers.Contains(Me) && cast.TryGetValue(Me, out DotActor hero) && hero != null) hero.transform.position += Vector3.left * Offstage;
@@ -353,7 +359,7 @@ namespace Jianghu.Unity.Game
         }
 
         private static bool Moves(StoryCue cue) =>
-            cue.Act == StoryAct.Enter || cue.Act == StoryAct.Leave || cue.Act == StoryAct.Approach || cue.Act == StoryAct.Stroll || cue.Pose == StoryPose.Gone;
+            cue.Act == StoryAct.Enter || cue.Act == StoryAct.Leave || cue.Act == StoryAct.Approach || cue.Act == StoryAct.Stroll || cue.Pose == StoryPose.Gone || cue.Detail == "수련";
 
         /// <summary>의자와 상이 갑자기 나타나는 일인가. 이미 앉은 사람의 손짓은 아니다.</summary>
         private bool Sets(StoryCue cue)
@@ -383,13 +389,22 @@ namespace Jianghu.Unity.Game
                     }
                     Sit(cue.Who, cue.Detail);
                     break;
-                case StoryAct.Gesture: if (Blow(cue.Who, cue.Detail)) { float hold = struck ? 0.28f : 0.6f; struck = false; if (seen) yield return new WaitForSeconds(hold); } else Gesture(cue.Who, cue.Detail); break;
+                case StoryAct.Gesture:
+                    if (cue.Detail == "수련") { if (seen && inField && cue.Who == Me) yield return view.Practise(); break; }
+                    if (Blow(cue.Who, cue.Detail)) { float hold = struck ? 0.28f : 0.6f; struck = false; if (seen) yield return new WaitForSeconds(hold); } else Gesture(cue.Who, cue.Detail); break;
                 case StoryAct.Place: Lay(cue.Who, cue.Detail); break;
                 case StoryAct.Clear: ClearProps(cue.Who); break;
                 case StoryAct.Approach: yield return Approach(cue.Who, cue.Detail, seen); break;
                 case StoryAct.Stroll: yield return Stroll(cue.Detail != "왼쪽", seen); break;
                 case StoryAct.Face:
-                    if (Placed(cue.Who) is DotActor turning) { Face(turning, cue.Detail != "왼쪽"); steady.Add(cue.Who); steadyScene = runner.SceneName; }
+                    if (app.Library.People.ContainsKey(cue.Detail))
+                    {
+                        if (Placed(cue.Who) == null || Placed(cue.Detail) == null) break;
+                        Pair(cue.Who, cue.Detail);
+                        Toward(cue.Who, cue.Detail);
+                        if (pair.a != null) Toward(cue.Detail, cue.Who);
+                    }
+                    else if (Placed(cue.Who) is DotActor turning) { Face(turning, cue.Detail != "왼쪽"); steady.Add(cue.Who); steadyScene = runner.SceneName; }
                     break;
                 default:
                     if (cue.Pose == StoryPose.Gone) { yield return Leave(cue.Who, null, seen); break; }
@@ -422,10 +437,25 @@ namespace Jianghu.Unity.Game
             foreach (string who in cast.Keys) facing |= who != Me && !beside.Contains(who);
             if (speaker != Me && !(facing && beside.Contains(speaker))) heard = speaker;
             if (facing && beside.Contains(speaker)) return;                  // 등 뒤의 사람이 말한다고 상대에게 등을 돌리지 않는다
+            if (pair.a != null && (pairScene != runner.SceneName || speaker == Me && Paired(last))) { if (Paired(last)) heard = last; pair = default; }        // 끼어들었다
+            last = speaker;
+            if (Paired(speaker)) { Toward(pair.a, pair.b); Toward(pair.b, pair.a); return; }
             string other = speaker == Me ? Listener() : Me;
             if (other == null) return;
             Toward(speaker, other);
             Toward(other, speaker);
+        }
+
+        /// <summary>저희끼리 이야기하는 두 사람. 둘은 주인공이 아니라 서로를 본다. 주인공이 둘 가운데 하나의 말에 답하면 풀린다.</summary>
+        private (string a, string b) pair;
+        private string last, pairScene;
+
+        private bool Paired(string who) => who != null && (pair.a == who || pair.b == who);
+
+        private void Pair(string a, string b)
+        {
+            pair = a == Me || b == Me || !app.Library.People.ContainsKey(b) ? default : (a, b);
+            pairScene = runner.SceneName;
         }
 
         private string Listener()
@@ -629,7 +659,7 @@ namespace Jianghu.Unity.Game
         /// <summary>이야기가 놓는 물건 — 말, 모델, 높이(m).</summary>
         private static readonly Dictionary<string, (string model, float tall)> Props = new Dictionary<string, (string, float)>
         {
-            { "밥상", ("feast_table", 1.05f) }, { "찻상", ("tea_table", 0.95f) }, { "술상", ("wine_table", 1.05f) }, { "낮은 찻상", ("low_tea_table", 0.6f) }, { "장부", ("ledgers", 0.5f) }, { "모닥불", ("campfire", 1.2f) },
+            { "밥상", ("feast_table", 1.05f) }, { "찻상", ("tea_table", 0.95f) }, { "술상", ("wine_table", 1.05f) }, { "낮은 찻상", ("low_tea_table", 0.6f) }, { "장부", ("ledgers", 0.5f) }, { "모닥불", ("campfire", 1.2f) }, { "무덤", ("grave_blank", 1.9f) },
         };
 
         /// <summary>눕는 자리 — 말, 모델, 높이(m), 등이 닿는 높이(m). 사람의 바로 뒤에 놓이고 그 사람이 그 위에 눕는다.</summary>
@@ -775,6 +805,7 @@ namespace Jianghu.Unity.Game
             if (actor == null || other == null || inField) yield break;
             Stand(who, actor);
             beside.Remove(who);
+            if (to != Me && who != Me || Paired(who) || Paired(to)) Pair(who, to);
             float side = actor.transform.position.x < other.transform.position.x ? -1f : 1f;
             Vector3 spot = new Vector3(other.transform.position.x + side * (other.Rest == DotMotion.Down ? 1.6f : 0.95f), 0f, actor.transform.position.z);
             GiveWay(actor, other, spot.x, side, seen);

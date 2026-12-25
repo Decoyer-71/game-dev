@@ -16,7 +16,7 @@ namespace Jianghu.Unity.Game
         public static DayDial Build(Transform parent)
         {
             GameObject go = InkUi.Group(parent, "Dial");
-            InkUi.Pin(go, 1f, 0f, -20, 16, Size, Size, 1f, 0f);
+            InkUi.Pin(go, 1f, 0f, -14, 12, Size, Size, 1f, 0f).localScale = Vector3.one * 0.68f;
             var dial = go.AddComponent<DayDial>();
             Image plate = InkUi.Panel(go.transform, "Plate", 0.9f, Cut.Blade);
             plate.raycastTarget = false;

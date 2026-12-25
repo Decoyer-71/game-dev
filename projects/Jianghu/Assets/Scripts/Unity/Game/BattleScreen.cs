@@ -178,6 +178,7 @@ namespace Jianghu.Unity.Game
             yield return App.Uncover(0.3f);
             while (arriving > 0) yield return null;
             yield return Wait(0.2f);
+            yield return Ambushed();
             FormationBanner.Show(Root, battle);       // 켜진 세트를 알린다. 첫 초식의 이름과 겹치지 않게 먼저 부른다
             App.StartCoroutine(Listen());
 
@@ -203,6 +204,31 @@ namespace Jianghu.Unity.Game
             Score.Hush();
             yield return won ? Triumph() : Ruin();
             App.Stage.Dusk(0f, 0.6f);
+        }
+
+        /// <summary>땅에서 먼저 친 쪽을 큰 글자로 알린다. 허를 찔린 쪽은 번쩍이고 움츠린다.</summary>
+        private IEnumerator Ambushed()
+        {
+            if (battle.Surprise == Surprise.None) yield break;
+            bool ours = battle.Surprise == Surprise.Ours;
+            foreach (Side side in sides.Values)
+                if (side.Ours != ours) { side.Actor.Play(DotMotion.Hurt, 0.7f); side.Actor.Flash(new Color(1f, 0.3f, 0.2f), 1f); }
+            Sound.Play("hit_heavy", 0.8f);
+            App.Stage.Shake(0.1f);
+            GameObject sign = InkUi.Group(Root, "Surprise");
+            InkUi.Pin(sign, 0.5f, 0.5f, 0, 285, 900, 200);
+            var veil = sign.AddComponent<CanvasGroup>();
+            Text word = InkUi.Label(sign.transform, "Word", ours ? "기습 성공" : "기습당함", 92, ours ? InkUi.Gold : new Color(1f, 0.36f, 0.28f), TextAnchor.MiddleCenter, true).Outlined();
+            InkUi.Place(word.gameObject, 0, 0, 1, 1, 0, 50, 0, 0);
+            Text rule = InkUi.Label(sign.transform, "Rule", ours ? "적의 첫 차례 상실" : "우리 편의 첫 차례 상실", 30, InkUi.Paper, TextAnchor.MiddleCenter, true).Outlined();
+            InkUi.Pin(rule.gameObject, 0.5f, 0f, 0, 0, 600, 46, 0.5f, 0f);
+            for (float t = 0f; t < 1.25f; t += Tick.Step)
+            {
+                word.transform.localScale = Vector3.one * (1f + 0.7f * Mathf.Pow(Mathf.Clamp01(1f - t / 0.16f), 2f));
+                veil.alpha = Mathf.Clamp01((1.25f - t) / 0.25f);
+                yield return null;
+            }
+            Object.Destroy(sign);
         }
 
         /// <summary>절초 글쇠는 언제 눌러도 받는다. 누가 움직이는 중이면 그 동작이 끝나자마자 나간다.</summary>
@@ -722,12 +748,7 @@ namespace Jianghu.Unity.Game
             DotSpell menace = DotSpell.Cast("menace", foe.Actor.Chest, 4.2f, false, new Color(2.4f, 1f, 0.9f), 0.9f, true, -0.1f);
             yield return App.Stage.Mute(1f, 0.35f);
 
-            yield return GuideCard.Once(App, "살초", "살초 대응",
-                (Glyph.Guard, "방어", "빠른 초식의 답. 내공을 익혔어야 온전한 효과"),
-                (Glyph.Dodge, "회피", "무겁거나 곧은 초식의 답. 경공을 익혔어야 온전한 효과"),
-                (Glyph.Parry, "반격", "속이거나 휘어 오는 초식의 답. 내 초식으로 되받아치기"),
-                (Glyph.Look, "이름 읽기", "무공 이름의 글자가 곧 단서. 한 번 겪은 글자는 금빛으로 뜻 표시"),
-                (Glyph.Day, "제한 시간", "가운데 원이 한 바퀴 돌 때까지. 고르지 못하면 그대로 피격"));
+            yield return CrisisGuide.Once(App, art);
             ShowTags(false);
             var panel = new CrisisPanel(Root, App.State, battle, foe.Actor.Look, Answers);
             int threatened = battle.CrisisAllyIndex, choices = Answers.Length + (threatened >= 0 ? 1 : 0);          // 넷째 칸은 받을 사람을 바꾼다

@@ -82,6 +82,20 @@ namespace Jianghu.Tests
         }
 
         [Test]
+        public void 모으는_걸음은_지금까지_모은_수를_적는다()
+        {
+            StoryLibrary library = Small();
+            var state = new JourneyState("무명", "마당", 3u);
+            state.SetMark("뒷산_소문", 1);
+            Quest quest = library.Quests[0];
+            Assert.AreEqual("뒷산으로 (0/2)", quest.Now(state).TextFor(state));
+            state.Gain(library.Goods["약초"], 1);
+            Assert.AreEqual("뒷산으로 (1/2)", quest.Now(state).TextFor(state));
+            state.Gain(library.Goods["약초"], 1);
+            Assert.AreEqual("약초를 갖고 노인에게", quest.Now(state).TextFor(state));
+        }
+
+        [Test]
         public void 약은_내상을_달래고_줄어든다()
         {
             StoryLibrary library = Small();

@@ -20,10 +20,13 @@ namespace Jianghu.Unity.Game
         private static readonly Color Soft = new Color(1f, 0.42f, 0.36f);
 
         private readonly Image[] glows = new Image[3];
+
+        /// <summary>시범이 지금 보여 주는 줄의 바탕 — 약한 형의 줄과 막는 형의 줄.</summary>
+        private readonly Image[] openings = new Image[3], walls = new Image[3];
         private readonly Transform demo;
         private readonly RectTransform hero, foe, hint;
         private readonly RawImage stanceIcon;
-        private readonly Text stanceWord, verdict, percent;
+        private readonly Text stanceWord, verdict, percent, lesson;
         private bool done;
         private Vector2 foeHome, heroHome;
 
@@ -55,8 +58,10 @@ namespace Jianghu.Unity.Game
             InkUi.Pin(stanceWord.gameObject, 0f, 0f, StageWide - 126, 304, 130, 48, 0f, 0f);
             verdict = InkUi.Label(demo, "Verdict", "", 40, InkUi.Gold, TextAnchor.MiddleCenter, true).Outlined();
             InkUi.Pin(verdict.gameObject, 0f, 0f, StageWide * 0.5f, 384, 460, 56, 0.5f, 0f);
+            lesson = InkUi.Label(demo, "Lesson", "", 27, InkUi.Paper, TextAnchor.MiddleCenter, true).Outlined();
+            InkUi.Pin(lesson.gameObject, 0f, 0f, StageWide * 0.5f, 66, 490, 40, 0.5f, 0f);
             percent = InkUi.Label(demo, "Percent", "", 34, InkUi.Paper, TextAnchor.MiddleCenter, true).Outlined();
-            InkUi.Pin(percent.gameObject, 0f, 0f, StageWide * 0.5f, 28, 460, 48, 0.5f, 0f);
+            InkUi.Pin(percent.gameObject, 0f, 0f, StageWide * 0.5f, 14, 460, 48, 0.5f, 0f);
             hint = InkUi.Group(demo, "Flying").GetComponent<RectTransform>();
             InkUi.Pin(hint.gameObject, 0f, 0f, 0, 0, 110, 44);
 
@@ -80,6 +85,8 @@ namespace Jianghu.Unity.Game
             Text word = InkUi.Label(row, "Word", StanceRule.NameOf(stance), 26, tone, TextAnchor.MiddleCenter, true);
             InkUi.Pin(word.gameObject, 0f, 0f, 62, 8, 130, 36, 0.5f, 0f);
 
+            openings[index] = Band(row, 94f, Soft);
+            walls[index] = Band(row, 50f, new Color(0.62f, 0.66f, 0.74f));
             float x = Chips(row, StanceRule.FormsAgainst(stance), 140, 98);
             x = Say(row, "초식에", x + 2, 96, 26, InkUi.Paper);
             x = Say(row, "약함", x + 8, 96, 30, Soft);
@@ -90,8 +97,37 @@ namespace Jianghu.Unity.Game
 
             var mine = new List<string>();
             foreach (LearnedArt art in App.State.Arts) if (art.Art.Kind == ArtKind.Attack && StanceRule.StrongAgainst(art.Art) == stance && mine.Count < 3) mine.Add(art.Art.Name);
-            x = Say(row, "내 무공", 142, 10, 22, InkUi.Faint);
-            Say(row, mine.Count > 0 ? string.Join(" · ", mine) : "통하는 것 없음", x + 14, 10, 22, mine.Count > 0 ? InkUi.Jade : InkUi.Faint);
+            x = Say(row, "쓸 무공", 142, 8, 25, InkUi.Gold);
+            Say(row, mine.Count > 0 ? string.Join(" · ", mine) : "아직 없음", x + 14, 8, 27, mine.Count > 0 ? InkUi.Paper : InkUi.Faint);
+        }
+
+        /// <summary>줄 뒤에 까는 바탕. 시범이 그 줄을 보일 때만 밝다.</summary>
+        private static Image Band(Transform row, float y, Color tone)
+        {
+            Image band = InkUi.Fill(row, "Band", new Color(tone.r, tone.g, tone.b, 0f));
+            InkUi.Pin(band.gameObject, 0f, 0f, 128, y, 664, 42, 0f, 0f);
+            Image edge = InkUi.Fill(band.transform, "Edge", tone);
+            InkUi.Place(edge.gameObject, 0, 0, 0, 1, 0, 0, -6, 0);
+            edge.enabled = false;
+            return band;
+        }
+
+        /// <summary>시범이 보이는 줄을 밝힌다. 맞는 순간(<paramref name="now"/>)에 더 밝다.</summary>
+        private void Mark(int row, bool strong, float now)
+        {
+            for (int i = 0; i < openings.Length; i++)
+            {
+                Lit(openings[i], i == row && strong, now);
+                Lit(walls[i], i == row && !strong, now);
+            }
+        }
+
+        private static void Lit(Image band, bool on, float now)
+        {
+            Color c = band.color;
+            c.a = on ? 0.24f + 0.34f * now : 0f;
+            band.color = c;
+            band.transform.GetChild(0).GetComponent<Image>().enabled = on;
         }
 
         private static void Tips(Transform card)
@@ -146,6 +182,9 @@ namespace Jianghu.Unity.Game
                 stanceIcon.color = stanceWord.color = tone;
                 stanceWord.text = StanceRule.NameOf(stance);
                 verdict.text = percent.text = "";
+                lesson.text = StanceRule.NameOf(stance) + "에는 " + form + " 초식" + (strong ? "" : " 금물");
+                lesson.color = strong ? InkUi.Gold : InkUi.Faint;
+                Mark(row, strong, 0f);
                 for (int i = 0; i < glows.Length; i++) { Color c = glows[i].color; c.a = i == row ? 0.09f : 0f; glows[i].color = c; }
 
                 UiFactory.Clear(hint);
@@ -174,6 +213,7 @@ namespace Jianghu.Unity.Game
                 for (float t = 0f; t < 0.5f; t += Tick.Step)
                 {
                     float p = t / 0.5f, back = Mathf.Pow(1f - p, 2f);
+                    Mark(row, strong, back);
                     foe.anchoredPosition = foeHome + new Vector2(push * back + (strong ? Mathf.Sin(t * 70f) * 7f * back : 0f), 0f);
                     hero.anchoredPosition = heroHome + Vector2.right * 26f * back;
                     verdict.transform.localScale = percent.transform.localScale = Vector3.one * (1f + (strong ? 0.6f : 0.15f) * Mathf.Clamp01(1f - t / 0.14f));

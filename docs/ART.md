@@ -194,6 +194,8 @@ GPT 는 **동작마다 그림 한 장**을 낸다. Claude 가 `AgentScripts/dots
 
 `Resources/Gear/<그림>.png` 한 점에 한 장. GPT 가 4×4 로 그린 판(`ArtDrafts/raw/gear/gear_1~4.png`)을 `python AgentScripts/dots/cut_gear.py ArtDrafts/raw/gear` 가 자른다. 장비의 이름과 그림 이름이 다르면 `Story/items.txt` 의 `그림:` 에 적는다. 등급의 빛깔 · 패 · 능력 줄은 `Game/GearView.cs` 한 곳이 정하고 장비 · 가게 · 만상비 · 전리품 화면이 함께 쓴다.
 
+소지품 물건은 `Resources/Goods/<물건 이름>.png` 다. 이름만 맞으면 소지품과 선물 화면에 저절로 나온다. 같은 스크립트의 `goods` 모드가 자른다.
+
 특성 문양은 `Resources/Traits/<특성 이름>.png`. GPT 가 4×4 판(`ArtDrafts/raw/trait/trait_1~2.png`)으로 그리고 `python AgentScripts/dots/cut_gear.py ArtDrafts/raw/trait traits` 가 자른다. 새 특성을 적으면 문양도 하나 그린다. 카드는 `Game/GrowthView.cs`.
 
 흉상을 도트로 옮기면 **눈의 흰자가 살빛에 묻히기 쉽다**(위지헌 · 강운, 2026-12-24 사용자 발견). 새 흉상은 눈을 크게 열어 보고, 묻힌 칸은 `AgentScripts/dots/fix_eye.py` 에 적어 칠한다.

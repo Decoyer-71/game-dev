@@ -271,7 +271,7 @@ namespace Jianghu.Core.Combat
                 var seen = new List<int>();
                 foreach (Fighter opener in openers) if (!opener.IsDown && seen.Count < count) seen.Add(NumberOf(opener));
                 for (int i = next; i < queue.Count && seen.Count < count; i++)
-                    if (!queue[i].Actor.IsDown) seen.Add(NumberOf(queue[i].Actor));
+                    if (!queue[i].Actor.IsDown && !IsCaught(queue[i].Actor)) seen.Add(NumberOf(queue[i].Actor));
                 var standing = new List<Fighter>();
                 foreach (Fighter mine in heroSide) if (!mine.IsDown) standing.Add(mine);
                 foreach (Fighter foe in foes) if (!foe.IsDown) standing.Add(foe);
@@ -280,6 +280,7 @@ namespace Jianghu.Core.Combat
                 for (int i = 1; i < standing.Count; i++)
                     for (int k = i; k > 0 && standing[k].Def.Initiative > standing[k - 1].Def.Initiative; k--)
                         (standing[k], standing[k - 1]) = (standing[k - 1], standing[k]);
+                if (Round == 0 && Surprise != Surprise.None) foreach (Fighter first in standing) if (!IsCaught(first) && seen.Count < count) seen.Add(NumberOf(first));
                 for (int i = 0; seen.Count < count; i++) seen.Add(NumberOf(standing[i % standing.Count]));
                 return seen;
             }
@@ -443,7 +444,7 @@ namespace Jianghu.Core.Combat
                     while (next < queue.Count)
                     {
                         Fighter actor = queue[next++].Actor;
-                        if (!actor.IsDown) return actor;
+                        if (!actor.IsDown && !IsCaught(actor)) return actor;
                     }
 
                     if (Round >= MaxRounds) return null;

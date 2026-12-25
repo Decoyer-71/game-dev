@@ -20,6 +20,10 @@ namespace Jianghu.Core.Journey
         /// <summary>조건이 읽는 기억의 이름들. 아무도 남기지 않는 이름을 검사로 잡는 데 쓴다.</summary>
         public IReadOnlyList<string> MarksRead { get; }
 
+        /// <summary>둘 넘게 모아야 하는 조건(<c>찾은_닭>=3</c>)이면 지금 센 수와 모아야 할 수. 일지가 (1/3) 로 보인다.</summary>
+        internal Func<JourneyState, int> Counter { get; private set; }
+        internal int Goal { get; private set; }
+
         private StoryCondition(List<Func<JourneyState, bool>> tests, List<string> marks)
         {
             this.tests = tests;
@@ -58,6 +62,8 @@ namespace Jianghu.Core.Journey
 
             var tests = new List<Func<JourneyState, bool>>();
             var marks = new List<string>();
+            Func<JourneyState, int> counter = null;
+            int goal = 0;
             foreach (string part in parts)
             {
                 Match match = Compare.Match(part);
@@ -89,8 +95,9 @@ namespace Jianghu.Core.Journey
                 Func<JourneyState, int> read = Reader(left);
                 if (read == null) { marks.Add(left); read = s => s.MarkOf(left); }
                 tests.Add(s => Holds(read(s), op, number));
+                if (op == ">=" && number > 1) { counter = read; goal = number; }
             }
-            return new StoryCondition(tests, marks);
+            return new StoryCondition(tests, marks) { Counter = counter, Goal = goal };
         }
 
         private static Func<JourneyState, int> Reader(string name)

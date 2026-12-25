@@ -152,7 +152,7 @@ namespace Jianghu.Unity.Game
             Quest.Step step = open.Now(state);
             if (step != null)
             {
-                Text now = InkUi.Label(detail, "Now", "◆ " + step.Text + (step.PlaceName.Length > 0 ? "\n     " + step.PlaceName : ""), 28, InkUi.Moss, TextAnchor.UpperLeft, true);
+                Text now = InkUi.Label(detail, "Now", "◆ " + step.TextFor(state) + (step.PlaceName.Length > 0 ? "\n     " + step.PlaceName : ""), 28, InkUi.Moss, TextAnchor.UpperLeft, true);
                 InkUi.Place(now.gameObject, 0, 0, 1, 1, 44, 0, 40, 320);
             }
             Button follow = InkUi.Button(detail, "Follow", open == tracked ? "추적 중" : "추적", 26, () => { Follow(App, open); Refresh(); }, true);

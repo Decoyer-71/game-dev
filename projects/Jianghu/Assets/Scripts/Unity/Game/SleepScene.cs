@@ -4,12 +4,12 @@ using UnityEngine.UI;
 
 namespace Jianghu.Unity.Game
 {
-    /// <summary>하룻밤. 누워 숨 쉬고, 창이 밝고, 일어나 기지개를 켠다. 누르면 바로 아침이다.</summary>
+    /// <summary>하룻밤. 누워 숨 쉬고, 창이 밝고, 몸을 일으켜 걸터앉았다가 기지개를 켠다. 누르면 바로 아침이다.</summary>
     internal sealed class SleepScene : GameScreen
     {
         /// <summary>일어나는 그림의 칸 — 일어나 앉음 · 걸터앉음 · 기지개. bake_people.py 의 rise 와 같은 값이다.</summary>
         private const int Risings = 3, Lyings = 2;
-        private const float RiseWide = 200f, RiseTall = 232f, RiseSeat = 48f, NapWide = 172f, Length = 500f;
+        private const float RiseWide = 200f, RiseTall = 232f, RiseSeat = 48f, NapWide = 172f, Length = 400f;          // 문보다 큰 사람이 되지 않게 방의 문 높이에 맞춘 몸 길이
 
         private readonly RawImage morning, body;
         private readonly Texture2D lying, rising;
@@ -22,7 +22,7 @@ namespace Jianghu.Unity.Game
             string where = inn ? "room" : "camp";
             this.inn = inn;
             mat = inn ? 0.396f : 0.350f;            // 잠자리의 높이(아래에서)
-            pillow = inn ? 0.446f : 0.478f;         // 머리가 베개에 놓이는 몸 가운데
+            pillow = inn ? 0.416f : 0.448f;         // 머리가 베개에 놓이는 몸 가운데
             veil = Root.gameObject.AddComponent<CanvasGroup>();
             InkUi.Place(InkUi.Fill(Root, "Dark", Color.black, true).gameObject, 0, 0, 1, 1);
             Full(where + "_night");
@@ -33,7 +33,49 @@ namespace Jianghu.Unity.Game
             body = InkUi.Picture(Root, "Body", lying);
             body.enabled = lying != null && rising != null;
             Pose(0);
+            wink = InkUi.Fill(Root, "Wink", new Color(0f, 0f, 0f, 0f)).GetComponent<Image>();
+            InkUi.Place(wink.gameObject, 0, 0, 1, 1);
         }
+
+        private readonly Image wink;
+
+        /// <summary>숨. 가슴이 오르내리듯 몸이 아주 조금 늘었다 준다.</summary>
+        private void Breathe(float clock, float deep, float pace) => body.rectTransform.localScale = new Vector3(1f, 1f + deep * 0.5f * (1f - Mathf.Cos(clock * pace)), 1f);
+
+        /// <summary>눈을 한 번 감았다 뜨는 사이에 자세가 바뀐다.</summary>
+        private IEnumerator Blink(int pose)
+        {
+            const float Shut = 0.13f;
+            for (float t = 0f; t < Shut; t += Tick.Step) { wink.color = new Color(0f, 0f, 0f, t / Shut); yield return null; }
+            wink.color = Color.black;
+            Pose(pose);
+            yield return null;
+            for (float t = 0f; t < Shut * 2f; t += Tick.Step) { wink.color = new Color(0f, 0f, 0f, 1f - t / (Shut * 2f)); yield return null; }
+            wink.color = new Color(0f, 0f, 0f, 0f);
+        }
+
+        /// <summary>몸을 일으킨다. 움츠렸다가 조금 넘치게 펴고 제 키로 돌아온다.</summary>
+        private IEnumerator Rise(int pose, float low, float seconds)
+        {
+            for (float t = 0f; t < 0.1f; t += Tick.Step) { body.rectTransform.localScale = new Vector3(1f, 1f - (1f - low) * 0.4f * (t / 0.1f), 1f); yield return null; }
+            Pose(pose);
+            for (float t = 0f; t < seconds; t += Tick.Step)
+            {
+                float k = t / seconds, spring = 1f - Mathf.Exp(-6f * k) * Mathf.Cos(k * 7.5f);
+                body.rectTransform.localScale = new Vector3(1f, Mathf.LerpUnclamped(low, 1f, spring), 1f);
+                yield return null;
+            }
+            body.rectTransform.localScale = Vector3.one;
+        }
+
+        /// <summary>그 자세로 숨 쉬며 머문다. 누르면 넘어간다.</summary>
+        private IEnumerator Stay(float seconds, float deep)
+        {
+            yield return null;
+            for (float t = 0f; t < seconds && !hurried; t += Tick.Step) { hurried = Hurried; Breathe(t, deep, 2.6f); yield return null; }
+        }
+
+        private bool hurried;
 
         private RawImage Full(string name)
         {
@@ -75,7 +117,8 @@ namespace Jianghu.Unity.Game
             veil.alpha = 1f;
             for (float t = 0f; t < 3.0f; t += Tick.Step)
             {
-                Pose((int)(t / 1.0f) % 2);
+                Pose((int)(t / 1.5f) % 2);
+                Breathe(t, 0.035f, 2.1f);
                 if (t > 0.2f && Hurried) break;
                 yield return null;
             }
@@ -83,19 +126,22 @@ namespace Jianghu.Unity.Game
             for (float t = 0f; t < 1.6f; t += Tick.Step)
             {
                 morning.color = new Color(1f, 1f, 1f, Mathf.SmoothStep(0f, 1f, t / 1.6f));
+                Breathe(t, 0.035f, 2.1f);
                 if (t > 0.2f && Hurried) break;
                 yield return null;
             }
             morning.color = Color.white;
+            yield return Stay(0.6f, 0.035f);          // 볕이 든 뒤에도 잠깐 누워 있다
             Sound.Play("heal", 0.6f);
+            if (!hurried) yield return Rise(Lyings, 0.72f, 0.45f);
             // 걸터앉는 그림은 다리가 아래로 드리운다. 땅에 깐 돗자리에서는 이불을 두른 채 앉아 있다가 일어난다.
-            foreach ((int pose, float seconds) in inn ? new[] { (2, 0.8f), (3, 0.8f), (4, 1.3f), (3, 0.5f) } : new[] { (2, 2.0f) })
+            yield return Stay(inn ? 1.0f : 2.0f, 0.012f);
+            if (inn && !hurried)
             {
-                Pose(pose);
-                bool skip = false;
-                yield return null;
-                for (float t = 0f; t < seconds && !skip; t += Tick.Step) { skip = Hurried; yield return null; }
-                if (skip) break;
+                yield return Blink(Lyings + 1);
+                yield return Stay(0.7f, 0.012f);
+                if (!hurried) yield return Rise(Lyings + 2, 0.93f, 0.5f);
+                yield return Stay(1.2f, 0.02f);           // 기지개를 켠 채로 막이 내린다. 도로 앉지 않는다
             }
             yield return App.Cover();
         }

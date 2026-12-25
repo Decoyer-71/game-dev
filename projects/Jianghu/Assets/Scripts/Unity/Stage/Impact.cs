@@ -19,10 +19,11 @@ namespace Jianghu.Unity.Stage
 
         /// <summary>칼이 닿았다. 셀수록 넓게 물들고 고리가 커진다.</summary>
         /// <param name="heft">0 은 가벼운 칼질, 1 은 큰 초식, 2 는 절초의 마지막 한 칼.</param>
-        public static void Strike(Vector3 at, Color tint, float heft)
+        /// <param name="glow">둘레를 밝히는 빛의 세기. 땅에서 칠 때는 싸움터보다 카메라가 멀고 땅이 밝아서 낮춘다.</param>
+        public static void Strike(Vector3 at, Color tint, float heft, float glow = 1f)
         {
             Vector3 front = at + WorldStage.Around * Vector3.back * 0.9f;
-            Flood(front, tint, 14f + 30f * heft, 6f + 4f * heft, 0.16f + 0.10f * heft);
+            Flood(front, tint, (14f + 30f * heft) * glow, 6f + 4f * heft, 0.16f + 0.10f * heft);
             Embers(front, tint, Mathf.RoundToInt(10 + 22 * heft), 6f + 4f * heft);
             if (heft < 0.5f) return;
             Slash.Line(at, 90f, 3.6f + 2.6f * heft, 0.035f + 0.02f * heft, Color.Lerp(tint, Color.white, 0.7f), 0.2f);

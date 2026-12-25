@@ -58,6 +58,7 @@ namespace Jianghu.Unity.Game
             box.SetActive(false);
             body = InkUi.Label(box.transform, "Body", "", 34, InkUi.Paper, TextAnchor.UpperLeft);
             body.lineSpacing = 1f;
+            body.Sentences = 3;
             more = InkUi.Label(box.transform, "More", "◆", 22, InkUi.Gold, TextAnchor.MiddleCenter);
             InkUi.Pin(more.gameObject, 1f, 0f, -40, 30, 30, 30);
 
@@ -210,7 +211,9 @@ namespace Jianghu.Unity.Game
             float room = ((RectTransform)Root).rect.width - boxLeft - boxRight - textLeft - textRight, sum = 0f, head = platePanel.activeSelf ? 46f : 26f;
             var heights = new float[options.Count];
             for (int i = 0; i < options.Count; i++) sum += heights[i] = buttons[i].GetComponentInChildren<Text>().preferredWidth > room - 80f ? 96f : 68f;
-            float asked = body.text.Length == 0 ? 0f : body.cachedTextGeneratorForLayout.GetPreferredHeight(body.text, body.GetGenerationSettings(new Vector2(room, 0f))) / body.pixelsPerUnit;
+            InkUi.Place(box, 0, 0, 1, 0, boxLeft, 26, boxRight, -244f);
+            InkUi.Place(body.gameObject, 0, 0, 1, 1, textLeft, 26, textRight, head);
+            float asked = body.text.Length == 0 ? 0f : body.preferredHeight;
             float top = 26f + 24f + sum, tall = top + 12f + asked + head;
             InkUi.Place(box, 0, 0, 1, 0, boxLeft, 26, boxRight, -tall);
             InkUi.Place(body.gameObject, 0, 0, 1, 1, textLeft, 26, textRight, head);

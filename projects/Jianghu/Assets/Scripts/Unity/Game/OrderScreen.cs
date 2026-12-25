@@ -44,7 +44,7 @@ namespace Jianghu.Unity.Game
         /// <param name="of">누구의 순서인가. 비우면 나다.</param>
         /// <param name="together">동료와 함께 나서는 싸움이다.</param>
         /// <param name="foes">맞붙을 적. 무공 화면에서 열었으면 null 이고, 그때는 자세의 상성만 보인다.</param>
-        public OrderScreen(GameApp app, IReadOnlyList<LiveFoe> foes = null, IReadOnlyList<string> looks = null, bool together = false, Trainee of = null) : base(app, "Order")
+        public OrderScreen(GameApp app, IReadOnlyList<LiveFoe> foes = null, IReadOnlyList<string> looks = null, bool together = false, Trainee of = null, Surprise surprise = Surprise.None) : base(app, "Order")
         {
             this.together = together;
             lining = together && foes != null;
@@ -55,6 +55,16 @@ namespace Jianghu.Unity.Game
             else InkUi.Page(Root);
             InkUi.Heading(Root, Fighting ? "전투 준비" : of?.Mate == null ? "초식 순서" : "초식 순서 · " + of.Name);
 
+            if (surprise != Surprise.None)
+            {
+                bool ours = surprise == Surprise.Ours;
+                Shard mark = InkUi.Panel(Root, "Surprise", 0.92f, Cut.Slab);
+                InkUi.Pin(mark.gameObject, 0f, 1f, 330, -34, 560, 56, 0f, 1f);
+                Text word = InkUi.Label(mark.transform, "Word", ours ? "기습 성공" : "기습당함", 28, ours ? InkUi.Gold : new Color(1f, 0.45f, 0.36f), TextAnchor.MiddleLeft, true);
+                InkUi.Pin(word.gameObject, 0f, 0.5f, 28, 0, 170, 44, 0f, 0.5f);
+                Text rule = InkUi.Label(mark.transform, "Rule", ours ? "적은 상처 입고 첫 차례 상실" : "우리 편 첫 차례 상실", 23, InkUi.Paper, TextAnchor.MiddleLeft);
+                InkUi.Pin(rule.gameObject, 0f, 0.5f, 196, 0, 350, 44, 0f, 0.5f);
+            }
             left = Sheet("Left", 0f, 0.46f, 40, 10);
             right = Sheet("Mine", 0.46f, 1f, 10, 40);
             Button go = InkUi.Button(Root, Fighting ? "Engage" : "CloseOrder", Fighting ? "전투 개시" : "닫기", 28, () => done = true, Fighting);

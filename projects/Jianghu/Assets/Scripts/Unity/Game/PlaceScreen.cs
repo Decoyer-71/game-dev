@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using Jianghu.Core.Combat;
 using Jianghu.Core.Journey;
 using Jianghu.Unity.Stage;
 using UnityEngine;
@@ -11,7 +12,7 @@ namespace Jianghu.Unity.Game
     /// 머무는 곳. 마을을 걸어 다니며 사람을 사귀고, 부탁을 듣고, 숨은 것을 찾고, 길을 떠난다.
     /// 땅 위의 것(사건 · 사람 · 가게 · 길목)은 전부 <see cref="Spot"/> 하나로 다룬다 — 새 시설은 한 줄을 더한다.
     /// </summary>
-    internal sealed class PlaceScreen : GameScreen
+    internal sealed partial class PlaceScreen : GameScreen
     {
         private const float IconSize = 52f, Speed = 5.0f, RunSpeed = 8.0f, Reach = 1.8f, StandOff = 1.15f, NameWithin = 7.5f, GlintWithin = 6f;
 
@@ -42,6 +43,9 @@ namespace Jianghu.Unity.Game
 
             /// <summary>다가가면 돌아보는 이. 움직이는 짐승이면 이름표도 따라간다.</summary>
             public Component Body;
+
+            /// <summary>덤벼드는 무리의 지금.</summary>
+            public Hunt Hunt;
 
             /// <summary>숨은 것의 반짝임.</summary>
             public Image Glint;
@@ -189,9 +193,9 @@ namespace Jianghu.Unity.Game
 
             hint = InkUi.Group(hud, "Hint").AddComponent<CanvasGroup>();
             hint.blocksRaycasts = false;
-            InkUi.Pin(hint.gameObject, 0.5f, 0f, 0, 34, 660, 40, 0.5f, 0f);
+            InkUi.Pin(hint.gameObject, 0.5f, 0f, 0, 34, 800, 40, 0.5f, 0f);
             float along = 0f;
-            foreach ((string key, string what) in new[] { ("↑↓←→", "걷기"), ("Shift", "달리기 전환"), ("Space", "말 걸기") })
+            foreach ((string key, string what) in new[] { ("↑↓←→", "걷기"), ("Shift", "달리기 전환"), ("Space", "말 걸기"), ("F", "공격") })
             {
                 GameObject cap = InkUi.Key(hint.transform, key, 30f);
                 float wide = cap.GetComponent<RectTransform>().sizeDelta.x;
@@ -236,7 +240,7 @@ namespace Jianghu.Unity.Game
             {
                 Quest.Step step = quest.Now(state);
                 InkUi.Draw(trackIcon, quest.Kind == "본줄기" ? Glyph.Story : Glyph.Quest);
-                trackLine.text = step == null ? quest.Name : step.Text + (step.PlaceName.Length > 0 && step.PlaceName != state.Place ? "   " + step.PlaceName : "");
+                trackLine.text = step == null ? quest.Name : step.TextFor(state) + (step.PlaceName.Length > 0 && step.PlaceName != state.Place ? "   " + step.PlaceName : "");
             }
 
             UiFactory.Clear(street);
@@ -582,10 +586,10 @@ namespace Jianghu.Unity.Game
         // ─────────────── 만난다 ───────────────
 
         /// <summary>제자리 이야기는 여기서 바로 하고, 무대가 필요한 이야기는 화면을 내준다.</summary>
-        private IEnumerator Begin(StoryScene scene)
+        private IEnumerator Begin(StoryScene scene, Surprise surprise = Surprise.None)
         {
             if (!scene.InPlace) { Chosen = scene; done = true; yield break; }
-            var story = new StoryPlayer(App, scene, view);
+            var story = new StoryPlayer(App, scene, view) { Surprise = surprise };
             int today = App.State.Day, hour = App.State.Hour;
             yield return story.Run();
             Ending = story.Ending;
@@ -816,6 +820,7 @@ namespace Jianghu.Unity.Game
             foreach (Spot spot in spots)
             {
                 if (spot.Scene == null || spot.Scene.Ambush <= 0) continue;
+                if (IsPrey(spot)) { Prowl(spot); if (busy) return; continue; }
                 double far = App.At.To(PointOf(spot));
                 if (far > spot.Scene.Ambush + 3) App.Shaken.Remove(spot.Scene.Name);
                 if (far > spot.Scene.Ambush || !App.Shaken.Add(spot.Scene.Name)) continue;
@@ -838,14 +843,16 @@ namespace Jianghu.Unity.Game
                 {
                     // 단추가 선택된 채 남으면 [Space] 가 그 단추까지 누른다.
                     UnityEngine.EventSystems.EventSystem.current?.SetSelectedGameObject(null);
-                    Walk();
+                    if (!swinging) Walk();
+                    if (Press.Down(KeyCode.F) && !busy && !swinging) { taught = true; App.StartCoroutine(Strike()); }
                     Spot near = Nearest();
                     if (!busy) DrawTags(near);
                     DrawBanner();
                     foreach ((KeyCode key, string button) in Keys) if (Press.Down(key)) hud.Find(button).GetComponent<Button>().onClick.Invoke();
                     if (!busy) Warn();
                     if (!busy) Beset();
-                    if (!busy && near != null && Press.Go()) { taught = true; Do(() => Meet(near)); }
+                    if (!busy && Press.Down(KeyCode.Escape)) Do(Leave);
+                    if (!busy && !swinging && near != null && Press.Go()) { taught = true; Do(() => Meet(near)); }
                 }
                 view.Look();
                 yield return null;

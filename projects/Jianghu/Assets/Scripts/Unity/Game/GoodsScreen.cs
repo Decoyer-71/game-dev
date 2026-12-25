@@ -23,9 +23,9 @@ namespace Jianghu.Unity.Game
             InkUi.Page(Root);
             InkUi.Heading(Root, friend == null ? "소지품" : friend.BondName + "에게 줄 선물", friend == null ? 34f : 234f);
             state = InkUi.Label(Root, "State", "", 26, InkUi.Paper, TextAnchor.MiddleRight);
-            InkUi.Pin(state.gameObject, 1f, 1f, -478, -34, 400, 56, 1f, 1f);
+            InkUi.Pin(state.gameObject, 1f, 1f, -462, -34, 560, 56, 1f, 1f);
             Button close = InkUi.Button(Root, "ClosePack", "닫기", 24, () => done = true);
-            InkUi.Pin(close.gameObject, 1f, 1f, -260, -34, 180, 56, 1f, 1f);
+            InkUi.Pin(close.gameObject, 1f, 1f, friend == null ? -60 : -260, -34, 180, 56, 1f, 1f);
             if (friend == null) GearView.Turn(Root, "장비", () => Turned = done = true);
             Image back = InkUi.Panel(Root, "List", 1f, Cut.Paper);
             InkUi.Place(back.gameObject, 0, 0, 1, 1, 260, 40, 260, 116);
@@ -60,9 +60,10 @@ namespace Jianghu.Unity.Game
             if (friend == null) foreach ((MartialArt art, int stage) in hero.KeptBooks())
             {
                 Text name = InkUi.Label(rows, "Book", art.Name + " 서책   " + stage + "성", 27, InkUi.Black, TextAnchor.MiddleLeft, true);
-                InkUi.Pin(name.gameObject, 0f, 1f, 36, y - 6, 640, 38, 0f, 1f);
+                InkUi.Pin(name.gameObject, 0f, 1f, 132, y - 6, 640, 38, 0f, 1f);
+                Icon(rows, "무공서책", y);
                 Text about = InkUi.Label(rows, "About", art.School + "의 무공. 그 문파의 동료를 영입하면 바로 습득", 21, InkUi.Ash, TextAnchor.UpperLeft);
-                InkUi.Pin(about.gameObject, 0f, 1f, 36, y - 48, 760, 44, 0f, 1f);
+                InkUi.Pin(about.gameObject, 0f, 1f, 132, y - 48, 700, 44, 0f, 1f);
                 y -= 104f;
             }
             if (y > -20f)
@@ -76,9 +77,19 @@ namespace Jianghu.Unity.Game
         internal static void Line(Transform rows, Goods goods, int count, float y)
         {
             Text name = InkUi.Label(rows, "Name", goods.Name + (count > 0 ? "  ×" + count : "") + (goods.Heals > 0 ? "   내상 -" + goods.Heals + "%  ·  체력 +" + Mathf.Min(99, goods.Heals * JourneyState.VigorPerHeal) + "%" : ""), 27, InkUi.Black, TextAnchor.MiddleLeft, true);
-            InkUi.Pin(name.gameObject, 0f, 1f, 36, y - 6, 640, 38, 0f, 1f);
+            InkUi.Pin(name.gameObject, 0f, 1f, 132, y - 6, 640, 38, 0f, 1f);
+            Icon(rows, goods.Name, y);
             Text about = InkUi.Label(rows, "About", goods.About, 21, InkUi.Ash, TextAnchor.UpperLeft);
-            InkUi.Pin(about.gameObject, 0f, 1f, 36, y - 48, 760, 44, 0f, 1f);
+            InkUi.Pin(about.gameObject, 0f, 1f, 132, y - 48, 700, 44, 0f, 1f);
+        }
+
+        /// <summary>물건의 그림 — <c>Resources/Goods/&lt;이름&gt;.png</c>. 없으면 비워 둔다.</summary>
+        internal static void Icon(Transform rows, string name, float y)
+        {
+            Texture2D drawn = Resources.Load<Texture2D>("Goods/" + name);
+            if (drawn == null) return;
+            RawImage icon = InkUi.Picture(rows, "Icon " + name, drawn);
+            InkUi.Pin(icon.gameObject, 0f, 1f, 30, y - 4, 86, 86, 0f, 1f);
         }
 
         internal static void Act(Transform rows, string name, string label, float y, bool open, UnityEngine.Events.UnityAction act)

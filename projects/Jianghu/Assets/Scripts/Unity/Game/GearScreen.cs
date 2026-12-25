@@ -83,6 +83,7 @@ namespace Jianghu.Unity.Game
                 Text name = InkUi.Label(body, "Name" + i, item == null ? "비어 있음" : item.Name, 25, item == null ? InkUi.Faint : GearView.Glow(item.Grade), TextAnchor.MiddleLeft, true).Outlined();
                 name.horizontalOverflow = HorizontalWrapMode.Overflow;
                 InkUi.Pin(name.gameObject, 0f, 1f, 160, y - 44, 260, 38, 0f, 1f);
+                if ((GearSlot)i == GearSlot.Weapon) ShowArms(y);
                 if (item != null)
                 {
                     GearItem worn = item;
@@ -109,6 +110,20 @@ namespace Jianghu.Unity.Game
             }
         }
 
+        /// <summary>갖춰 둔 병기의 갈래. 갈래마다 하나씩 차고, 초식에 맞는 것을 저절로 바꿔 쥔다. 지금 쥔 갈래가 밝다.</summary>
+        private void ShowArms(float y)
+        {
+            float x = 160f;
+            foreach (GearItem each in GearView.Sorted(Mine))
+            {
+                if (each.Origin.Slot != GearSlot.Weapon || !Mine.IsWorn(each)) continue;
+                x = InkUi.Chip(body, GearView.KindOf(each), x, 0f, each == Mine.HeldWeapon ? InkUi.Gold : InkUi.Faint, 26f);
+                var chip = (RectTransform)body.GetChild(body.childCount - 1);
+                chip.anchorMin = chip.anchorMax = new Vector2(0f, 1f);
+                chip.anchoredPosition = new Vector2(chip.anchoredPosition.x, y - 108f);
+            }
+        }
+
         private void ShowTabs()
         {
             UiFactory.Clear(tabs);
@@ -132,7 +147,8 @@ namespace Jianghu.Unity.Game
                 GearItem item = each;
                 Shard tile = GearView.Tile(rows, "Item" + at, item.Origin, item.Grade, TileSize, () => { chosen = item; Refresh(); });
                 InkUi.Pin(tile.gameObject, 0f, 1f, 4 + at % Across * (TileSize + Gap), -6 - at / Across * (TileSize + Gap), TileSize, TileSize, 0f, 1f);
-                if (Mine.IsWorn(item)) InkUi.Chip(tile.transform, "착용", 2f, TileSize - 26f, InkUi.Gold, 24f);
+                bool spare = item.Origin.Slot == GearSlot.Weapon && item != Mine.HeldWeapon;       // 차 두었지만 지금 쥔 것은 아니다
+                if (Mine.IsWorn(item)) InkUi.Chip(tile.transform, item.Origin.Slot != GearSlot.Weapon ? "착용" : spare ? "갖춤" : "쥠", 2f, TileSize - 26f, spare ? InkUi.Sky : InkUi.Gold, 24f);
                 if (item == chosen)
                 {
                     tile.Light(true, false, false);
@@ -171,6 +187,11 @@ namespace Jianghu.Unity.Game
             {
                 Text now = InkUi.Label(sheet, "Beside", "지금 찬 것   " + beside.Name, 21, GearView.Ink(beside.Grade), TextAnchor.MiddleLeft);
                 InkUi.Pin(now.gameObject, 0f, 1f, 204, -196, 480, 34, 0f, 1f);
+            }
+            else if (beside == item && item.Origin.Slot == GearSlot.Weapon)
+            {
+                Text note = InkUi.Label(sheet, "Beside", item == Mine.HeldWeapon ? "지금 초식에 쥐는 병기" : "이 병기의 초식을 쓸 때 저절로 바꿔 쥠", 21, InkUi.Ash, TextAnchor.MiddleLeft);
+                InkUi.Pin(note.gameObject, 0f, 1f, 204, -196, 480, 34, 0f, 1f);
             }
             ShowHandOver(item);
             bool worn = beside == item;

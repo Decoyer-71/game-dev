@@ -11,8 +11,12 @@ namespace Jianghu.Unity.Game
     {
         private static readonly Dictionary<KeyCode, int> Used = new Dictionary<KeyCode, int>();
 
+        /// <summary>점검 스크립트가 대신 누른 글쇠. 한 번 읽히면 지워진다.</summary>
+        public static KeyCode Tapped;
+
         public static bool Down(KeyCode key)
         {
+            if (Tapped != KeyCode.None && key == Tapped) { Tapped = KeyCode.None; Used[key] = Time.frameCount; return true; }
             if (!Input.GetKeyDown(key)) return false;
             if (Used.TryGetValue(key, out int frame) && frame == Time.frameCount) return false;
             Used[key] = Time.frameCount;

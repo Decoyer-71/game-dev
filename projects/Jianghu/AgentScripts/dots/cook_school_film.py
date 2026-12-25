@@ -13,7 +13,8 @@ from concurrent.futures import ThreadPoolExecutor
 FFMPEG = "D:/Tools/ffmpeg/bin/ffmpeg.exe"
 OUT = "Assets/Resources/Cutin/Schools/"
 NAMES = {"hwasan": "화산파", "sorim": "소림사", "mudang": "무당파", "namgung": "남궁세가", "dangga": "사천당가", "seoryang": "서량군문",
-         "salmun": "살문", "cheonma": "천마신교", "hyeolgyo": "혈교", "maengju": "무림맹", "sadoryeon": "사도련", "jecheon": "제천성"}
+         "salmun": "살문", "cheonma": "천마신교", "hyeolgyo": "혈교", "maengju": "무림맹", "sadoryeon": "사도련", "jecheon": "제천성",
+         "gangun": "주인공", "dogyeong": "사파주인공"}
 
 
 def cook(name):

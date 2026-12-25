@@ -220,7 +220,7 @@ def village():
     a.stand("thatch", 47.5, 21.5, 4.4, solid=2.2)
     a.stand("smalltile", 25, 26.5, 4.4, solid=2.2)
     a.stand("shrine", 7, 30, 5.6, solid=2.6)
-    a.stand("mound_small", 11.6, 27, 1.6, solid=1.1)
+    a.stand("grave_blank", 11.6, 27, 1.9, solid=1.1)
     a.stand("redshop", 20.8, 11.2, 2.8, solid=1.1)
     a.stand("well", 27.6, 13, 1.3, solid=0.8)
     a.stand("veg", 41, 9.2, 2.2, "눕힘"); a.stand("veg", 45, 9.2, 2.2, "눕힘")

@@ -61,7 +61,11 @@ namespace Jianghu.Unity.Game
 
         public IEnumerator Run()
         {
-            while (!done) yield return null;
+            while (!done)
+            {
+                if (Root.gameObject.activeSelf && Press.Down(KeyCode.Escape)) yield return LeaveBox.Ask(App, false, null);
+                yield return null;
+            }
         }
     }
 }

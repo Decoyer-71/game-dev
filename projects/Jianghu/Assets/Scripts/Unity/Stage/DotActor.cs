@@ -42,6 +42,9 @@ namespace Jianghu.Unity.Stage
 
         public string Look { get; private set; }
 
+        /// <summary>오른쪽을 보고 있는가.</summary>
+        public bool FacingRight => facingRight;
+
         /// <summary>젖은 바닥에 비친 모습도 그린다.</summary>
         public bool Mirrored
         {

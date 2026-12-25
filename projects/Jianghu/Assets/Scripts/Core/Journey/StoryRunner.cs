@@ -152,10 +152,30 @@ namespace Jianghu.Core.Journey
                     for (int i = 0; i < foes.Count; i++) foes[i] = foeTemplates[i].Create(foes[i].Fighter.Name, State.Level, depth, party.Count);
                 battle = new CombatResolver.LiveBattle(State.ToCombatant(), foes, new XorShiftRandom(State.NextBattleSeed()), State.SpendFreshness(), State.ToMoves(),
                     party.Count > 0 ? party.ConvertAll(c => c.ToAlly(State)) : null, State.Vigor, State.HeldWeapon?.Origin.IsLong == true);
+                if (Surprise != Surprise.None) battle.Catch(Surprise);
                 return battle;
             }
         }
         private CombatResolver.LiveBattle battle;
+
+        /// <summary>이 싸움을 누가 먼저 걸었는가.</summary>
+        public Surprise Surprise { get; private set; }
+
+        /// <summary>
+        /// 말없이 맞붙는다. 땅에서 누가 먼저 쳤으니 인사와 물음은 건너뛰고 곧장 싸움으로 간다. 싸움이 없는 장면이면 false.
+        /// </summary>
+        public bool Clash(Surprise how)
+        {
+            for (int guard = 0; guard < 40 && Beat != StoryBeat.Battle; guard++)
+            {
+                if (Beat == StoryBeat.Say) Next();
+                else if (Beat == StoryBeat.Choice) Choose(0);
+                else return false;
+            }
+            if (Beat != StoryBeat.Battle) return false;
+            Surprise = how;
+            return true;
+        }
         private readonly List<LiveFoe> foes = new List<LiveFoe>();
 
         /// <summary>맞붙을 적들.</summary>
@@ -491,6 +511,7 @@ namespace Jianghu.Core.Journey
         internal void StartBattle(string[] foeNames, string win, string lose, bool spar = false, bool party = false)
         {
             loot = null;
+            Surprise = Surprise.None;
             together = party || !spar || echo != null;          // 일대일 비무만 혼자 나선다
             swelling = !party;
             friendly = spar;

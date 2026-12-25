@@ -138,6 +138,19 @@ namespace Jianghu.Unity.Stage
             return solid[picture] = material;
         }
 
+        /// <summary>그 그림으로 세운 것 가운데 가장 가까운 것. 멀면 null.</summary>
+        public Transform Nearest(string picture, Vector3 at, float within)
+        {
+            Transform best = null;
+            foreach (Transform each in root)
+            {
+                if (each.name != picture) continue;
+                float far = Vector3.Distance(each.position, at);
+                if (far < within) { within = far; best = each; }
+            }
+            return best;
+        }
+
         /// <summary>그림 한 장을 세운다. 없는 그림이면 null.</summary>
         public GameObject Stand(string picture, float x, float z, float height, bool flip = false)
         {

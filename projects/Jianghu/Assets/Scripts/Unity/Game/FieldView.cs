@@ -77,12 +77,18 @@ namespace Jianghu.Unity.Game
             {
                 if (scene.At == null) continue;
                 FieldPoint at = scene.At.Value;
-                for (int i = 0; i < scene.Waiting.Count; i++) if (!IsHere(scene.Waiting[i])) bodies[scene.Name + "/" + scene.Waiting[i]] = Person(app.Library.People[scene.Waiting[i]].Look, new FieldPoint(at.X + i * 0.95, at.Z + (i % 2) * 0.3));
+                for (int i = 0; i < scene.Waiting.Count; i++) if (!IsHere(scene.Waiting[i])) 
+                    {
+                        DotActor made = Person(app.Library.People[scene.Waiting[i]].Look, new FieldPoint(at.X + i * 0.95, at.Z + (i % 2) * 0.3));
+                        bodies[scene.Name + "/" + scene.Waiting[i]] = made;
+                        if (!packs.TryGetValue(scene.Name, out List<DotActor> pack)) packs[scene.Name] = pack = new List<DotActor>();
+                        pack.Add(made);
+                    }
                 if (scene.Sort == StoryKind.Drill || scene.Sort == StoryKind.Lesson) Beacon.Raise(things.transform, World(at), scene.Sort == StoryKind.Drill ? DrillLight : LessonLight);
                 if (scene.Prop.Length > 0 && !scene.Hidden)
                 {
                     if (Critter.Knows(scene.Prop)) Critter.Release(things.transform, scene.Prop, World(at), (float)scene.PropHeight, 0.5f, Open);      // 달아난 닭
-                    else Thing(scene.Prop, at, (float)scene.PropHeight);
+                    else props[scene.Name] = Thing(scene.Prop, at, (float)scene.PropHeight);
                 }
             }
             Riddle?.Raise(things.transform);
@@ -104,12 +110,94 @@ namespace Jianghu.Unity.Game
         {
             app.Stage.ClearActors();
             bodies.Clear();
+            props.Clear();
+            packs.Clear();
             if (things != null) Object.Destroy(things);
         }
 
         private bool Open(Vector3 at) => Field.IsOpen(new FieldPoint(at.x, at.z));
 
         private DotActor Person(string look, FieldPoint at) => app.Stage.EnterField(look, at, at.X < app.At.X);
+
+        /// <summary>그 이야기를 기다리며 서 있는 사람들. 이름이 같은 산적 둘도 따로 센다.</summary>
+        private readonly Dictionary<string, List<DotActor>> packs = new Dictionary<string, List<DotActor>>();
+
+        public IReadOnlyList<DotActor> PackOf(StoryScene scene) => packs.TryGetValue(scene.Name, out List<DotActor> pack) ? pack : (IReadOnlyList<DotActor>)System.Array.Empty<DotActor>();
+
+        // ─────────────── 친다 ───────────────
+
+        /// <summary>칼을 한 번 휘두른다. 닿는 순간까지의 시간은 <see cref="Meets"/> 다.</summary>
+        public static void Swing(DotActor who, bool thrust = false)
+        {
+            bool right = who.FacingRight;
+            who.Play(thrust ? DotMotion.Thrust : DotMotion.Slash, 0.42f);
+            Sound.Play(thrust ? "swish_quick" : "swish", 0.7f, 1f, 0.1f);
+            Vector3 front = who.Chest + Vector3.right * (right ? 0.75f : -0.75f);
+            if (thrust) Slash.Line(front, right ? 0f : 180f, 1.7f, 0.05f, Steel, 0.22f, Meets * 0.7f);
+            else Slash.Arc(front, new Vector2(1.05f, 0.8f), right ? 75f : 105f, right ? -150f : 150f, 0f, 0.12f, Steel, 0.26f, Meets * 0.6f);
+        }
+
+        public const float Meets = 0.16f;
+        private static readonly Color Steel = new Color(0.86f, 0.93f, 1.1f);
+
+        /// <summary>맞은 몸이 번쩍이고 움츠린다.</summary>
+        public void Wound(DotActor who)
+        {
+            who.Play(DotMotion.Hurt, 0.6f);
+            who.Flash(new Color(1f, 0.3f, 0.2f), 1f);
+            Impact.Strike(who.Chest, new Color(1.2f, 0.62f, 0.3f), 0.8f, 0.3f);
+            Sound.Play("hit_heavy", 0.9f);
+            app.Stage.Shake(0.11f);
+        }
+
+        public Transform Dummy(float within) => land.Nearest("dummy", World(app.At), within);
+
+        /// <summary>허수아비를 한 대 친다.</summary>
+        public void Thump(Transform dummy, bool heavy)
+        {
+            Sway.Knock(dummy, dummy.position.x > Hero.transform.position.x);
+            Impact.Strike(dummy.position + new Vector3(0f, 1.05f, -0.1f), new Color(1f, 0.82f, 0.5f), heavy ? 0.6f : 0.2f, 0.15f);
+            Sound.Play(heavy ? "hit_heavy" : "hit", 0.75f, 0.9f, 0.1f);
+            if (heavy) app.Stage.Shake(0.06f);
+        }
+
+        /// <summary>허수아비 옆으로 걸어가 여섯 번 친다. 베고 찌르다가 마지막에 힘을 싣는다.</summary>
+        public System.Collections.IEnumerator Practise()
+        {
+            Transform dummy = Dummy(4f);
+            if (dummy == null) { for (int i = 0; i < 4; i++) { Swing(Hero, i % 2 == 1); yield return new WaitForSeconds(0.5f); } yield break; }
+            float side = Hero.transform.position.x <= dummy.position.x ? -1f : 1f;
+            FieldPoint foot = Field.Nearest(new FieldPoint(dummy.position.x + side * 1.0f, dummy.position.z - 0.15f));
+            Vector3 goal = World(foot);
+            Hero.Turn(new Vector2(goal.x - Hero.transform.position.x, goal.z - Hero.transform.position.z));
+            Hero.Rest = DotMotion.Walk;
+            yield return Hero.MoveTo(goal, Mathf.Clamp(Vector3.Distance(goal, Hero.transform.position) / 3.2f, 0.05f, 1.2f));
+            app.At = foot;
+            app.Way = new Vector2(-side, 0f);
+            Hero.Face(side < 0f);
+            Hero.Rest = DotMotion.Guard;
+            yield return new WaitForSeconds(0.2f);
+            float[] gaps = { 0.46f, 0.40f, 0.34f, 0.30f, 0.62f, 0.7f };
+            for (int i = 0; i < gaps.Length; i++)
+            {
+                bool last = i == gaps.Length - 1;
+                Swing(Hero, i % 3 == 1);
+                yield return new WaitForSeconds(Meets);
+                Thump(dummy, last || i % 3 == 2);
+                yield return new WaitForSeconds(gaps[i] - Meets);
+            }
+            Hero.Rest = DotMotion.Stand;
+        }
+
+        /// <summary>이야기를 기다리며 땅에 놓여 있는 물건.</summary>
+        private readonly Dictionary<string, GameObject> props = new Dictionary<string, GameObject>();
+
+        /// <summary>그 이야기의 물건을 다른 모습으로 바꾼다 — 닫힌 궤짝을 치우고 열린 궤짝을 놓는다.</summary>
+        public void Swap(StoryScene scene, string picture, float height)
+        {
+            if (props.TryGetValue(scene.Name, out GameObject old) && old != null) Object.Destroy(old);
+            props[scene.Name] = Thing(picture, scene.At.Value, height);
+        }
 
         /// <summary>땅에 그림 하나를 놓는다. 이야기가 끝나거나 다시 세울 때 함께 치운다.</summary>
         public GameObject Thing(string picture, FieldPoint at, float height)

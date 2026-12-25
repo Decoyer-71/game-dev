@@ -10,7 +10,7 @@ namespace Jianghu.Core.Journey
     /// </summary>
     internal sealed class StoryCommand
     {
-        private enum Arg { Scene, Art, Foes, Place, Number, Mark, Ending, Words, Person, Pose, Gear, Goods, Bond, Sect, Water, Companion, Side, Seat, Gesture, Table, Dantian, Wild, Lesson, Outfit, Stage }
+        private enum Arg { Toward, Scene, Art, Foes, Place, Number, Mark, Ending, Words, Person, Pose, Gear, Goods, Bond, Sect, Water, Companion, Side, Seat, Gesture, Table, Dantian, Wild, Lesson, Outfit, Stage }
 
         private string name;
         private Arg[] args;
@@ -42,7 +42,7 @@ namespace Jianghu.Core.Journey
             Make("치움", (r, a) => r.Perform(a.Length > 1 ? a[1] : "", StoryAct.Clear, ""), 1, Arg.Person),
             Make("배경", (r, a) => r.MoveTo(a[1]), Arg.Stage),
             Make("다가감", (r, a) => r.Perform(a[1], StoryAct.Approach, a[2]), Arg.Person, Arg.Person),
-            Make("바라봄", (r, a) => r.Perform(a[1], StoryAct.Face, a[2]), Arg.Person, Arg.Side),
+            Make("바라봄", (r, a) => r.Perform(a[1], StoryAct.Face, a[2]), Arg.Person, Arg.Toward),
             Make("함께걸음", (r, a) => r.Perform("", StoryAct.Stroll, a[1]), Arg.Side),
             Make("물건", (r, a) => r.Give(a[1]), Arg.Gear),
             Make("얻음", (r, a) => Gain(r, a[1], a.Length > 2 ? int.Parse(a[2]) : 1), 1, Arg.Goods, Arg.Number),
@@ -77,10 +77,10 @@ namespace Jianghu.Core.Journey
         /// <summary>앉는 것. '바닥' 은 의자를 놓지 않고, '옥좌' 는 배경 그림 속 높은 자리에 정면으로 앉힌다.</summary>
         private static readonly string[] Seats = { "의자", "낮은 의자", "걸상", "밝은 의자", "밝은 걸상", "궤짝", "비석", "방석", "바닥", "옥좌" };
 
-        private static readonly string[] Gestures = { "찻잔", "포권", "가리킴", "생각", "놀람", "앉음", "좌선", "식사", "뽑기", "베기", "맞음" };
+        private static readonly string[] Gestures = { "찻잔", "포권", "가리킴", "생각", "놀람", "앉음", "좌선", "식사", "뽑기", "베기", "맞음", "수련" };
 
         /// <summary>사람 앞에 놓는 것. 침상과 짚자리는 그 사람을 그 위에 눕힌다.</summary>
-        private static readonly string[] Tables = { "밥상", "찻상", "술상", "낮은 찻상", "장부", "모닥불", "침상", "짚자리" };
+        private static readonly string[] Tables = { "밥상", "찻상", "술상", "낮은 찻상", "장부", "모닥불", "무덤", "침상", "짚자리" };
 
         public static StoryCommand Find(string name) => All.TryGetValue(name, out StoryCommand command) ? command : null;
 
@@ -277,6 +277,7 @@ namespace Jianghu.Core.Journey
                         if (!built) report("다른 장면이 쓰지 않는 무대 — " + value);
                         break;
                     case Arg.Side: OneOf(Sides); break;
+                    case Arg.Toward: if (!library.People.ContainsKey(value)) OneOf(Sides); break;
                     case Arg.Seat: OneOf(Seats); break;
                     case Arg.Gesture: OneOf(Gestures); break;
                     case Arg.Table: OneOf(Tables); break;
