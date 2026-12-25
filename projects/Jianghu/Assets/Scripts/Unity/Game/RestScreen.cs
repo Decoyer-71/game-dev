@@ -58,7 +58,7 @@ namespace Jianghu.Unity.Game
             yield return night.Run(slept);
             night.Close();
             JourneyState state = App.State;
-            App.Stage.Daylight(state.Part, 0.01f);
+            App.Stage.Daylight(state.Hour, true);          // 자는 동안 지난 하늘은 보이지 않는다
             App.StartCoroutine(App.Uncover());
             App.Announce(new[] { state.Day + "일째 아침. 체력 " + state.Vigor + "%" + (state.Injury > 0 ? "   내상 " + state.Injury + "%" : "") });
         }

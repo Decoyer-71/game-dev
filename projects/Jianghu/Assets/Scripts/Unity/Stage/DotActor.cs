@@ -144,7 +144,7 @@ namespace Jianghu.Unity.Stage
             public Texture2D Sheet, Relief;
         }
 
-        private Repertoire arts, defenses;
+        private Repertoire arts, defenses, strikes;
         private bool acting;
         private DotAct act;
         private float actLength, ghostGap, ghostAt;
@@ -157,6 +157,7 @@ namespace Jianghu.Unity.Stage
         {
             ref Repertoire found = ref arts;
             if (DotActs.IsDefense(wanted)) found = ref defenses;
+            else if (DotActs.IsStrike(wanted)) found = ref strikes;
             if (found != null) return found;
             string name = DotActs.SheetOf(wanted, sheet.name);
             return found = new Repertoire { Sheet = Resources.Load<Texture2D>("Dots/" + name), Relief = DotSheet.Relief(name) };

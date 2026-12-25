@@ -149,15 +149,17 @@ namespace Jianghu.Unity.Game
             Spot prey = PreyAhead(HeroReach);
             Transform dummy = prey == null ? view.Dummy(2f) : null;
             Vector3 me = view.Hero.transform.position;
-            float side = prey != null ? Closest(prey.Hunt ?? (prey.Hunt = Watch(prey))).transform.position.x - me.x : dummy != null ? dummy.position.x - me.x : App.Way.x;
-            if (Mathf.Abs(side) > 0.05f) App.Way = new Vector2(side, 0f);
+            // 손 닿는 곳에 노릴 것이 있으면 그쪽으로, 없으면 보고 있던 쪽으로 벤다. 위아래로 걷던 사람은 위아래로 벤다.
+            Vector3 mark = prey != null ? Closest(prey.Hunt ?? (prey.Hunt = Watch(prey))).transform.position : dummy != null ? dummy.position : me;
+            var toward = new Vector2(mark.x - me.x, mark.z - me.z);
+            if (toward.magnitude > 0.05f) App.Way = toward.normalized;
             view.Hero.Rest = DotMotion.Stand;
-            view.Hero.Face(App.Way.x > 0f || App.Way.x == 0f && view.Hero.FacingRight);
-            FieldView.Swing(view.Hero);
+            FieldView.Swing(view.Hero, App.Way);
             yield return new WaitForSeconds(FieldView.Meets);
             prey = busy ? null : PreyAhead(HeroReach);
             if (prey != null)
             {
+                view.Hero.Ease();
                 App.Shaken.Add(prey.Scene.Name);
                 view.Wound(Closest(prey.Hunt ?? (prey.Hunt = Watch(prey))));
                 swinging = false;
@@ -167,6 +169,7 @@ namespace Jianghu.Unity.Game
             }
             if (dummy != null && !busy) view.Thump(dummy, false);
             yield return new WaitForSeconds(0.24f);
+            view.Hero.Ease();
             swinging = false;
         }
 
@@ -194,7 +197,7 @@ namespace Jianghu.Unity.Game
             yield return Begin(spot.Scene, how);
         }
 
-        /// <summary>[Esc] — 그만두거나 표지로 돌아간다.</summary>
-        private IEnumerator Leave() => LeaveBox.Ask(App, true, () => { Leaving = true; done = true; });
+        /// <summary>[Esc] — 저장하거나, 그만두거나, 표지로 돌아간다.</summary>
+        private IEnumerator Leave() => LeaveBox.Ask(App, true, () => { Leaving = true; done = true; }, OpenSaves);
     }
 }

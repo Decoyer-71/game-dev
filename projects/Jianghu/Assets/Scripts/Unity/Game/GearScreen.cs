@@ -16,6 +16,7 @@ namespace Jianghu.Unity.Game
 
         private readonly Transform body, tabs, shelf, sheet;
         private readonly RawImage figure;
+        private readonly Button forge;
         private Trainee who;
         private JourneyState Mine => who.Body;
         private GearItem chosen;
@@ -29,10 +30,12 @@ namespace Jianghu.Unity.Game
             who = Trainee.Me(app);
             InkUi.Page(Root);
             figure = InkUi.Picture(Root, "Body", null);
-            InkUi.Heading(Root, "장비");
+            InkUi.Heading(Root, "소지품");
             Button close = InkUi.Button(Root, "ClosePack", "닫기", 24, () => done = true);
             InkUi.Pin(close.gameObject, 1f, 1f, -60, -34, 180, 56, 1f, 1f);
-            GearView.Turn(Root, "물건", () => Turned = done = true);
+            forge = InkUi.Button(Root, "OpenForge", "합성 · 강화", 24, () => app.StartCoroutine(OpenForge()), true);
+            InkUi.Pin(forge.gameObject, 1f, 1f, -256, -34, 220, 56, 1f, 1f);
+            GearView.Tabs(Root, true, () => Turned = done = true);
             body = InkUi.Group(Root, "Worn").transform;
 
             Image back = InkUi.Panel(Root, "Bag", 1f, Cut.Paper);
@@ -47,6 +50,8 @@ namespace Jianghu.Unity.Game
         private void Look(Trainee whom)
         {
             who = whom;
+            ScrollKeep.Forget(shelf);
+            forge.gameObject.SetActive(who.Mate == null);
             Texture2D bust = DotSheet.LoadPortrait(who.Look);
             figure.texture = bust;
             figure.enabled = bust != null;
@@ -80,7 +85,7 @@ namespace Jianghu.Unity.Game
                 float y = -128f - i * 118f;
                 Text slot = InkUi.Label(body, "Slot" + i, Gear.SlotNames[i], 21, InkUi.Faint, TextAnchor.MiddleLeft).Outlined();
                 InkUi.Pin(slot.gameObject, 0f, 1f, 160, y - 14, 200, 30, 0f, 1f);
-                Text name = InkUi.Label(body, "Name" + i, item == null ? "비어 있음" : item.Name, 25, item == null ? InkUi.Faint : GearView.Glow(item.Grade), TextAnchor.MiddleLeft, true).Outlined();
+                Text name = InkUi.Label(body, "Name" + i, item == null ? "비어 있음" : item.Title, 25, item == null ? InkUi.Faint : GearView.Glow(item.Grade), TextAnchor.MiddleLeft, true).Outlined();
                 name.horizontalOverflow = HorizontalWrapMode.Overflow;
                 InkUi.Pin(name.gameObject, 0f, 1f, 160, y - 44, 260, 38, 0f, 1f);
                 if ((GearSlot)i == GearSlot.Weapon) ShowArms(y);
@@ -89,6 +94,7 @@ namespace Jianghu.Unity.Game
                     GearItem worn = item;
                     Shard tile = GearView.Tile(body, "Worn" + i, item.Origin, item.Grade, 104f, () => { chosen = worn; Refresh(); });
                     InkUi.Pin(tile.gameObject, 0f, 1f, 44, y, 104, 104, 0f, 1f);
+                    GearView.Badge(tile.transform, item);
                     continue;
                 }
                 Shard empty = Shard.Make(body, "Empty" + i, Cut.TileDark, 1f);
@@ -130,7 +136,7 @@ namespace Jianghu.Unity.Game
             for (int i = -1; i < Gear.SlotNames.Length; i++)
             {
                 int which = i;
-                Button tab = InkUi.Button(tabs, "Tab" + (i + 1), i < 0 ? "모두" : Gear.SlotNames[i], 22, () => { filter = which; Refresh(); }, filter == which);
+                Button tab = InkUi.Button(tabs, "Tab" + (i + 1), i < 0 ? "모두" : Gear.SlotNames[i], 22, () => { filter = which; ScrollKeep.Forget(shelf); Refresh(); }, filter == which);
                 InkUi.Pin(tab.gameObject, 0f, 1f, (i + 1) * 146f, 0, 136, 48, 0f, 1f);
             }
         }
@@ -147,6 +153,7 @@ namespace Jianghu.Unity.Game
                 GearItem item = each;
                 Shard tile = GearView.Tile(rows, "Item" + at, item.Origin, item.Grade, TileSize, () => { chosen = item; Refresh(); });
                 InkUi.Pin(tile.gameObject, 0f, 1f, 4 + at % Across * (TileSize + Gap), -6 - at / Across * (TileSize + Gap), TileSize, TileSize, 0f, 1f);
+                GearView.Badge(tile.transform, item);
                 bool spare = item.Origin.Slot == GearSlot.Weapon && item != Mine.HeldWeapon;       // 차 두었지만 지금 쥔 것은 아니다
                 if (Mine.IsWorn(item)) InkUi.Chip(tile.transform, item.Origin.Slot != GearSlot.Weapon ? "착용" : spare ? "갖춤" : "쥠", 2f, TileSize - 26f, spare ? InkUi.Sky : InkUi.Gold, 24f);
                 if (item == chosen)
@@ -175,7 +182,7 @@ namespace Jianghu.Unity.Game
             InkUi.Place(rule.gameObject, 0, 1, 1, 1, 4, -2, 4, 0);
             Shard big = GearView.Tile(sheet, "Chosen", item.Origin, item.Grade, 168f, null);
             InkUi.Pin(big.gameObject, 0f, 1f, 8, -26, 168, 168, 0f, 1f);
-            Text name = InkUi.Label(sheet, "Name", item.Name, 34, GearView.Ink(item.Grade), TextAnchor.MiddleLeft, true);
+            Text name = InkUi.Label(sheet, "Name", item.Title, 34, GearView.Ink(item.Grade), TextAnchor.MiddleLeft, true);
             name.horizontalOverflow = HorizontalWrapMode.Overflow;
             InkUi.Pin(name.gameObject, 0f, 1f, 204, -18, 400, 48, 0f, 1f);
             Text kind = InkUi.Label(sheet, "Kind", GearView.KindOf(item), 22, InkUi.Ash, TextAnchor.MiddleLeft, true);
@@ -185,7 +192,7 @@ namespace Jianghu.Unity.Game
             InkUi.Pin(about.gameObject, 0f, 1f, 204, -122, 480, 64, 0f, 1f);
             if (beside != null && beside != item)
             {
-                Text now = InkUi.Label(sheet, "Beside", "지금 찬 것   " + beside.Name, 21, GearView.Ink(beside.Grade), TextAnchor.MiddleLeft);
+                Text now = InkUi.Label(sheet, "Beside", "지금 찬 것   " + beside.Title, 21, GearView.Ink(beside.Grade), TextAnchor.MiddleLeft);
                 InkUi.Pin(now.gameObject, 0f, 1f, 204, -196, 480, 34, 0f, 1f);
             }
             else if (beside == item && item.Origin.Slot == GearSlot.Weapon)
@@ -223,7 +230,19 @@ namespace Jianghu.Unity.Game
         {
             Mine.HandOver(item, to.Body);
             Sound.Play("heft", 0.7f);
-            App.Announce(new[] { item.Name + " → " + to.Name });
+            App.Announce(new[] { item.Title + " → " + to.Name });
+            ChooseFirst();
+            Refresh();
+        }
+
+        /// <summary>고른 장비가 벼릴 만하면 그대로 들고 간다.</summary>
+        private IEnumerator OpenForge()
+        {
+            Root.gameObject.SetActive(false);
+            var room = new ForgeScreen(App, Mine.IsWorn(chosen) && chosen.Level < GearItem.MaxLevel ? chosen : null);
+            yield return room.Run();
+            Root.gameObject.SetActive(true);
+            room.Close();
             ChooseFirst();
             Refresh();
         }
@@ -231,7 +250,7 @@ namespace Jianghu.Unity.Game
         public IEnumerator Run()
         {
             yield return null;
-            while (!done && !Dismissed(KeyCode.I)) yield return null;
+            while (!done && !(Root.gameObject.activeSelf && Dismissed(KeyCode.I))) { if (Root.gameObject.activeSelf && Press.Down(KeyCode.Tab)) { Sound.Play("page", 0.8f); Turned = done = true; } yield return null; }
         }
     }
 }

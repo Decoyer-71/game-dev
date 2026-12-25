@@ -150,11 +150,11 @@ namespace Jianghu.Tests
         }
 
         [Test]
-        public void 경공_절초는_모두를_치고_다음_살초를_흘린다()
+        public void 경공_절초는_치지_않고_다음_살초를_흘린다()
         {
             CombatResolver.LiveBattle battle = Start("환혈참", 3);
             battle.UseFinisher(ArtKind.Movement);
-            for (int i = 0; i < 3; i++) Assert.Less(battle.FoeHealth(i), CharacterStats.Starting().MaxHealth);
+            for (int i = 0; i < 3; i++) Assert.AreEqual(CharacterStats.Starting().MaxHealth, battle.FoeHealth(i));
             Assert.IsTrue(battle.HasAfterimage);
             int steps = 0;
             while (battle.HasAfterimage && !battle.IsOver && steps++ < 200)

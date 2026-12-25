@@ -23,6 +23,8 @@ namespace Jianghu.Unity.Game
         private bool clicked;
         private float held = -1f;
         private readonly GameObject hints;
+        private readonly InkMark rushMark;
+        private readonly RectTransform holdLine;
 
         /// <summary>[Esc] 를 눌러 이 장면의 말을 건너뛰는 중. 고를 것이나 싸움이 나오면 풀린다.</summary>
         public bool Skipping { get; set; }
@@ -32,11 +34,18 @@ namespace Jianghu.Unity.Game
         {
             get
             {
-                if (!Input.GetKey(KeyCode.Space) && !Input.GetKey(KeyCode.Return)) { held = -1f; return false; }
-                if (held < 0f) held = Time.unscaledTime;
-                return Time.unscaledTime - held > 0.4f;
+                bool down = Input.GetKey(KeyCode.Space) || Input.GetKey(KeyCode.Return);
+                if (!down) held = -1f;
+                else if (held < 0f) held = Time.unscaledTime;
+                float full = down ? Mathf.Clamp01((Time.unscaledTime - held) / HoldSeconds) : 0f;
+                holdLine.anchorMax = new Vector2(full, 0f);          // 누르고 있는 만큼 글쇠 밑의 금이 찬다
+                rushMark.color = full >= 1f ? InkUi.Gold : InkUi.Paper;
+                return full >= 1f;
             }
         }
+
+        /// <summary>이만큼(초) 누르고 있으면 빨리 넘어간다.</summary>
+        private const float HoldSeconds = 0.4f;
         private int chosen;
         private float boxLeft, boxRight, textLeft, textRight;
 
@@ -70,11 +79,23 @@ namespace Jianghu.Unity.Game
 
             choices = InkUi.Group(Root, "Choices").transform;
             hints = InkUi.Group(Root, "Hints");
-            Text rush = InkUi.Label(hints.transform, "Rush", "Space 길게 — 빨리 넘기기", 20, new Color(0.86f, 0.83f, 0.76f, 0.85f), TextAnchor.MiddleRight);
-            InkUi.Pin(rush.gameObject, 1f, 1f, -236f, -40f, 320f, 34f, 1f);
-            Button skip = InkUi.Button(hints.transform, "SkipTalk", "건너뛰기  Esc", 21, () => Skipping = true);
+            // 글쇠와 하는 일을 그림으로만 — [스페이스] ▶▶ 는 누르고 있는 동안, [esc] ▶| 는 한 번
+            Image strip = InkUi.Panel(hints.transform, "Strip", 0.9f, Cut.Blade);
+            strip.raycastTarget = false;
+            InkUi.Pin(strip.gameObject, 1f, 1f, -24f, -40f, 250f, 50f, 1f);
+            RectTransform space = InkUi.PinKey(strip.transform, "Space", 26f, 0f, 0.5f, 24f, 1f, 0f);
+            rushMark = InkMark.Make(strip.transform, Mark.Rush, InkUi.Paper);
+            InkUi.Pin(rushMark.gameObject, 0f, 0.5f, 84f, 0f, 30f, 26f, 0f);
+            Image under = InkUi.Fill(space, "Hold", InkUi.Gold);
+            holdLine = InkUi.Place(under.gameObject, 0, 0, 0, 0, 0, -8, 0, 5);
+            Image hit = InkUi.Fill(strip.transform, "SkipTalk", Color.clear, true);
+            InkUi.Place(hit.gameObject, 0.5f, 0, 1, 1);
+            var skip = hit.gameObject.AddComponent<Button>();
+            skip.transition = Selectable.Transition.None;
             skip.navigation = new Navigation { mode = Navigation.Mode.None };
-            InkUi.Pin(skip.gameObject, 1f, 1f, -22f, -40f, 196f, 46f, 1f);
+            skip.onClick.AddListener(() => { Skipping = true; Sound.Play("cursor", 0.5f, 0.7f); });
+            RectTransform escape = InkUi.PinKey(hit.transform, "esc", 26f, 0f, 0.5f, 18f, 1f, 0f);
+            InkUi.Pin(InkMark.Make(hit.transform, Mark.Skip, InkUi.Paper).gameObject, 0f, 0.5f, 28f + escape.sizeDelta.x, 0f, 26f, 26f, 0f);
             hints.SetActive(false);
         }
 

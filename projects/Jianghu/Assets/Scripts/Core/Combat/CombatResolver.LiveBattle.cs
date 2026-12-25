@@ -115,14 +115,17 @@ namespace Jianghu.Core.Combat
             /// <summary>절초(공격)의 위력(%).</summary>
             private const int FinisherPowerPercent = 320;
 
-            /// <summary>절초(경공)의 위력(%) — 살아 있는 적 모두에게 한 번씩.</summary>
-            private const int SweepPowerPercent = 130;
+            /// <summary>절초(내공)가 두르는 호신강기의 두께(최대 체력의 %). 나와 동료가 똑같이 두른다.</summary>
+            private const int WardPercent = 10;
+
+            /// <summary>호신강기가 받아 낸 한 방에 붙는 말.</summary>
+            public const string WardNote = "[호신]";
 
             /// <summary>합공의 위력(%) — 나와 동료가 한 번씩. 동료가 제 절초를 실으면 더 세다. 둘이 함께 치면 막기 · 흘리기 · 몰아치기로도 받아 내지 못한다.</summary>
             private const int UnisonPowerPercent = 200, SignaturePowerPercent = 300;
 
             /// <summary>절초(내공)가 되돌리는 체력(최대 체력의 %). 동료에게는 그 절반이 간다.</summary>
-            private const int FinisherHealPercent = 30;
+            private const int FinisherHealPercent = 20;
 
             /// <summary>적의 공격이 아무도 못 끝내는 판을 막는다.</summary>
             private const int MaxRounds = 80;
@@ -269,6 +272,7 @@ namespace Jianghu.Core.Combat
             public IReadOnlyList<int> Upcoming(int count)
             {
                 var seen = new List<int>();
+                foreach (Fighter rusher in rushing) if (!rusher.IsDown && seen.Count < count) seen.Add(NumberOf(rusher));
                 foreach (Fighter opener in openers) if (!opener.IsDown && seen.Count < count) seen.Add(NumberOf(opener));
                 for (int i = next; i < queue.Count && seen.Count < count; i++)
                     if (!queue[i].Actor.IsDown && !IsCaught(queue[i].Actor)) seen.Add(NumberOf(queue[i].Actor));
@@ -284,6 +288,12 @@ namespace Jianghu.Core.Combat
                 for (int i = 0; seen.Count < count; i++) seen.Add(NumberOf(standing[i % standing.Count]));
                 return seen;
             }
+
+            /// <summary>남은 호신강기. 0 이 나, 그 뒤가 동료다.</summary>
+            public int WardOf(int index) => heroSide[index].Ward;
+
+            /// <summary>경공 절초를 쓴 뒤 제 차례 앞에 한 번 더 움직일 사람들.</summary>
+            private readonly List<Fighter> rushing = new List<Fighter>();
 
             private int NumberOf(Fighter who) => who.Team == TeamSideB ? Array.IndexOf(foes, who) : -1 - Array.IndexOf(heroSide, who);
 
@@ -440,6 +450,12 @@ namespace Jianghu.Core.Combat
             {
                 while (true)
                 {
+                    while (Round > 0 && rushing.Count > 0)
+                    {
+                        Fighter rusher = rushing[0];
+                        rushing.RemoveAt(0);
+                        if (!rusher.IsDown) return rusher;
+                    }
                     if (Round > 0 && NextOpener() is Fighter opener) return opener;
                     while (next < queue.Count)
                     {
@@ -578,9 +594,9 @@ namespace Jianghu.Core.Combat
 
             /// <summary>
             /// 절초를 쓴다. 차례를 쓰지 않고 그 자리에서 터진다.
-            ///   공격 — 반드시 맞는 큰 한 방 · 내공 — 체력·기력 회복과 상태이상 해소 ·
-            ///   경공 — 적 모두를 스치며 베고 잔영을 남긴다(<see cref="HasAfterimage"/>).
-            ///   셋의 쓸 때가 다르다: 끝낼 때 · 버틸 때 · 여럿이거나 살초를 모를 때
+            ///   공격 — 반드시 맞는 큰 한 방 · 내공 — 체력·기력 회복과 상태이상 해소, 그리고 모두의 몸에 두르는 호신강기(<see cref="WardOf"/>) ·
+            ///   경공 — 치지 않는다. 나와 동료가 적보다 먼저 한 번씩 더 움직이고 잔영을 남긴다(<see cref="HasAfterimage"/>).
+            ///   셋의 쓸 때가 다르다: 끝낼 때 · 버틸 때 · 사람이 많거나 곧 살초가 올 때
             /// </summary>
             public IReadOnlyList<CombatLogEntry> UseFinisher(ArtKind kind)
             {
@@ -619,13 +635,13 @@ namespace Jianghu.Core.Combat
                         ally.Health = Math.Min(ally.Def.Stats.MaxHealth, ally.Health + ally.Def.Stats.MaxHealth * FinisherHealPercent / 200);
                         log.Add(CombatLogEntry.StatusTick(Round, ally.Def.Name, "회복", 0, 0, ally.Health));
                     }
+                    foreach (Fighter mine in heroSide) if (!mine.IsDown) mine.Ward = Math.Max(mine.Ward, mine.Def.Stats.MaxHealth * WardPercent / 100);
                     if (secret != null && secret.Stuns) foreach (Fighter foe in foes) if (!foe.IsDown) Daze(foe, log);
                 }
                 else
                 {
-                    LearnedArt mine = hero.Def.Loadout.Attack ?? BasicStrike;
-                    for (int i = 0; i < foes.Length; i++)
-                        if (!foes[i].IsDown) Strike(hero, foes[i], mine, SweepPowerPercent, "[절초]", log);
+                    rushing.Clear();
+                    foreach (Fighter mine in heroSide) if (!mine.IsDown) rushing.Add(mine);
                     HasAfterimage = true;
                 }
 
@@ -727,6 +743,8 @@ namespace Jianghu.Core.Combat
                 if (match == StanceMatch.Strong) note += " [허점]";
                 else if (match == StanceMatch.Weak) note += " [막힘]";
 
+                if (to.Ward > 0 && damage > 0) note += " " + WardNote;
+                damage = to.Soak(damage);
                 to.Health = Math.Max(0, to.Health - damage);
                 if (field != null && HoldOn(to)) note += " " + FormationRule.Tag(FormationRule.NameOf(SetRule.HoldOn));
                 string applied = damage > 0 && !to.IsDown

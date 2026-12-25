@@ -243,7 +243,7 @@ namespace Jianghu.Unity.Stage
             }
             current.Root.SetActive(true);
             StageName = key;
-            ApplyMood(current.Mood.At(hour));
+            ApplyMood(current.Mood.At(Sky));
             return current.Land;
         }
 
@@ -261,28 +261,44 @@ namespace Jianghu.Unity.Stage
             return new Built { Root = root, Set = set, Mood = set.Mood };
         }
 
-        private DayPart hour = DayPart.Noon;
-        private StageMood lit, before, after;
-        private float turning = 1f, turnSeconds = 1f;
+        private StageMood lit;
+        private float wanted = -1f, lastLit;
 
-        /// <summary>마을의 때를 바꾼다. 걷는 동안 바뀌면 빛이 서서히 넘어간다. 그림 무대는 제 때가 따로 있다.</summary>
-        public void Daylight(DayPart part, float seconds = 3f)
+        /// <summary>지금 마을을 비추는 하늘의 시각(0~12). 0 이 한밤이다.</summary>
+        public float Sky { get; private set; } = 6f;
+
+        /// <summary>
+        /// 마을의 시각을 알린다. 하늘은 그리로 천천히 따라간다 — 이야기나 싸움으로 몇 시진이 한꺼번에 흘렀어도 돌아온 땅에서 서서히 밝아지고 어두워진다.
+        /// 그림 무대는 제 때가 따로 있으므로 그동안 하늘은 멈춰 기다린다.
+        /// </summary>
+        /// <param name="now">그 자리에서 바로 바꾼다. 화면이 가려져 있을 때만 쓴다.</param>
+        public void Daylight(float clock, bool now = false)
         {
-            if (hour == part) return;
-            hour = part;
-            if (current?.Land == null) return;
-            before = lit;
-            after = current.Mood.At(part);
-            turning = 0f;
-            turnSeconds = seconds;
-            Sound.Ambience(AirOf(after));
+            bool first = wanted < 0f;
+            wanted = clock;
+            if (!first && !now) return;
+            Sky = clock;
+            if (current?.Land != null) ApplyMood(current.Mood.At(Sky));
+        }
+
+        /// <summary>하늘이 흐르는 빠르기(1초에 몇 시진). 한 시진이 흐르면 여섯 숨쯤에 걸쳐 넘어가고, 많이 흘렀으면 조금 더 빨리 따라잡는다.</summary>
+        private void DriftSky()
+        {
+            if (current?.Land == null || wanted < 0f) return;
+            float gap = (float)DayCycle.Ahead(Sky, wanted);
+            if (gap <= 0f || gap > 11.9f) return;          // 뒤로는 흐르지 않는다
+            Sky = Mathf.Repeat(Sky + Mathf.Min(gap, Tick.Step * Mathf.Max(0.16f, gap / 5f)), (float)DayCycle.Length);
+            if (Mathf.Abs(Sky - lastLit) < 0.004f) return;
+            lastLit = Sky;
+            StageMood next = current.Mood.At(Sky);
+            if (AirOf(next) != AirOf(lit)) Sound.Ambience(AirOf(next));
+            Light(next);
         }
 
         private static string AirOf(StageMood mood) => mood.Air ?? (mood.Weather == StageWeather.Rain ? "rain" : mood.Dark ? "night" : "wind");
 
         private void ApplyMood(StageMood mood)
         {
-            turning = 1f;
             Light(mood);
             Sound.Ambience(AirOf(mood));
             if (weather != null) Destroy(weather);
@@ -414,11 +430,7 @@ namespace Jianghu.Unity.Stage
         {
             shotClock = Mathf.Min(shotSeconds, shotClock + Tick.Step);
             ApplyShot(Current());
-            if (turning < 1f)
-            {
-                turning = Mathf.Min(1f, turning + Tick.Step / turnSeconds);
-                Light(turning < 1f ? StageMood.Blend(before, after, turning) : after);
-            }
+            DriftSky();
 
             if (punch > 0f)
             {

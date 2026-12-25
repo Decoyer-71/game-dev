@@ -30,7 +30,7 @@ namespace Jianghu.Unity.Game
                 RectTransform card = InkUi.Pin(InkUi.Panel(result, "Drop" + i, 0.96f, Jianghu.Unity.Game.Cut.Slab).gameObject, 0.5f, 0.5f, 0, 0, CardWide, CardTall);
                 Shard tile = GearView.Tile(card, "Tile", item.Origin, item.Grade, 80f, null);
                 InkUi.Pin(tile.gameObject, 0f, 0.5f, 10, 0, 80, 80, 0f, 0.5f);
-                Text name = InkUi.Label(card, "Name", item.Name, 27, glow, TextAnchor.MiddleLeft, true).Outlined();
+                Text name = InkUi.Label(card, "Name", item.Title, 27, glow, TextAnchor.MiddleLeft, true).Outlined();
                 name.horizontalOverflow = HorizontalWrapMode.Overflow;
                 InkUi.Pin(name.gameObject, 0f, 0.5f, 106, 17, 240, 38, 0f, 0.5f);
                 Text kind = InkUi.Label(card, "Kind", GearView.KindOf(item) + "   " + GearView.Words(item), 18, InkUi.Paper, TextAnchor.MiddleLeft);

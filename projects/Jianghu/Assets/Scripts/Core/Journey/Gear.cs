@@ -122,13 +122,59 @@ namespace Jianghu.Core.Journey
         public IReadOnlyList<(GearStat stat, int amount)> Traits { get; }
 
         public string Name => Origin.Name;
+
+        /// <summary>화면에 적는 이름. 벼린 만큼 「+2」 가 붙는다.</summary>
+        public string Title => Level > 0 ? Name + " +" + Level : Name;
+
+        // ─────────────── 벼리기 ───────────────
+
+        /// <summary>재료로 녹였을 때의 힘. 같은 등급 하나면 +1, 둘을 더하면 +2 — 다음 단계는 한 개씩 더 든다.</summary>
+        private static readonly int[] Heats = { 1, 3, 9, 30, 100 };
+
+        /// <summary>한 단계마다 오르는 체력(모자 · 옷 · 신발).</summary>
+        private static readonly int[] HealthSteps = { 3, 5, 8, 12, 18 };
+
+        public const int MaxLevel = 5;
+
+        /// <summary>녹여 넣은 힘의 합.</summary>
+        public int Heat { get; internal set; }
+
+        /// <summary>이 장비를 재료로 쓰면 더해지는 힘. 벼려 둔 힘도 함께 넘어간다.</summary>
+        public int Worth => Heats[(int)Grade] + Heat;
+
+        public int Level => LevelAt(Heat);
+
+        /// <summary>그 단계에 이르는 데 드는 힘의 합.</summary>
+        public int HeatFor(int level) => Heats[(int)Grade] * level * (level + 1) / 2;
+
+        /// <summary>힘이 이만큼이면 몇 단계인가.</summary>
+        public int LevelAt(int heat)
+        {
+            int level = 0;
+            while (level < MaxLevel && heat >= HeatFor(level + 1)) level++;
+            return level;
+        }
+
+        /// <summary>벼려서 오른 몫. 병기는 공격과 깨침이 번갈아, 입는 것은 체력이, 장신구는 운이 오른다.</summary>
+        public int GainAt(GearStat stat, int level)
+        {
+            switch (Origin.Slot)
+            {
+                case GearSlot.Weapon: return stat == GearStat.Attack ? (level + 1) / 2 : stat == GearStat.Insight ? level / 2 * 3 : 0;
+                case GearSlot.Charm: return stat == GearStat.Fortune || stat == GearStat.Insight ? level : 0;
+                default:
+                    if (stat == GearStat.Health) return level * HealthSteps[(int)Grade];
+                    return stat == (Origin.Slot == GearSlot.Shoes ? GearStat.Agility : GearStat.Defense) ? level / 3 : 0;
+            }
+        }
+
         public int Attack => AmountOf(GearStat.Attack);
         public int SellPrice => Prices[(int)Grade];
 
-        /// <summary>본래의 몫과 덤을 더한 것.</summary>
+        /// <summary>본래의 몫과 덤과 벼린 몫을 더한 것.</summary>
         public int AmountOf(GearStat stat)
         {
-            int sum = Origin.AmountOf(stat, Grade);
+            int sum = Origin.AmountOf(stat, Grade) + GainAt(stat, Level);
             foreach ((GearStat which, int amount) in Traits) if (which == stat) sum += amount;
             return sum;
         }

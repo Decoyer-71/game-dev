@@ -132,8 +132,8 @@ namespace Jianghu.Unity.Game
             rest.transition = Selectable.Transition.None;
             rest.navigation = new Navigation { mode = Navigation.Mode.None };
             rest.onClick.AddListener(() => Do(OpenRest));
-            InkUi.Pin(InkUi.Key(tired.transform, "R", 24f), 1f, 0.5f, 16, 0, 24, 24, 0.5f, 0.5f);
-            dial = DayDial.Build(hud);
+            InkUi.PinKey(tired.transform, "R", 26f, 1f, 0.5f, 18, 0);
+            dial = DayDial.Build(hud, app.Stage);
             silver = Figure(1, "Silver", Glyph.Silver, InkUi.Gold, out _);
             lore = Figure(2, "Lore", Glyph.Lore, InkUi.Sky, out _);
             level = Figure(3, "Level", Glyph.Meditate, InkUi.Paper, out _);
@@ -162,13 +162,13 @@ namespace Jianghu.Unity.Game
             var menu = new (string name, Glyph glyph, string key, string label, System.Func<IEnumerator> act)[]
             {
                 ("Self", Glyph.Middle, "P", "인물", OpenSelf), ("Goods", Glyph.Goods, "I", "소지품", OpenGoods), ("Arts", Glyph.Arts, "C", "무공", OpenArts), ("Journal", Glyph.Journal, "J", "일지", OpenJournal),
-                ("Road", Glyph.Map, "M", "지도", OpenMap), ("Rest", Glyph.Rest, "R", "휴식", OpenRest), ("Saves", Glyph.Quest, "K", "저장", OpenSaves), ("Quit", Glyph.Leave, "", "표지로", Quit),
+                ("Road", Glyph.Map, "M", "지도", OpenMap), ("Rest", Glyph.Rest, "R", "휴식", OpenRest), ("Saves", Glyph.Quest, "K", "저장", OpenSaves), ("Quit", Glyph.Leave, "", "저장 · 종료", Leave),
             };
             for (int i = 0; i < menu.Length; i++)
             {
                 System.Func<IEnumerator> act = menu[i].act;
                 Button button = InkUi.IconButton(hud, menu[i].name, menu[i].glyph, menu[i].key, menu[i].label, 60f, () => Do(act));
-                InkUi.Pin(button.gameObject, 0f, 1f, 58, -114 - i * 70, 60, 60);
+                InkUi.Pin(button.gameObject, 0f, 1f, 58, -154 - i * 70, 60, 60);          // 아이콘은 단추보다 조금 크다. 두 막대(-98 까지) 아래에서 시작한다
             }
 
             // 좇는 일은 오른쪽 위에 한 줄. 자세한 것은 일지에 있다.
@@ -195,7 +195,7 @@ namespace Jianghu.Unity.Game
             hint.blocksRaycasts = false;
             InkUi.Pin(hint.gameObject, 0.5f, 0f, 0, 34, 800, 40, 0.5f, 0f);
             float along = 0f;
-            foreach ((string key, string what) in new[] { ("↑↓←→", "걷기"), ("Shift", "달리기 전환"), ("Space", "말 걸기"), ("F", "공격") })
+            foreach ((string key, string what) in new[] { ("Pad", "걷기"), ("Shift", "달리기 전환"), ("Space", "말 걸기"), ("F", "공격") })
             {
                 GameObject cap = InkUi.Key(hint.transform, key, 30f);
                 float wide = cap.GetComponent<RectTransform>().sizeDelta.x;
@@ -221,7 +221,7 @@ namespace Jianghu.Unity.Game
         private void Refresh()
         {
             JourneyState state = App.State;
-            App.Stage.Daylight(state.Part, 0.01f);
+            App.Stage.Daylight(Clock);
             dial.Show(state);
             ShowVigor();
             silver.text = state.Silver.ToString();
@@ -337,13 +337,15 @@ namespace Jianghu.Unity.Game
             speaking = self;
         }
 
-        /// <summary>시진이 흐른다. 하늘과 빛이 따라간다.</summary>
+        /// <summary>시진이 흐른다.</summary>
         private void Pass(int hours)
         {
             App.State.PassHours(hours);
             dial.Show(App.State);
-            App.Stage.Daylight(App.State.Part, 6f);
         }
+
+        /// <summary>지금 시각. 다음 시진까지 걸은 몫을 더해 하늘이 걸음마다 조금씩 넘어간다.</summary>
+        private float Clock => App.State.Hour + walked / WalkPerHour;
 
         private Spot Add(Kind kind, string name, string title, FieldPoint at, System.Func<IEnumerator> act)
         {
@@ -362,7 +364,7 @@ namespace Jianghu.Unity.Game
             spot.Label.horizontalOverflow = HorizontalWrapMode.Overflow;
             InkUi.Place(spot.Label.gameObject, 0, 0, 1, 1, IconSize * 0.5f + 10f, 2, 0, 2);
             spot.Cap = InkUi.Key(plate.transform, "Space", 25f);
-            InkUi.Pin(spot.Cap, 1f, 0.5f, -14, 0, spot.Cap.GetComponent<RectTransform>().sizeDelta.x, 25, 1f, 0.5f);
+            InkUi.Pin(spot.Cap, 1f, 0.5f, -14, 1, spot.Cap.GetComponent<RectTransform>().sizeDelta.x, 25, 1f, 0.5f);
             spot.Icon = InkUi.Icon(back.transform, spot.Glyph);
             InkUi.Pin(spot.Icon.gameObject, 0f, 0.5f, 0, 0, IconSize, IconSize, 0f, 0.5f);
             if (kind == Kind.Hidden)
@@ -481,6 +483,7 @@ namespace Jianghu.Unity.Game
             view.Hero.Rest = moving ? DotMotion.Walk : DotMotion.Stand;
             view.Hero.Running = moving && running;
             if (moving && (walked += Time.deltaTime) >= WalkPerHour) { walked = 0f; Pass(1); }
+            App.Stage.Daylight(Clock);
             stepLeft -= moving ? Time.deltaTime : 0f;
             if (moving && stepLeft <= 0f) { stepLeft = running ? 0.26f : 0.36f; Sound.Play("step", 0.55f, 1f, 0.15f); }
 
@@ -535,7 +538,7 @@ namespace Jianghu.Unity.Game
                     spot.Glint.rectTransform.anchoredPosition = App.ToScreen(new Vector3((float)where.X, 0.25f, (float)where.Z));
                     spot.Glint.rectTransform.localScale = Vector3.one * (0.35f + pulse * 0.8f);
                 }
-                bool underHud = at.x < -half.x + 130f && at.y > half.y - 690f || at.x < -half.x + 640f && at.y > half.y - 80f;       // 왼쪽 위 단추 자리에는 아이콘을 띄우지 않는다
+                bool underHud = at.x < -half.x + 130f && at.y > half.y - 730f || at.x < -half.x + 640f && at.y > half.y - 116f;       // 왼쪽 위 단추 자리에는 아이콘을 띄우지 않는다
                 off |= underHud;
                 bool show = spot == near || pointing && (!off || banner.alpha < 0.3f) || !off && (spot.News || spot.Kind == Kind.House || spot.Kind == Kind.Gate || spot.Kind == Kind.Board || spot.Kind == Kind.Sign || spot.Kind != Kind.Hidden && !spot.Beside && far < NameWithin);
                 if (spot.Tag.gameObject.activeSelf != show) spot.Tag.gameObject.SetActive(show);
@@ -548,7 +551,7 @@ namespace Jianghu.Unity.Game
                 InkUi.Draw(spot.Icon, spot.Kind == Kind.Folk && !spot.News ? Glyph.Talk : spot.Glyph);
                 string arrow = !(pointing && off) ? "" : underHud || at.x < -half.x + 40f ? "◀ " : at.x > half.x - 40f ? "▶ " : at.y > half.y - 40f ? "▲ " : "▼ ";
                 spot.Label.text = arrow + spot.Title;           // 화면 밖의 큰 이야기는 가장자리에서 그쪽을 가리킨다
-                spot.Rect.sizeDelta = new Vector2(named ? IconSize + spot.Label.preferredWidth + (close ? 112f : 34f) : IconSize, IconSize);
+                spot.Rect.sizeDelta = new Vector2(named ? IconSize + spot.Label.preferredWidth + (close ? 98f : 34f) : IconSize, IconSize);
                 float bob = spot.News && !close ? Mathf.Sin(Time.time * 3f + spot.Rect.GetSiblingIndex()) * 4f : 0f;
                 float width = spot.Rect.sizeDelta.x * 0.5f + 16f;
                 if (pointing) at = new Vector2(Mathf.Clamp(at.x, -half.x + width + 116f, half.x - width), Mathf.Clamp(at.y, -half.y + 100f, half.y - 260f));
@@ -787,7 +790,6 @@ namespace Jianghu.Unity.Game
         private IEnumerator OpenJournal() => Visit(new JournalScreen(App));
         private IEnumerator OpenRest() => Visit(new RestScreen(App, Here));
         private IEnumerator OpenShop() => Visit(new ShopScreen(App, Here));
-        private IEnumerator Quit() { Leaving = done = true; yield break; }
 
         private IEnumerator OpenMap()
         {

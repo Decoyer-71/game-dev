@@ -87,6 +87,21 @@ namespace Jianghu.Unity
 
         private static AudioSource speaker;
 
+        /// <summary>고요의 깊이. 1 이면 곡이 사라지고 바탕의 바람만 가늘게 남는다. 소리 하나를 또렷이 들려줄 때 쓰고, 끝나면 0 으로 돌린다.</summary>
+        public static float Stillness
+        {
+            get => stillness;
+            set
+            {
+                stillness = Mathf.Clamp01(value);
+                Ready();
+                air.volume = AirLoud * (1f - 0.7f * stillness);
+            }
+        }
+
+        private const float AirLoud = 0.5f;
+        private static float stillness;
+
         /// <summary>무대의 바탕 소리를 바꾼다.</summary>
         public static void Ambience(string name)
         {
@@ -127,7 +142,7 @@ namespace Jianghu.Unity
             for (int i = 0; i < Voices; i++) voices[i] = go.AddComponent<AudioSource>();
             air = go.AddComponent<AudioSource>();
             air.loop = true;
-            air.volume = 0.5f;
+            air.volume = AirLoud;
             AudioListener.volume = Off ? 0f : 1f;
         }
     }

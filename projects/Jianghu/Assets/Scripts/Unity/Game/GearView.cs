@@ -48,6 +48,14 @@ namespace Jianghu.Unity.Game
             return back;
         }
 
+        /// <summary>벼린 단계를 패 귀퉁이에 적는다.</summary>
+        public static void Badge(Transform tile, GearItem item)
+        {
+            if (item.Level == 0) return;
+            Text level = InkUi.Label(tile, "Level", "+" + item.Level, 25, InkUi.Gold, TextAnchor.UpperRight, true).Outlined();
+            InkUi.Pin(level.gameObject, 1f, 1f, -7, -3, 60, 34, 1f, 1f);
+        }
+
         /// <summary>능력을 한 줄로 늘어놓는다. 견줄 것을 주면 바꿔 찼을 때의 차이도 적는다.</summary>
         public static void Stats(Transform parent, GearItem item, GearItem beside, float x, float y, float step, bool onPaper)
         {
@@ -94,11 +102,26 @@ namespace Jianghu.Unity.Game
             return items;
         }
 
-        /// <summary>소지품의 다른 장으로 넘기는 단추.</summary>
-        public static void Turn(Transform root, string label, UnityAction act)
+        /// <summary>소지품의 두 장 — 장비와 물건을 언제나 나란히 보인다. 펼친 장은 주인공의 빛깔로 서고, 다른 장은 눌러 넘긴다.</summary>
+        public static void Tabs(Transform root, bool gears, UnityAction turn)
         {
-            Button turn = InkUi.Button(root, "TurnPack", label, 24, act, true);
-            InkUi.Pin(turn.gameObject, 1f, 1f, -254, -34, 180, 56, 1f, 1f);
+            for (int i = 0; i < 2; i++)
+            {
+                bool here = i == 0 == gears;
+                string label = i == 0 ? "장비" : "물건";
+                float x = 336f + i * 196f;
+                if (!here)
+                {
+                    InkUi.Pin(InkUi.Button(root, "TurnPack", label, 26, turn).gameObject, 0f, 1f, x, -34, 184, 58, 0f, 1f);
+                    continue;
+                }
+                Shard shown = Shard.Make(root, "PackTab", Cut.Tile, 1f);
+                shown.raycastTarget = false;
+                InkUi.Pin(shown.gameObject, 0f, 1f, x, -30, 184, 66, 0f, 1f);
+                Text word = InkUi.Label(shown.transform, "Text", label, 30, InkUi.Paper, TextAnchor.MiddleCenter, true);
+                InkUi.Place(word.gameObject, 0, 0, 1, 1);
+            }
+            InkUi.PinKey(root, "tab", 26f, 0f, 1f, 336f + 2 * 196f + 6f, -63f, 0f);
         }
     }
 }

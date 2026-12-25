@@ -53,6 +53,7 @@ namespace Jianghu.Core.Journey
     /// 글자 T 풀 pine|oak 4.6 막힘    땅 위에 그림(여럿이면 번갈아)을 높이(m)로 세운다
     /// 글자 ~ 물 막힘
     /// 세움 inn 12 18 6.2 발판 7 2.4  그림 가로 세로 높이. 발판은 막는 너비와 깊이(앞 끝이 '세로')
+    /// 세움 fortgate 28 28 6 발판 8 1.2 틈 2.6   문처럼 가운데가 뚫린 것. 틈만큼은 지나다닌다
     /// 길목 흑풍산 22 27
     /// 자리 폭포 아래 9 21              이름 붙인 자리. 이야기 파일이 '자리: 폭포 아래' 로 부른다
     /// 지도                          이 뒤로는 전부 지도다
@@ -144,6 +145,14 @@ namespace Jianghu.Core.Journey
                         {
                             double wide = FieldPoint.Number(w[++i]), deep = FieldPoint.Number(w[++i]);
                             feet.Add(new[] { piece.At.X - wide / 2, piece.At.Z, piece.At.X + wide / 2, piece.At.Z + deep });
+                        }
+                        else if (w[i] == "틈")
+                        {
+                            double half = FieldPoint.Number(w[++i]) / 2;
+                            double[] left = feet[feet.Count - 1], right = (double[])left.Clone();
+                            left[2] = piece.At.X - half;
+                            right[0] = piece.At.X + half;
+                            feet.Add(right);
                         }
                         else throw new FormatException("모르는 말 " + w[i]);
                     }

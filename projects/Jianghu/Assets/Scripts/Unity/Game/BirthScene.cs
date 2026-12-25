@@ -10,14 +10,15 @@ using UnityEngine.UI;
 namespace Jianghu.Unity.Game
 {
     /// <summary>
-    /// 무공이 태어나는 장면. 고른 글자가 하나씩 먹으로 떨어지고, 주인공의 기운이 글자들을 한데 끌어모아 터지면 새 이름이 찍힌다.
+    /// 무공이나 구결이 태어나는 장면. 고른 글자가 하나씩 먹으로 떨어지고, 주인공의 기운이 글자들을 한데 끌어모아 터지면 새 이름이 찍힌다.
     /// 누르면 이름이 찍히는 데로 건너뛴다.
     /// </summary>
     internal sealed class BirthScene : GameScreen
     {
         private const int Motes = 40, Frames = 6;
 
-        private readonly MartialArt art;
+        private readonly IReadOnlyList<Morpheme> letters;
+        private readonly string title, under, gains;
         private readonly Color aura;
         private readonly RawImage halo, ring, rays, body;
         private readonly RectTransform[] motes = new RectTransform[Motes];
@@ -25,9 +26,25 @@ namespace Jianghu.Unity.Game
         private readonly Transform words;
         private bool hurry;
 
-        public BirthScene(GameApp app, MartialArt art) : base(app, "Birth")
+        public BirthScene(GameApp app, MartialArt art) : this(app, Invention.LettersOf(art), art.Name, Invention.IsOwn(art) ? "새 무공 창안" : "옛 무공 복원", GainsOf(art)) { }
+
+        private static string GainsOf(MartialArt art)
         {
-            this.art = art;
+            var words = new List<string>();
+            foreach (StatAxisValue axis in ArtScale.Of(art)) if (words.Count < 4) words.Add(axis.Name + " " + axis.Text);
+            return string.Join("     ", words);
+        }
+
+        /// <param name="letters">떨어져 한데 모이는 글자들.</param>
+        /// <param name="title">터지며 찍히는 이름.</param>
+        /// <param name="under">이름 위에 뜨는 말.</param>
+        /// <param name="gains">이름 아래에 뜨는 말.</param>
+        public BirthScene(GameApp app, IReadOnlyList<Morpheme> letters, string title, string under, string gains) : base(app, "Birth")
+        {
+            this.letters = letters;
+            this.title = title;
+            this.under = under;
+            this.gains = gains;
             aura = HeroTone.Of(app.State.Background).Birth;
             InkUi.Place(InkUi.Fill(Root, "Night", new Color(0.015f, 0.014f, 0.022f), true).gameObject, 0, 0, 1, 1);
             rays = InkUi.Picture(Root, "Rays", Resources.Load<Texture2D>("Cutin/rays"));
@@ -72,7 +89,6 @@ namespace Jianghu.Unity.Game
         public IEnumerator Run()
         {
             yield return null;
-            IReadOnlyList<Morpheme> letters = Invention.LettersOf(art);
             Sound.Play("surge", 0.6f, 0.9f);
             float clock = 0f;
             var marks = new List<(Text letter, float x)>();
@@ -118,13 +134,11 @@ namespace Jianghu.Unity.Game
             // 터진다. 새 이름이 찍힌다.
             Sound.Play("quake", 0.8f, 1.1f);
             Sound.Play("win", 0.6f);
-            BrushWord name = BrushWord.Write(words, art.Name, art.Name.Length > 4 ? 190f : 230f, InkUi.Paper, aura, 0.09f);
+            BrushWord name = BrushWord.Write(words, title, title.Length > 4 ? 190f : 230f, InkUi.Paper, aura, 0.09f);
             ((RectTransform)name.transform).anchoredPosition = new Vector2(0f, 110f);
-            Text sub = InkUi.Label(words, "Sub", Invention.IsOwn(art) ? "새 무공 창안" : "옛 무공 복원", 34, InkUi.Gold, TextAnchor.MiddleCenter, true).Outlined(3f);
+            Text sub = InkUi.Label(words, "Sub", under, 34, InkUi.Gold, TextAnchor.MiddleCenter, true).Outlined(3f);
             InkUi.Pin(sub.gameObject, 0.5f, 0.5f, 0, 262, 600, 56);
-            var gains = new List<string>();
-            foreach (StatAxisValue axis in ArtScale.Of(art)) if (gains.Count < 4) gains.Add(axis.Name + " " + axis.Text);
-            Text power = InkUi.Label(words, "Power", string.Join("     ", gains), 27, InkUi.Paper, TextAnchor.MiddleCenter, true).Outlined();
+            Text power = InkUi.Label(words, "Power", gains, 27, InkUi.Paper, TextAnchor.MiddleCenter, true).Outlined();
             InkUi.Pin(power.gameObject, 0.5f, 0.5f, 0, -40, 1300, 46);
             hurry = false;
             yield return null;

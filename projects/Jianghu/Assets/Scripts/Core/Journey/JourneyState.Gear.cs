@@ -42,6 +42,13 @@ namespace Jianghu.Core.Journey
 
         public bool CanSell(GearItem item) => items.Contains(item) && !IsWorn(item) && !item.Origin.Keepsake;
 
+        /// <summary>모루에서 녹인다.</summary>
+        internal void Melt(GearItem item)
+        {
+            if (!CanSell(item)) throw new InvalidOperationException("녹일 수 없는 장비다: " + item.Name);
+            items.Remove(item);
+        }
+
         public void Sell(GearItem item)
         {
             if (!CanSell(item)) throw new InvalidOperationException("팔 수 없는 장비다: " + item.Name);

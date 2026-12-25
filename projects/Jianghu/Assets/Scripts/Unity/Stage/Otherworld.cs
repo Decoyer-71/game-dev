@@ -93,7 +93,7 @@ namespace Jianghu.Unity.Stage
             world.Body.material.SetTexture("_BaseMap", drawn);
             world.Color = color;
             world.Part = new Vector4(1f, 1f, 0f, 0f);
-            worldFrom = from; worldTo = to; worldSeconds = Mathf.Max(0.01f, seconds); worldClock = 0f; worldTurn = turn; rush = 0f; world.Film = null; diveSeconds = 0f; Resting = false;
+            worldFrom = from; worldTo = to; worldSeconds = Mathf.Max(0.01f, seconds); worldClock = 0f; worldTurn = turn; rush = 0f; world.Film = null; Resting = false;
             if (miasma != null) miasma.Body.enabled = false;
             LateUpdate();
         }
@@ -176,18 +176,6 @@ namespace Jianghu.Unity.Stage
             drift = speed;
         }
 
-        private Vector2 diveAt;
-        private float diveClock, diveSeconds;
-
-        /// <summary>배경의 한 점으로 빨려 들어간다. 다음 장면이 이 걸음을 이어받는다.</summary>
-        /// <param name="at">화면 가운데에서 잰 자리(화면의 배).</param>
-        public void Dive(Vector2 at, float seconds)
-        {
-            diveAt = at;
-            diveSeconds = seconds;
-            diveClock = 0f;
-        }
-
         /// <summary>연기가 화면을 덮고, 걷히면 원래 무대가 있다.</summary>
         public void Close()
         {
@@ -222,16 +210,7 @@ namespace Jianghu.Unity.Stage
             if (rush != 0f) world.Part = new Vector4(1f, 1f, scroll, 0f);
             float tip = Mathf.Abs(Mathf.Sin(worldTurn * Mathf.Deg2Rad));
             if (rush == 0f) scale *= Mathf.Lerp(1f, Mathf.Max(wide / high, high / wide), tip);      // 눕힌 그림도 넓은 화면을 다 덮는다
-            Vector2 aside = Vector2.zero;
-            if (diveSeconds > 0f)
-            {
-                diveClock += dt;
-                float p = Mathf.Clamp01(diveClock / diveSeconds), spare;
-                scale *= 1f + 1.5f * p * p * p;
-                spare = (scale - 1f) * 0.5f;              // 그림의 끝이 화면 안으로 들어오지 않을 만큼만 비켜선다
-                aside = new Vector2(Mathf.Clamp(-diveAt.x * scale * p, -spare, spare) * wide, Mathf.Clamp(-diveAt.y * scale * p, -spare, spare) * high);
-            }
-            Lay(world, new Vector3(aside.x, aside.y, far + 0.3f), new Vector2(wide, high) * scale, worldTurn);
+            Lay(world, new Vector3(0f, 0f, far + 0.3f), new Vector2(wide, high) * scale, worldTurn);
 
             if (face.Body.enabled)
             {

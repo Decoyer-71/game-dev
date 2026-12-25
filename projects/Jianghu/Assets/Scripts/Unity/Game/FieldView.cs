@@ -137,6 +137,28 @@ namespace Jianghu.Unity.Game
             else Slash.Arc(front, new Vector2(1.05f, 0.8f), right ? 75f : 105f, right ? -150f : 150f, 0f, 0.12f, Steel, 0.26f, Meets * 0.6f);
         }
 
+        /// <summary>
+        /// 보는 쪽으로 벤다. 옆이면 옆모습으로, 위나 아래면 등이나 가슴을 보인 채 휘두른다(<c>Dots/Strike</c>). 그 그림이 없는 사람은 옆으로 벤다.
+        /// 끝나면 부르는 쪽이 <see cref="DotActor.Ease"/> 로 몸을 푼다.
+        /// </summary>
+        public static void Swing(DotActor who, Vector2 way)
+        {
+            bool up = way.y > 0f, deep = Mathf.Abs(way.y) > Mathf.Abs(way.x);
+            DotAct act = up ? DotAct.StrikeBack : DotAct.StrikeFront;
+            if (!deep || !who.Can(act))
+            {
+                who.Face(Mathf.Abs(way.x) > 0.05f ? way.x > 0f : who.FacingRight);
+                Swing(who);
+                return;
+            }
+            who.Turn(new Vector2(0f, way.y));
+            who.Perform(act, 0.42f);
+            Sound.Play("swish", 0.7f, 1f, 0.1f);
+            // 땅에 누운 고리의 앞쪽(아래) 또는 뒤쪽(위) 반을 쓸고 지나간다
+            Vector3 at = who.Chest + new Vector3(0f, up ? 0.12f : -0.28f, up ? 0.45f : -0.45f);
+            Slash.Arc(at, new Vector2(1.15f, 0.62f), up ? 165f : 195f, up ? -150f : 150f, 0f, 0.12f, Steel, 0.26f, Meets * 0.6f);
+        }
+
         public const float Meets = 0.16f;
         private static readonly Color Steel = new Color(0.86f, 0.93f, 1.1f);
 

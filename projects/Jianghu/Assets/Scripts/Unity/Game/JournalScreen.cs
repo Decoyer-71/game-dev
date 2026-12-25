@@ -13,7 +13,10 @@ namespace Jianghu.Unity.Game
         private Quest open;
         private bool done;
 
-        private const string Main = "본줄기";
+        private const string Main = "본줄기", Finished = "완료";
+
+        /// <summary>접어 둔 묶음. 끝난 일은 쌓이기만 하므로 처음에는 접혀 있다. 일지를 닫았다 열어도 그대로다.</summary>
+        private static readonly HashSet<string> Folded = new HashSet<string> { Finished };
 
         private static string FollowMark(Quest quest) => "좇는일:" + quest.Name;
 
@@ -60,17 +63,25 @@ namespace Jianghu.Unity.Game
             UiFactory.Clear(list);
             RectTransform rows = InkUi.Scroll(list, "Rows");
             float y = -10f;
-            void Section(string word, int count, Color ink)
+            // 머리띠를 누르면 그 묶음이 접히고 펴진다. 펴져 있으면 참을 돌려준다.
+            bool Section(string key, string word, int count, Color ink)
             {
-                Image bar = InkUi.Panel(rows, "Section " + word, 0.95f, Cut.Slab);
-                bar.raycastTarget = false;
+                Image bar = InkUi.Panel(rows, "Fold " + key, 0.95f, Cut.Slab);
+                bool shut = Folded.Contains(key);
+                var fold = bar.gameObject.AddComponent<InkButton>();
+                fold.targetGraphic = bar;
+                fold.transition = Selectable.Transition.None;
+                fold.onClick.AddListener(() => { if (!Folded.Remove(key)) Folded.Add(key); Sound.Play("page", 0.8f); Refresh(); });
+                InkUi.Pin(InkMark.Make(bar.transform, shut ? Mark.Folded : Mark.Open, ink).gameObject, 0f, 0.5f, 34f, 0f, 20f, 20f);
                 InkUi.Place(bar.gameObject, 0, 1, 1, 1, 22, y - 46, 26, -y);
                 Text title = InkUi.Label(bar.transform, "Word", word, 25, ink, TextAnchor.MiddleLeft, true);
-                InkUi.Place(title.gameObject, 0, 0, 1, 1, 22, 2, 80, 2);
+                InkUi.Place(title.gameObject, 0, 0, 1, 1, 56, 2, 80, 2);
                 Text many = InkUi.Label(bar.transform, "Many", count.ToString(), 25, InkUi.Paper, TextAnchor.MiddleRight, true);
                 InkUi.Place(many.gameObject, 0, 0, 1, 1, 80, 2, 26, 2);
                 y -= 58f;
+                return !shut;
             }
+            bool shown;
             var taken = App.Library.Taken(state).ConvertAll(n => (n.Name, n.Text, n.PlaceName));
             foreach (StoryScene lesson in App.Library.Unlearned(state)) taken.Add((lesson.Title, "배울 자리", lesson.PlaceName));
             int Count(QuestStatus status)
@@ -81,17 +92,17 @@ namespace Jianghu.Unity.Game
             }
             foreach (QuestStatus status in new[] { QuestStatus.Open, QuestStatus.Done })
             {
-                if (status == QuestStatus.Open) Section("진행 중", Count(status) + taken.Count, InkUi.Gold);
+                if (status == QuestStatus.Open) shown = Section("진행 중", "진행 중", Count(status) + taken.Count, InkUi.Gold);
                 else
                 {
-                    Jobs("공고와 배움", taken);
+                    if (!Folded.Contains("진행 중")) Jobs("공고와 배움", taken);
                     var offers = new List<(string, string, string)>();
                     foreach (StoryLibrary.Notice job in App.Library.NoticesAt(state)) offers.Add((job.Name, job.Text + "\n\n게시판에서 수락   보상 " + job.Reward, job.PlaceName));
                     foreach ((Quest quest, string who, string where) in App.Library.OffersAt(state)) offers.Add((quest.Name, "찾는 이 " + who, where));
-                    Section("수락 가능   " + App.Library.TownOf(state.Place).Name, offers.Count, InkUi.Jade);
-                    Jobs("", offers);
-                    Section("완료", Count(status), InkUi.Faint);
+                    if (Section("수락 가능", "수락 가능   " + App.Library.TownOf(state.Place).Name, offers.Count, InkUi.Jade)) Jobs("", offers);
+                    shown = Section(Finished, Finished, Count(status), InkUi.Faint);
                 }
+                if (!shown) continue;
                 var kinds = new List<string>();
                 foreach (Quest quest in App.Library.Quests) if (quest.StatusOf(state) == status && !kinds.Contains(quest.Kind)) kinds.Add(quest.Kind);
                 kinds.Sort((a, b) => (a == Main ? 0 : 1).CompareTo(b == Main ? 0 : 1));

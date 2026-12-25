@@ -94,18 +94,30 @@ namespace Jianghu.Unity.Game
             player.Play();
         }
 
+        /// <summary>단 한 칼로 끝내는 사람인가 — 그 이름의 영상에 <c>한칼</c> 이라고 적혀 있다.</summary>
+        public static bool IsWhole(string look)
+        {
+            string[] at = MarksOf(look);
+            return at != null && at.Length > 1 && at[1] == "한칼";
+        }
+
         private void Mark(string school)
         {
+            string[] at = MarksOf(school);
+            if (at != null) Breaks = float.Parse(at[0], CultureInfo.InvariantCulture);
+        }
+
+        private static string[] MarksOf(string school)
+        {
             TextAsset list = Resources.Load<TextAsset>(Folder + "자리");
-            if (list == null) return;
+            if (list == null) return null;
             foreach (string line in list.text.Split('\n'))
             {
                 int cut = line.IndexOf(':');
                 if (cut < 0 || line.StartsWith("//") || line.Substring(0, cut).Trim() != school) continue;
-                string[] at = line.Substring(cut + 1).Trim().Split(' ');
-                Breaks = float.Parse(at[0], CultureInfo.InvariantCulture);
-                Whole = at.Length > 1 && at[1] == "한칼";
+                return line.Substring(cut + 1).Trim().Split(' ');
             }
+            return null;
         }
 
         /// <summary>이 자리부터 저 자리까지 화면 가득 튼다. 누르면 그 자리에서 그친다.</summary>

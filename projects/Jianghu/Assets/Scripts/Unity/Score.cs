@@ -77,7 +77,11 @@ namespace Jianghu.Unity
         private static AudioClip Clip(string song) => song.Length == 0 ? null : Resources.Load<AudioClip>("Music/" + song);
 
         /// <summary>한 순간에 자리와 이야기가 잇달아 바뀌어도 마지막 것만 튼다.</summary>
-        private void Turn(string song) => wanted = song;
+        private void Turn(string song)
+        {
+            wanted = song;
+            Sound.Stillness = 0f;          // 고요한 절초 도중에 싸움을 떠나도 다음 자리의 곡은 들린다
+        }
 
         private void Change()
         {
@@ -93,7 +97,8 @@ namespace Jianghu.Unity
         {
             if (wanted != playing) Change();
             float step = Tick.Step / FadeSeconds * Loud;
-            now.volume = Mathf.MoveTowards(now.volume, Sound.Narrating ? Loud * Aside : Loud, step);
+            float aim = (Sound.Narrating ? Loud * Aside : Loud) * (1f - Sound.Stillness);
+            now.volume = Mathf.MoveTowards(now.volume, aim, Sound.Stillness > 0f ? step * 4f : step);          // 물러날 때는 빠르게, 돌아올 때는 스미듯
             if (!before.isPlaying) return;
             before.volume = Mathf.MoveTowards(before.volume, 0f, step);
             if (before.volume <= 0f) before.Stop();

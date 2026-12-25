@@ -74,6 +74,17 @@ namespace Jianghu.Unity.Stage
             Haze = new Color(0.80f, 0.72f, 0.80f), Exposure = 0.38f,
         };
 
+        /// <summary>그 시각의 빛. 때와 때 사이는 두 빛이 섞인다.</summary>
+        public StageMood At(float clock)
+        {
+            if (Dark) return this;
+            (DayPart from, DayPart to, double share) = DayCycle.At(clock);
+            if (from == to || share <= 0) return At(from);
+            StageMood late = At(to), made = Blend(At(from), late, (float)share);
+            if (share > 0.5) made.Air = late.Air;
+            return made;
+        }
+
         /// <summary>같은 자리의 다른 때. 굴이나 밤 무대처럼 본디 어두운 곳은 때를 타지 않는다.</summary>
         public StageMood At(DayPart part)
         {

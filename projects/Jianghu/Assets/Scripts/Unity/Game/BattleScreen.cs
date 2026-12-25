@@ -42,8 +42,8 @@ namespace Jianghu.Unity.Game
         private static readonly (ArtKind kind, Glyph glyph, string label, string effect, KeyCode key)[] Finishers =
         {
             (ArtKind.Attack, Glyph.Strike, "강공", "반드시 명중", KeyCode.Q),
-            (ArtKind.Internal, Glyph.Breathe, "운기", "회복 · 해독", KeyCode.W),
-            (ArtKind.Movement, Glyph.Afterimage, "잔영", "전체 공격 · 살초 1회 무효", KeyCode.E),
+            (ArtKind.Internal, Glyph.Breathe, "운기", "회복 · 해독 · 호신강기", KeyCode.W),
+            (ArtKind.Movement, Glyph.Afterimage, "질풍", "모두 한 번 더 행동 · 살초 1회 무효", KeyCode.E),
         };
 
         private sealed class Side
@@ -610,6 +610,7 @@ namespace Jianghu.Unity.Game
                     last && lastShare > 0 ? 112f : (heavy || crit) && last ? 84f : last ? 62f : 50f);
             if (target.Ours) tally.Break(); else tally.Hit(last ? Remark(strike.Note) : null);
             if (guarded) Pop(target.Actor.Chest, "방어", InkUi.Jade, 28);
+            if (last && strike.Note != null && strike.Note.Contains(CombatResolver.LiveBattle.WardNote)) Pop(target.Actor.Chest + Vector3.up * 0.3f, "호신강기", InkUi.Sky, 26);
             string note = PlainNote(strike.Note);
             if (note.Length > 0 && last) Pop(target.Actor.Chest, note, InkUi.Jade, 24);
             bool strong = strike.Note != null && strike.Note.Contains("[허점]"), dull = IsDull(strike), blocked = last && Blocks(target, strike);
@@ -825,11 +826,11 @@ namespace Jianghu.Unity.Game
         private IEnumerator Finisher(ArtKind kind)
         {
             LearnedArt used = battle.Hero.Loadout.SlotOf(kind);
-            string name = used.Art.Name;
             yield return Until(hero);
-            if (IsSplendid(used))
+            if (kind != ArtKind.Attack) { yield return Boon(kind, used.Art.Name); yield break; }
+            if (IsSplendid(used) || Dressed)          // 차림을 갖췄으면 어떤 초식이든 제 영상이 나온다
             {
-                yield return Splendor(used, kind, ArtLook.Of(used.Art).Aura ?? Tone.Aura);
+                yield return Splendor(used, ArtLook.Of(used.Art).Aura ?? Tone.Aura);
                 yield break;
             }
             Time.timeScale = 0.15f;
@@ -837,23 +838,13 @@ namespace Jianghu.Unity.Game
             Sound.Play("finisher", 0.9f, 1f, 0f);
             Otherworld world = null;
             Unskip();
-            App.StartCoroutine(Banner(name, InkUi.Paper, 1.25f, null, kind == ArtKind.Internal ? 0f : 0.36f));
-            if (kind == ArtKind.Internal)
-            {
-                App.Stage.Aim(StageShot.CloseOn(hero.Actor.Home.x), 0.35f);
-                hero.Actor.Flash(InkUi.Gold, 1.2f);
-                App.StartCoroutine(App.Stage.Mute(0.55f, 0.25f));
-                yield return Beat(1.05f);
-            }
-            else
-            {
-                if (Mocking) App.StartCoroutine(App.Stage.Mute(0.55f, 0.25f));
-                Bare(true);
-                tally.Show(false);
-                yield return Unsheathe(true, true, made => world = made);
-                Bare(false);
-                tally.Show(true);
-            }
+            App.StartCoroutine(Banner(used.Art.Name, InkUi.Paper, 1.25f, null, 0.36f));
+            if (Mocking) App.StartCoroutine(App.Stage.Mute(0.55f, 0.25f));
+            Bare(true);
+            tally.Show(false);
+            yield return Unsheathe(true, true, made => world = made);
+            Bare(false);
+            tally.Show(true);
             Unskip();
             if (world != null)
             {
@@ -862,18 +853,7 @@ namespace Jianghu.Unity.Game
             }
             Time.timeScale = Pace;
             App.Stage.Aim(StageShot.Battle, 0.3f);
-
-            IReadOnlyList<CombatLogEntry> log = battle.UseFinisher(kind);
-            if (kind == ArtKind.Internal)
-            {
-                DotSpell.Cast("finisher_qi", hero.Actor.Chest, 4.6f, true, ArtLook.Glow, 1.5f);
-                yield return Wait(0.6f);
-                Sound.Play("heal", 0.9f, 1f, 0f);
-                Impact.Embrace(hero.Actor.Home, HealInk, 1.6f);
-                DotSpell.Cast("heal", hero.Actor.Chest, 3.6f, true, ArtLook.Glow, 1.1f);
-                hud.ShowHealth(battle.HeroHealth);
-            }
-            yield return Play(log, FinisherSize, kind == ArtKind.Attack ? "finisher_strike" : kind == ArtKind.Movement ? "finisher_flurry" : null);
+            yield return Play(battle.UseFinisher(kind), FinisherSize, "finisher_strike");
             yield return App.Stage.Mute(0f, 0.3f);
         }
 

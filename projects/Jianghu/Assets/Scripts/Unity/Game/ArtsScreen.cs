@@ -21,7 +21,7 @@ namespace Jianghu.Unity.Game
         private readonly RectTransform list;
         private readonly Transform detail;
         private readonly Text lore;
-        private readonly Button invent, evenly;
+        private readonly Button invent, evenly, blend;
         private LearnedArt picked;
         private MartialArt lost;                  // 고른 사문 무공. 아직 되살리지 않은 것이다
         private bool done;
@@ -51,8 +51,11 @@ namespace Jianghu.Unity.Game
             Button order = InkUi.Button(Root, "OpenOrder", "초식 순서", 24, () => app.StartCoroutine(OpenOrder()), true);
             InkUi.Pin(order.gameObject, 1f, 1f, -552, -34, 220, 56, 1f, 1f);
 
+            blend = InkUi.Button(Root, "Blending", "구결 혼합", 24, () => app.StartCoroutine(OpenBlend()), true);
+            InkUi.Pin(blend.gameObject, 1f, 1f, -788, -34, 200, 56, 1f, 1f);
+
             lore = InkUi.Label(Root, "LoreLeft", "", 28, InkUi.Paper, TextAnchor.MiddleRight, true);
-            InkUi.Pin(lore.gameObject, 1f, 1f, -796, -34, 260, 56, 1f, 1f);
+            InkUi.Pin(lore.gameObject, 1f, 1f, -1036, -34, 220, 56, 1f, 1f);
             Look(who);
         }
 
@@ -81,6 +84,7 @@ namespace Jianghu.Unity.Game
             lore.text = "심득 " + Mine.Lore;
             Roster.Switch(App, Root, who, 250f, Look);
             invent.gameObject.SetActive(who.Mate == null);
+            blend.gameObject.SetActive(who.Mate == null);
             evenly.gameObject.SetActive(who.Mate != null);
             evenly.interactable = who.Mate != null && Mine.CanTrainAny();
             UiFactory.Clear(list);
@@ -258,7 +262,7 @@ namespace Jianghu.Unity.Game
             Dantian used = JourneyState.DantianUsedBy(of.Kind);
             lines.Add((Glyph.Middle, Growth.Names[(int)used], InkUi.Black));
             foreach (StatusApplication each in of.Effects) lines.Add((Glyph.Strike, StatusApplication.NameOf(each.Kind) + " " + each.ChancePercent + "%", InkUi.Crimson));
-            lines.Add(of.Kind == ArtKind.Attack ? (Glyph.Duel, "절초  필중의 강공", InkUi.Black) : of.Kind == ArtKind.Internal ? (Glyph.Guard, "절초  회복과 막기", InkUi.Black) : (Glyph.Dodge, "절초  모두 베기와 잔영", InkUi.Black));
+            lines.Add(of.Kind == ArtKind.Attack ? (Glyph.Duel, "절초  필중의 강공", InkUi.Black) : of.Kind == ArtKind.Internal ? (Glyph.Guard, "절초  회복과 호신강기", InkUi.Black) : (Glyph.Dodge, "절초  한 번 더 움직임과 잔영", InkUi.Black));
             lines.Add((Glyph.Arts, Invention.IsOwn(of) ? art.Stage >= Invention.MasteryStage ? "몸에 밴 나의 무공" : (art.Stage >= Invention.InsightStage ? Invention.MasteryStage : Invention.InsightStage) + "성에 " + Growth.Names[(int)used] + " +" + Invention.OwnInsight
                 : art.Stage >= Invention.InsightStage ? "습득 구결" : Invention.InsightStage + "성에 구결 습득", art.Stage >= Invention.InsightStage ? InkUi.Moss : InkUi.Ash));
             AffinityGrade fit = Affinity.Of(Mine, of);
@@ -315,6 +319,16 @@ namespace Jianghu.Unity.Game
             yield return order.Run();
             order.Close();
             Root.gameObject.SetActive(true);
+            Refresh();
+        }
+
+        private IEnumerator OpenBlend()
+        {
+            Root.gameObject.SetActive(false);
+            var room = new BlendScreen(App);
+            yield return room.Run();
+            Root.gameObject.SetActive(true);
+            room.Close();
             Refresh();
         }
 

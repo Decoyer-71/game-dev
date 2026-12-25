@@ -59,6 +59,17 @@ namespace Jianghu.Core.Combat
             /// <summary>장검을 든 채 숨을 고르는 중인가. 그동안은 덜 맞는다.</summary>
             public bool Settled;
 
+            /// <summary>호신강기. 받는 피해를 이만큼 대신 받아 내고 사라진다. 개입 전투의 내공 절초만 두른다.</summary>
+            public int Ward;
+
+            /// <summary>호신강기가 먼저 받아 내고 남은 피해.</summary>
+            public int Soak(int damage)
+            {
+                int held = Math.Min(Ward, damage);
+                Ward -= held;
+                return damage - held;
+            }
+
             /// <summary>낸 행동 수 — 평타 전락률의 분모.</summary>
             public int Actions;
 
@@ -440,6 +451,8 @@ namespace Jianghu.Core.Combat
             if (match != StanceMatch.Even && damage > 0)
                 damage = Math.Max(1, (int)Math.Round(damage * StanceRule.Percent(match) / 100.0, MidpointRounding.AwayFromZero));
 
+            bool warded = target.Ward > 0 && damage > 0;
+            damage = target.Soak(damage);
             target.Health -= damage;
             if (target.Health < 0) target.Health = 0;
             bool held = field != null && field.HoldOn(target);
@@ -465,6 +478,7 @@ namespace Jianghu.Core.Combat
                 note = string.IsNullOrEmpty(note) ? mark : mark + " " + note;
             }
 
+            if (warded) note = string.IsNullOrEmpty(note) ? LiveBattle.WardNote : LiveBattle.WardNote + " " + note;
             if (match != StanceMatch.Even && landed > 0)
             {
                 string mark = match == StanceMatch.Strong ? "[허점]" : "[막힘]";
@@ -514,6 +528,7 @@ namespace Jianghu.Core.Combat
             int damage = (int)Math.Round(perHit * CounterDamagePercent / 100.0, MidpointRounding.AwayFromZero);
             if (damage < MinDamagePerHit) damage = MinDamagePerHit;
 
+            damage = victim.Soak(damage);
             victim.Health -= damage;
             if (victim.Health < 0) victim.Health = 0;
 

@@ -72,7 +72,12 @@ namespace Jianghu.Core.Journey
         private static GearItem Common(StoryLibrary library, JourneyState state, int luck, GearGrade least, IRandomSource rng)
         {
             GearGrade grade = GradeBy(luck, least, rng);
-            var slot = (GearSlot)rng.Range(0, Gear.SlotNames.Length);
+            return Pick(library, state, (GearSlot)rng.Range(0, Gear.SlotNames.Length), grade, rng);
+        }
+
+        /// <summary>그 자리 그 등급의 흔한 물건 하나.</summary>
+        internal static GearItem Pick(StoryLibrary library, JourneyState state, GearSlot slot, GearGrade grade, IRandomSource rng)
+        {
             // 병기의 절반은 지금 쓰는 무공에 맞는 것이다. 쥘 수 없는 것만 쌓이면 줍는 맛이 없다.
             LearnedArt own = state.EquippedIn(ArtKind.Attack);
             bool suited = slot == GearSlot.Weapon && own != null && rng.Chance(50);

@@ -101,7 +101,12 @@ class Land:
         if solid:
             foot = more.get("foot", wide * 0.88)
             line += " 발판 %.2f %g" % (foot, solid)
-            self.boxes.append((x - foot / 2, z, x + foot / 2, z + solid))
+            gap = more.get("gap", 0)        # 문 가운데의 지나다니는 틈
+            if gap:
+                line += " 틈 %g" % gap
+                self.boxes.append((x - foot / 2, z, x - gap / 2, z + solid)); self.boxes.append((x + gap / 2, z, x + foot / 2, z + solid))
+            else:
+                self.boxes.append((x - foot / 2, z, x + foot / 2, z + solid))
         self.lines.append(" ".join([line] + list(words)))
         self.boxes.append((x - wide / 2, z, x + wide / 2, z + 0.2))
         for cz in range(int(z) - 1, int(z + (solid or 0)) + 1):        # 건물 자리의 나무는 벤다
@@ -282,7 +287,7 @@ def mountain():
     a.rect(13, 30, 45, 40, "f", "PQGg"); a.blob(29, 34, 10, 4, ",")
     a.scatter("PP", 26, "f", (13, 36, 45, 40))
     a.row("palisade", 14, 43.5, 28.4, 3.4, 0.7, skip=((24.2, 31.8),))
-    a.stand("fortgate", 28, 28.2, 6, solid=1.2, foot=8)
+    a.stand("fortgate", 28, 28.2, 6, solid=1.2, foot=8, gap=2.6)
     a.stand("chiefhouse", 28, 34.5, 6.4, solid=2.4)
     a.stand("watchtower", 38.5, 30.2, 7, solid=1.4, foot=2.2)
     a.stand("dugout", 19, 32, 2.9, solid=1.4)

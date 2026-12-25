@@ -2,8 +2,8 @@ using UnityEngine;
 
 namespace Jianghu.Unity.Stage
 {
-    /// <summary>시트에 없는 몸짓. 앞의 여덟은 값이 곧 <c>Dots/Acts</c>(절초)의 줄 번호고, 막기와 회피는 <c>Dots/Defend</c> 의 두 줄이다. 줄마다 네 장이다.</summary>
-    public enum DotAct { Rise = 0, Air = 1, Dive = 2, Dash = 3, Spin = 4, Land = 5, Gather = 6, Final = 7, Block = 8, Evade = 9 }
+    /// <summary>시트에 없는 몸짓. 앞의 여덟은 값이 곧 <c>Dots/Acts</c>(절초)의 줄 번호고, 막기와 회피는 <c>Dots/Defend</c> 의 두 줄, 아래와 위로 베기는 <c>Dots/Strike</c> 의 두 줄이다. 줄마다 네 장이다.</summary>
+    public enum DotAct { Rise = 0, Air = 1, Dive = 2, Dash = 3, Spin = 4, Land = 5, Gather = 6, Final = 7, Block = 8, Evade = 9, StrikeFront = 10, StrikeBack = 11 }
 
     /// <summary>
     /// 절초 몸짓 시트의 규격 — 굽는 쪽은 <c>AgentScripts/dots/pack_dots.py acts</c>, 그리는 쪽은 <see cref="DotActor"/>.
@@ -26,15 +26,18 @@ namespace Jianghu.Unity.Stage
             new[] { 0f, 0.22f, 0.34f, 0.46f },      // 마지막 한 칼
             new[] { 0f, 0.14f, 0.36f, 0.78f },      // 막기 — 받는 순간은 셋째 장이다
             new[] { 0f, 0.12f, 0.42f, 0.74f },      // 회피
+            new[] { 0f, 0.16f, 0.36f, 0.76f },      // 아래로 베기(가슴을 보인다)
+            new[] { 0f, 0.16f, 0.36f, 0.76f },      // 위로 베기(등을 보인다)
         };
 
         private static readonly DotMotion[] Nearest =
-            { DotMotion.Slash, DotMotion.Thrust, DotMotion.Slash, DotMotion.Thrust, DotMotion.Slash, DotMotion.Leap, DotMotion.Stand, DotMotion.Slash, DotMotion.Guard, DotMotion.Leap };
+            { DotMotion.Slash, DotMotion.Thrust, DotMotion.Slash, DotMotion.Thrust, DotMotion.Slash, DotMotion.Leap, DotMotion.Stand, DotMotion.Slash, DotMotion.Guard, DotMotion.Leap, DotMotion.Slash, DotMotion.Slash };
 
         /// <summary>그 몸짓이 든 시트의 이름. 굴곡(<c>Relief/</c>)도 같은 이름을 쓴다.</summary>
-        public static string SheetOf(DotAct act, string sheet) => (IsDefense(act) ? "Defend/" : "Acts/") + sheet;
+        public static string SheetOf(DotAct act, string sheet) => (IsDefense(act) ? "Defend/" : IsStrike(act) ? "Strike/" : "Acts/") + sheet;
 
-        public static bool IsDefense(DotAct act) => act >= DotAct.Block;
+        public static bool IsDefense(DotAct act) => act == DotAct.Block || act == DotAct.Evade;
+        public static bool IsStrike(DotAct act) => act >= DotAct.StrikeFront;
 
         public static DotMotion Instead(DotAct act) => Nearest[(int)act];
 
@@ -48,7 +51,7 @@ namespace Jianghu.Unity.Stage
 
         public static Rect Uv(DotAct act, int frame)
         {
-            int rows = IsDefense(act) ? DefendRows : Rows, row = IsDefense(act) ? act - DotAct.Block : (int)act;
+            int rows = act < DotAct.Block ? Rows : DefendRows, row = IsStrike(act) ? act - DotAct.StrikeFront : IsDefense(act) ? act - DotAct.Block : (int)act;
             return new Rect(frame / (float)Columns, (rows - 1 - row) / (float)rows, 1f / Columns, 1f / rows);
         }
     }

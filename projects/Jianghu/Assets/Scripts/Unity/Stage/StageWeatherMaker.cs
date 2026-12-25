@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Jianghu.Unity.Stage
 {
     /// <summary>무대에 떠다니는 것 — 비·눈·꽃잎·불티·반딧불.</summary>
-    internal static class StageWeatherMaker
+    public static class StageWeatherMaker
     {
         public static GameObject Make(StageWeather kind, Transform parent)
         {

@@ -23,10 +23,10 @@ namespace Jianghu.Unity.Game
             InkUi.Page(Root);
             InkUi.Heading(Root, friend == null ? "소지품" : friend.BondName + "에게 줄 선물", friend == null ? 34f : 234f);
             state = InkUi.Label(Root, "State", "", 26, InkUi.Paper, TextAnchor.MiddleRight);
-            InkUi.Pin(state.gameObject, 1f, 1f, -462, -34, 560, 56, 1f, 1f);
+            InkUi.Pin(state.gameObject, 1f, 1f, friend == null ? -262 : -462, -34, 560, 56, 1f, 1f);
             Button close = InkUi.Button(Root, "ClosePack", "닫기", 24, () => done = true);
             InkUi.Pin(close.gameObject, 1f, 1f, friend == null ? -60 : -260, -34, 180, 56, 1f, 1f);
-            if (friend == null) GearView.Turn(Root, "장비", () => Turned = done = true);
+            if (friend == null) GearView.Tabs(Root, false, () => Turned = done = true);
             Image back = InkUi.Panel(Root, "List", 1f, Cut.Paper);
             InkUi.Place(back.gameObject, 0, 0, 1, 1, 260, 40, 260, 116);
             panel = back.transform;
@@ -118,7 +118,7 @@ namespace Jianghu.Unity.Game
         public IEnumerator Run()
         {
             yield return null;
-            while (!done && !Dismissed(friend == null ? KeyCode.I : KeyCode.None)) yield return null;
+            while (!done && !Dismissed(friend == null ? KeyCode.I : KeyCode.None)) { if (friend == null && Press.Down(KeyCode.Tab)) { Sound.Play("page", 0.8f); Turned = done = true; } yield return null; }
         }
     }
 }

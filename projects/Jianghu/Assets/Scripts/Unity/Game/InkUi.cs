@@ -219,6 +219,7 @@ namespace Jianghu.Unity.Game
             scroll.scrollSensitivity = 44f;
             scroll.verticalScrollbar = bar;
             scroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
+            ScrollKeep.On(parent, name, scroll);
             return rows;
         }
 
@@ -248,7 +249,7 @@ namespace Jianghu.Unity.Game
             button.navigation = new Navigation { mode = Navigation.Mode.None };
             RawImage icon = Icon(back.transform, glyph);
             Place(icon.gameObject, 0, 0, 1, 1, -size * 0.1f, -size * 0.1f, -size * 0.1f, -size * 0.1f);
-            if (key.Length > 0) Pin(Key(back.transform, key, 22f), 1f, 0f, 4, -4, Mathf.Max(22f, 10f + key.Length * 11f), 22, 1f, 0f);
+            if (key.Length > 0) PinKey(back.transform, key, 22f, 1f, 0f, 4, -4, 1f, 0f);
             Text tip = Label(back.transform, "Tip", title, 23, Gold, TextAnchor.MiddleLeft, true).Outlined();
             tip.horizontalOverflow = HorizontalWrapMode.Overflow;
             Pin(tip.gameObject, 1f, 0.5f, 14, 0, 240, 40, 0f, 0.5f);
@@ -284,15 +285,30 @@ namespace Jianghu.Unity.Game
             return back.gameObject;
         }
 
-        /// <summary>자판 글쇠 하나. 아이콘 귀퉁이에 붙인다.</summary>
+        /// <summary>자판 글쇠 하나. 아이콘 귀퉁이에 붙인다. 이름이 긴 글쇠는 글 대신 그 글쇠의 그림을 새긴다.</summary>
         public static GameObject Key(Transform parent, string key, float size = 26f)
         {
-            Image cap = Skew.On(Fill(parent, "Key", new Color(0.94f, 0.94f, 0.92f, 0.95f)), 0.22f);
-            Text letter = Label(cap.transform, "Letter", key, Mathf.RoundToInt(size * 0.66f), new Color(0.10f, 0.09f, 0.14f), TextAnchor.MiddleCenter, true);
-            letter.horizontalOverflow = HorizontalWrapMode.Overflow;
-            Place(letter.gameObject, 0, 0, 1, 1);
-            cap.rectTransform.sizeDelta = new Vector2(Mathf.Max(size, 14f + letter.preferredWidth), size);
+            InkMark cap = InkMark.Make(parent, Mark.Cap, Color.white);
+            cap.name = "Key";
+            Mark? drawn = key == "Space" ? Mark.Space : key == "Shift" ? Mark.Shift : key == "Pad" ? Mark.Pad : (Mark?)null;
+            float wide = key == "Space" ? size * 1.9f : size;
+            if (drawn.HasValue) Place(InkMark.Make(cap.transform, drawn.Value, Paper).gameObject, 0, 0, 1, 1);
+            else
+            {
+                Text letter = Label(cap.transform, "Letter", key, Mathf.RoundToInt(size * (key.Length > 1 ? 0.54f : 0.68f)), Paper, TextAnchor.MiddleCenter, true);
+                letter.horizontalOverflow = HorizontalWrapMode.Overflow;
+                Place(letter.gameObject, 0, 0, 1, 1, 0, 1);
+                wide = Mathf.Max(size, size * 0.5f + letter.preferredWidth);
+            }
+            cap.rectTransform.sizeDelta = new Vector2(wide, size);
             return cap.gameObject;
+        }
+
+        /// <summary>글쇠를 제 너비대로 한 점에 놓는다.</summary>
+        public static RectTransform PinKey(Transform parent, string key, float size, float ax, float ay, float x, float y, float px = 0.5f, float py = 0.5f)
+        {
+            GameObject cap = Key(parent, key, size);
+            return Pin(cap, ax, ay, x, y, cap.GetComponent<RectTransform>().sizeDelta.x, size, px, py);
         }
 
         public static RawImage Picture(Transform parent, string name, Texture texture)
@@ -319,6 +335,28 @@ namespace Jianghu.Unity.Game
             var gauge = back.gameObject.AddComponent<Gauge>();
             gauge.Bind(fill.rectTransform, late.rectTransform);
             return gauge;
+        }
+    }
+
+    /// <summary>
+    /// 목록이 굴러 있던 자리를 기억한다. 화면들은 하나를 팔거나 고를 때마다 목록을 지우고 새로 그리므로, 그때 맨 위로 튀지 않게 있던 자리로 되돌린다.
+    /// </summary>
+    internal sealed class ScrollKeep : MonoBehaviour
+    {
+        private readonly System.Collections.Generic.Dictionary<string, float> places = new System.Collections.Generic.Dictionary<string, float>();
+
+        public static void On(Transform parent, string name, ScrollRect scroll)
+        {
+            if (!parent.TryGetComponent(out ScrollKeep keep)) keep = parent.gameObject.AddComponent<ScrollKeep>();
+            RectTransform rows = scroll.content;
+            if (keep.places.TryGetValue(name, out float at)) rows.anchoredPosition = new Vector2(rows.anchoredPosition.x, at);          // 줄이 줄었으면 ScrollRect 가 끝에 맞춰 준다
+            scroll.onValueChanged.AddListener(_ => { if (scroll.transform.parent == parent) keep.places[name] = rows.anchoredPosition.y; });
+        }
+
+        /// <summary>다른 것을 펼칠 때는 맨 위에서 시작한다.</summary>
+        public static void Forget(Transform parent)
+        {
+            if (parent.TryGetComponent(out ScrollKeep keep)) keep.places.Clear();
         }
     }
 

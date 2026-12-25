@@ -19,7 +19,7 @@ namespace Jianghu.Unity.Game
         private readonly CombatResolver.LiveBattle battle;
         private readonly GameObject controls;
         private readonly Gauge qi, momentum;
-        private readonly Text name, healthText, healthMost, qiText, momentumText;
+        private readonly Text name, boons, healthText, healthMost, qiText, momentumText;
         private readonly TurnStrip turns;
         private readonly List<AllyPlate> allies = new List<AllyPlate>();
         private BrushWord called;
@@ -46,6 +46,8 @@ namespace Jianghu.Unity.Game
             Gem.Set(panel.transform, "Face", heroLook, battle.Hero.Name, 88f, InkUi.Gold, 78f, 74f);
             name = InkUi.Label(panel.transform, "Name", battle.Hero.Name, 25, InkUi.Gold, TextAnchor.LowerLeft, true).Outlined();
             InkUi.Pin(name.gameObject, 0f, 0f, 146, 86, 180, 34, 0f, 0f);
+            boons = InkUi.Label(panel.transform, "Boons", "", 19, InkUi.Sky, TextAnchor.LowerLeft, true).Outlined();       // 이름 위 한 줄 — 옆에 붙이면 체력을 덮는다
+            InkUi.Pin(boons.gameObject, 0f, 0f, 146, 118, 300, 24, 0f, 0f);
             healthText = InkUi.Label(panel.transform, "체력값", "", 42, InkUi.Paper, TextAnchor.LowerRight, true).Outlined();
             InkUi.Pin(healthText.gameObject, 0f, 0f, 376, 82, 140, 52, 1f, 0f);
             healthMost = InkUi.Label(panel.transform, "체력끝", "", 21, InkUi.Faint, TextAnchor.LowerLeft);
@@ -142,7 +144,7 @@ namespace Jianghu.Unity.Game
             momentumText.text = full ? "절초" : battle.Momentum.ToString();
             if (full && !wasFull) Sound.Play("notice", 0.6f);
             wasFull = full;
-            name.text = battle.Hero.Name + (battle.HasAfterimage ? "  · 잔영" : "");
+            boons.text = (battle.WardOf(0) > 0 ? "호신강기 " + battle.WardOf(0) + "   " : "") + (battle.HasAfterimage ? "잔영" : "");
             foreach (var finisher in finishers) finisher.button.interactable = battle.CanUseFinisher(finisher.kind);
         }
 

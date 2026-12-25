@@ -4,20 +4,21 @@ using UnityEngine.UI;
 
 namespace Jianghu.Unity.Game
 {
-    /// <summary>오른쪽 아래의 둥근 하늘. 때가 바뀌면 하늘이 넘어가고, 곁에 며칠째 무슨 시인지 적힌다.</summary>
+    /// <summary>오른쪽 아래의 둥근 하늘. 땅을 비추는 빛과 같은 시계로 천천히 넘어가고, 곁에 며칠째 무슨 시인지 적힌다.</summary>
     internal sealed class DayDial : MonoBehaviour
     {
         private const float Size = 136f;
 
         private RawImage now, next;
         private Text day, hour;
-        private int shown = -1;
+        private Stage.WorldStage stage;
 
-        public static DayDial Build(Transform parent)
+        public static DayDial Build(Transform parent, Stage.WorldStage stage)
         {
             GameObject go = InkUi.Group(parent, "Dial");
             InkUi.Pin(go, 1f, 0f, -14, 12, Size, Size, 1f, 0f).localScale = Vector3.one * 0.68f;
             var dial = go.AddComponent<DayDial>();
+            dial.stage = stage;
             Image plate = InkUi.Panel(go.transform, "Plate", 0.9f, Cut.Blade);
             plate.raycastTarget = false;
             InkUi.Pin(plate.gameObject, 0f, 0f, 46, 18, 216, 84, 1f, 0f);
@@ -38,20 +39,14 @@ namespace Jianghu.Unity.Game
         {
             day.text = state.Day + "일째";
             hour.text = state.HourName;
-            int part = (int)state.Part;
-            if (part == shown) return;
-            Rect cell = new Rect(part * 0.25f, 0f, 0.25f, 1f);
-            if (shown < 0) now.uvRect = cell;
-            else { next.uvRect = cell; next.color = new Color(1f, 1f, 1f, 0.001f); }
-            shown = part;
         }
 
         private void Update()
         {
-            if (next.color.a <= 0f) return;
-            float a = next.color.a + Time.deltaTime / 2.4f;
-            if (a >= 1f) { now.uvRect = next.uvRect; a = 0f; }
-            next.color = new Color(1f, 1f, 1f, a);
+            (DayPart from, DayPart to, double share) = DayCycle.At(stage.Sky);
+            now.uvRect = new Rect((int)from * 0.25f, 0f, 0.25f, 1f);
+            next.uvRect = new Rect((int)to * 0.25f, 0f, 0.25f, 1f);
+            next.color = new Color(1f, 1f, 1f, (float)share);
         }
     }
 }

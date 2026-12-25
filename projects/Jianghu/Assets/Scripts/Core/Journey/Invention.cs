@@ -46,6 +46,8 @@ namespace Jianghu.Core.Journey
                 if (art.Stage < InsightStage) continue;
                 foreach (Morpheme letter in LettersOf(art.Art)) if (!known.Contains(letter)) known.Add(letter);
             }
+            Blending.AddBlended(state, known);
+            known.RemoveAll(letter => Blending.CountOf(state, letter) == 0);          // 섞느라 다 쓴 글자
             known.Sort((a, b) => a.Category != b.Category ? a.Category.CompareTo(b.Category) : a.Korean.CompareTo(b.Korean));
             return known;
         }

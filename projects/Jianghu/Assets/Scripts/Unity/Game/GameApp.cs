@@ -174,6 +174,7 @@ namespace Jianghu.Unity.Game
                     resting = false;
                     spoken.Clear();
                     Shaken.Clear();
+                    Stage.Daylight(State.Hour, true);
                     yield return Journey();
                 }
                 while (Reloading != null);

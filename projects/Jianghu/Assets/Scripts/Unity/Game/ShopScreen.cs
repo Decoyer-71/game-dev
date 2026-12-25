@@ -21,7 +21,9 @@ namespace Jianghu.Unity.Game
             InkUi.Page(Root);
             InkUi.Heading(Root, place.ShopName);
             purse = InkUi.Label(Root, "Purse", "", 28, InkUi.Gold, TextAnchor.MiddleRight, true);
-            InkUi.Pin(purse.gameObject, 1f, 1f, -270, -34, 300, 56, 1f, 1f);
+            InkUi.Pin(purse.gameObject, 1f, 1f, -500, -34, 300, 56, 1f, 1f);
+            Button forge = InkUi.Button(Root, "OpenForge", "합성 · 강화", 24, () => app.StartCoroutine(OpenForge()), true);
+            InkUi.Pin(forge.gameObject, 1f, 1f, -256, -34, 220, 56, 1f, 1f);
 
             Image left = InkUi.Panel(Root, "Wares", 1f, Cut.Paper);
             InkUi.Place(left.gameObject, 0, 0, 0.62f, 1, 60, 40, 10, 116);
@@ -131,7 +133,7 @@ namespace Jianghu.Unity.Game
                 GearItem item = each;
                 Shard tile = GearView.Tile(bag, "Mine", item.Origin, item.Grade, 60f, null);
                 InkUi.Pin(tile.gameObject, 0f, 1f, 30, down, 60, 60, 0f, 1f);
-                Text name = InkUi.Label(bag, "Name", item.Name, 23, GearView.Ink(item.Grade), TextAnchor.MiddleLeft, true);
+                Text name = InkUi.Label(bag, "Name", item.Title, 23, GearView.Ink(item.Grade), TextAnchor.MiddleLeft, true);
                 InkUi.Pin(name.gameObject, 0f, 1f, 102, down + 2, 230, 32, 0f, 1f);
                 Text gives = InkUi.Label(bag, "Gives", GearView.Words(item), 18, InkUi.Ash, TextAnchor.MiddleLeft);
                 InkUi.Pin(gives.gameObject, 0f, 1f, 102, down - 30, 250, 28, 0f, 1f);
@@ -159,7 +161,7 @@ namespace Jianghu.Unity.Game
         private List<GearItem> Plain()
         {
             var plain = new List<GearItem>();
-            foreach (GearItem item in App.State.Items) if (item.Grade <= GearGrade.Fine && App.State.CanSell(item)) plain.Add(item);
+            foreach (GearItem item in App.State.Items) if (item.Grade <= GearGrade.Fine && item.Level == 0 && App.State.CanSell(item)) plain.Add(item);
             return plain;
         }
 
@@ -169,7 +171,17 @@ namespace Jianghu.Unity.Game
         public IEnumerator Run()
         {
             yield return null;
-            while (!done && !Dismissed()) yield return null;
+            while (!done && !(Root.gameObject.activeSelf && Dismissed())) yield return null;
+        }
+
+        private IEnumerator OpenForge()
+        {
+            Root.gameObject.SetActive(false);
+            var room = new ForgeScreen(App);
+            yield return room.Run();
+            Root.gameObject.SetActive(true);
+            room.Close();
+            Refresh();
         }
     }
 }
