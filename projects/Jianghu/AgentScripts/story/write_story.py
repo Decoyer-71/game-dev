@@ -12,7 +12,7 @@ import re
 import sys
 
 SOURCE = 'Assets/Resources/Story'
-TARGET = '../../docs/story'
+TARGET = os.environ.get('STORY_OUT', '../../docs/story')      # take_edits.py 가 딴 데에 뽑아 견준다
 HEADERS = ('장소', '시작', '자리', '사람', '제목', '배경', '조건', '반복', '갈래', '무대', '다시', '숨음', '그림', '말동무', '길에서', '키')
 
 
@@ -156,6 +156,9 @@ def mark(text):
 
 def keep(target, text):
     name = os.path.basename(target)
+    if 'STORY_OUT' in os.environ:
+        io.open(target, 'w', encoding='utf-8', newline='\n').write(text)
+        return
     if os.path.exists(target) and '--force' not in sys.argv:
         old = io.open(target, encoding='utf-8').read()          # 줄끝은 읽으며 하나로 맞춰진다
         if old != text and made.get(name) != mark(old):
@@ -165,8 +168,15 @@ def keep(target, text):
     made[name] = mark(text)
 
 
+books = {}
 for source in sorted(glob.glob(SOURCE + '/ch*.txt')):
-    print(chapter(source).encode('ascii', 'replace').decode())
+    written = chapter(source)
+    books[os.path.basename(written)] = source.replace('\\', '/')
+    print(written.encode('ascii', 'replace').decode())
+
+if 'STORY_OUT' in os.environ:
+    io.open(TARGET + '/books.tsv', 'w', encoding='utf-8', newline='\n').write(''.join(k + '\t' + v + '\n' for k, v in books.items()))
+    sys.exit()
 
 json.dump(made, io.open(MADE, 'w', encoding='utf-8', newline='\n'), ensure_ascii=False, indent=1, sort_keys=True)
 if touched:

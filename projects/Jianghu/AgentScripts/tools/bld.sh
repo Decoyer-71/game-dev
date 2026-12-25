@@ -2,6 +2,7 @@
 . "$(dirname "$0")/env.sh"; editor
 touched="ProjectSettings/ProjectSettings.asset Assets/UniversalRenderPipelineGlobalSettings.asset"
 dirty=$(git status --porcelain -- $touched)
+$U command editor.playmode stop >/dev/null; sleep 2   # Play 중에는 지어지지 않는다
 $U command script run --file AgentScripts/build/BuildGame.cs --entry BuildGame.Run --timeout 580 2>&1 | tail -5
 if [ -z "$dirty" ]; then git checkout -- $touched; else echo "빌드 전부터 고쳐져 있던 설정이라 되돌리지 않았다: $dirty"; fi
 ls -l Builds/Gangho/Gangho.exe
