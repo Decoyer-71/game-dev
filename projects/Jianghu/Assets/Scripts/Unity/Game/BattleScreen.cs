@@ -70,6 +70,9 @@ namespace Jianghu.Unity.Game
             /// <summary>나와 동료.</summary>
             public bool Ours;
 
+            /// <summary>지금 화면에 보이는 자세. 규칙은 이미 다음 자세로 넘어가 있을 수 있다.</summary>
+            public FoeStance Stance;
+
             /// <summary>잇달아 쌓이는 피해 숫자.</summary>
             public HitNumbers Numbers;
             public bool Standing = true;
@@ -197,6 +200,7 @@ namespace Jianghu.Unity.Game
             yield return Wait(0.5f);
 
             Time.timeScale = 1f;
+            Tick.Together = false;
             bool won = battle.Phase == LiveBattlePhase.Won;
             hud.ShowControls(false);
             tally.Show(false);
@@ -363,7 +367,8 @@ namespace Jianghu.Unity.Game
             {
                 Side foe = sides[battle.FoeAt(i).Name];
                 foe.Health.Set(battle.FoeHealth(i) / (float)foe.MaxHealth, now);
-                foe.Tag.GetComponent<FoeTag>().Show(battle.FoeStanceAt(i));
+                foe.Stance = battle.FoeStanceAt(i);
+                foe.Tag.GetComponent<FoeTag>().Show(foe.Stance);
                 foe.Ailing.Show(battle.FoeAilments(i));
             }
             hero.Ailing.Show(battle.OurAilments(0));
@@ -467,6 +472,7 @@ namespace Jianghu.Unity.Game
             ArtLook look = ArtLook.Of(art);
             if (art.Discipline == Discipline.Dagger && strikes[0].ArtName != "평타") { yield return Hurl(from, strikes, art, look, tempo, cuts, size, finisher); yield break; }
             Move move = Pick(from, art, true, strikes.Count == 1 && cuts == 1 && strikes[0].LandedHits > 0);
+            CombatLogEntry telling = Telling(from, strikes, finisher);
 
             // 절초는 무공의 결을 따른다. 속이는 칼은 앞에서 사라지고 등 뒤에서 온다.
             Way way = finisher != null ? WayOf(art) : Way.Straight;
@@ -544,7 +550,7 @@ namespace Jianghu.Unity.Game
                     Mark(look, move, chest, Mathf.Min(size, CrisisSize) * (last ? 1f : 0.8f), right, spell, !blocked);
                     if (last && !blocked && look.Burst != null) DotSpell.Shine(look.Burst, chest, size * 1.1f, right, new Color(1.25f, 1.25f, 1.25f), spell * 1.6f);
                 }
-                yield return Wait(lead);
+                if (last && telling != null) yield return SlowIn(sides[telling.TargetName], lead); else yield return Wait(lead);
                 if (last && way != Way.Straight) Flourish(way, target.Actor.Chest, target.Actor.Home, right);
                 if (move == Move.Chop) { App.Stage.Shake(0.05f); DotSpell.Cast("dust", reach + Vector3.up * 0.8f, 2.4f, right, new Color(0.9f, 0.86f, 0.8f), 0.4f); }
 
@@ -558,9 +564,10 @@ namespace Jianghu.Unity.Game
                     killed |= last && strike.LandedHits > 0 && strike.TargetHealthAfter <= 0;
                 }
                 if (landed && last) Kindle(look);
-                if (killed)
+                if (killed) App.Stage.Punch(4.5f);
+                if (last && telling != null) yield return SlowOut(killed ? 0.16f : tempo.Stop);
+                else if (killed)
                 {
-                    App.Stage.Punch(4.5f);
                     yield return Hold(0.16f);
                     yield return Hold(0.55f, 0.22f);           // 쓰러지는 것은 느리게 본다
                 }
@@ -609,8 +616,12 @@ namespace Jianghu.Unity.Game
             if (last && strong)
             {
                 // 짜 둔 초식이 적의 자세에 맞아떨어졌다. 누구의 무엇이 통했는지 한눈에 보이게 한다.
-                Splash(target.Actor.OverHead + Vector3.up * 0.75f, target.Ours ? "허점" : "허점 적중", target.Ours ? InkUi.Blood : InkUi.Gold, target.Ours ? 72f : 96f);
-                if (!target.Ours) App.StartCoroutine(Glitter(target.Actor.Chest, right));
+                Splash(target.Actor.OverHead + Vector3.up * (target.Ours ? 0.75f : 1.05f), target.Ours ? "허점" : "허점 적중", target.Ours ? InkUi.Blood : InkUi.Gold, target.Ours ? 72f : 96f, target.Ours ? 0.62f : 1.05f);
+                if (!target.Ours)
+                {
+                    App.StartCoroutine(Glitter(target.Actor.Chest, right));
+                    Reason(target.Actor.OverHead + Vector3.up * 1.05f, Why(ArtOf(strike.ArtName, sides[strike.ActorName]), target.Stance, strike.Note), 1.25f);
+                }
             }
             else if (last && dull) Splash(target.Actor.OverHead + Vector3.up * 0.75f, "막힘", InkUi.Faint, 62f);
             ShowHealth(target, healthLeft);
@@ -641,7 +652,8 @@ namespace Jianghu.Unity.Game
                 Impact.Flood(target.Actor.Home + new Vector3(0f, 0.7f, -0.7f), Color.Lerp(ink, Color.white, 0.4f), heft > 1f ? 120f : 70f * bloom, heft > 1f ? 15f : 10f, heft > 1f ? 0.6f : 0.36f);
             }
             if (heft > 1f) Impact.Cloud(target.Actor.Chest + Vector3.forward * 0.4f, ink, 6.4f, 1.1f);
-            if (last && strong || strike.Note != null && strike.Note.StartsWith("[파훼]")) Impact.Shatter(target.Actor.Chest);
+            // 방패가 깨지는 그림은 막기를 부쉈을 때만 — 다른 자세에서는 뜻도 안 맞고 맞은 몸을 가린다
+            if (last && strong && target.Stance == FoeStance.Guard || strike.Note != null && strike.Note.StartsWith("[파훼]")) Impact.Shatter(target.Actor.Chest);
             if (last && strike.TargetHealthAfter <= 0)
             {
                 Sound.Play("down");
@@ -898,12 +910,12 @@ namespace Jianghu.Unity.Game
         }
 
         /// <summary>인물 위에 터지는 짧은 붓글씨.</summary>
-        private void Splash(Vector3 world, string text, Color color, float size)
+        private void Splash(Vector3 world, string text, Color color, float size, float stay = 0.62f)
         {
             BrushWord word = BrushWord.Write(Root, text, size, color, color, 0.05f, 1.7f);
             Vector2 at = App.ToScreen(world);
             ((RectTransform)word.transform).anchoredPosition = at;
-            word.Leave(0.62f, 0.22f);
+            word.Leave(stay, 0.22f);
         }
 
         /// <summary>마주 선 적 가운데 맨 앞의 자리.</summary>

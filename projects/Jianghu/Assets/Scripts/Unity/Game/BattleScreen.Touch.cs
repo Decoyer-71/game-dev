@@ -91,6 +91,7 @@ namespace Jianghu.Unity.Game
             Vector3 ahead = right ? Vector3.right : Vector3.left;
             DotActor actor = from.Actor;
             Missile.Kind kind = MissileOf(art);
+            CombatLogEntry telling = Telling(from, strikes, finisher);
             touch = Touch.Thrown;
             actor.Play(DotMotion.Leap, 0.2f);
             Sound.Play("step", 0.7f, 1.1f);
@@ -128,7 +129,7 @@ namespace Jianghu.Unity.Game
 
                 yield return Wait(wind + Flight - lead);
                 foreach (CombatLogEntry strike in strikes) if (last || cut == 0) Defend(sides[strike.TargetName], strike, Move.Thrust, lead, cut == 0, last);
-                yield return Wait(lead);
+                if (last && telling != null) yield return SlowIn(sides[telling.TargetName], lead); else yield return Wait(lead);
 
                 bool landed = false, killed = false;
                 foreach (CombatLogEntry strike in strikes)
@@ -152,9 +153,10 @@ namespace Jianghu.Unity.Game
                     killed |= last && strike.LandedHits > 0 && strike.TargetHealthAfter <= 0;
                 }
                 if (landed && last) Kindle(look);
-                if (killed)
+                if (killed) App.Stage.Punch(4.5f);
+                if (last && telling != null) yield return SlowOut(killed ? 0.16f : tempo.Stop);
+                else if (killed)
                 {
-                    App.Stage.Punch(4.5f);
                     yield return Hold(0.16f);
                     yield return Hold(0.55f, 0.22f);
                 }

@@ -195,7 +195,7 @@ namespace Jianghu.Unity.Stage
 
         private void LateUpdate()
         {
-            clock += Mathf.Max(Time.deltaTime, Tick.Step * 0.5f);
+            clock += Tick.Flow(0.5f);
             float p = (clock - delay) / seconds;
             if (p < 0f) return;
             if (p >= 1f) { Destroy(gameObject); return; }

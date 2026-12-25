@@ -9,5 +9,11 @@ namespace Jianghu.Unity
     public static class Tick
     {
         public static float Step => Time.captureFramerate > 0 ? 1f / Time.captureFramerate : Time.unscaledDeltaTime;
+
+        /// <summary>허점 공격을 느리게 보는 동안 켠다. 불꽃과 칼자국도 사람과 똑같이 느려진다.</summary>
+        public static bool Together { get; set; }
+
+        /// <summary>느려져도 제 걸음의 <paramref name="floor"/> 배보다는 빨리 흐르는 시계. 멎는 순간에도 이펙트가 얼어붙지 않는다.</summary>
+        public static float Flow(float floor) => Together ? Time.deltaTime : Mathf.Max(Time.deltaTime, Step * floor);
     }
 }
