@@ -80,9 +80,25 @@ namespace Jianghu.Unity.Game
                 case Move.Rise: DotSpell.Cast(look.Slash, at, height, !right, look.Tint, seconds).transform.Rotate(0f, 0f, 180f); break;      // 거꾸로 돌리고 좌우를 바꾸면 아래에서 위로 벤 자국이다
                 case Move.Spin: Cut(DotAct.Spin, chest, right, look.Tint, 0.62f, seconds * 0.7f); break;
                 case Move.Pass: Cut(DotAct.Dash, chest, right, look.Tint, 0.75f, seconds * 0.7f); break;
-                case Move.Thrust: DotSpell.Cast(look.Thrust, at, height, right, look.Tint, seconds); break;
-                default: DotSpell.Cast(look.Slash, at, height * (move == Move.Chop ? 1.15f : 1f), right, look.Tint, seconds); break;
+                case Move.Thrust: if (Stabs(look.Thrust)) Stab(at, height, right, look.Tint, seconds, bright); else DotSpell.Cast(look.Thrust, at, height, right, look.Tint, seconds); break;
+                default: if (Stabs(look.Slash)) Stab(at, height, right, look.Tint, seconds, bright); else DotSpell.Cast(look.Slash, at, height * (move == Move.Chop ? 1.15f : 1f), right, look.Tint, seconds); break;
             }
+        }
+
+        private static bool Stabs(string mark) => mark.EndsWith("_thrust");
+
+        /// <summary>
+        /// 찌른 자국. 가는 날 한 줄이 몸을 향해 곧게 뻗고 실 같은 바람 두 줄이 따른다.
+        /// 그림(spear_thrust)은 고리가 겹친 뭉치라 비켜서는 몸까지 덮었다(2026-12-25). 빗나가면 바람만 남긴다.
+        /// </summary>
+        private static void Stab(Vector3 chest, float height, bool right, Color tint, float seconds, bool landed)
+        {
+            float way = right ? 1f : -1f, angle = right ? 0f : 180f, size = height / PlainSize, meet = seconds * DotSpell.HitAt;
+            Color pale = Color.Lerp(tint, Color.white, 0.6f);
+            Vector3 at = chest + Vector3.left * way * 0.5f * size;
+            Slash.Line(at, angle, (landed ? 4.6f : 3.6f) * size, (landed ? 0.13f : 0.07f) * size, landed ? Color.white : pale, seconds * 0.45f, meet * 0.55f);
+            for (int i = -1; i <= 1; i += 2)
+                Slash.Line(at + new Vector3(-way * 0.5f, i * 0.24f, 0f) * size, angle, 2.6f * size, 0.03f, pale, seconds * 0.5f, meet * 0.7f);
         }
     }
 }
