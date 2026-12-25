@@ -93,16 +93,20 @@ namespace Jianghu.Unity.Stage
             world.Body.material.SetTexture("_BaseMap", drawn);
             world.Color = color;
             world.Part = new Vector4(1f, 1f, 0f, 0f);
-            worldFrom = from; worldTo = to; worldSeconds = Mathf.Max(0.01f, seconds); worldClock = 0f; worldTurn = turn; rush = 0f; world.Film = null; diveSeconds = 0f;
+            worldFrom = from; worldTo = to; worldSeconds = Mathf.Max(0.01f, seconds); worldClock = 0f; worldTurn = turn; rush = 0f; world.Film = null; diveSeconds = 0f; Resting = false;
             if (miasma != null) miasma.Body.enabled = false;
             LateUpdate();
         }
+
+        /// <summary>영상의 마지막 장이 배경에 깔려 있는가.</summary>
+        public bool Resting { get; private set; }
 
         /// <summary>멈춰 선 한 장을 배경에 깐다. 앞의 사람과 기운이 읽히도록 조금 어둡게, 천천히 다가간다.</summary>
         public void Still(Texture picture)
         {
             Scene(null, Color.white * 0.6f, 1f, 1.12f, 2.4f);
             world.Body.material.SetTexture("_BaseMap", picture);
+            Resting = true;
             face.Body.enabled = false;
         }
 

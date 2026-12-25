@@ -48,23 +48,31 @@ namespace Jianghu.Unity.Game
             Shader.SetGlobalFloat(DotRound, 1f);          // 크게 비추는 동안은 도트의 계단을 깎는다
             hud.HideCallout();
             Bare(true);
-            SchoolFilm emblem = SchoolFilm.Load(Root, used.Art.School);
+            SchoolFilm own = heals ? null : SchoolFilm.Load(Root, App.HeroSelf);          // 제 칼을 담은 영상이 있으면 단 한 칼로 끝낸다(Single)
+            bool once = own != null;
+            SchoolFilm emblem = once ? null : SchoolFilm.Load(Root, used.Art.School);
 
             // 기를 끌어올리고, 무대가 꺼진다.
             Sound.Rehearse(App.HeroSelf);
-            Sound.Play("finisher", 1f, 1f, 0f);
             Otherworld world = null;
-            if (!heals) yield return Unsheathe(full, true, made => world = made);
-            hero.Actor.Flash(InkUi.Gold, 1.4f);
+            if (once)
+            {
+                // 기를 끌어올리지 않는다. 싸움터가 조용히 어두워지면 그는 졸고 있다.
+                if (!skipping) yield return App.Stage.Mute(0.9f, full ? 0.4f : 0.15f);
+                world = Otherworld.Open(App.Stage, App.HeroSelf, aura);
+            }
+            else Sound.Play("finisher", 1f, 1f, 0f);
+            if (!heals && !once) yield return Unsheathe(full, true, made => world = made);
+            if (!once) hero.Actor.Flash(InkUi.Gold, 1.4f);
             App.Stage.Aim(StageShot.Gather, 0.5f);
-            DotSpell breath = DotSpell.Cast("finisher_qi", hero.Actor.Chest, 3.2f, true, ArtLook.Glow, 0.9f, true);
+            DotSpell breath = once ? null : DotSpell.Cast("finisher_qi", hero.Actor.Chest, 3.2f, true, ArtLook.Glow, 0.9f, true);
             if (world == null)
             {
                 if (!skipping) yield return App.Stage.Mute(0.9f, full ? 0.38f : 0.18f);
                 world = Otherworld.Open(App.Stage, App.HeroSelf, aura);
             }
             yield return App.Stage.Mute(0f, 0f);
-            yield return Beat(full ? 0.35f : 0.1f);
+            if (!once) yield return Beat(full ? 0.35f : 0.1f);
             if (breath != null) Object.Destroy(breath.gameObject);
 
             IReadOnlyList<CombatLogEntry> log = battle.UseFinisher(kind);
@@ -78,7 +86,7 @@ namespace Jianghu.Unity.Game
                 foreach (CombatLogEntry strike in strikes) mark += sides[strike.TargetName].Actor.Home / strikes.Count;
             }
             Way way = WayOf(used.Art);
-            int cuts = CutsBefore(way, full) + 1, cut = 0;
+            int cuts = once ? 1 : CutsBefore(way, full) + 1, cut = 0;
             float turn = splendors % 2 == 1 ? 1f : -1f;           // 쓸 때마다 도는 쪽을 바꾼다
 
             void Blow(int heft)
@@ -104,7 +112,7 @@ namespace Jianghu.Unity.Game
                     if (side != hero && !strikes.Exists(strike => strike.TargetName == side.Name) && side.Actor.gameObject.activeSelf && side.Actor.Home.z < mark.z) aside.Add(side.Actor);
             foreach (DotActor one in aside) one.gameObject.SetActive(false);
             var bout = new Bout { Full = full, Turn = turn, World = world, Mark = mark, Aura = aura, Strikes = strikes, Blow = Blow };
-            if (!heals && strikes.Count > 0)
+            if (!heals && !once && strikes.Count > 0)
             {
                 if (!Lordly) Sound.Voice(App.HeroSelf, "short", 0.85f);      // 위지헌은 끝까지 입을 다물고 있다
                 yield return Assault(way, bout);
@@ -114,7 +122,7 @@ namespace Jianghu.Unity.Game
             // 고요 — 제자리로 돌아와 칼끝에 빛을 모은다.
             foreach (CombatLogEntry strike in strikes) sides[strike.TargetName].Actor.transform.position = sides[strike.TargetName].Actor.Home;
             hero.Actor.Trail(aura, 0f);
-            if (emblem != null) Do(DotAct.Gather, 0.5f, hero.Actor.Home, hero.Actor.Home, true);
+            if (emblem != null || once) Do(DotAct.Gather, 0.5f, hero.Actor.Home, hero.Actor.Home, true);
             else if (full || heals)
             {
                 App.StartCoroutine(Blaze(0.5f, 0.25f));
@@ -140,9 +148,10 @@ namespace Jianghu.Unity.Game
             foreach (Side side in sides.Values) if (side != hero) side.Actor.gameObject.SetActive(false);        // 얼굴 위에 적이 겹치지 않는다
             tally.Show(false);
             Sweep();
-            if (emblem != null) yield return Called(used.Art.Name, aura, full, world, emblem);
+            if (once) yield return Single(used.Art.Name, aura, full, world, own);
+            else if (emblem != null) yield return Called(used.Art.Name, aura, full, world, emblem);
             else yield return Faced(used.Art.Name, aura, full, world);
-            world.Shatter();
+            if (!once) world.Shatter();
             tally.Show(true);
             foreach (Side side in sides.Values) if (side != hero && !aside.Contains(side.Actor)) side.Actor.gameObject.SetActive(true);
             if (heals)
@@ -158,12 +167,12 @@ namespace Jianghu.Unity.Game
             }
             else if (strikes.Count > 0)
             {
-                if (emblem == null) yield return Beat(Mocking ? 0.5f : 0.16f);          // 벌어진 입이 먼저 보이고, 칼이 따라 나간다
+                if (emblem == null && !once) yield return Beat(Mocking ? 0.5f : 0.16f);          // 벌어진 입이 먼저 보이고, 칼이 따라 나간다
                 hero.Actor.Trail(aura, 0.04f);
-                yield return LastCut(way, bout);
+                yield return once ? Stillness(bout) : LastCut(way, bout);
                 string bloom = ArtLook.Of(used.Art).Bloom;
-                if (bloom != null) foreach (CombatLogEntry strike in strikes) DotSpell.Cast(bloom, sides[strike.TargetName].Actor.Chest, GrandSize * 1.15f, true, ArtLook.Glow, 1.5f);
-                hero.Actor.gameObject.SetActive(true);
+                if (bloom != null && !once) foreach (CombatLogEntry strike in strikes) DotSpell.Cast(bloom, sides[strike.TargetName].Actor.Chest, GrandSize * 1.15f, true, ArtLook.Glow, 1.5f);
+                hero.Actor.gameObject.SetActive(!world.Resting || !once);
                 cut = cuts - 1;
                 Blow(5);
                 yield return Hold(skipping ? 0.05f : 0.18f);
@@ -174,6 +183,7 @@ namespace Jianghu.Unity.Game
             world.Close();
             App.StartCoroutine(Sound.Hush(Mocking ? 0.55f : 0.34f));
             yield return Beat(0.34f);
+            hero.Actor.gameObject.SetActive(true);
             foreach (DotActor one in aside) one.gameObject.SetActive(true);
             App.Stage.Aim(StageShot.Battle, 0.5f);
             // 연기 속에서 뛰어 돌아와, 웅크려 내려앉고 미끄러지며 겨눈다.
