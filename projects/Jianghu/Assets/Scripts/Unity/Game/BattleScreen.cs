@@ -438,6 +438,7 @@ namespace Jianghu.Unity.Game
             int cuts = 1;
             foreach (CombatLogEntry strike in strikes) cuts = Mathf.Max(cuts, Mathf.Min(MaxCuts, strike.LandedHits));
             ArtLook look = ArtLook.Of(art);
+            if (art.Discipline == Discipline.Dagger && strikes[0].ArtName != "평타") { yield return Hurl(from, strikes, art, look, tempo, cuts, size, finisher); yield break; }
             Move move = Pick(from, art, true, strikes.Count == 1 && cuts == 1 && strikes[0].LandedHits > 0);
 
             // 절초는 무공의 결을 따른다. 속이는 칼은 앞에서 사라지고 등 뒤에서 온다.
@@ -519,6 +520,8 @@ namespace Jianghu.Unity.Game
                 if (move == Move.Chop) { App.Stage.Shake(0.05f); DotSpell.Cast("dust", reach + Vector3.up * 0.8f, 2.4f, right, new Color(0.9f, 0.86f, 0.8f), 0.4f); }
 
                 bool landed = false, killed = false;
+                touch = finisher != null ? Touch.None : TouchOf(art, move);
+                touching = move;
                 foreach (CombatLogEntry strike in strikes)
                 {
                     Land(sides[strike.TargetName], strike, cut, cuts, tempo, right);
@@ -536,6 +539,7 @@ namespace Jianghu.Unity.Game
                 yield return Wait(swing * (last ? 0.30f : 0.16f));
             }
 
+            touch = Touch.None;
             from.FreeAt = Time.time + 0.36f;
             from.Actor.Trail(look.Tint, 0f);
             from.Actor.Face(from.Ours);               // 등 뒤에서 벤 사람도 제자리에서는 상대를 본다
@@ -581,9 +585,11 @@ namespace Jianghu.Unity.Game
             }
             else if (last && dull) Splash(target.Actor.OverHead + Vector3.up * 0.75f, "막힘", InkUi.Faint, 62f);
             ShowHealth(target, healthLeft);
-            if (lastShare == 0 && !guarded)
+            Color blood = target.Ours ? new Color(1.1f, 0.24f, 0.2f) : AuraOf(App.State.Alignment);
+            if (touch != Touch.None) { if (!guarded && !blocked) Bite(target.Actor.Chest, right, last, heavy, blood); }
+            else if (lastShare == 0 && !guarded)
                 Slash.Spray(target.Actor.Chest, last ? heavy ? 5 : 3 : 1, heavy && last ? 7f : 4.2f, heavy && last ? 0.075f : 0.045f,
-                    target.Ours ? new Color(1.1f, 0.24f, 0.2f) : AuraOf(App.State.Alignment), last ? 0.32f : 0.2f);
+                    blood, last ? 0.32f : 0.2f);
             if (!(last && strong && !target.Ours)) Sound.Play(guarded || blocked ? "clang" : strike.Note != null && strike.Note.StartsWith("[파훼]") ? "parry" : heavy && last ? "hit_heavy" : last ? tempo.Hit : "hit", last ? 1f : 0.65f);
             App.Stage.Shake(last ? tempo.Shake + (heavy ? 0.05f : 0f) : 0.025f);
             if (last) App.Stage.Punch(tempo.Punch);
@@ -593,16 +599,17 @@ namespace Jianghu.Unity.Game
             Color ink = target.Ours ? new Color(1.25f, 0.3f, 0.16f) : AuraOf(App.State.Alignment);
             float heft = lastShare > 0 ? last ? 2f : 0.3f : !last ? 0.1f : heavy || crit || tempo.Swing >= Tempo.Grand.Swing ? 1f : 0.4f;
             if (guarded || blocked) heft *= 0.4f;
+            float bloom = touch == Touch.Thrown ? 0.55f : touch == Touch.None || touch == Touch.Blunt ? 1f : 0.72f;       // 불꽃이 칼자국과 박힌 암기를 덮지 않게 한다
             Impact.Strike(target.Actor.Chest, ink, heft);
-            if (heft >= 1f) DotSpell.Cast(BurstOf(!target.Ours), target.Actor.Chest, heft > 1f ? 7.2f : 4.4f, right, new Color(1.5f, 1.5f, 1.5f), heft > 1f ? 0.8f : 0.6f);
+            if (heft >= 1f) DotSpell.Cast(BurstOf(!target.Ours), target.Actor.Chest, heft > 1f ? 7.2f : 4.4f * bloom, right, new Color(1.5f, 1.5f, 1.5f), heft > 1f ? 0.8f : 0.6f);
             else if (!blocked) DotSpell.Cast("hit", target.Actor.Chest, last ? 2.4f : 1.7f, right, ArtLook.Glow, 0.4f);
             if (heft >= 1f)
             {
                 App.Stage.Split(heft > 1f ? 1f : 0.45f);
                 App.Stage.Hush(heft > 1f ? 1f : 0.7f);
                 // 맞은 자리에서 터진 빛이 땅과 사람을 하얗게 비춘다
-                DotSpell.Shine("burst", target.Actor.Chest, heft > 1f ? 6.4f : 3.9f, right, RayInk(ink) * 0.7f, heft > 1f ? 0.75f : 0.5f);
-                Impact.Flood(target.Actor.Home + new Vector3(0f, 0.7f, -0.7f), Color.Lerp(ink, Color.white, 0.4f), heft > 1f ? 120f : 70f, heft > 1f ? 15f : 10f, heft > 1f ? 0.6f : 0.36f);
+                DotSpell.Shine("burst", target.Actor.Chest, heft > 1f ? 6.4f : 3.9f * bloom, right, RayInk(ink) * 0.7f, heft > 1f ? 0.75f : 0.5f);
+                Impact.Flood(target.Actor.Home + new Vector3(0f, 0.7f, -0.7f), Color.Lerp(ink, Color.white, 0.4f), heft > 1f ? 120f : 70f * bloom, heft > 1f ? 15f : 10f, heft > 1f ? 0.6f : 0.36f);
             }
             if (heft > 1f) Impact.Cloud(target.Actor.Chest + Vector3.forward * 0.4f, ink, 6.4f, 1.1f);
             if (last && strong || strike.Note != null && strike.Note.StartsWith("[파훼]")) Impact.Shatter(target.Actor.Chest);
