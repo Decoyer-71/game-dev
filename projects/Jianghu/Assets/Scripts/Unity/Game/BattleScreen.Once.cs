@@ -47,7 +47,7 @@ namespace Jianghu.Unity.Game
         private const float Sweeps = 0.13f, Leaps = 0.2f, Passes = 0.25f, Aloft = 0.42f;
 
         /// <summary>납검 그림책(<c>sheathe</c>)에서 칼을 휙 돌려 쥐는 자리.</summary>
-        private const float Whirls = 0.88f, Slides = 1.46f;
+        private const float Whirls = 0.88f, Enters = 1.08f, Slides = 1.2f, Glides = 1.47f, Sheathed = 2.17f, Shut = 3.25f;          // ⚠ Sheathed 는 넣는 그림책의 마지막 그림이다. 그 뒤는 빈 칸이라 끝(99)까지 보내면 칼이 반쯤 나온 채 멎는다. Shut 은 앉은 그림책에서 코등이가 칼집 입에 닿는 장이다
 
         private static readonly Color Wisteria = new Color(0.62f, 0.45f, 0.86f, 0.95f);
 
@@ -122,21 +122,27 @@ namespace Jianghu.Unity.Game
             yield return Beat(full ? 0.75f : 0.35f);
             if (view != null)
             {
-                view.Sheathe(0f, 99f, (full ? 1.3f : 2.4f) * Pace);
+                view.Sheathe(0f, Sheathed, (full ? 1.3f : 2.4f) * Pace);
                 Ring("blade_lower", 1f, full ? 1f : 1.6f);
                 yield return Till(() => view.At >= Whirls);
                 Ring("blade_whirl", 0.9f);
-                yield return Till(() => view.At >= Slides);
-                Ring("blade_slide", 1f, (full ? 1f : 1.2f) * (Pace > 1f ? 1.25f : 1f));
+                bool slow = full && Pace <= 1f;          // 첫 번째는 칼을 길게 밀어 넣는다(2026-12-25 사용자: 스르릉이 더 길게 들리게)
+                if (slow)
+                {
+                    yield return Till(() => view.At >= Enters);
+                    view.Sheathe(view.At, Sheathed, 0.62f);
+                }
+                yield return Till(() => view.At >= (slow ? Glides : Slides));
+                Ring(slow ? "blade_slide_long" : "blade_slide", 1f, full ? 1f : 1.3f);
                 yield return Till(() => view.Done);
-                view.Seat(Bared, Poised, 3f * Pace);
-                yield return Till(() => view.Done);
-                view.Finish();
+                view.Seat(Bared, Poised, (slow ? 1.8f : 3f) * Pace);
+                yield return Till(() => view.At <= Shut);
             }
 
-            // 딸깍. 한 박자의 고요가 지나고 그제야 갈라진다.
+            // 착. 코등이가 닿는 바로 그 장에서 난다. 한 박자의 고요가 지나고 그제야 갈라진다.
             Sound.Play("blade_click", 1f, 1f, 0f);
             yield return Beat(full ? 0.34f : 0.16f);
+            if (view != null) view.Finish();
             Sever(petals);
             yield return App.Stage.Mute(0f, 0f);
             world = bout.World = Otherworld.Open(App.Stage, App.HeroSelf, Wisteria);

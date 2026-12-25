@@ -321,7 +321,7 @@ $B -b ArtDrafts/models/inn.blend -P AgentScripts/blender/look.py -- <그림.png>
 
 ## 5. 소리
 
-`Assets/Resources/Sound/<이름>.wav` 를 `Sound.Play("이름")` 으로 부른다. **같은 이름으로 바꿔 넣으면 코드 없이 바뀐다.** `이름_2` · `이름_3` 이 있으면 섞어 낸다. 지금 것은 Sonniss GDC 2026 묶음의 실제 녹음을 `AgentScripts/sound/cut_sounds.py` 가 잘라 낸 것이다(51개). 때리는 소리는 `cut_battle.py`, 장검의 한 칼(`blade_*` 여섯)은 `cut_blade.py` 가 만든다 — 칼바람은 칼끝이 빠를수록 높고 크게, 납검은 바람 없이 쇠만. **소리 하나를 들려주려면 먼저 둘레를 비운다**: `Sound.Stillness` 를 올리면 곡이 물러난다. 상업 이용은 되지만 **원본을 그대로 다시 나눠 주면 안 된다** — 원본은 `refs/sound/`(커밋 안 함)에 둔다.
+`Assets/Resources/Sound/<이름>.wav` 를 `Sound.Play("이름")` 으로 부른다. **같은 이름으로 바꿔 넣으면 코드 없이 바뀐다.** `이름_2` · `이름_3` 이 있으면 섞어 낸다. 지금 것은 Sonniss GDC 2026 묶음의 실제 녹음을 `AgentScripts/sound/cut_sounds.py` 가 잘라 낸 것이다(51개). 때리는 소리는 `cut_battle.py`, 장검의 한 칼(`blade_*` 일곱)은 `cut_blade.py` 가 만든다. 길게 넣는 납검은 higgsfield 로 뽑은 것(`AgentScripts/sound/made/sheathe.wav`)이다. 짧은 녹음을 갈거나 겹쳐 이어 길게 만들지 않는다. 자동 시험은 음소거로 돌고, `&이름 초` 로 받아 적는 소리만 파일에 남는다 — 칼바람은 칼끝이 빠를수록 높고 크게, 납검은 바람 없이 쇠만. **소리 하나를 들려주려면 먼저 둘레를 비운다**: `Sound.Stillness` 를 올리면 곡이 물러난다. 상업 이용은 되지만 **원본을 그대로 다시 나눠 주면 안 된다** — 원본은 `refs/sound/`(커밋 안 함)에 둔다.
 배경음악은 `python AgentScripts/sound/cut_music.py` 가 `Resources/Music/<곡>.ogg` 로 굽고, 어디서 흐르는지는 `Resources/Music/곡목.txt` 가 정한다. 원본은 `refs/sound/bgm/` 에 곡 이름(마을 · 낙양 · 산사 · 화산 · 긴장 · 슬픔 · 강적.wav)으로 받는다. Suno 곡은 **구독 중에 내려받은 것만** 상업 이용이 되고, 파일 속 출처 표시를 지우지 않는다.
 **문파의 싸움 곡은 `Resources/Music/전투_<문파>.ogg`** 다. 넣기만 하면 그 문파와 싸울 때 흐르고, 없으면 여느 싸움의 곡이다.
 큰 실내의 발소리는 `step_hall`(대전의 돌바닥) — 마른 소리에 `cut_sounds.py` 의 `HALL` 이 울림을 입힌다.

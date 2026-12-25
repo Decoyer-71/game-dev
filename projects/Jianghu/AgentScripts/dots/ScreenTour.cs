@@ -100,7 +100,9 @@ public static class ScreenTour
     {
         filming = true;
         Time.captureFramerate = Rate;
+        bool hushed = UnityEditor.EditorUtility.audioMasterMute;          // 받아 적는 동안에는 스피커로 나가지 않는다(AudioRenderer.Start). 음소거인 채로는 파일도 빈다
         AudioRenderer.Start();
+        UnityEditor.EditorUtility.audioMasterMute = false;
         int channels = AudioSettings.speakerMode == AudioSpeakerMode.Mono ? 1 : 2;
         var sound = new List<float>();
         var pause = new WaitForEndOfFrame();
@@ -116,6 +118,7 @@ public static class ScreenTour
             File.WriteAllBytes(Path.Combine(folder, name + i.ToString("0000") + ".jpg"), shot.EncodeToJPG(93));
             Object.Destroy(shot);
         }
+        UnityEditor.EditorUtility.audioMasterMute = hushed;
         AudioRenderer.Stop();
         Time.captureFramerate = 0;
         using (var wav = new BinaryWriter(File.Create(Path.Combine(folder, name + ".wav"))))

@@ -15,7 +15,7 @@ import cut_battle as battle
 import cut_sounds as base
 
 RATE = base.RATE
-base.SOURCE.update({"latch": "MECHLtch_Click Deep Mechanism Latch", "grain": "WOODFric_Wood Shaker Microphone Head"})
+base.SOURCE.update({"latch": "MECHLtch_Click Deep Mechanism Latch", "stick": "WEAPBlnt_Spear And Stick Impact", "lock": "METLMvmt_  Tinkering Antique Lock"})
 cut = battle.cut
 
 
@@ -80,20 +80,57 @@ def whirl(f):
             air(f, "whoosh", 0.05, 0.40, 0.20, [(0, 300), (0.4, 900), (1, 300)], [(0, 0), (0.4, 1.0), (1, 0)], gain=-7, seed=6)]
 
 
-def slide(f):
-    """날이 칼집을 미끄러져 들어간다 — 쇠의 스르륵이 들어갈수록 낮고 좁아진다. 바람은 없다. 길이 1.25초는 화면에서 칼이 들어가는 시간이다."""
-    return [air(f, "sword", 4.42, 0.26, 1.25, [(0, 4600), (0.6, 3000), (1, 1500)], [(0, 0), (0.08, 0.55), (0.55, 0.8), (0.88, 1.0), (0.97, 0.5), (1, 0)], width=0.6, pan=(0.35, -0.25), seed=7),
-            air(f, "grain", 0.35, 0.80, 1.25, [(0, 1500), (1, 620)], [(0, 0), (0.1, 0.5), (0.85, 1.0), (1, 0)], gain=-9, width=0.7, seed=8)]
+def slide(f, tone=1.18, ring=-2, rasp=-7, length=0.60):
+    """스르릉 — 실제 칼이 미끄러진 녹음을 자르지 않고 한 번에 쓴다. 스(쇠의 결) · 르(잘게 떠는 결) · 릉(날의 맑은 울림).
+    ⛔ 녹음을 잘게 갈아 길게 늘이지 않는다. 「쮜아악」 하고 긁는 소리가 된다(2026-12-25 사용자가 돌려보냈다)."""
+    n = int(length * RATE)
+    t = np.arange(n) / RATE
+    layers = []
+    grain = battle.shape(cut("sword", 4.440, 0.26, speed=0.26 / length * 1.15, low=700, high=5200, fade=0.06, rise=0.03), files=f)[1].mean(1)[:n]
+    grain = np.pad(grain, (0, n - len(grain)))
+    roll = 1 - 0.55 * np.clip(1 - np.abs(t / length - 0.42) / 0.38, 0, 1) * (0.5 + 0.5 * np.cos(2 * np.pi * 21 * t))      # 가운데에서만 떤다
+    layers.append(grain / np.abs(grain).max() * roll * path([(0, 0), (0.12, 0.7), (0.5, 1), (0.8, 0.55), (1, 0.2)], n) * base.level(rasp))
+    bell = battle.shape(cut("scrape", 0.60, 1.5, speed=tone, low=1000, high=8000, fade=0.4, rise=0.002), files=f)[1].mean(1)[:n]
+    flat = np.sqrt(np.convolve(bell ** 2, np.ones(2400) / 2400, "same")) + 1e-6
+    bell = bell / flat                                                                                                      # 사그라지는 것을 펴서, 들어갈수록 차오르게 다시 그린다
+    layers.append(bell / np.abs(bell).max() * path([(0, 0), (0.25, 0.15), (0.72, 1), (0.93, 0.8), (1, 0)], n) * base.level(ring))
+    x = sum(layers)
+    side = path([(0, 0.3), (1, -0.1)], n) * 0.5
+    return [(0, np.stack([x * (1 - side), x * (1 + side)], 1))]
 
 
-def click(f):
-    """딸깍 — 코등이가 칼집 입에 앉는다. 나무의 툭과 쇠의 맑은 끝."""
-    return shot(f, [cut("latch", 0.010, 0.16, gain=0, speed=1.12, low=110, fade=0.10), cut("iron", 0.129, 0.12, gain=-8, speed=1.9, low=1500, fade=0.09),
-                    cut("scrape", 0.70, 1.0, gain=-19, at=0.004, speed=1.7, low=2000, fade=0.5, wide=0.6)])
+def sheathe():
+    """사용자가 고른 납검(higgsfield mirelo_text_to_sfx_2, 2026-12-25, 네 벌 가운데 3번). 한 번에 길게 들어가고 끝에 착까지 난다.
+    조금 느리게 틀고(0.85) 밑에 깔린 웅 소리를 걷는다. (소리, 미끄러짐의 시작 · 끝, 코등이가 닿는 순간)"""
+    speed = 0.85
+    x = base.band(base.read(os.path.join(os.path.dirname(os.path.abspath(__file__)), "made", "sheathe.wav"), 0, 2.5, 1), 180, 0)
+    x = base.band(x, 180, 0)
+    n = int(len(x) / speed)
+    return np.interp(np.arange(n) * speed, np.arange(len(x)), x), 0.52 / speed, 1.42 / speed, 1.541 / speed
+
+
+def slide_long(f):
+    """길게 넣는 소리. ⛔ 짧은 녹음 여럿을 겹쳐 잇지 않는다 — 같은 음이 떨려 기계처럼 들린다(2026-12-25 사용자가 돌려보냈다)."""
+    x, start, end, shut = sheathe()
+    t = np.arange(len(x)) / RATE
+    body = x[int(start * RATE):int(end * RATE)]
+    loud = base.level(-25) / np.sqrt(np.mean(body ** 2))
+    x = x * np.interp(t, [start - 0.05, start + 0.08, end - 0.05, shut - 0.05, shut - 0.01], [0, loud, loud, loud * 0.35, 0])
+    x = x[int((start - 0.06) * RATE):int(shut * RATE)]
+    return [(0, np.stack([x, x], 1))]
+
+
+def click(f, wood=0, steel=-4, tail=-17, tone=1.0):
+    """착 — 코등이가 칼집 입에 앉는다. 나무의 짧은 몸통과 쇠의 짧은 끝이 거의 한꺼번에 나고 바로 죽는다."""
+    x, _, _, shut = sheathe()
+    x = x[int((shut - 0.012) * RATE):int((shut + 0.35) * RATE)]
+    x = x / np.abs(x).max() * path([(0, 0), (0.03, 1), (0.5, 0.8), (1, 0)], len(x)) * base.level(-7)          # 고른 납검에 딸린 착을 옅게 겹친다
+    return [(0, np.stack([x, x], 1))] + shot(f, [cut("stick", 2.000, 0.07, gain=wood, speed=0.92 * tone, low=220, high=4500, fade=0.05), cut("lock", 3.312, 0.05, gain=steel, at=0.002, speed=1.15 * tone, low=900, fade=0.035),
+                    cut("iron", 0.129, 0.05, gain=steel - 3, at=0.006, speed=1.5 * tone, low=2500, fade=0.04), cut("scrape", 0.75, 0.5, gain=tail, at=0.004, speed=tone, low=1200, high=8000, fade=0.4)])
 
 
 # 이름 → (가장 큰 100ms 의 크기 dBFS, 층). 한 칼이 가장 크고, 딸깍은 작아도 또렷하고, 내리는 숨이 가장 작다
-SHOTS = {"blade_draw": (-18.0, draw), "blade_sweep": (-12.0, sweep), "blade_lower": (-27.0, lower), "blade_whirl": (-20.5, whirl), "blade_slide": (-22.0, slide), "blade_click": (-19.0, click)}
+SHOTS = {"blade_draw": (-18.0, draw), "blade_sweep": (-12.0, sweep), "blade_lower": (-27.0, lower), "blade_whirl": (-20.5, whirl), "blade_slide": (-20.0, slide), "blade_slide_long": (-21.8, slide_long), "blade_click": (-17.0, click)}
 
 
 def main():
