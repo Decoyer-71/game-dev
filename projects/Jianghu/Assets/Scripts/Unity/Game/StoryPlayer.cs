@@ -98,7 +98,7 @@ namespace Jianghu.Unity.Game
                 if (chest) view.Swap(scene, "chest_open", 1.2f);
                 Sound.Play(chest ? "chest" : "pick");
             }
-            yield return app.Uncover();
+            if (runner.Beat != StoryBeat.Curtain) yield return app.Uncover();          // 막으로 여는 장면은 막이 먼저 밝힌다
 
             while (runner.Beat != StoryBeat.Done && runner.Beat != StoryBeat.Ending)
             {

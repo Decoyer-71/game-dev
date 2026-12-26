@@ -528,6 +528,7 @@ namespace Jianghu.Core.Journey
                 if (body.EarnExp(there ? exp : exp / 2) > 0) risen.Add(who.Name + " " + body.Level);
                 body.EarnLore(there ? lore : (lore + 1) / 2);
                 if (there) body.LearnFromBattle(SessionsPerVictory);
+                if (there) Kinship.Share(State, who.Name, Kinship.Fought);          // 함께 이긴 싸움은 하루 한 번 인연을 키운다
                 body.TakeInsights();
                 foreach (string bloom in body.TakeBlooms()) Notify(who.Name + "  " + bloom);
             }
