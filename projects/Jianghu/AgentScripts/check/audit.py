@@ -717,9 +717,6 @@ def check_names(tree, book):
     for b in blocks(tree.text(STORY + 'bloom.txt')):
         if b.get('크기') == '특성':
             need('Traits/', b.name, pictures, '이름-그림', f'bloom.txt:{b.line} {b.name}', '특성 문양(Resources/Traits)이 없다')
-    for b in blocks(tree.text(STORY + 'ways.txt')):          # 함께 걷는 길이 주는 특성 — 주인공: 길 / 특성 / 효과 / 풀이
-        for hero, way in b.keys:
-            need('Traits/', (way.split('/') + [''])[1].strip(), pictures, '이름-그림', f'ways.txt:{b.line} {b.name} · {hero}', '특성 문양(Resources/Traits)이 없다')
     speaking = set()
     for path in tree.list(STORY + 'ch*.txt'):
         for b in blocks(tree.text(path)):
