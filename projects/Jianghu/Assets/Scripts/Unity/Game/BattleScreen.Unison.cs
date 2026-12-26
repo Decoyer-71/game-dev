@@ -66,10 +66,11 @@ namespace Jianghu.Unity.Game
             yield return Until(mate);
             MartialArt art = battle.AllyFinisherArt(index).Art;
             bool heals = battle.AllyFinisherKind(index) == ArtKind.Internal;
-            MateFilm.Marks marks = heals ? null : MateFilm.MarksOf(mate.Actor.Look);
+            MateFilm.Marks marks = MateFilm.MarksOf(mate.Actor.Look);
             if (marks != null && Resources.Load<Texture2D>("Cutin/" + MateFilm.SheetOf(mate.Actor.Look)) != null)          // 제 영상이 있는 사람
             {
-                yield return MateStrike(index, marks, battle.AllyFinisherName(index), mate.Name + " · " + battle.AllyAt(index).Secret.Words);
+                string kept = battle.AllyFinisherName(index), said = mate.Name + " · " + battle.AllyAt(index).Secret.Words;
+                yield return heals ? MateTend(index, marks, kept, said) : MateStrike(index, marks, kept, said);
                 yield break;
             }
             Color aura = ArtLook.Of(art).Aura ?? Tone.Aura;
