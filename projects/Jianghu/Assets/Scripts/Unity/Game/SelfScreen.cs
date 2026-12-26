@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using Jianghu.Core.Characters;
 using Jianghu.Core.Journey;
 using Jianghu.Unity.Stage;
@@ -12,7 +13,15 @@ namespace Jianghu.Unity.Game
     {
         private bool done, away;
 
-        public SelfScreen(GameApp app, Trainee of = null) : base(app, "Self") => Look(of ?? Trainee.Me(app));
+        /// <summary>새로 핀 단전. 이 화면을 보이기 전에 하나씩 맞이한다.</summary>
+        private readonly List<Dantian> waiting = new List<Dantian>();
+
+        public SelfScreen(GameApp app, Trainee of = null) : base(app, "Self")
+        {
+            if (of == null) waiting = app.State.WaitingBlooms();
+            Look(of ?? Trainee.Me(app));
+            if (waiting.Count > 0) Root.gameObject.SetActive(false);
+        }
 
         private void Look(Trainee who)
         {
@@ -29,6 +38,11 @@ namespace Jianghu.Unity.Game
             Roster.Switch(App, Root, who, Look);
             Button close = InkUi.Button(Root, "CloseSelf", "닫기", 24, () => done = true);
             InkUi.Pin(close.gameObject, 1f, 1f, -60, -34, 180, 56, 1f, 1f);
+            if (state.Growth.HasWebs)
+            {
+                Button guide = InkUi.Button(Root, "Guide", "개화 안내", 24, () => App.StartCoroutine(Away(Help(who))));
+                InkUi.Pin(guide.gameObject, 1f, 1f, -262, -34, 190, 56, 1f, 1f);
+            }
             if (who.Mate == null) Wardrobe();
             Image back = InkUi.Panel(Root, "Sheet", 1f, Cut.Paper);
             InkUi.Place(back.gameObject, 0, 0, 1, 1, 600, 40, 60, 116);
@@ -38,7 +52,7 @@ namespace Jianghu.Unity.Game
             Word(sheet, "레벨", 44, -26, 70, 26, InkUi.Bronze, true);
             Word(sheet, state.Level.ToString(), 112, -14, 90, 44, InkUi.Black, true);
             Stripe.Draw(sheet, "Exp", 210, -40, 450, 18, peak ? 1f : state.Exp / (float)state.ExpNeeded, 0f, InkUi.Moss, Color.clear);
-            Word(sheet, peak ? "더 오를 데 없음" : "경험 " + state.Exp + " / " + state.ExpNeeded, 676, -30, 240, 23, InkUi.Ash, false);
+            Word(sheet, peak ? "최고 레벨" : "경험 " + state.Exp + " / " + state.ExpNeeded, 676, -30, 240, 23, InkUi.Ash, false);
 
             // 고리의 끝은 셋이 같다. 그래야 어느 단전이 깊은지 눈으로 견준다.
             int top = 25;
@@ -55,14 +69,14 @@ namespace Jianghu.Unity.Game
             InkUi.Place(bed.gameObject, 0, 1, 1, 1, 26, -446, 26, 72);
 
             // 뜻풀이의 자리는 판의 맨 윗줄에 늘 비워 둔다. 띄우는 창이 없으니 아무것도 가리지 않는다.
-            Text caption = InkUi.Label(bed, "Caption", state.Growth.HasWebs ? "단전을 누르면 특성망" : "", 22, InkUi.Faint, TextAnchor.MiddleCenter, true);
+            Text caption = InkUi.Label(bed, "Caption", state.Growth.HasWebs ? "단전 선택으로 특성망 열람" : "", 22, InkUi.Faint, TextAnchor.MiddleCenter, true);
             InkUi.Place(caption.gameObject, 0, 1, 1, 1, 16, -46, 16, 6);
             Image rule = InkUi.Fill(bed, "CaptionRule", new Color(1f, 1f, 1f, 0.16f));
             InkUi.Place(rule.gameObject, 0, 1, 1, 1, 24, -49, 24, 47.5f);
             Transform gates = InkUi.Place(InkUi.Group(bed, "Gates"), 0, 0, 1, 1, 0, 0, 0, 42).transform;
             // 기운의 줄은 숫자를 지나지 않게, 숫자 끝에서 다음 단전까지만 긋는다.
             for (int i = 0; i + 1 < GrowthView.All.Length; i++)
-                QiFlow.Draw(gates, 194f + i * GrowthView.Step + 29f * state.ReleasedOf(GrowthView.All[i]).ToString().Length, 18f + (i + 1) * GrowthView.Step, -92f);
+                QiFlow.Draw(gates, 194f + i * GrowthView.Step + GrowthView.DepthEnd(state, GrowthView.All[i]), 18f + (i + 1) * GrowthView.Step, -92f);
             for (int i = 0; i < GrowthView.All.Length; i++)
             {
                 Dantian which = GrowthView.All[i];
@@ -81,27 +95,60 @@ namespace Jianghu.Unity.Game
             if (who.Body.WebOf(which) == null) return;
             var button = spot.gameObject.AddComponent<Button>();
             button.transition = Selectable.Transition.None;
-            button.onClick.AddListener(() => { Sound.Play("page", 0.8f); App.StartCoroutine(OpenWeb(who, which)); });
+            button.onClick.AddListener(() => { Sound.Play("page", 0.8f); App.StartCoroutine(Away(OpenWeb(who, which))); });
         }
 
-        private IEnumerator OpenWeb(Trainee who, Dantian which)
+        /// <summary>이 화면을 감추고 딸린 화면에 다녀온다.</summary>
+        private IEnumerator Away(IEnumerator visit)
         {
             if (away) yield break;
             away = true;
             Root.gameObject.SetActive(false);
+            yield return visit;
+            Root.gameObject.SetActive(true);
+            away = false;
+        }
+
+        private IEnumerator OpenWeb(Trainee who, Dantian which)
+        {
             var web = new BloomScreen(App, who, which);
             yield return web.Run();
             web.Close();
-            Root.gameObject.SetActive(true);
             Look(web.Who);
-            away = false;
+        }
+
+        /// <summary>안내의 가운데에는 가장 깊은 단전이 핀다.</summary>
+        private IEnumerator Help(Trainee who)
+        {
+            Dantian deep = Dantian.Upper;
+            foreach (Dantian each in GrowthView.All) if (who.Body.ReleasedOf(each) > who.Body.ReleasedOf(deep)) deep = each;
+            return BloomGuide.Show(App, who, deep, false);
+        }
+
+        /// <summary>새로 핀 단전을 하나씩 알린다. 특성망을 열어 보았으면 이 화면으로 돌아와 다시 볼 자리를 알게 하고, 미루었으면 바로 닫는다.</summary>
+        private IEnumerator Greet()
+        {
+            Trainee me = Trainee.Me(App);
+            bool opened = false;
+            foreach (Dantian which in waiting)
+            {
+                App.State.GreetBloom(which);
+                bool go = false;
+                yield return BloomGuide.Show(App, me, which, true, () => go = true);
+                if (!go) continue;
+                opened = true;
+                yield return OpenWeb(me, which);
+            }
+            Trait crown = App.State.TakeTriune();
+            if (crown != null) yield return TraitTale.Play(App, me, new[] { crown });
+            if (!opened) done = true;
         }
 
         /// <summary>얻은 차림을 차례로 갈아입는 단추. 처음 옷밖에 없으면 없다.</summary>
         private void Wardrobe()
         {
             Protagonist hero = App.Library.HeroOf(App.State);
-            var owned = new System.Collections.Generic.List<Outfit> { null };
+            var owned = new List<Outfit> { null };
             foreach (Outfit each in hero.Outfits) if (each.IsEarned(App.State)) owned.Add(each);
             if (owned.Count < 2) return;
             Outfit worn = hero.WornBy(App.State), next = owned[(owned.IndexOf(worn) + 1) % owned.Count];
@@ -122,6 +169,8 @@ namespace Jianghu.Unity.Game
 
         public IEnumerator Run()
         {
+            if (waiting.Count > 0) yield return Away(Greet());
+            if (done) yield break;
             yield return null;
             while (!done && !(!away && Dismissed(KeyCode.P))) yield return null;
         }

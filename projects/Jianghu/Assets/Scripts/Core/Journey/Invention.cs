@@ -8,9 +8,9 @@ namespace Jianghu.Core.Journey
     /// <summary>
     /// 창안(創案) — 익힌 무공에서 **글자를 깨치고**, 깨친 글자를 이어 새 무공을 짓는다.
     /// 수치는 이름이 정한다(<see cref="MartialArtFactory"/>). 다만 스스로 지은 무공은 **앞에 둔 글자일수록 짙다**(<see cref="Lean"/>) — 참중과 중참은 다른 무공이다.
-    /// 옛 무공 138종은 이 규칙을 타지 않는다.
+    /// 옛 무공은 이 규칙을 타지 않는다.
     /// </summary>
-    public static class Invention
+    public static partial class Invention
     {
         /// <summary>이 경지에 이르면 그 무공 이름의 글자를 깨친다.</summary>
         public const int InsightStage = 5;
@@ -74,22 +74,22 @@ namespace Jianghu.Core.Journey
         public static MartialArt Compose(JourneyState state, IReadOnlyList<Morpheme> letters, ArtKind kind, Discipline weapon, out string problem)
         {
             int limit = LetterLimit(state.Realm);
-            if (letters.Count < MinLetters) { problem = "글자를 둘 이상 이어야 무공이 된다."; return null; }
-            if (letters.Count > limit) { problem = "지금의 깨달음으로는 " + limit + "자까지 이을 수 있다."; return null; }
+            if (letters.Count < MinLetters) { problem = "글자 " + MinLetters + "자 이상 필요"; return null; }
+            if (letters.Count > limit) { problem = "지금 경지의 한도 " + limit + "자"; return null; }
 
             List<Morpheme> known = KnownLetters(state);
             foreach (Morpheme letter in letters)
-                if (!known.Contains(letter)) { problem = letter.Korean + "(" + letter.Hanja + ") — 아직 습득하지 못한 구결"; return null; }
-            if (kind == ArtKind.Attack && !Weapons(state).Contains(weapon)) { problem = "그 무기는 아직 손에 익지 않았다."; return null; }
+                if (!known.Contains(letter)) { problem = letter.Korean + " " + letter.Hanja + "  미습득 구결"; return null; }
+            if (kind == ArtKind.Attack && !Weapons(state).Contains(weapon)) { problem = "같은 병기의 초식 " + InsightStage + "성 필요"; return null; }
 
             string name = NameOf(letters, kind);
-            if (state.Find(name) != null) { problem = "이미 아는 무공이다."; return null; }
+            if (state.Find(name) != null) { problem = "이미 익힌 무공"; return null; }
 
             MartialArt old = MartialArtCatalog.ByName(name);
             if (old != null)
             {
-                problem = Affinity.CanLearn(state, old) ? null : "이미 있는 " + old.School + "의 무공. 해당 문파에 소속된 사람만 배울 수 있음.";
-                if (problem == null && Succession.WhyNot(state, old) is string first) problem = "이미 있는 " + old.School + "의 " + ArtLadder.NameOf(old) + ". " + first;
+                problem = Affinity.CanLearn(state, old) ? null : old.School + "의 옛 무공. 소속 전용";
+                if (problem == null && Succession.WhyNot(state, old) is string first) problem = old.School + "의 옛 " + ArtLadder.NameOf(old) + ". " + first;
                 return problem == null ? old : null;
             }
 
@@ -109,11 +109,11 @@ namespace Jianghu.Core.Journey
         /// <summary>고른 글자들 뒤에 이 글자를 이을 수 있는가. 이을 수 없으면 까닭을, 있으면 null 을 준다.</summary>
         public static string WhyNot(IReadOnlyList<Morpheme> chosen, Morpheme letter, ArtKind kind, int limit)
         {
-            if (chosen.Count >= limit) return "지금의 깨달음으로는 " + limit + "자까지다.";
+            if (chosen.Count >= limit) return "지금 경지의 한도 " + limit + "자";
             bool counter = letter.Category == MorphemeCategory.Tag;
             foreach (Morpheme each in chosen)
             {
-                if (each.Category == letter.Category) return "같은 갈래의 글자가 이미 있다.";
+                if (each.Category == letter.Category) return "같은 갈래 중복";
                 counter |= each.Category == MorphemeCategory.Tag;
             }
             if (letter.Category == MorphemeCategory.Pinnacle || letter.Category == MorphemeCategory.AbsoluteRule) return Explain(ArtRule.PinnacleRestricted, kind);
@@ -202,17 +202,17 @@ namespace Jianghu.Core.Journey
         {
             switch (rule)
             {
-                case ArtRule.CategoryDuplicate: return "같은 갈래의 글자는 하나만 쓴다.";
+                case ArtRule.CategoryDuplicate: return "갈래마다 한 글자";
                 case ArtRule.RequiredMissing:
-                    return kind == ArtKind.Attack ? "초식에는 치는 글자 하나와 형(形)의 글자 하나가 있어야 한다."
-                        : kind == ArtKind.Internal ? "내공에는 기(氣)의 글자가 있어야 한다."
-                        : "경공에는 몸을 지키는 글자가 있어야 한다.";
-                case ArtRule.OptionalOverflow: return "곁들이는 글자가 너무 많다.";
-                case ArtRule.TagRequiresNegation: return "해와 달의 글자는 무너뜨리는 글자 바로 뒤에만 온다.";
-                case ArtRule.ScopeRestricted: return "여럿을 치는 글자는 초식에만 쓴다.";
+                    return kind == ArtKind.Attack ? "공격방식과 무공형태 글자 필요"
+                        : kind == ArtKind.Internal ? "내공 글자 필요"
+                        : "방어 글자 필요";
+                case ArtRule.OptionalOverflow: return "선택 글자 초과";
+                case ArtRule.TagRequiresNegation: return "무학분류 글자는 부정 글자 바로 뒤";
+                case ArtRule.ScopeRestricted: return "범위 글자는 초식 전용";
                 case ArtRule.PinnacleRestricted:
-                case ArtRule.RuleMorphemeRestricted: return "그 글자는 한 사람이 평생을 바친 것이다. 빌려 쓸 수 없다.";
-                default: return "이 글자들은 이어지지 않는다.";
+                case ArtRule.RuleMorphemeRestricted: return "전승무공 전용 글자";
+                default: return "이을 수 없는 조합";
             }
         }
     }

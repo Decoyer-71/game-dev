@@ -1323,31 +1323,40 @@ namespace Jianghu.Sandbox
         }
 
         /// <summary>
-        /// 자연 속성의 세트(<see cref="ElementSet"/>)가 주는 몫 — 같은 세 무공에서 **세트만 뺀** 대조군과 붙인다. 0 이 세트 없음이다(2026-12-26).
-        /// 카탈로그에서 그 자연을 품은 초식 · 내공 · 경공을 앞에서부터 하나씩 골라 찬다.
+        /// 구결 세트(<see cref="ElementSet"/>)가 주는 몫 — 같은 세 무공에서 **세트만 뺀** 대조군과 붙인다. 0 이 세트 없음이다(2026-12-26).
+        /// 그 구결이 실제로 듣는 짝을 카탈로그에서 고르게 여섯 뽑아 평균한다. 카탈로그에 없는 자리(뇌의 경공 등)는 글자로 지어 채운다.
         /// </summary>
         private static void PrintElementSets(int stage)
         {
             Console.WriteLine();
-            Console.WriteLine("  ── 자연 속성 세트 (세트만 뺀 같은 무공 대비) ──");
+            Console.WriteLine("  ── 구결 세트 (세트만 뺀 같은 무공 대비 · 짝 여섯의 평균과 폭) ──");
             foreach (ElementSet set in ElementSet.All)
             {
-                var worn = new List<LearnedArt>();
-                foreach (ArtKind kind in new[] { ArtKind.Attack, ArtKind.Internal, ArtKind.Movement })
+                List<MartialArt> With(ArtKind kind, string plain)
                 {
-                    MartialArt found = MartialArtCatalog.All.FirstOrDefault(art => art.Kind == kind && art.Secret == null && !art.IsWandererArt && ElementSet.OfArt(art) == set)
-                        ?? MartialArtCatalog.All.FirstOrDefault(art => art.Kind == kind && art.Secret == null && ElementSet.OfArt(art) == set);
-                    if (found != null) worn.Add(new LearnedArt(found, MartialStage.ProficiencyForStage(stage), found.Alignment ?? Alignment.Orthodox));
+                    var found = MartialArtCatalog.All.Where(art => art.Kind == kind && art.Secret == null && art.Tier != ArtTier.Absolute && set.IsIn(art)).ToList();
+                    if (found.Count == 0) found.Add(Jianghu.Core.Journey.Invention.Rebuild(plain, kind, Discipline.Sword));
+                    return found;
                 }
-                string names = string.Join(" · ", worn.Select(w => w.Art.Name));
-                if (worn.Count < 3) { Console.WriteLine("     " + set.Letter + "  카탈로그에 셋이 다 있지 않다 — " + names); continue; }
-                Combatant basis = ToCombatant(worn[0].Art, stage);
-                var loadout = new Loadout(worn.ToArray());
-                double gain = SymmetricAdvantage(new Combatant("세트", basis.Stats, loadout, basis.Masteries), new Combatant("홑", basis.Stats, loadout.WithoutSet(), basis.Masteries), SensitivityFights) * 100;
-                Metrics.Add("set." + set.Letter + "." + stage + "성", gain);
-                Console.WriteLine(string.Format("     {0}  {1:+0.00;-0.00}%p   {2}", set.Letter, gain, names));
+                var sets = (from attack in With(ArtKind.Attack, "참" + set.Letter + "환")
+                            from inner in With(ArtKind.Internal, "양" + set.Letter + "공")
+                            from steps in With(ArtKind.Movement, "피" + set.Letter + "보")
+                            where ElementSet.Of(attack, inner, steps) == set
+                            select new[] { attack, inner, steps }).ToList();
+                var gains = new List<double>();
+                for (int i = 0; i < SetSamples && i < sets.Count; i++)
+                {
+                    MartialArt[] worn = sets[sets.Count <= SetSamples ? i : i * sets.Count / SetSamples];
+                    Combatant basis = ToCombatant(worn[0], stage);
+                    var loadout = new Loadout(worn.Select(art => new LearnedArt(art, MartialStage.ProficiencyForStage(stage), art.Alignment ?? Alignment.Orthodox)).ToArray());
+                    gains.Add(SymmetricAdvantage(new Combatant("세트", basis.Stats, loadout, basis.Masteries), new Combatant("홑", basis.Stats, loadout.WithoutSet(), basis.Masteries), SensitivityFights) * 100);
+                }
+                Metrics.Add("set." + set.Letter + "." + stage + "성", gains.Average());
+                Console.WriteLine(string.Format("     {0}  {1:+0.0;-0.0}%p  ({2:+0.0;-0.0} ~ {3:+0.0;-0.0} · 가능한 짝 {4})   {5}", set.Letter, gains.Average(), gains.Min(), gains.Max(), sets.Count, set.About));
             }
         }
+
+        private const int SetSamples = 6;
 
         /// <summary>한 계층 안에서 전수 대전을 돌려 순위를 낸다.</summary>
         private static void PrintRanking(List<MartialArt> all, ArtTier tier, int stage)

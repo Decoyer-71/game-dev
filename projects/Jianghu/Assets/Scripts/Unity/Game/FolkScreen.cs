@@ -13,7 +13,7 @@ namespace Jianghu.Unity.Game
     /// </summary>
     internal sealed class FolkScreen : GameScreen, IVisit
     {
-        private const float CardWide = 178f, CardTall = 150f, SheetWide = 624f;
+        private const float CardWide = 178f, CardTall = 150f, SheetWide = 624f, FameTall = 322f;
         private const string Hidden = "???";
 
         private readonly Transform towns, middle, sheet;
@@ -72,60 +72,107 @@ namespace Jianghu.Unity.Game
                 Color ink = fame.Town == town ? InkUi.Gold : InkUi.Paper;
                 Text name = InkUi.Label(tab.transform, "Name", fame.Town, 25, ink, TextAnchor.MiddleLeft, true);
                 InkUi.Place(name.gameObject, 0, 0, 1, 1, 26, 0, 56, 0);
-                Text score = InkUi.Label(tab.transform, "Score", App.Library.FameIn(fame.Town, App.State).ToString(), 22, InkUi.Faint, TextAnchor.MiddleRight, true);
-                InkUi.Place(score.gameObject, 0, 0, 1, 1, 60, 0, 24, 0);
+                RawImage plate = Relics.Show(tab.transform, "Plaque", RelicKind.Plaque, App.Library.FameLevel(fame.Town, App.State));
+                InkUi.Pin(plate.gameObject, 1f, 0.5f, -22, 2, 46, 46, 1f, 0.5f);
                 y -= 72f;
             }
         }
 
-        /// <summary>고을의 명성 — 얼마나 찼고, 단계마다 무엇을 얻는가.</summary>
+        /// <summary>고을의 명성 — 지금 걸린 명패와, 단계마다 새로 걸릴 명패. 얻는 것은 그 아래에 적는다.</summary>
         private void DrawFame()
         {
             StoryLibrary library = App.Library;
             Fame fame = library.FameOf(town);
             int score = library.FameIn(town, App.State), level = library.FameLevel(town, App.State);
             Shard panel = InkUi.Panel(middle, "Fame", 0.96f, Cut.Slab);
-            InkUi.Place(panel.gameObject, 0, 1, 1, 1, 0, -292, 0, 0);
+            InkUi.Place(panel.gameObject, 0, 1, 1, 1, 0, -FameTall, 0, 0);
             Transform body = panel.transform;
-            Text head = InkUi.Label(body, "Head", town + "의 명성", 28, InkUi.Paper, TextAnchor.MiddleLeft, true);
-            InkUi.Pin(head.gameObject, 0f, 1f, 34, -14, 290, 44, 0f, 1f);
-            Text called = InkUi.Label(body, "Called", level == 0 ? "낯선 손님" : fame.Tiers[level - 1].Name, 25, level == 0 ? InkUi.Faint : InkUi.Gold, TextAnchor.MiddleRight, true);
-            InkUi.Pin(called.gameObject, 1f, 1f, -34, -14, 270, 44, 1f, 1f);
-            const float wide = 440f;
-            Gauge bar = InkUi.Bar(body, "Bar", InkUi.Gold);
-            InkUi.Pin(bar.gameObject, 0f, 1f, 34, -64, wide, 20, 0f, 1f);
-            bar.Set(score / 100f, true);
-            Text count = InkUi.Label(body, "Count", score + " / 100", 22, InkUi.Paper, TextAnchor.MiddleRight, true);
-            InkUi.Pin(count.gameObject, 1f, 1f, -34, -56, 100, 36, 1f, 1f);
+            Text head = InkUi.Label(body, "Head", town + "의 명성", 30, InkUi.Paper, TextAnchor.MiddleLeft, true);
+            InkUi.Pin(head.gameObject, 0f, 1f, 226, -40, 310, 44, 0f, 1f);
+            Text next = InkUi.Label(body, "Next", level < fame.Tiers.Count ? "다음   " + fame.Tiers[level].Name : "가장 높은 명패", 21, InkUi.Faint, TextAnchor.MiddleLeft);
+            InkUi.Pin(next.gameObject, 0f, 1f, 226, -86, 320, 32, 0f, 1f);
             for (int i = 0; i < fame.Tiers.Count; i++)
             {
                 Fame.Tier tier = fame.Tiers[i];
                 bool got = i < level;
-                float y = -98f - i * 60f;
-                Notch(body, 34f + wide * tier.Need / 100f, -64f, 20f, got);
-                Text need = InkUi.Label(body, "Need" + i, tier.Need.ToString(), 25, got ? InkUi.Gold : InkUi.Faint, TextAnchor.MiddleCenter, true);
-                InkUi.Pin(need.gameObject, 0f, 1f, 28, y, 48, 44, 0f, 1f);
-                Text name = InkUi.Label(body, "Tier" + i, tier.Name, 20, got ? InkUi.Paper : InkUi.Faint, TextAnchor.LowerLeft, true);
-                InkUi.Pin(name.gameObject, 0f, 1f, 88, y + 2, 460, 24, 0f, 1f);
-                Text gains = InkUi.Label(body, "Gains" + i, Words(tier.Boons), 19, got ? InkUi.Jade : InkUi.Faint, TextAnchor.UpperLeft);
-                gains.horizontalOverflow = HorizontalWrapMode.Overflow;
-                InkUi.Pin(gains.gameObject, 0f, 1f, 88, y - 25, 490, 28, 0f, 1f);
+                float x = 28f + i * 176f;
+                RawImage small = Relics.Show(body, "Plate" + i, RelicKind.Plaque, i + 1);
+                InkUi.Pin(small.gameObject, 0f, 1f, x, -178, 58, 58, 0f, 1f);
+                if (!got) small.color = new Color(0.45f, 0.44f, 0.43f);
+                Text name = InkUi.Label(body, "Tier" + i, tier.Name, 18, got ? InkUi.Gold : InkUi.Faint, TextAnchor.MiddleLeft, true);
+                InkUi.Pin(name.gameObject, 0f, 1f, x + 64f, -182, 98, 54, 0f, 1f);
+                var gains = new List<string>();
+                foreach (Boon boon in tier.Boons) gains.Add(Brief(boon));
+                Text gain = InkUi.Label(body, "Gains" + i, string.Join("\n", gains), 18, got ? InkUi.Jade : InkUi.Faint, TextAnchor.UpperLeft);
+                gain.horizontalOverflow = HorizontalWrapMode.Overflow;
+                InkUi.Pin(gain.gameObject, 0f, 1f, x + 4f, -240, 168, 84, 0f, 1f);
+            }
+            RawImage plaque = Relics.Show(body, "Plaque", RelicKind.Plaque, level);
+            InkUi.Pin(plaque.gameObject, 0f, 1f, 22, 6, 186, 186, 0f, 1f);
+            Text called = InkUi.Label(plaque.transform, "Called", level == 0 ? "낯선 손님" : fame.Tiers[level - 1].Name, 22, level == 0 ? new Color(0.24f, 0.13f, 0.06f) : level == 1 ? InkUi.Paper : InkUi.Gold, TextAnchor.MiddleCenter, true);
+            InkUi.Place(called.gameObject, 0.13f, 0.08f, 0.87f, 0.52f);
+            plaque.raycastTarget = true;
+            Tooltip.Under(plaque.gameObject, "명성 " + score + " / 100");
+        }
+
+        /// <summary>물건 그림 곁이나 명패 아래에 적는 짧은 말.</summary>
+        private static string Brief(Boon boon)
+        {
+            switch (boon.Kind)
+            {
+                case BoonKind.Gear: return Gear.GradeNames[(int)boon.Grade] + " " + boon.Gear.Name;
+                case BoonKind.Art: return boon.Art.Name;
+                case BoonKind.Care: return "휴식 회복 +" + boon.Amount;
+                case BoonKind.Shelf: return (boon.Gear != null ? boon.Gear.Name : boon.Goods.Name) + " 판매";
+                default: return boon.Text;
             }
         }
 
-        /// <summary>막대 위에 단계의 문턱을 긋는다.</summary>
-        private static void Notch(Transform parent, float x, float y, float tall, bool passed)
+        /// <summary>받는 것의 그림. 손에 잡히지 않는 것은 서찰로 적어 준다.</summary>
+        private static RawImage Token(Transform parent, Boon boon)
         {
-            Image line = Skew.On(InkUi.Fill(parent, "Notch", passed ? InkUi.Paper : new Color(0.62f, 0.60f, 0.57f)), 0.3f);
-            InkUi.Pin(line.gameObject, 0f, 1f, x, y + 4f, 4, tall + 8f, 0.5f, 1f);
+            switch (boon.Kind)
+            {
+                case BoonKind.Silver: return Relics.Show(parent, "Token", RelicKind.String, 0);
+                case BoonKind.Art: return Relics.Show(parent, "Token", RelicKind.Book, (int)boon.Art.Kind);
+            }
+            Texture2D drawn = boon.Gear != null ? Resources.Load<Texture2D>("Gear/" + boon.Gear.Picture) : boon.Goods != null ? Resources.Load<Texture2D>("Goods/" + boon.Goods.Name) : null;
+            return drawn != null ? InkUi.Picture(parent, "Token", drawn) : Relics.Show(parent, "Token", RelicKind.Letter, 0);
         }
 
-        private static string Words(IReadOnlyList<Boon> boons)
+        /// <summary>그림과 이름을 왼쪽부터 늘어놓고, 자리가 모자라면 다음 줄로 내린다. 차지한 높이를 돌려준다.</summary>
+        private static float Lay(Transform rows, List<(RawImage token, string word)> gifts, float left, float y, float wide, bool lit)
         {
-            var words = new List<string>();
-            foreach (Boon boon in boons) if (boon.Kind != BoonKind.Mate) words.Add(boon.Text);       // 동행은 조건과 함께 따로 적는다
-            return string.Join("   ", words);
+            const float size = 38f, line = 46f;
+            float x = 0f, top = y;
+            foreach ((RawImage token, string word) in gifts)
+            {
+                Text name = InkUi.Label(rows, "Gift", word, 21, lit ? InkUi.Black : InkUi.Ash, TextAnchor.MiddleLeft, lit);
+                float need = size + 6f + name.preferredWidth + 4f;
+                if (x > 0f && x + need > wide) { x = 0f; y -= line; }
+                InkUi.Pin(token.gameObject, 0f, 1f, left + x, y - 2f, size, size, 0f, 1f);
+                if (!lit) token.color = new Color(1f, 1f, 1f, 0.45f);
+                InkUi.Pin(name.gameObject, 0f, 1f, left + x + size + 6f, y, name.preferredWidth + 4f, size + 4f, 0f, 1f);
+                x += need + 14f;
+            }
+            return top - y + line;
         }
+
+        /// <summary>
+        /// 호감도(0~100)를 붉은 실의 길이로 옮긴다. 단계에 이르면 그 매듭이 다 물들고, 다음 단계에 못 미치면 다음 매듭 앞에서 멈춘다.
+        /// </summary>
+        private static float Tied(int score)
+        {
+            for (int i = 1; i < Bond.Names.Length; i++)
+            {
+                int from = Bond.ScoreAt(i - 1), to = Bond.ScoreAt(i);
+                if (score < to) return Mathf.Lerp(KnotEnds[i - 1], KnotStarts[i], (score - from) / (float)(to - from));
+            }
+            return 1f;
+        }
+
+        // 그림(Ui/Relic/Thread)에서 안면 · 벗 · 지기의 매듭이 시작하고 끝나는 자리. 지기의 끝은 술까지다.
+        private static readonly float[] KnotStarts = { 0f, 0.27f, 0.555f, 0.825f }, KnotEnds = { 0f, 0.345f, 0.66f, 1f }, KnotMiddles = { 0f, 0.307f, 0.608f, 0.883f };
 
         // ─────────────── 사람들 ───────────────
 
@@ -134,7 +181,7 @@ namespace Jianghu.Unity.Game
             JourneyState state = App.State;
             List<Acquaintance> people = App.Library.CircleIn(town, state);
             Image back = InkUi.Panel(middle, "People", 1f, Cut.Paper);
-            InkUi.Place(back.gameObject, 0, 0, 1, 1, 0, 0, 0, 312);
+            InkUi.Place(back.gameObject, 0, 0, 1, 1, 0, 0, 0, FameTall + 16f);
             RectTransform rows = InkUi.Scroll(back.transform, "Faces " + town);
             Text met = InkUi.Label(rows, "Met", "만난 사람 " + people.FindAll(p => p.IsMet(state)).Count + " / " + people.Count, 22, InkUi.Bronze, TextAnchor.MiddleLeft, true);
             InkUi.Pin(met.gameObject, 0f, 1f, 30, -6, 400, 34, 0f, 1f);
@@ -160,10 +207,9 @@ namespace Jianghu.Unity.Game
                 Text name = InkUi.Label(card.transform, "Name", known ? kin.Name : Hidden, 21, known ? kin == open ? InkUi.Gold : InkUi.Paper : InkUi.Faint, TextAnchor.MiddleCenter, true);
                 InkUi.Pin(name.gameObject, 0.5f, 0f, 0, 26, CardWide - 14f, 30, 0.5f, 0f);
                 if (!known) continue;
-                Gauge bar = InkUi.Bar(card.transform, "Bar", Bond.IsWary(state, kin.Name) ? InkUi.Faint : InkUi.Blood);
-                InkUi.Pin(bar.gameObject, 0.5f, 0f, 0, 12, 132, 12, 0.5f, 0f);
-                bar.Set(Bond.Score(state, kin.Name) / 100f, true);
-                if (kin.NextGift(state) != null) InkUi.Pin(InkUi.Icon(card.transform, Glyph.Gift).gameObject, 1f, 1f, -10, -8, 38, 38, 1f, 1f);       // 건네받을 것이 있다
+                RectTransform thread = Relics.Thread(card.transform, "Thread", Bond.IsWary(state, kin.Name) ? 0f : Tied(Bond.Score(state, kin.Name)), 144f, out float slim);
+                InkUi.Pin(thread.gameObject, 0.5f, 0f, 0, 10, 144f, slim, 0.5f, 0f);
+                if (kin.NextGift(state) != null || App.Library.KeysDue(state, kin) > 0) InkUi.Pin(InkUi.Icon(card.transform, Glyph.Gift).gameObject, 1f, 1f, -10, -8, 38, 38, 1f, 1f);       // 건네받을 것이 있다
             }
             rows.sizeDelta = new Vector2(0f, 60f + (people.Count + 2) / 3 * (CardTall + 10f));
         }
@@ -210,40 +256,50 @@ namespace Jianghu.Unity.Game
 
             Write(sheet, "ScoreHead", "호감도", 24, InkUi.Bronze, 32f, -210f, 90f, 36f, true);
             Write(sheet, "Level", !known ? Hidden : wary ? "경계" : Bond.Names[level], 26, wary ? InkUi.Ash : InkUi.Crimson, 118f, -209f, 120f, 36f, true);
-            Text count = InkUi.Label(sheet, "Score", score + " / 100", 24, InkUi.Black, TextAnchor.MiddleRight, true);
-            InkUi.Pin(count.gameObject, 0f, 1f, 32f + inner, -210f, 160, 36, 1f, 1f);
-            Gauge bar = InkUi.Bar(sheet, "Bond", InkUi.Blood);
-            InkUi.Pin(bar.gameObject, 0f, 1f, 32, -250, inner, 24, 0f, 1f);
-            bar.Set(score / 100f, true);
+            RectTransform thread = Relics.Thread(sheet, "Bond", wary ? 0f : Tied(score), inner, out float slim);
+            InkUi.Pin(thread.gameObject, 0f, 1f, 32, -240, inner, slim, 0f, 1f);
             for (int i = 1; i < Bond.Names.Length; i++)
             {
-                int need = Bond.ScoreAt(i);
-                if (need < 100) Notch(sheet, 32f + inner * need / 100f, -250f, 24f, level >= i);
-                Text mark = InkUi.Label(sheet, "Mark" + i, Bond.Names[i] + " " + need, 19, level >= i ? InkUi.Crimson : InkUi.Ash, need < 100 ? TextAnchor.MiddleCenter : TextAnchor.MiddleRight, true);
-                InkUi.Pin(mark.gameObject, 0f, 1f, 32f + inner * need / 100f, -280f, 120, 28, need < 100 ? 0.5f : 1f, 1f);
+                Text mark = InkUi.Label(sheet, "Mark" + i, Bond.Names[i], 20, level >= i ? InkUi.Crimson : InkUi.Ash, TextAnchor.MiddleCenter, true);
+                InkUi.Pin(mark.gameObject, 0f, 1f, 32f + inner * KnotMiddles[i], -292f, 80, 28, 0.5f, 1f);
             }
+            foreach (Graphic part in thread.GetComponentsInChildren<Graphic>()) part.raycastTarget = true;
+            Tooltip.Under(thread.gameObject, "호감도 " + score + " / 100");
 
-            Transform rest = InkUi.Place(InkUi.Group(sheet, "Rest"), 0, 0, 1, 1, 0, 4, 0, 312);
+            Transform rest = InkUi.Place(InkUi.Group(sheet, "Rest"), 0, 0, 1, 1, 0, 4, 0, 326);
+            thread.SetAsLastSibling();          // 뜬 글이 아래 줄에 가리지 않게
             RectTransform rows = InkUi.Scroll(rest, "More " + kin.Name);
             float y = 0f;
             Write(rows, "GiftHead", "단계별 보상", 23, InkUi.Bronze, 32f, y, 300f, 32f, true);
             y -= 36f;
-            BondGift ready = kin.NextGift(state);
             foreach (BondGift gift in kin.Gifts)
             {
                 bool taken = kin.HasTaken(state, gift), reached = level >= gift.Level, last = gift.Level == Bond.Names.Length - 1;
-                Write(rows, "GiftLevel", Bond.Names[gift.Level], 22, reached ? InkUi.Crimson : InkUi.Ash, 32f, y, 60f, 32f, true);
-                Write(rows, "Gift", last && !taken ? Hidden : Words(gift.Boons), 21, reached ? InkUi.Black : InkUi.Ash, 96f, y, 360f, 32f, reached);
+                Write(rows, "GiftLevel", Bond.Names[gift.Level], 22, reached ? InkUi.Crimson : InkUi.Ash, 32f, y, 60f, 42f, true);
+                var gifts = new List<(RawImage, string)>();
+                if (last && !taken) gifts.Add((Relics.Show(rows, "Token", RelicKind.Letter, 0), Hidden));
+                else foreach (Boon boon in gift.Boons) if (boon.Kind != BoonKind.Mate) gifts.Add((Token(rows, boon), Brief(boon)));       // 동행은 조건과 함께 따로 적는다
+                float tall = Lay(rows, gifts, 96f, y, 346f, reached);
                 Text note = InkUi.Label(rows, "Note", taken ? "받음" : reached ? "말을 걸면 받음" : "", 19, taken ? InkUi.Moss : InkUi.Crimson, TextAnchor.MiddleRight, true);
-                InkUi.Pin(note.gameObject, 0f, 1f, 32f + inner, y, 150, 32, 1f, 1f);
-                y -= 36f;
+                InkUi.Pin(note.gameObject, 0f, 1f, 32f + inner, y, 150, 42, 1f, 1f);
+                y -= tall;
+            }
+            if (known && !wary)
+            {
+                int wait = App.Library.DaysToKey(state, kin);
+                Write(rows, "KeepHead", "이후", 22, wait >= 0 ? InkUi.Crimson : InkUi.Ash, 32f, y, 60f, 42f, true);
+                RawImage key = InkUi.Picture(rows, "Token", Resources.Load<Texture2D>("Goods/" + StoryLibrary.EchoKeyName));
+                float high = Lay(rows, new List<(RawImage, string)> { (key, StoryLibrary.KeyDays + "일마다 " + StoryLibrary.EchoKeyName) }, 96f, y, 346f, wait >= 0);
+                Text when = InkUi.Label(rows, "KeepWhen", wait < 0 ? "지기부터" : wait == 0 ? "말을 걸면 받음" : wait + "일 뒤", 19, wait == 0 ? InkUi.Crimson : InkUi.Ash, TextAnchor.MiddleRight, true);
+                InkUi.Pin(when.gameObject, 0f, 1f, 32f + inner, y, 150, 42, 1f, 1f);
+                y -= high;
             }
             Companion mate = App.Library.CompanionOf(kin.Name);
             if (mate != null && known)
             {
                 bool with = mate.IsWith(state);
                 Write(rows, "MateHead", "동행", 22, with || mate.IsRipe(state) ? InkUi.Crimson : InkUi.Ash, 32f, y, 60f, 32f, true);
-                Write(rows, "Mate", with ? "함께 걷는 중" : mate.RecruitText, 21, with ? InkUi.Moss : InkUi.Black, 96f, y, 400f, 32f, with);
+                Write(rows, "Mate", with ? "함께 걷는 중" : mate.RecruitText(state), 21, with ? InkUi.Moss : InkUi.Black, 96f, y, 400f, 32f, with);
                 y -= 36f;
             }
             y -= 12f;

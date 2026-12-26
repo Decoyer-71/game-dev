@@ -1,88 +1,120 @@
+using System.Collections.Generic;
 using Jianghu.Core.Combat;
 using Jianghu.Core.Journey;
 using Jianghu.Core.Martial;
 using Jianghu.Core.Martial.Morphemes;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace Jianghu.Unity.Game
 {
-    /// <summary>자연 속성의 세트(<see cref="ElementSet"/>)를 보이는 조각. 세 자리에 무엇이 들었고 무엇이 모자란지를 글자로 늘어놓는다.</summary>
+    /// <summary>
+    /// 구결 세트(<see cref="ElementSet"/>)를 보이는 띠. 있는 구결을 모두 목활자로 늘어놓는다 —
+    /// 듣는 것은 인주가 묻고, 셋이 모였으나 앞 글자에 밀린 것은 먹이 묻고, 나머지는 맨 활자가 모인 만큼 밝다. 커서를 올리면 그 구결의 효과와 모자란 자리가 뜬다.
+    /// </summary>
     internal static class SetBand
     {
-        private static readonly string[] Seats = { "초식", "내공", "경공" };
+        private static readonly ArtKind[] Seats = { ArtKind.Attack, ArtKind.Internal, ArtKind.Movement };
+        private static readonly string[] SeatNames = { "초식", "내공", "경공" };
 
-        public static Color ColorOf(ElementSet set)
-        {
-            switch (set.Letter)
-            {
-                case '풍': return new Color(0.58f, 0.85f, 0.62f);
-                case '뇌': return new Color(0.80f, 0.66f, 1f);
-                case '수': return new Color(0.42f, 0.68f, 0.96f);
-                case '화': return new Color(1f, 0.55f, 0.32f);
-                default: return new Color(0.66f, 0.90f, 0.98f);
-            }
-        }
+        public const float Tall = 118f;
 
-        public static string NameOf(ElementSet set) => set.Name + " 세트";
+        public static Color ColorOf(ElementSet set) => new Color((set.Tone >> 16 & 255) / 255f, (set.Tone >> 8 & 255) / 255f, (set.Tone & 255) / 255f);
 
-        /// <summary>지금 이 사람이 찬 셋으로 서는 세트.</summary>
+        public static string NameOf(ElementSet set) => set.Name;
+
+        /// <summary>지금 이 사람이 찬 셋으로 듣는 구결.</summary>
         public static ElementSet Standing(JourneyState body, MartialArt attack = null) =>
             ElementSet.Of(attack ?? body.EquippedIn(ArtKind.Attack)?.Art, body.EquippedIn(ArtKind.Internal)?.Art, body.EquippedIn(ArtKind.Movement)?.Art);
 
-        /// <summary>세 칸짜리 띠. 왼쪽 아래 모서리를 (x, y)에 둔다.</summary>
+        /// <summary>구결을 모두 늘어놓은 띠. 왼쪽 아래 모서리를 (x, y)에 둔다.</summary>
         public static void Draw(Transform parent, JourneyState body, float x, float y, float width)
         {
-            ElementSet[] parts = PartsOf(body);
-            ElementSet set = Standing(body);
             Shard back = InkUi.Panel(parent, "SetBand", 1f, Cut.TileDark);
             back.raycastTarget = false;
-            InkUi.Pin(back.gameObject, 0f, 0f, x, y, width, 118, 0f, 0f);
-            for (int i = 0; i < parts.Length; i++)
+            InkUi.Pin(back.gameObject, 0f, 0f, x, y, width, Tall, 0f, 0f);
+            Text head = InkUi.Label(back.transform, "Head", "", 25, InkUi.Paper, TextAnchor.MiddleLeft, true);
+            InkUi.Pin(head.gameObject, 0f, 1f, 20, -4, 250, 34, 0f, 1f);
+            Text need = InkUi.Label(back.transform, "Need", "", 18, InkUi.Faint, TextAnchor.MiddleRight);
+            InkUi.Pin(need.gameObject, 1f, 1f, -20, -6, width - 270f, 34, 1f, 1f);
+            Text about = InkUi.Label(back.transform, "About", "", 20, InkUi.Paper);
+            InkUi.Pin(about.gameObject, 0f, 1f, 20, -35, width - 40f, 28, 0f, 1f);
+
+            ElementSet on = Standing(body), first = on, held = null;
+            int most = 0;
+            float step = (width - 30f) / ElementSet.All.Count;
+            void Look(ElementSet set)
             {
-                Shard tile = Shard.Make(back.transform, "Seat" + i, Cut.TileLight, parts[i] == null ? 0.28f : 1f);
-                tile.raycastTarget = false;
-                InkUi.Pin(tile.gameObject, 0f, 0.5f, 16 + i * 62, 12, 56, 58, 0f, 0.5f);
-                Text letter = InkUi.Label(tile.transform, "Letter", parts[i] == null ? "없음" : HanjaOf(parts[i]), parts[i] == null ? 19 : 38, parts[i] == null ? InkUi.Paper : InkUi.Black, TextAnchor.MiddleCenter, true);
-                letter.horizontalOverflow = HorizontalWrapMode.Overflow;
-                InkUi.Place(letter.gameObject, 0, 0, 1, 1);
-                Text seat = InkUi.Label(back.transform, "SeatName", Seats[i], 18, InkUi.Faint, TextAnchor.MiddleCenter, true);
-                InkUi.Pin(seat.gameObject, 0f, 0f, 16 + i * 62, 7, 56, 24, 0f, 0f);
+                head.text = set == null ? "구결 세트효과 없음" : set == on ? set.Name + " 세트효과" : set.Name;
+                head.color = set == null ? InkUi.Faint : set == on ? ColorOf(set) : InkUi.Paper;
+                about.text = set == null ? "초식 · 내공 · 경공의 구결이 같으면 발동" : set.About;
+                about.color = set != null && set == on ? InkUi.Paper : InkUi.Faint;
+                need.text = set == null ? "" : NeedOf(body, set, on);
             }
-            Text head = InkUi.Label(back.transform, "Head", set != null ? NameOf(set) + " 발동" : "세트 없음", 26, set != null ? ColorOf(set) : InkUi.Paper, TextAnchor.MiddleLeft, true);
-            InkUi.Pin(head.gameObject, 0f, 1f, 214, -10, width - 224, 36, 0f, 1f);
-            Text tale = InkUi.Label(back.transform, "Tale", set != null ? "초식 위력 +" + ElementSet.PowerPercent + "%\n명중마다 " + StatusApplication.NameOf(set.Afflicts) + " " + ElementSet.Chance + "%" : Lacking(parts), 20, InkUi.Paper, TextAnchor.UpperLeft);
-            InkUi.Pin(tale.gameObject, 0f, 1f, 214, -48, width - 228, 60, 0f, 1f);
-        }
-
-        /// <summary>한 줄로 적는다. 싸움 준비처럼 자리가 좁은 곳에 쓴다.</summary>
-        public static (string word, Color ink) Line(JourneyState body)
-        {
-            ElementSet set = Standing(body);
-            if (set != null) return (NameOf(set) + " 발동", ColorOf(set));
-            return (Lacking(PartsOf(body)).Replace('\n', ' '), InkUi.Faint);
-        }
-
-        private static ElementSet[] PartsOf(JourneyState body) => new[]
-        {
-            ElementSet.OfArt(body.EquippedIn(ArtKind.Attack)?.Art), ElementSet.OfArt(body.EquippedIn(ArtKind.Internal)?.Art), ElementSet.OfArt(body.EquippedIn(ArtKind.Movement)?.Art),
-        };
-
-        /// <summary>무엇이 모자란가. 둘이 같으면 남은 한 자리를 짚는다.</summary>
-        private static string Lacking(ElementSet[] parts)
-        {
-            for (int odd = 0; odd < 3; odd++)
+            for (int i = 0; i < ElementSet.All.Count; i++)
             {
-                ElementSet a = parts[(odd + 1) % 3], b = parts[(odd + 2) % 3];
-                if (a != null && a == b) return HanjaOf(a) + " " + a.Letter + " 글자의 " + Seats[odd] + " 하나면\n" + NameOf(a) + " 발동";
+                ElementSet set = ElementSet.All[i];
+                int filled = 3 - Lacking(body, set).Count;
+                if (on == null && filled > most && filled >= 2) { most = filled; first = set; }
+                RawImage type = set == on ? Stamp(back.transform, set, step) : Relics.Type(back.transform, "Type", set.Letter.ToString(), filled == 3, Mathf.RoundToInt(step * 0.54f));
+                type.name = "Tag " + set.Letter;
+                InkUi.Pin(type.gameObject, 0f, 0f, 15f + i * step, 5f + (48f - step) * 0.5f, step, step, 0f, 0f);
+                if (filled < 3)
+                {
+                    float light = filled == 0 ? 0.36f : filled == 1 ? 0.7f : 1f;
+                    type.color = new Color(light, light, light);
+                    if (filled == 0) type.GetComponentInChildren<Text>().color = new Color(0.80f, 0.70f, 0.54f, 0.8f);
+                }
+                type.raycastTarget = true;
+                var button = type.gameObject.AddComponent<TypeButton>();
+                button.targetGraphic = type;
+                button.transition = Selectable.Transition.None;
+                button.navigation = new Navigation { mode = Navigation.Mode.None };
+                button.onClick.AddListener(() => { Sound.Play("page", 0.8f); held = set; Look(set); });
+                type.gameObject.AddComponent<Hovering>().Bind(() => Look(set), () => Look(held));
             }
-            return "풍 뇌 수 화 냉 가운데 한 글자가\n세 무공에 모두 들면 발동";
+            held = first;
+            Look(first);
         }
 
-        private static string HanjaOf(ElementSet set)
+        /// <summary>인주가 묻은 활자 — 지금 듣는 구결.</summary>
+        public static RawImage Stamp(Transform parent, ElementSet set, float size)
         {
-            foreach (Morpheme letter in MorphemeDictionary.All) if (letter.Korean == set.Letter && letter.Category == MorphemeCategory.Element) return letter.Hanja.ToString();
-            return set.Letter.ToString();
+            RawImage type = Relics.Type(parent, "Stamp", set.Letter.ToString(), true, Mathf.RoundToInt(size * 0.54f));
+            Relics.Turn(type, 3);
+            type.GetComponentInChildren<Text>().color = InkUi.Paper;
+            return type;
         }
+
+        private static List<int> Lacking(JourneyState body, ElementSet set)
+        {
+            var lacking = new List<int>();
+            for (int i = 0; i < Seats.Length; i++) if (!set.IsIn(body.EquippedIn(Seats[i])?.Art)) lacking.Add(i);
+            return lacking;
+        }
+
+        /// <summary>무엇이 모자란가. 한 자리만 비었고 그 자리에 찰 무공을 이미 알면 이름을 댄다.</summary>
+        private static string NeedOf(JourneyState body, ElementSet set, ElementSet on)
+        {
+            if (set == on) return "발동 중";
+            List<int> lacking = Lacking(body, set);
+            if (lacking.Count == 0) return "앞 글자 " + on.Name + " 우선";
+            if (lacking.Count == 1)
+                foreach (LearnedArt art in body.Arts)
+                    if (art.Art.Kind == Seats[lacking[0]] && set.IsIn(art.Art) && (art.Art.Kind != ArtKind.Attack || body.CanWield(art.Art))) return SeatNames[lacking[0]] + " " + art.Art.Name + " 장착 시 발동";
+            var names = new List<string>();
+            foreach (int seat in lacking) names.Add(SeatNames[seat]);
+            return string.Join(" · ", names) + " 부족";
+        }
+    }
+
+    /// <summary>커서가 올라오고 떠날 때 할 일.</summary>
+    internal sealed class Hovering : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
+    {
+        private System.Action enter, leave;
+        public void Bind(System.Action enter, System.Action leave) { this.enter = enter; this.leave = leave; }
+        public void OnPointerEnter(PointerEventData e) => enter();
+        public void OnPointerExit(PointerEventData e) => leave();
     }
 }

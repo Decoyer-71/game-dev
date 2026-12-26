@@ -4,16 +4,16 @@ using UnityEngine.UI;
 
 namespace Jianghu.Unity.Game
 {
-    /// <summary>종이 위에 긋는 가로 막대. 지금의 몫과, 더 늘어날(또는 갇혀 있는) 몫을 한 줄에 보인다.</summary>
+    /// <summary>종이 위에 긋는 한 획. 옅은 먹으로 길이를 잡고, 지금의 몫과 더 늘어날(또는 갇혀 있는) 몫을 그 위에 덧긋는다.</summary>
     internal static class Stripe
     {
-        public static Image Draw(Transform parent, string name, float x, float y, float width, float height, float now, float then, Color ink, Color more)
+        public static RawImage Draw(Transform parent, string name, float x, float y, float width, float height, float now, float then, Color ink, Color more)
         {
-            Image track = Skew.On(InkUi.Fill(parent, name, new Color(0.16f, 0.13f, 0.11f, 0.18f)));
-            InkUi.Pin(track.gameObject, 0f, 1f, x, y, width, height, 0f, 1f);
-            if (then > now) InkUi.Place(Skew.On(InkUi.Fill(track.transform, "Then", more)).gameObject, 0, 0, Mathf.Clamp01(then), 1);
-            Image fill = Skew.On(InkUi.Fill(track.transform, "Now", ink));
-            InkUi.Place(fill.gameObject, 0, 0, Mathf.Clamp01(now), 1);
+            // 붓자국은 가장자리가 성기므로 준 높이보다 조금 두껍게 긋는다.
+            RawImage track = Relics.Stroke(parent, name, new Color(0.16f, 0.13f, 0.11f, 0.20f), 1f);
+            InkUi.Pin(track.gameObject, 0f, 1f, x, y + height * 0.2f, width, height * 1.4f, 0f, 1f);
+            if (then > now) Relics.Stroke(track.transform, "Then", more, then);
+            Relics.Stroke(track.transform, "Now", ink, now);
             return track;
         }
     }
@@ -25,7 +25,15 @@ namespace Jianghu.Unity.Game
 
         /// <summary>단전에 마우스를 올리면 뜨는 말.</summary>
         public static string MeaningOf(Dantian which) =>
-            which == Dantian.Upper ? "무공을 이해하는 힘. 수련과 전수의 심득 절약, 실전 성취, 몸놀림" : which == Dantian.Middle ? "기를 돌리는 심장. 공격, 기백만큼 기세가 빨리 참" : "내공을 담는 그릇. 체력과 방어, 최대 기력";
+            which == Dantian.Upper ? "무공을 깨치는 머리. 심득 절약, 실전 성취, 몸놀림" : which == Dantian.Middle ? "기를 돌리는 심장. 공격, 기세가 차는 빠르기" : "내공을 담는 그릇. 체력, 방어, 최대 기력";
+
+        /// <summary>단전의 깊이를 숫자로만. 피기 전에는 81 / 100, 핀 뒤에는 깊이만 적는다.</summary>
+        public static string DepthWord(JourneyState body, Dantian which) =>
+            body.ReleasedOf(which) + (body.WebOf(which) == null || body.HasBloomed(which) ? "" : " / " + Blossom.Depth);
+
+        /// <summary>인물 화면에서 깊이 숫자가 끝나는 자리. 기운의 줄이 여기서부터 흐른다.</summary>
+        public static float DepthEnd(JourneyState body, Dantian which) =>
+            26f * body.ReleasedOf(which).ToString().Length + (body.WebOf(which) == null || body.HasBloomed(which) ? 0f : 50f);
 
         /// <summary>
         /// 단전의 문양. 남자와 여자의 몸이 다르다(<c>Ui/dantian.png</c> — 위가 남자, 왼쪽부터 상 · 중 · 하).
@@ -73,9 +81,10 @@ namespace Jianghu.Unity.Game
 
             float left = x + size + 14f;
             Line2(parent, "Name", Growth.Names[(int)which], left, -26f, 24, InkUi.Paper);
-            Line2(parent, "Depth", now.ToString(), left, -54f, 50, ink);
+            Line2(parent, "Depth", now.ToString(), left, -56f, 45, ink);
+            if (body.WebOf(which) != null && !bloomed) Line2(parent, "Goal", "/" + Blossom.Depth, left + 26f * now.ToString().Length + 5f, -80f, 21, InkUi.Faint);
             Line2(parent, "Rate", "성장 " + body.PaceOf(which) + "%", left, -114f, 19, InkUi.Faint);
-            if (body.WebOf(which) != null) Line2(parent, "Bloomed", bloomed ? "개화" : "개화 깊이 " + Blossom.Depth, left, whole > now ? -162f : -138f, 19, bloomed ? InkUi.Gold : InkUi.Faint);
+            if (bloomed) Line2(parent, "Bloomed", "개화", left, whole > now ? -162f : -138f, 19, InkUi.Gold);
             if (free > 0)
             {
                 GameObject points = InkUi.Alarm(parent, "Points", "점수 " + free, InkUi.Crimson);
@@ -163,24 +172,31 @@ namespace Jianghu.Unity.Game
                 InkUi.Pin(seal.gameObject, 0f, 0.5f, 18, roomy ? 4 : 0, mark, mark, 0f, 0.5f);
             }
             float line = roomy ? tall * 0.5f + 32f : tall * 0.5f + 12f;
-            Line(card.transform, "Name", trait.Name, roomy ? 27 : 21, ink, left, line, true);
+            Text name = Line(card.transform, "Name", trait.Name, roomy ? 27 : 21, ink, left, line, true);
             Line(card.transform, "Effect", trait.Effect, roomy ? 22 : 17, InkUi.Paper, left, roomy ? tall * 0.5f : tall * 0.5f - 12f, true, width - left - 34f);
-            if (roomy) Line(card.transform, "About", trait.Deeper.Length > 0 ? trait.Deeper : trait.About, 18, trait.Deeper.Length > 0 ? InkUi.Jade : InkUi.Faint, left, tall * 0.5f - 29f, trait.Deeper.Length > 0);
+            if (roomy) Line(card.transform, "About", trait.Deeper.Length > 0 ? trait.Deeper : trait.About, 18, trait.Deeper.Length > 0 ? InkUi.Jade : InkUi.Faint, left, tall * 0.5f - 29f, trait.Deeper.Length > 0, width - left - 34f);
             else if (trait.Deeper.Length > 0)
             {
                 Text deeper = InkUi.Label(card.transform, "Deeper", trait.Deeper, 17, InkUi.Jade, TextAnchor.MiddleRight, true);
                 deeper.horizontalOverflow = HorizontalWrapMode.Overflow;
+                Shrink(deeper, width - left - name.preferredWidth - 30f);      // 이름과 한 줄을 나눠 쓴다
                 InkUi.Pin(deeper.gameObject, 1f, 0f, -16, tall * 0.5f + 12f, 200, 27, 1f, 0.5f);
             }
         }
 
-        private static void Line(Transform card, string name, string word, int size, Color color, float x, float y, bool bold, float room = 0f)
+        private static Text Line(Transform card, string name, string word, int size, Color color, float x, float y, bool bold, float room = 0f)
         {
             Text text = InkUi.Label(card, name, word, size, color, TextAnchor.MiddleLeft, bold);
             text.horizontalOverflow = HorizontalWrapMode.Overflow;
             // 벤 귀퉁이에 닿을 만큼 긴 말은 그만큼 작게 쓴다.
-            if (room > 0f) while (text.fontSize > 14 && text.preferredWidth > room) text.fontSize--;
+            if (room > 0f) Shrink(text, room);
             InkUi.Pin(text.gameObject, 0f, 0f, x, y, 240, size + 10, 0f, 0.5f);
+            return text;
+        }
+
+        private static void Shrink(Text text, float room)
+        {
+            while (text.fontSize > 13 && text.preferredWidth > room) text.fontSize--;
         }
     }
 

@@ -283,7 +283,7 @@ namespace Jianghu.Core.Journey
                 EarnExp(ExpSpoils);
                 ShareSpoils(ExpSpoils, Spoils.lore, fellows);
                 foreach (GearItem item in found) State.Gain(item);
-                foreach (FoeTemplate boss in library.BeatenBosses(State)) if (!known.Contains(boss)) Notify("만상비에 새겨진 그림자 — " + boss.Name);
+                foreach (FoeTemplate boss in library.BeatenBosses(State)) if (!known.Contains(boss)) Notify("만상비의 새 그림자   " + boss.Name);
                 if (echo != null) library.ClearDepth(State, echo, depth);
                 State.LearnFromBattle(SessionsPerVictory);
                 foreach (LearnedArt art in State.TakeInsights()) Notify(Invention.InsightLine(art));
@@ -514,9 +514,10 @@ namespace Jianghu.Core.Journey
             stop = true;
         }
 
-        /// <summary>만상비의 그림자와 겨룬다. 져도 비무처럼 멍만 든다.</summary>
+        /// <summary>만상령 하나를 끼우고 만상비의 그림자와 겨룬다. 져도 비무처럼 멍만 든다.</summary>
         internal void StartEcho(FoeTemplate boss, int level, string win, string lose)
         {
+            State.Spend(library.EchoKey, 1);
             echo = boss;
             depth = level;
             StartBattle(new[] { boss.Name }, win, lose, true);

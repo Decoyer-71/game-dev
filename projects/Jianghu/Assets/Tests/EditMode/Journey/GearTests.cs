@@ -168,9 +168,9 @@ namespace Jianghu.Tests
             boss = Library.Foes["월영"];
             state.Heal(100);
             state.SetMark("만상비:월영", 0);
-            int day = state.Day, items = state.Items.Count;
+            state.Gain(Library.EchoKey, 1);
+            int items = state.Items.Count;
             StoryRunner runner = Library.FaceEcho(state, boss, 1);
-            Assert.AreEqual(day + 1, state.Day);
             while (runner.Beat != StoryBeat.Battle) runner.Next();
             Assert.IsEmpty(runner.Loot, "이기기 전에는 없다.");
             Playthrough.Fight(runner.Battle, new XorShiftRandom(9u), 0.9);

@@ -360,7 +360,7 @@ def check_people(tree, book):
             book.bad('사람-굴곡', look, where, '얕은 돋을새김(Relief)이 없다 — ' + ' · '.join(flat) + '. give_relief.py 로 뽑는다')
     for b in blocks(tree.text(STORY + 'companions.txt')):          # 함께 걷는 사람은 앞뒤로도 걷고 달리고 앉고 먹고 곁에서 잔다(bake_mates.py)
         look, where = b.get('모습'), f'companions.txt:{b.line} {b.name}'
-        lacks = [name for name, file in (('앞뒤 걸음', f'Dots/Way/{look}'), ('달리기', f'Dots/Run/{look}'), ('몸짓', f'Dots/Talk/{look}'), ('먹기', f'Dots/Eat/{look}'), ('눕기', f'Rest/nap_{look}')) if not tree.has(RES + file + '.png')]
+        lacks = [name for name, file in (('앞뒤 걸음', f'Dots/Way/{look}'), ('달리기', f'Dots/Run/{look}'), ('몸짓', f'Dots/Talk/{look}'), ('먹기', f'Dots/Eat/{look}'), ('가부좌', f'Dots/Lotus/{look}'), ('눕기', f'Rest/nap_{look}')) if not tree.has(RES + file + '.png')]
         lacks += [f'{d} 의 굴곡' for d in ('Way', 'Run', 'Eat') if tree.has(RES + f'Dots/{d}/{look}.png') and not tree.has(RES + f'Relief/{d}/{look}.png')]
         if lacks:
             book.bad('사람-동료', look, where, '함께 다닐 그림이 없다 — ' + ' · '.join(lacks))
@@ -614,7 +614,7 @@ def first_argument(text, start):
     return text[start:i]
 
 
-KINDS = {'Texture2D': ('.png', '.jpg'), 'AudioClip': ('.wav', '.ogg', '.mp3'), 'Material': ('.mat',), 'TextAsset': ('.txt', '.bytes'), 'Font': ('.ttf', '.otf'), 'VideoClip': ('.mp4',), 'GameObject': ('.prefab',)}
+KINDS = {'Texture2D': ('.png', '.jpg'), 'AudioClip': ('.wav', '.ogg', '.mp3'), 'Material': ('.mat',), 'Shader': ('.shader',), 'TextAsset': ('.txt', '.bytes'), 'Font': ('.ttf', '.otf'), 'VideoClip': ('.mp4',), 'GameObject': ('.prefab',)}
 
 
 def check_names(tree, book):

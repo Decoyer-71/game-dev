@@ -33,7 +33,7 @@ namespace Jianghu.Core.Journey
         public static readonly Growth Plain = new Growth();
 
         private readonly int[] rates = { 100, 100, 100 };
-        private readonly List<Trait> traits = new List<Trait>();
+        private List<Trait> traits = new List<Trait>();
 
         /// <summary>단전이 자라는 빠르기(%). 100 이 보통이다.</summary>
         public int RateOf(Dantian which) => rates[(int)which];
@@ -51,6 +51,9 @@ namespace Jianghu.Core.Journey
         public int ReleaseIn(JourneyState state) => IsFree(state) ? 100 : Release;
 
         private bool IsFree(JourneyState state) => FreeMark.Length > 0 && state.MarkOf(FreeMark) != 0;
+
+        /// <summary>봉인이 풀려 얻은 특성. 봉인이 없거나 아직이면 null 이다.</summary>
+        internal Trait FreedIn(JourneyState state) => IsFree(state) ? freed : null;
 
         public IReadOnlyList<Trait> TraitsIn(JourneyState state)
         {
@@ -84,6 +87,17 @@ namespace Jianghu.Core.Journey
         public bool Roams { get; private set; }
 
         public IReadOnlyList<Trait> Traits => traits;
+
+        /// <summary>동료가 나를 따라나선 길. 그 길의 특성이 타고난 특성 뒤에 붙는다. 주인공과 옛 저장의 동료에게는 없다.</summary>
+        internal CompanionWay Way { get; private set; }
+
+        internal Growth With(CompanionWay way)
+        {
+            var growth = (Growth)MemberwiseClone();
+            growth.Way = way;
+            growth.traits = new List<Trait>(traits) { way.Trait };
+            return growth;
+        }
 
         /// <summary><c>성장: 상 200, 중 200, 하 200</c> · <c>발휘: 70</c> · <c>특성: 이름 / 하는 일 / 풀이</c> · <c>제약:</c> 도 같다 · <c>해제: 기억 / 이름 / 하는 일 / 풀이</c></summary>
         internal static Growth Read(TextBlock b)

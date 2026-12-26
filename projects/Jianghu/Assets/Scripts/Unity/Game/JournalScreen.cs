@@ -18,28 +18,11 @@ namespace Jianghu.Unity.Game
         /// <summary>접어 둔 묶음. 끝난 일은 쌓이기만 하므로 처음에는 접혀 있다. 일지를 닫았다 열어도 그대로다.</summary>
         private static readonly HashSet<string> Folded = new HashSet<string> { Finished };
 
-        private static string FollowMark(Quest quest) => "좇는일:" + quest.Name;
+        /// <summary>표지판이 가리키는 일. 무엇을 띄우고 무엇을 앞세우는지는 규칙이 정한다(<see cref="StoryLibrary.Tracks"/>).</summary>
+        public static Quest Tracked(GameApp app) => app.Library.Tracked(app.State);
 
-        /// <summary>화면 구석에 띄울 일. 고른 것이 없거나 끝났으면 열린 본줄기, 그것도 없으면 맨 앞의 열린 일이다.</summary>
-        public static Quest Tracked(GameApp app)
-        {
-            Quest first = null;
-            foreach (Quest quest in app.Library.Quests)
-            {
-                if (quest.StatusOf(app.State) != QuestStatus.Open) continue;
-                if (app.State.MarkOf(FollowMark(quest)) != 0) return quest;
-                if (first == null || first.Kind != Main && quest.Kind == Main) first = quest;
-            }
-            return first;
-        }
-
-        private static void Follow(GameApp app, Quest chosen)
-        {
-            foreach (Quest quest in app.Library.Quests)
-                if (quest == chosen || app.State.MarkOf(FollowMark(quest)) != 0) app.State.SetMark(FollowMark(quest), quest == chosen ? 1 : 0);
-        }
-
-        public JournalScreen(GameApp app) : base(app, "Diary")
+        /// <param name="first">처음에 펼칠 일의 이름. 없으면 좇는 일이다.</param>
+        public JournalScreen(GameApp app, string first = null) : base(app, "Diary")
         {
             InkUi.Page(Root);
             InkUi.Heading(Root, "일지");
@@ -52,14 +35,16 @@ namespace Jianghu.Unity.Game
             InkUi.Place(right.gameObject, 0.42f, 0, 1, 1, 10, 40, 60, 116);
             detail = InkUi.Group(right.transform, "Body").transform;
             open = Tracked(app);
-            foreach (Quest quest in app.Library.Quests) if (open == null && quest.StatusOf(app.State) == QuestStatus.Open) open = quest;
+            Track asked = first == null ? null : app.Library.Tracks(app.State).Find(t => t.Name == first);
+            if (asked != null) { Folded.Remove("진행 중"); open = null; foreach (Quest quest in app.Library.Quests) if (quest.Name == first) open = quest; }
             Refresh();
+            if (asked != null && open == null) foreach ((string title, string text, string placeName) in Working()) if (title == first) ShowJob(title, text, placeName, true);
         }
 
         private void Refresh()
         {
             JourneyState state = App.State;
-            Quest tracked = Tracked(App);
+            shownNames = App.Library.Tracks(state).ConvertAll(t => t.Name);
             UiFactory.Clear(list);
             RectTransform rows = InkUi.Scroll(list, "Rows");
             float y = -10f;
@@ -82,8 +67,7 @@ namespace Jianghu.Unity.Game
                 return !shut;
             }
             bool shown;
-            var taken = App.Library.Taken(state).ConvertAll(n => (n.Name, n.Text, n.PlaceName));
-            foreach (StoryScene lesson in App.Library.Unlearned(state)) taken.Add((lesson.Title, "배울 자리", lesson.PlaceName));
+            List<(string, string, string)> taken = Working();
             int Count(QuestStatus status)
             {
                 int n = 0;
@@ -95,11 +79,11 @@ namespace Jianghu.Unity.Game
                 if (status == QuestStatus.Open) shown = Section("진행 중", "진행 중", Count(status) + taken.Count, InkUi.Gold);
                 else
                 {
-                    if (!Folded.Contains("진행 중")) Jobs("공고와 배움", taken);
+                    if (!Folded.Contains("진행 중")) Jobs("공고와 배움", taken, true);
                     var offers = new List<(string, string, string)>();
                     foreach (StoryLibrary.Notice job in App.Library.NoticesAt(state)) offers.Add((job.Name, job.Text + "\n\n게시판에서 수락   보상 " + job.Reward, job.PlaceName));
                     foreach ((Quest quest, string who, string where) in App.Library.OffersAt(state)) offers.Add((quest.Name, "찾는 이 " + who, where));
-                    if (Section("수락 가능", "수락 가능   " + App.Library.TownOf(state.Place).Name, offers.Count, InkUi.Jade)) Jobs("", offers);
+                    if (Section("수락 가능", "수락 가능   " + App.Library.TownOf(state.Place).Name, offers.Count, InkUi.Jade)) Jobs("", offers, false);
                     shown = Section(Finished, Finished, Count(status), InkUi.Faint);
                 }
                 if (!shown) continue;
@@ -118,14 +102,15 @@ namespace Jianghu.Unity.Game
                     {
                         if (each.StatusOf(state) != status || status == QuestStatus.Open && each.Kind != kind) continue;
                         Quest quest = each;
-                        Button button = InkUi.Button(rows, "Quest " + quest.Name, (quest == tracked ? "◆ " : status == QuestStatus.Done ? "✓ " : "") + quest.Name, 24, () => { open = quest; Refresh(); }, quest == open);
+                        Button button = InkUi.Button(rows, "Quest " + quest.Name, quest.Name, 24, () => { open = quest; Refresh(); }, quest == open);
                         InkUi.Place(button.gameObject, 0, 1, 1, 1, 28, y - 52, 30, -y);
+                        Slip(button, shownNames.Contains(quest.Name) && status == QuestStatus.Open, status == QuestStatus.Done);
                         y -= 60f;
                     }
                     y -= 10f;
                 }
             }
-            void Jobs(string label, List<(string title, string text, string placeName)> jobs)
+            void Jobs(string label, List<(string title, string text, string placeName)> jobs, bool mine)
             {
                 if (jobs.Count == 0) return;
                 if (label.Length > 0)
@@ -137,8 +122,9 @@ namespace Jianghu.Unity.Game
                 foreach ((string title, string text, string placeName) each in jobs)
                 {
                     (string title, string text, string placeName) job = each;
-                    Button button = InkUi.Button(rows, "Job " + job.title, job.title, 24, () => { open = null; ShowJob(job.title, job.text, job.placeName); });
+                    Button button = InkUi.Button(rows, "Job " + job.title, job.title.Replace("공고 · ", ""), 24, () => { open = null; Refresh(); ShowJob(job.title, job.text, job.placeName, mine); });
                     InkUi.Place(button.gameObject, 0, 1, 1, 1, 28, y - 52, 30, -y);
+                    Slip(button, mine && shownNames.Contains(job.title), false);
                     y -= 60f;
                 }
                 y -= 10f;
@@ -157,40 +143,84 @@ namespace Jianghu.Unity.Game
             InkUi.Place(name.gameObject, 0, 0, 1, 1, 44, 0, 40, 30);
             Text kindLine = InkUi.Label(detail, "Kind", going ? open.Kind : open.Kind + " · 마침", 22, InkUi.Ash, TextAnchor.UpperLeft);
             InkUi.Place(kindLine.gameObject, 0, 0, 1, 1, 44, 0, 40, 84);
-            Text about = InkUi.Label(detail, "About", open.About, 26, InkUi.Black, TextAnchor.UpperLeft);
-            InkUi.Place(about.gameObject, 0, 0, 1, 1, 44, 0, 40, 134);
-            if (!going) { ShowRewards(state); return; }
+            float low = Under(About(open.About, 134f));
+            if (!going) { ShowRewards(state, low); return; }
             Quest.Step step = open.Now(state);
-            if (step != null)
-            {
-                Text now = InkUi.Label(detail, "Now", "◆ " + step.TextFor(state) + (step.PlaceName.Length > 0 ? "\n     " + step.PlaceName : ""), 28, InkUi.Moss, TextAnchor.UpperLeft, true);
-                InkUi.Place(now.gameObject, 0, 0, 1, 1, 44, 0, 40, 320);
-            }
-            Button follow = InkUi.Button(detail, "Follow", open == tracked ? "추적 중" : "추적", 26, () => { Follow(App, open); Refresh(); }, true);
+            if (step != null) Todo(step.TextFor(state), step.PlaceName, low);
+            Pick(open.Name);
+        }
+
+        /// <summary>줄을 서찰이 달린 쪽지로 꾸민다. 마을 화면에 떠 있는 일은 오른쪽 끝에 표가 붙고, 끝낸 일은 서찰이 바랜다.</summary>
+        private static void Slip(Button row, bool shown, bool over)
+        {
+            RawImage letter = Relics.Show(row.transform, "Letter", RelicKind.Letter, 0);
+            InkUi.Pin(letter.gameObject, 0f, 0.5f, 34, 0, 40, 40, 0f, 0.5f);
+            if (over) letter.color = new Color(0.55f, 0.53f, 0.50f, 0.8f);
+            Text name = row.transform.Find("Text").GetComponent<Text>();
+            name.alignment = TextAnchor.MiddleLeft;
+            InkUi.Place(name.gameObject, 0, 0, 1, 1, 88, 5, 60, 3);
+            if (!shown && !over) return;
+            Text mark = InkUi.Label(row.transform, "Mark", over ? "✓" : "◆", 22, over ? InkUi.Faint : InkUi.Gold, TextAnchor.MiddleCenter);
+            InkUi.Pin(mark.gameObject, 1f, 0.5f, -28, 0, 30, 36, 1f, 0.5f);
+        }
+
+        /// <summary>지금 마을 화면에 떠 있는 일들의 이름.</summary>
+        private List<string> shownNames = new List<string>();
+
+        /// <summary>맡은 공고와 배울 자리.</summary>
+        private List<(string title, string text, string placeName)> Working()
+        {
+            List<(string, string, string)> jobs = App.Library.Taken(App.State).ConvertAll(n => (n.Name, n.Text, n.PlaceName));
+            foreach (StoryScene lesson in App.Library.Unlearned(App.State)) jobs.Add((lesson.Title, "배울 자리", lesson.PlaceName));
+            return jobs;
+        }
+
+        private Text About(string word, float y)
+        {
+            Text about = InkUi.Label(detail, "About", word, 26, InkUi.Black, TextAnchor.UpperLeft);
+            InkUi.Place(about.gameObject, 0, 0, 1, 1, 44, 0, 40, y);
+            Canvas.ForceUpdateCanvases();               // 줄을 몇 번 바꾸는지 알려면 너비가 먼저 서야 한다
+            return about;
+        }
+
+        /// <summary>글이 길면 그 밑으로 밀려나고, 짧으면 언제나 같은 자리에 선다.</summary>
+        private static float Under(Text about) => Mathf.Max(320f, -about.rectTransform.offsetMax.y + about.preferredHeight + 34f);
+
+        private void Todo(string word, string placeName, float y)
+        {
+            Text now = InkUi.Label(detail, "Now", "◆ " + word + (placeName.Length > 0 ? "\n     " + placeName : ""), 28, InkUi.Moss, TextAnchor.UpperLeft, true);
+            InkUi.Place(now.gameObject, 0, 0, 1, 1, 44, 0, 40, y);
+        }
+
+        /// <summary>마을 화면에 앞세우는 단추.</summary>
+        private void Pick(string name)
+        {
+            bool shown = shownNames.Contains(name);
+            Button follow = InkUi.Button(detail, "Follow", shown ? "표시 중" : "마을 화면에 표시", 26, () => { App.Library.Follow(App.State, name); if (open != null) Refresh(); else { Refresh(); foreach ((string title, string text, string placeName) in Working()) if (title == name) ShowJob(title, text, placeName, true); } }, true);
             InkUi.Pin(follow.gameObject, 1f, 0f, -36, 30, 270, 62, 1f, 0f);
-            follow.interactable = open != tracked;
+            follow.interactable = !shown;
+            Text rule = InkUi.Label(detail, "Rule", "마을 화면 표시   본줄기 1 · 의뢰 " + StoryLibrary.MostSides, 21, InkUi.Ash, TextAnchor.MiddleLeft);
+            InkUi.Pin(rule.gameObject, 0f, 0f, 44, 30, 420, 62, 0f, 0f);
         }
 
         /// <summary>끝낸 의뢰에서 받은 것.</summary>
-        private void ShowRewards(JourneyState state)
+        private void ShowRewards(JourneyState state, float y)
         {
             Text head = InkUi.Label(detail, "RewardHead", "받은 보상", 28, InkUi.Moss, TextAnchor.UpperLeft, true);
-            InkUi.Place(head.gameObject, 0, 0, 1, 1, 44, 0, 40, 320);
+            InkUi.Place(head.gameObject, 0, 0, 1, 1, 44, 0, 40, y);
             System.Collections.Generic.IReadOnlyList<string> got = App.Library.RewardsOf(state, open);
             Text list = InkUi.Label(detail, "Rewards", got.Count == 0 ? "이야기 진행" : string.Join("\n", got), 26, InkUi.Black, TextAnchor.UpperLeft);
             list.lineSpacing = 1.25f;
-            InkUi.Place(list.gameObject, 0, 0, 1, 1, 64, 0, 40, 368);
+            InkUi.Place(list.gameObject, 0, 0, 1, 1, 64, 0, 40, y + 48f);
         }
 
-        private void ShowJob(string title, string text, string placeName)
+        private void ShowJob(string title, string text, string placeName, bool mine)
         {
             UiFactory.Clear(detail);
             Text name = InkUi.Label(detail, "Name", title, 36, InkUi.Bronze, TextAnchor.UpperLeft, true);
             InkUi.Place(name.gameObject, 0, 0, 1, 1, 44, 0, 40, 30);
-            Text about = InkUi.Label(detail, "About", text, 26, InkUi.Black, TextAnchor.UpperLeft);
-            InkUi.Place(about.gameObject, 0, 0, 1, 1, 44, 0, 40, 104);
-            Text where = InkUi.Label(detail, "Now", "◆ " + placeName, 28, InkUi.Moss, TextAnchor.UpperLeft, true);
-            InkUi.Place(where.gameObject, 0, 0, 1, 1, 44, 0, 40, 320);
+            Todo(placeName, "", Under(About(text, 104f)));
+            if (mine) Pick(title);
         }
 
         public IEnumerator Run()

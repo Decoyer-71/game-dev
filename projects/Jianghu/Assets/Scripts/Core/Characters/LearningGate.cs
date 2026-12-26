@@ -7,7 +7,7 @@ namespace Jianghu.Core.Characters
     /// <summary>
     /// **지금 이 무공을 배울 수 있는가.** 막는 이유를 한 줄로 돌려준다 — 배울 수 있으면 <c>null</c>.
     ///
-    /// ⚠⚠ 2026-12-19 사용자 확정: *"성향·계층으로 제한해"*. 그전에는 입문 직후에 138종이
+    /// ⚠⚠ 2026-12-19 사용자 확정: *"성향·계층으로 제한해"*. 그전에는 입문 직후에 모든 무공이
     ///   **전부 열려** 있었다.
     ///
     /// ⚠ **목록에서 지우지 않고 잠근다.** 지우면 플레이어가 *"무공이 9개뿐인 게임"* 으로 읽는다.
@@ -68,7 +68,7 @@ namespace Jianghu.Core.Characters
             if (art == null || lockedTo == null) return null;
             if (art.Alignment == null) return null;      // 강호무학 · 제천성 · 절대경지 — 아래 Describe 참조
             if (art.Alignment.Value == lockedTo.Value) return null;
-            return "이미 " + KoreanNames.Of(lockedTo.Value) + " 무공을 익혔다";
+            return KoreanNames.Of(lockedTo.Value) + " 무공 습득. 다른 성향 불가";
         }
 
         /// <summary>
@@ -85,9 +85,9 @@ namespace Jianghu.Core.Characters
             if (art == null || art.Alignment != null) return null;
             switch (art.Tier)
             {
-                case ArtTier.Wanderer: return "성향 없음 — 익힌 사람의 성향을 따라 자란다";
-                case ArtTier.Major: return "제천성 — 문파 탈퇴자 전용, 성향 배타가 풀린다";
-                case ArtTier.Absolute: return "절대경지 — 세력 공헌 최고점 또는 기연";
+                case ArtTier.Wanderer: return "성향 없음. 익힌 사람의 성향으로 성장";
+                case ArtTier.Major: return "제천성. 문파 탈퇴자 전용, 성향 제한 없음";
+                case ArtTier.Absolute: return "절대경지. 세력 공헌 최고점 또는 기연";
                 default: return "성향 없음";
             }
         }

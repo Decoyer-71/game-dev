@@ -4,6 +4,7 @@ namespace Jianghu.Unity.Stage
 {
     /// <summary>
     /// 던진 병기 하나. 작고 얇은 날이 실 같은 섬광 한 줄을 그으며 곧게 날아가, 몸에 박히거나 · 비켜선 자리를 지나치거나 · 병기에 튕겨 돌며 떨어진다.
+    /// ⚠ 화면이 느려져도 이것은 제 빠르기로 난다. 느린 화면에 날이 떠 있으면 멎은 미사일이 된다(2026-12-26 사용자).
     /// 그림은 <c>Resources/Stage/Thrown.png</c>(<c>AgentScripts/fx/draw_thrown.py</c>) — 새 모양은 거기에 한 줄, <see cref="Kind"/> 에 한 이름이다.
     /// </summary>
     public sealed class Missile : MonoBehaviour
@@ -35,7 +36,7 @@ namespace Jianghu.Unity.Stage
         private Transform host;
         private Vector3 from, to, spot, way, hand;
         private Color tint;
-        private float seconds, clock, arc, near, angle;
+        private float seconds, clock, stay, arc, near, angle;
         private bool landed;
 
         /// <param name="to">박히는 자리(맞는 몸 위의 한 점).</param>
@@ -92,7 +93,8 @@ namespace Jianghu.Unity.Stage
 
         private void LateUpdate()
         {
-            clock += Time.deltaTime;
+            float step = Tick.Step * Mathf.Max(1f, Time.timeScale);
+            clock += step;
             if (clock < 0f) return;
             float after = clock - seconds;
             if (after < 0f)
@@ -121,7 +123,7 @@ namespace Jianghu.Unity.Stage
                 {
                     float side = way.x < 0f ? 1f : -1f;
                     spot = to + new Vector3(side * 2.4f * after, 5.2f * after - 9f * after * after, 0f);
-                    angle += side * -1500f * Time.deltaTime;
+                    angle += side * -1500f * step;
                     Show(Mathf.Clamp01((Tumble - after) * 6f), 0f, 0f, true);
                     if (after >= Tumble) Destroy(gameObject);
                     return;
@@ -129,9 +131,10 @@ namespace Jianghu.Unity.Stage
                 default:
                     // 박힌 채 몇 번 떨다가 멎는다.
                     if (host != null) spot = host.position + from;
+                    stay += Time.deltaTime;          // 박혀 있는 동안은 맞은 몸의 시간을 따른다. 떨림과 섬광은 제 걸음으로 먼저 스러진다
                     float shiver = Mathf.Sin(after * 90f) * 7f * Mathf.Clamp01(1f - after * 6f);
-                    Show(Mathf.Clamp01((Stuck - after) * 8f), 1f, 1f - after * 5f, false, shiver);
-                    if (after >= Stuck || (host != null && !host.gameObject.activeInHierarchy)) Destroy(gameObject);
+                    Show(Mathf.Clamp01((Stuck - stay) * 8f), 1f, 1f - after * 5f, false, shiver);
+                    if (stay >= Stuck || (host != null && !host.gameObject.activeInHierarchy)) Destroy(gameObject);
                     return;
             }
         }

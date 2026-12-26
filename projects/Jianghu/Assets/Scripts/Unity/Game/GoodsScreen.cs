@@ -51,7 +51,7 @@ namespace Jianghu.Unity.Game
             {
                 Goods goods = each;
                 int count = hero.CountOf(goods);
-                if (count == 0 || friend != null && hero.IsLocked(goods)) continue;          // 잠근 것은 선물하지 않는다
+                if (count == 0 || friend != null && (hero.IsLocked(goods) || goods.Name == StoryLibrary.EchoKeyName)) continue;          // 잠근 것과 만상비의 열쇠는 선물하지 않는다
                 Line(rows, goods, count, y);
                 if (friend != null) Act(rows, "Give " + goods.Name, "선물", y, true, () => Give(goods));
                 else if (goods.Heals > 0) Act(rows, "Use " + goods.Name, "사용", y, hero.CanUse(goods), () => Use(goods));
@@ -93,11 +93,12 @@ namespace Jianghu.Unity.Game
             InkUi.Pin(icon.gameObject, 0f, 1f, 30, y - 4, 86, 86, 0f, 1f);
         }
 
-        internal static void Act(Transform rows, string name, string label, float y, bool open, UnityEngine.Events.UnityAction act)
+        internal static Button Act(Transform rows, string name, string label, float y, bool open, UnityEngine.Events.UnityAction act)
         {
             Button button = InkUi.Button(rows, name, label, 24, act, true);
             InkUi.Pin(button.gameObject, 1f, 1f, -44, y - 14, 170, 58, 1f, 1f);
             button.interactable = open;
+            return button;
         }
 
         /// <summary>자물쇠. 채우면 팔거나 선물하는 자리에서 빠진다.</summary>

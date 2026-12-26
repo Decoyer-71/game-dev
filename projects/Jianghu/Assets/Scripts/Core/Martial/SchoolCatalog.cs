@@ -47,7 +47,7 @@ namespace Jianghu.Core.Martial
             // ───────────── 사파 · 소문파 ─────────────
             // 녹림 = 매복·기습이라 음기.
             new School("녹림", SchoolTier.Minor, Alignment.Unorthodox, ArtLineage.Yin, false, Discipline.Blade),
-            new School("장강수로채", SchoolTier.Minor, Alignment.Unorthodox, ArtLineage.Yin, false, Discipline.Dagger),
+            new School("장강수로채", SchoolTier.Minor, Alignment.Unorthodox, ArtLineage.Yin, false, Discipline.Dagger, Discipline.Blade),
 
             // ───────────── 마도 · 대문파 ─────────────
             new School("천마신교", SchoolTier.Major, Alignment.Demonic, ArtLineage.Yin, false, Discipline.Sword, Discipline.Fist),

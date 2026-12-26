@@ -89,8 +89,7 @@ namespace Jianghu.Core.Combat
             }
 
             // ⚠ 입력 순서를 보존한다. 위 루프에서 슬롯에 꽂는 것과 별개로 목록은 받은 대로 만든다.
-            ElementSet inner = Internal == null ? null : ElementSet.OfArt(Internal.Art);
-            Flow = inner != null && Movement != null && ElementSet.OfArt(Movement.Art) == inner ? inner : null;
+            Set = ElementSet.Of(Attack?.Art, Internal?.Art, Movement?.Art);
 
             LearnedArt[] equipped = new LearnedArt[arts.Length];
             Array.Copy(arts, equipped, arts.Length);
@@ -105,18 +104,15 @@ namespace Jianghu.Core.Combat
             return Attack;
         }
 
-        /// <summary>내공과 경공이 함께 품은 자연. 초식까지 같으면 세트가 선다(<see cref="ElementSet"/>).</summary>
-        public ElementSet Flow { get; private set; }
+        /// <summary>이 편성으로 듣는 구결 세트. 없으면 null.</summary>
+        public ElementSet Set { get; private set; }
 
         /// <summary>같은 무공을 차되 세트만 뺀 것. 세트의 값을 재는 대조군이다.</summary>
         public Loadout WithoutSet()
         {
             var plain = new List<LearnedArt>(Equipped);
-            return new Loadout(plain.ToArray()) { Flow = null };
+            return new Loadout(plain.ToArray()) { Set = null };
         }
-
-        /// <summary>이 초식을 쓸 때 서는 세트. 없으면 null.</summary>
-        public ElementSet SetWith(MartialArt attack) => Flow != null && ElementSet.OfArt(attack) == Flow ? Flow : null;
 
         /// <summary>세 칸이 전부 비었는가.</summary>
         public bool IsEmpty

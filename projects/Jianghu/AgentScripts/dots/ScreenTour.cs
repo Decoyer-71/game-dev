@@ -6,6 +6,7 @@ using Jianghu.Core.Martial;
 //        "*기세" 는 싸우는 중에 기세를 가득 채운다(절초를 바로 찍는다).
 //        "*동료기세" 는 동료의 기세를 채우고, "*살초" 는 적이 다음 차례에 살초를 쓰게 한다.
 //        "*보기 0 1" 은 땅에 선 주인공을 위쪽으로 돌려세운다(아래는 0 -1). "<F" 앞에 쓴다.
+//        "*적체력 40" 은 적의 남은 체력을 그만큼(%)으로 깎는다.
 //        "*걸기 3,1" 은 적마다 상태이상을 건다(번호는 StatusEffectKind).
 //        "&이름 초" 는 초당 30장과 소리(이름.wav)를 받아 적기 시작하고, 뒤에 오는 "&" 가 다 적을 때까지 기다린다. ffmpeg 으로 묶는다. 화면이 느려져도 그림과 소리는 제때 맞는다.
 //        "*코드이름 값" 은 JourneyState 에 심득 등을 준다(심득 · 깨달음 · 은전).
@@ -44,6 +45,18 @@ public static class ScreenTour
         if (battle == null) return;
         var counts = (int[])battle.GetType().GetField(killing ? "turnsSinceCrisis" : "spirits", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(battle);
         for (int i = 0; i < counts.Length; i++) counts[i] = killing ? 90 : 100;
+    }
+
+    /// <summary>적의 남은 체력을 깎는다(*적체력 40).</summary>
+    private static void Wound(int percent)
+    {
+        const BindingFlags All = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+        object battle = Battle() ?? throw new System.Exception("싸우는 중이 아니다");
+        foreach (object foe in (System.Array)battle.GetType().GetField("foes", All).GetValue(battle))
+        {
+            FieldInfo health = foe.GetType().GetField("Health", All);
+            health.SetValue(foe, System.Math.Max(1, (int)health.GetValue(foe) * percent / 100));
+        }
     }
 
     /// <summary>적마다 상태이상을 하나씩 건다. 번호는 StatusEffectKind 다(3 은 마비). 화면 표시를 보려는 것이다.</summary>
@@ -237,6 +250,7 @@ public static class ScreenTour
                 if (w[0] == "기세") { Brim(); continue; }
                 if (w[0] == "동료기세" || w[0] == "살초") { Urge(w[0] == "살초"); continue; }
                 if (w[0] == "걸기") { Ail(w[1]); continue; }
+                if (w[0] == "적체력") { Wound(int.Parse(w[1])); continue; }
                 if (w[0] == "보기") { Look(app, new Vector2(float.Parse(w[1]), float.Parse(w[2]))); continue; }
                 if (step[0] == '@') app.GetType().GetProperty("At").SetValue(app, new FieldPoint(double.Parse(w[0]), double.Parse(w[1])));
                 else

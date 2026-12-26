@@ -23,6 +23,9 @@ namespace Jianghu.Unity.Game
         /// <summary>암기가 날아가는 시간(초). 이보다 짧으면 눈이 못 따라간다.</summary>
         private const float Flight = 0.2f;
 
+        /// <summary>허점을 꿰는 암기가 날아가는 시간. 눈으로 좇을 수 없게 빠르다.</summary>
+        private const float Snap = 0.09f;
+
         private static Touch TouchOf(MartialArt art, Move move)
         {
             switch (art.Discipline)
@@ -102,11 +105,18 @@ namespace Jianghu.Unity.Game
                 bool last = cut == cuts - 1;
                 float swing = last ? Mathf.Max(0.46f, tempo.Swing) : 0.28f, lead = 0.16f;
                 actor.Play(cut % 2 == 0 ? DotMotion.Slash : DotMotion.Thrust, swing);
-                yield return Wait(swing * 0.36f);
+                bool pierces = last && telling != null;
+                if (pierces)
+                {
+                    yield return Wait(swing * 0.22f);
+                    yield return SlowDraw(actor, ahead, sides[telling.TargetName], look.Tint, swing * 0.14f);
+                }
+                else yield return Wait(swing * 0.36f);
 
+                float flight = pierces ? Snap : Flight;
                 int volley = kind == Missile.Kind.Needle ? last ? 7 : 4 : last ? 3 : 1;
                 if (size > PlainSize && last) volley = volley * 2 + 1;
-                float step = volley > 4 ? 0.018f : 0.07f, wind = (volley - 1) * step;       // 곁의 것이 먼저 떠나고 가슴을 맞히는 것이 마지막에 닿는다
+                float step = volley > 4 ? 0.018f : pierces ? 0.04f : 0.07f, wind = (volley - 1) * step;       // 곁의 것이 먼저 떠나고 가슴을 맞히는 것이 마지막에 닿는다
                 Vector3 hand = actor.Chest + ahead * 0.55f + Vector3.up * 0.18f;
                 Sound.Play("swish_quick", 1f, kind == Missile.Kind.Needle ? 1.35f : 1.15f);
                 foreach (CombatLogEntry strike in strikes)
@@ -122,14 +132,15 @@ namespace Jianghu.Unity.Game
                         // 하나는 가슴으로, 나머지는 어깨와 허리로. 나란히 날지 않게 하나씩 띄엄띄엄 떠난다.
                         float spread = k == 0 ? 0f : (k % 2 == 0 ? 1f : -1f) * ((k + 1) / 2) * (volley > 4 ? 0.13f : 0.26f);
                         Vector3 mark = chest + new Vector3(-ahead.x * 0.12f + Random.Range(-0.05f, 0.05f), (missed ? 1f : 0.55f) * spread + Random.Range(-0.03f, 0.03f), -0.05f * k);
-                        Missile.Throw(kind, hand + Vector3.up * spread * 0.2f, mark, Flight, fate, look.Tint, struck.Actor.transform, (volley - 1 - k) * step);
+                        Missile.Throw(kind, hand + Vector3.up * spread * 0.2f, mark, flight, fate, look.Tint, struck.Actor.transform, (volley - 1 - k) * step);
                     }
                     if (volley > 1) App.StartCoroutine(Follow(volley > 4 ? 3 : 2));
                 }
 
-                yield return Wait(wind + Flight - lead);
+                lead = Mathf.Min(lead, wind + flight);
+                yield return Wait(wind + flight - lead);
                 foreach (CombatLogEntry strike in strikes) if (last || cut == 0) Defend(sides[strike.TargetName], strike, Move.Thrust, lead, cut == 0, last);
-                if (last && telling != null) yield return SlowIn(sides[telling.TargetName], lead); else yield return Wait(lead);
+                yield return Wait(lead);
 
                 bool landed = false, killed = false;
                 foreach (CombatLogEntry strike in strikes)

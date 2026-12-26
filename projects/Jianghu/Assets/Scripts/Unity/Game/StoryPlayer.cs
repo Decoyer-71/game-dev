@@ -156,6 +156,7 @@ namespace Jianghu.Unity.Game
                         var welcome = new JoinScreen(app, runner.Newcomer);
                         yield return welcome.Run();
                         welcome.Close();
+                        if (app.Library.WayOf(runner.Newcomer, app.State) is CompanionWay way && way.Trait != null) yield return TraitReveal.Show(app, Trainee.Of(app, runner.Newcomer), way.Trait);          // 이 주인공을 따라나선 덕에 얻은 것
                         runner.Next();
                         talk.Show(true);
                         talk.Hush();
@@ -227,6 +228,7 @@ namespace Jianghu.Unity.Game
             yield return app.Cover();
             ClearSeats();                       // 남겨 두면 다음 싸움터에 빈 의자가 서 있다
             talk.Close();
+            yield return TraitTale.Freed(app);  // 이 이야기에서 봉인이 풀렸으면 그 특성을 공개한다
             if (view == null || Ending != null) yield break;
             view.Raise();                       // 무대로 옮겨 갔던 이야기가 마을로 돌아온다
             yield return app.Uncover();
@@ -782,7 +784,7 @@ namespace Jianghu.Unity.Game
             if (what == "좌선")
             {
                 Texture2D lotus = Resources.Load<Texture2D>("Dots/Lotus/" + LookOf(who));
-                if (lotus != null) actor.Hold(lotus, 6, 0);
+                if (lotus != null) actor.Hold(lotus, Mathf.Max(1, lotus.width / 256), 0);
                 return;
             }
             Texture2D strip = Strip(who);

@@ -42,12 +42,15 @@ namespace Jianghu.Unity
         }
 
         /// <summary>사람의 목소리. 그 사람에게 없는 소리면 조용히 넘어간다. 높낮이를 흔들지 않는다 — 사람이 바뀐 것처럼 들린다.</summary>
-        public static void Voice(string who, string what, float volume = 1f)
+        /// <returns>그 소리의 길이(초). 없는 목소리면 0.</returns>
+        public static float Voice(string who, string what, float volume = 1f)
         {
-            if (Resources.Load<AudioClip>("Sound/Voice/" + who + "_" + what) == null) return;
+            var clip = Resources.Load<AudioClip>("Sound/Voice/" + who + "_" + what);
+            if (clip == null) return 0f;
             Ready();
             speaker = voices[next % Voices];
             Play("Voice/" + who + "_" + what, volume, 1f, 0f);
+            return clip.length;
         }
 
         /// <summary>영상 위에 얹는 말. 말하는 동안 곡이 물러난다.</summary>
@@ -67,7 +70,7 @@ namespace Jianghu.Unity
         /// <summary>목소리를 미리 올려 둔다. 처음 부를 때 읽으면 입보다 늦게 나온다.</summary>
         public static void Rehearse(string who)
         {
-            foreach (string what in new[] { "breath", "laugh", "short", "shout", "after" })
+            foreach (string what in new[] { "breath", "laugh", "short", "again", "shout", "after" })
                 if (Resources.Load<AudioClip>("Sound/Voice/" + who + "_" + what) != null) Clip("Voice/" + who + "_" + what).LoadAudioData();
         }
 
@@ -108,6 +111,11 @@ namespace Jianghu.Unity
         /// <summary>고요를 한 걸음 옮긴다. 곡을 맡은 <c>Score</c> 가 장면마다 부른다.</summary>
         public static void Breathe(float step)
         {
+            if (cover != null && cover.isPlaying)
+            {
+                cover.volume = Mathf.MoveTowards(cover.volume, coverTo, coverRate * step);
+                if (cover.volume <= 0f && coverTo <= 0f) cover.Stop();
+            }
             if (spent >= taking) return;
             spent += step;
             Calm = Mathf.Lerp(from, to, Mathf.SmoothStep(0f, 1f, spent / taking));
@@ -129,6 +137,23 @@ namespace Jianghu.Unity
         }
 
         private static readonly Dictionary<string, List<AudioClip>> Takes = new Dictionary<string, List<AudioClip>>();
+
+        /// <summary>무대의 바탕 위에 한 겹 더 까는 소리(비). 빈 이름이면 걷는다. 고요 속에서도 들린다.</summary>
+        public static void Lay(string name, float volume, float seconds)
+        {
+            Ready();
+            if (name.Length > 0 && (cover.clip != Clip(name) || !cover.isPlaying))
+            {
+                cover.clip = Clip(name);
+                cover.volume = 0f;
+                cover.Play();
+            }
+            coverTo = name.Length > 0 ? volume : 0f;
+            coverRate = Mathf.Abs(coverTo - cover.volume) / Mathf.Max(0.01f, seconds);
+        }
+
+        private static AudioSource cover;
+        private static float coverTo, coverRate;
 
         /// <summary>같은 소리의 여러 벌 가운데 하나.</summary>
         private static AudioClip Take(string name)
@@ -159,6 +184,8 @@ namespace Jianghu.Unity
             air = go.AddComponent<AudioSource>();
             air.loop = true;
             air.volume = AirLoud;
+            cover = go.AddComponent<AudioSource>();
+            cover.loop = true;
             AudioListener.volume = Off ? 0f : 1f;
         }
     }

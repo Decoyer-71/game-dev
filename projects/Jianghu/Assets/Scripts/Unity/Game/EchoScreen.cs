@@ -7,7 +7,7 @@ using UnityEngine.UI;
 
 namespace Jianghu.Unity.Game
 {
-    /// <summary>만상비 — 이긴 적이 있는 이름난 자의 그림자를 고르고, 몇 층에서 만날지 정한다.</summary>
+    /// <summary>만상비 — 이긴 적이 있는 이름난 자의 그림자를 고르고, 몇 층에서 만날지 정한다. 한 번에 만상령 하나가 든다.</summary>
     internal sealed class EchoScreen : GameScreen, IVisit
     {
         private readonly Transform list, front;
@@ -29,6 +29,12 @@ namespace Jianghu.Unity.Game
             Button close = InkUi.Button(Root, "CloseEcho", "닫기", 24, () => done = true);
             InkUi.Pin(close.gameObject, 1f, 1f, -60, -34, 180, 56, 1f, 1f);
             bosses = app.Library.BeatenBosses(app.State);
+            if (app.Library.FindFirstKey(app.State)) { Sound.Play("coin"); app.Announce(new[] { StoryLibrary.EchoKeyName + " +1   비석 아래에서 발견" }); }
+            Goods key = app.Library.EchoKey;
+            RawImage icon = InkUi.Picture(Root, "KeyIcon", Resources.Load<Texture2D>("Goods/" + key.Name));
+            InkUi.Pin(icon.gameObject, 1f, 1f, -440, -28, 68, 68, 1f, 1f);
+            Text held = InkUi.Label(Root, "Keys", key.Name + " " + app.State.CountOf(key), 28, InkUi.Gold, TextAnchor.MiddleLeft, true).Outlined();
+            InkUi.Pin(held.gameObject, 1f, 1f, -262, -34, 170, 56, 1f, 1f);
             if (bosses.Count == 0)
             {
                 Text none = InkUi.Label(Root, "None", "이름난 자를 꺾으면 그 그림자가 비석에 남음", 28, InkUi.Paper, TextAnchor.MiddleCenter, true).Outlined();
@@ -116,8 +122,12 @@ namespace Jianghu.Unity.Game
             down.interactable = Depth < open;
             Text note = InkUi.Label(sheet, "Note", "깊을수록 강한 상대, 높은 보물 확률", 21, InkUi.Faint, TextAnchor.MiddleCenter);
             InkUi.Pin(note.gameObject, 0.5f, 0f, 0, 164, 540, 34, 0.5f, 0f);
-            Button fight = InkUi.Button(sheet, "FaceEcho", "겨루기   하루", 29, () => { Boss = chosen; done = true; }, true);
-            InkUi.Pin(fight.gameObject, 0.5f, 0f, 0, 56, 360, 80, 0.5f, 0f);
+            bool ready = state.CountOf(App.Library.EchoKey) > 0;
+            Button fight = InkUi.Button(sheet, "FaceEcho", ready ? "겨루기   " + StoryLibrary.EchoKeyName + " 1" : StoryLibrary.EchoKeyName + " 없음", 29, () => { Boss = chosen; done = true; }, true);
+            InkUi.Pin(fight.gameObject, 0.5f, 0f, 0, 66, 360, 80, 0.5f, 0f);
+            fight.interactable = ready;
+            Text source = InkUi.Label(sheet, "Source", "만상령을 얻는 곳   인연의 단계 보상, 일부 공고", 20, InkUi.Faint, TextAnchor.MiddleCenter);
+            InkUi.Pin(source.gameObject, 0.5f, 0f, 0, 24, 560, 32, 0.5f, 0f);
         }
 
         public IEnumerator Run()

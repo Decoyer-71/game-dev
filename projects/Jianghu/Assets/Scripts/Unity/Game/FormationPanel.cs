@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Jianghu.Core.Combat;
 using Jianghu.Core.Journey;
+using Jianghu.Core.Martial;
 using Jianghu.Core.Martial.Morphemes;
 using UnityEngine;
 using UnityEngine.UI;
@@ -22,7 +23,7 @@ namespace Jianghu.Unity.Game
             Lane(parent, app, party, BattleRow.Front, -50f, refresh);
             Lane(parent, app, party, BattleRow.Rear, -50f - LaneTall - 8f, refresh);
             float y = -50f - 2f * (LaneTall + 8f) - 4f;
-            foreach (Companion who in party) { Duty(parent, app.State, who, y); y -= 30f; }
+            foreach (Companion who in party) { Duty(parent, app, who, y); y -= 30f; }
             if (rest.Count > 0) { Bench(parent, app, rest, y - 6f, refresh); y -= 92f; }
             Sets(parent, app, party, foes, y - 6f, refresh);
         }
@@ -64,17 +65,38 @@ namespace Jianghu.Unity.Game
 
         private static bool Serves(JourneyState state, Companion who) => Formations.RowOf(state, who) == FormationRule.RowOf(who.Role);
 
-        private static void Duty(Transform parent, JourneyState state, Companion who, float y)
+        private static void Duty(Transform parent, GameApp app, Companion who, float y)
         {
+            JourneyState state = app.State;
             bool on = Serves(state, who);
             string where = FormationRule.RowOf(who.Role) == BattleRow.Front ? "앞줄에서만 발동" : "뒷줄에서만 발동";
             Text role = InkUi.Label(parent, "Duty", FormationRule.NameOf(who.Role), 21, on ? InkUi.Jade : InkUi.Faint, TextAnchor.MiddleLeft, true);
             InkUi.Pin(role.gameObject, 0f, 1f, 18, y, 100, 28, 0f, 1f);
             Text about = InkUi.Label(parent, "DutyAbout", on ? FormationRule.AboutOf(who.Role) : where, 21, on ? InkUi.Paper : InkUi.Faint);
             InkUi.Pin(about.gameObject, 0f, 1f, 128, y, Wide - 128f, 28, 0f, 1f);
+            Books(parent, Trainee.Of(app, who).Body, about, y);
             // 살초를 맡겼을 때의 버릇
             Text habit = InkUi.Label(parent, "Habit", "살초 " + (who.Knack == CrisisAnswer.Block ? "방어" : who.Knack == CrisisAnswer.Dodge ? "회피" : "반격"), 19, InkUi.Sky, TextAnchor.MiddleRight, true);
             InkUi.Pin(habit.gameObject, 0f, 1f, Wide - 116f, y, 100, 28, 0f, 1f);
+        }
+
+        /// <summary>그 사람의 초식 순서. 왼쪽부터 쓰는 비급이 놓이고, 커서를 올리면 때와 초식의 이름이 옆줄에 뜬다.</summary>
+        private static void Books(Transform parent, JourneyState body, Text line, float y)
+        {
+            var order = new List<(string when, LearnedArt art)>();
+            foreach (Tactic each in body.Tactics) order.Add((TacticRule.NameOf(each.Whens).Replace("\n", ", "), each.Art));
+            if (body.EquippedIn(ArtKind.Attack) is LearnedArt plain) order.Add(("그 밖의 모든 때", plain));
+            const float size = 30f;
+            float x = Wide - 122f - order.Count * size;
+            line.Fit(x - 136f);
+            foreach ((string when, LearnedArt art) in order)
+            {
+                RawImage book = Relics.Show(parent, "Book " + art.Art.Name, RelicKind.Book, art.Art.Secret != null ? 3 : (int)art.Art.Kind);
+                InkUi.Pin(book.gameObject, 0f, 1f, x, y + 1f, size, size, 0f, 1f);
+                book.raycastTarget = true;
+                Caption.On(book.gameObject, line, when + " " + art.Art.Name, InkUi.Gold);
+                x += size;
+            }
         }
 
         // ─────────────── 쉬는 사람 ───────────────
@@ -106,7 +128,7 @@ namespace Jianghu.Unity.Game
 
         private static void Sets(Transform parent, GameApp app, List<Companion> party, IReadOnlyList<LiveFoe> foes, float y, System.Action refresh)
         {
-            Text head = InkUi.Label(parent, "SetHead", "세트", 25, InkUi.Gold, TextAnchor.MiddleLeft, true);
+            Text head = InkUi.Label(parent, "SetHead", "편성 세트", 25, InkUi.Gold, TextAnchor.MiddleLeft, true);
             InkUi.Pin(head.gameObject, 0f, 1f, 4, y, 200, 34, 0f, 1f);
             RectTransform rows = InkUi.Scroll(InkUi.Place(InkUi.Group(parent, "Sets"), 0, 0, 1, 1, 0, -14, 0, 24f - y), "Rows");
             const float tall = 66f;
@@ -135,14 +157,18 @@ namespace Jianghu.Unity.Game
             card.enabled = onClick != null;
             InkUi.Pin(card.gameObject, 0f, 1f, 0, y, Wide - 22f, 62, 0f, 1f);
             bool useful = FormationRule.Suits(set.Rule, foes);
+            InkUi.Pin(Relics.Show(card.transform, "Plaque", RelicKind.Plaque, lit ? 2 : 0).gameObject, 0f, 0.5f, 20, 2, 56, 56, 0f, 0.5f);          // 켜진 세트는 붉은 현판
             Text name = InkUi.Label(card.transform, "Name", set.Name, 21, lit ? InkUi.Gold : InkUi.Faint, TextAnchor.MiddleLeft, true);
-            InkUi.Pin(name.gameObject, 0f, 0.5f, 22, 13, 208, 28, 0f, 0.5f);
+            InkUi.Pin(name.gameObject, 0f, 0.5f, 86, 13, 158, 28, 0f, 0.5f);
+            name.Fit(156f);
             Text rule = InkUi.Label(card.transform, "Rule", FormationRule.NameOf(set.Rule), 19, lit ? InkUi.Jade : InkUi.Faint, TextAnchor.MiddleLeft, true);
-            InkUi.Pin(rule.gameObject, 0f, 0.5f, 22, -14, 120, 26, 0f, 0.5f);
+            InkUi.Pin(rule.gameObject, 0f, 0.5f, 86, -14, 158, 26, 0f, 0.5f);
             Text about = InkUi.Label(card.transform, "About", set.About, 19, lit ? InkUi.Paper : InkUi.Faint);
-            InkUi.Pin(about.gameObject, 0f, 0.5f, 234, 13, 474, 28, 0f, 0.5f);
+            InkUi.Pin(about.gameObject, 0f, 0.5f, 250, 13, 450, 28, 0f, 0.5f);
+            about.Fit(448f);
             Text more = InkUi.Label(card.transform, "Below", below, 18, lit ? InkUi.Faint : InkUi.Sky);
-            InkUi.Pin(more.gameObject, 0f, 0.5f, 234, -14, 380, 26, 0f, 0.5f);
+            InkUi.Pin(more.gameObject, 0f, 0.5f, 250, -14, 380, 26, 0f, 0.5f);
+            more.Fit(378f);
             if (useful) InkUi.Chip(card.transform, "적합", 640f, 5f, InkUi.Gold, 25f);
         }
 

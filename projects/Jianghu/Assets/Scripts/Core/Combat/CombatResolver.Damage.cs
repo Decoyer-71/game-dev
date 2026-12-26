@@ -191,7 +191,6 @@ namespace Jianghu.Core.Combat
             //   ⚠ 이 축은 지금 범위 형태소만 쓴다. 다른 글자가 쓰기 시작하면 합산(%p)이 되므로
             //     그때 상한을 다시 봐야 한다 — 지금은 카테고리당 1자 규칙이 겹침을 막는다.
             totalPower = totalPower * ScopePowerFactor(art.Art);
-            if (actor.Loadout.SetWith(art.Art) != null) totalPower = totalPower * (100 + ElementSet.PowerPercent) / 100.0;      // 자연 속성의 합일
             if (actor.Gift.Power != 0) totalPower = totalPower * (100 + actor.Gift.Power) / 100.0;
 
             // ⚠ 실험(2026-08-02): 쌍(雙) 2회 행동에 위력 −50% — 되돌리거나 확정할 것

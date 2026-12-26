@@ -15,7 +15,7 @@ namespace Jianghu.Unity.Game
     internal sealed class JoinScreen : GameScreen
     {
         private const float Tall = 960f, BustX = 440f, Edge = 800f, Wide = 740f;
-        private const float DotScale = 2f, Pace = 0.115f, Dash = 0.075f;
+        private const float DotScale = 2f;
 
         /// <summary>발밑 길의 높이와, 앞장선 주인공이 걷는 자리.</summary>
         private const float Road = 96f, Lead = 1450f, Gap = 168f;
@@ -88,8 +88,16 @@ namespace Jianghu.Unity.Game
             skillFade.alpha = 0f;
             Text called = InkUi.Label(art.transform, "Called", mate.Secret.Name, 32, InkUi.Gold, TextAnchor.MiddleLeft, true);
             InkUi.Pin(called.gameObject, 0f, 0.5f, 4, 0, called.preferredWidth + 8f, 44, 0f, 0.5f);
-            Text does = InkUi.Label(art.transform, "Does", mate.Secret.Words, 25, InkUi.Paper, TextAnchor.MiddleLeft);
-            InkUi.Pin(does.gameObject, 0f, 0.5f, called.preferredWidth + 34f, 0, Wide - called.preferredWidth - 34f, 44, 0f, 0.5f);
+            float after = called.preferredWidth + 34f;
+            bool open = MateUltimate.IsOpen(mate, mate.BodyIn(app.State));
+            if (!open)
+            {
+                Text later = InkUi.Label(art.transform, "Later", "비기 습득 후", 19, InkUi.Faint, TextAnchor.MiddleLeft, true);
+                InkUi.Pin(later.gameObject, 0f, 0.5f, after, 0, later.preferredWidth + 4f, 44, 0f, 0.5f);
+                after += later.preferredWidth + 22f;
+            }
+            Text does = InkUi.Label(art.transform, "Does", mate.Secret.Words, open ? 25 : 22, InkUi.Paper, TextAnchor.MiddleLeft);
+            InkUi.Pin(does.gameObject, 0f, 0.5f, after, 0, Wide - after, 44, 0f, 0.5f);
 
             for (int i = 0; i < bands.Length; i++)
             {
@@ -137,14 +145,14 @@ namespace Jianghu.Unity.Game
         {
             bool late = who.To - who.X > 4f;
             Texture2D run = late ? DotSheet.Run(who.Look) : null, stroll = DotSheet.Stroll(who.Look);
-            int beat = (int)(clock / (late ? Dash : Pace));
-            if (run != null) { who.Body.texture = run; who.Body.uvRect = DotSheet.RunUv(run, DotMotion.Walk, beat % DotSheet.LifeFrames); }
-            else if (stroll != null) { who.Body.texture = stroll; who.Body.uvRect = DotSheet.StrollUv(stroll, beat % DotSheet.LifeFrames); }
+            float beat = Mathf.Repeat(clock / (late ? DotActor.RunSeconds : DotActor.WalkSeconds), 1f);
+            if (run != null) { who.Body.texture = run; who.Body.uvRect = DotSheet.RunUv(run, DotMotion.Walk, (int)(beat * DotSheet.LifeFrames)); }
+            else if (stroll != null) { who.Body.texture = stroll; who.Body.uvRect = DotSheet.StrollUv(stroll, (int)(beat * DotSheet.LifeFrames)); }
             else
             {
                 Texture2D sheet = DotSheet.Load(who.Look);
                 who.Body.texture = sheet;
-                who.Body.uvRect = DotSheet.CellUv(sheet, DotMotion.Walk, beat % DotSheet.FramesOf(DotMotion.Walk));
+                who.Body.uvRect = DotSheet.CellUv(sheet, DotMotion.Walk, (int)(beat * DotSheet.FramesOf(DotMotion.Walk)));
             }
             RectTransform at = who.Body.rectTransform;
             at.anchoredPosition = new Vector2(who.X + shift, at.anchoredPosition.y);

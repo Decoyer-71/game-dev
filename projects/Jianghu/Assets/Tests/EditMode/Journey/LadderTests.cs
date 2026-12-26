@@ -115,43 +115,18 @@ namespace Jianghu.Tests.Journey
             Assert.IsEmpty(library.OpenBooks(state));
         }
 
-        // ─────────────── 자연 속성의 합일 ───────────────
+        // ─────────────── 구결 세트 ───────────────
 
         [Test]
-        public void 세_무공의_자연이_같아야_세트가_선다()
+        public void 세_무공의_구결이_같아야_세트가_선다()
         {
-            ElementSet wind = ElementSet.Of(Art("쾌풍절탈"), Art("쾌풍양공"), Art("섬풍쾌보"));
-            Assert.AreEqual('풍', wind.Letter);
+            // 쾌와 풍이 함께 서면 초식에서 앞선 쾌가 듣는다.
+            Assert.AreEqual("쾌풍", string.Concat(ElementSet.Shared(Art("쾌풍절탈"), Art("쾌풍양공"), Art("섬풍쾌보")).Select(s => s.Letter)));
+            Assert.AreEqual('쾌', ElementSet.Of(Art("쾌풍절탈"), Art("쾌풍양공"), Art("섬풍쾌보")).Letter);
             Assert.IsNull(ElementSet.Of(Art("쾌풍절탈"), Art("쾌풍양공"), null));
             Assert.IsNull(ElementSet.Of(Art("쾌풍절탈"), Art("냉음중공"), Art("섬풍쾌보")));
-            Assert.AreEqual(5, ElementSet.All.Select(e => e.Afflicts).Distinct().Count());
-            foreach (MorphemeCategory category in new[] { MorphemeCategory.Element })
-                foreach (Morpheme letter in MorphemeDictionary.All.Where(m => m.Category == category))
-                    Assert.IsTrue(ElementSet.All.Any(e => e.Letter == letter.Korean), letter.Korean + " — 세트가 없는 자연이다.");
-        }
-
-        [Test]
-        public void 세트가_서면_더_아프고_그_자연의_상태이상이_걸린다()
-        {
-            (double damage, int bled) Fight(string steps)
-            {
-                double dealt = 0;
-                int bled = 0;
-                for (uint seed = 1; seed <= 200; seed++)
-                {
-                    var hero = new Combatant("나", new CharacterStats(600, 200, 14, 4, 8), new Loadout(new LearnedArt(Art("쾌풍절탈"), 60), new LearnedArt(Art("쾌풍양공"), 60), new LearnedArt(Art(steps), 60)), null);
-                    var foe = new Combatant("적", new CharacterStats(600, 200, 10, 4, 4), new Loadout(new LearnedArt(Art("유수참탈"), 30)), null);
-                    CombatResult result = CombatResolver.Resolve(hero, foe, new XorShiftRandom(seed));
-                    dealt += result.Log.Where(l => l.ActorName == "나").Sum(l => l.Damage) / (double)System.Math.Max(1, result.Log.Count(l => l.ActorName == "나"));
-                    if (result.Log.Any(l => l.Note != null && l.Note.Contains("출혈"))) bled++;
-                }
-                return (dealt / 200, bled);
-            }
-            (double with, int marked) = Fight("섬풍쾌보");
-            (double without, int plain) = Fight("계중명보");
-            TestContext.WriteLine($"한 수의 피해 {without:F1} → {with:F1} · 출혈이 걸린 싸움 {plain} → {marked} / 200");
-            Assert.Greater(with, without);
-            Assert.Greater(marked, plain + 50);
+            foreach (Morpheme letter in MorphemeDictionary.All.Where(m => m.Category == MorphemeCategory.Element))
+                Assert.IsTrue(ElementSet.All.Any(e => e.Letters.IndexOf(letter.Korean) >= 0), letter.Korean + " — 세트가 없는 자연이다.");
         }
 
         [Test]
@@ -166,9 +141,8 @@ namespace Jianghu.Tests.Journey
                 state.Equip(state.Find(name) ?? state.Learn(Art(name)));
             }
             LearnedArt Worn(ArtKind kind) => state.EquippedIn(kind);
-            Assert.AreEqual('냉', ElementSet.OfArt(Worn(ArtKind.Attack).Art).Letter);
-            Assert.AreEqual('냉', ElementSet.OfArt(Worn(ArtKind.Internal).Art).Letter);
-            Assert.IsNull(ElementSet.OfArt(Worn(ArtKind.Movement).Art), "처음부터 세트가 서 있다.");
+            ElementSet Now() => ElementSet.Of(Worn(ArtKind.Attack).Art, Worn(ArtKind.Internal).Art, Worn(ArtKind.Movement).Art);
+            Assert.AreEqual('중', Now().Letter, "처음에는 무거운 몸의 세트다.");
             var letters = new List<Morpheme>();
             foreach (char each in "거냉") letters.Add(MorphemeDictionary.All.First(m => m.Korean == each));
             state.EarnLore(200);
@@ -176,17 +150,17 @@ namespace Jianghu.Tests.Journey
             MartialArt made = Invention.Compose(state, letters, ArtKind.Movement, Discipline.Sword, out string problem);
             Assert.IsNotNull(made, problem);
             state.Equip(Invention.Create(state, letters, ArtKind.Movement, Discipline.Sword));
-            Assert.AreEqual('냉', ElementSet.Of(Worn(ArtKind.Attack).Art, Worn(ArtKind.Internal).Art, Worn(ArtKind.Movement).Art).Letter);
+            Assert.AreEqual('빙', Now().Letter);
         }
 
         [Test]
-        public void 다섯_자연_모두_세트를_채울_길이_있다()
+        public void 구결마다_세트를_채울_길이_있다()
         {
             // 카탈로그에 없는 자리(뇌의 경공)는 글자를 익혀 지어서 채운다.
             foreach (ElementSet set in ElementSet.All)
                 foreach (ArtKind kind in new[] { ArtKind.Attack, ArtKind.Internal, ArtKind.Movement })
                 {
-                    if (MartialArtCatalog.All.Any(a => a.Kind == kind && ElementSet.OfArt(a) == set)) continue;
+                    if (MartialArtCatalog.All.Any(a => a.Kind == kind && set.IsIn(a))) continue;
                     var state = new JourneyState("무명", "청하진", 7u);
                     state.Awaken(6);
                     foreach (string name in new[] { "중뇌양공", "피신보" }) state.Learn(Art(name), 60);
@@ -194,7 +168,7 @@ namespace Jianghu.Tests.Journey
                     foreach (char each in "피" + set.Letter) letters.Add(MorphemeDictionary.All.First(m => m.Korean == each));
                     MartialArt made = Invention.Compose(state, letters, kind, Discipline.Sword, out string problem);
                     Assert.IsNotNull(made, set.Name + " " + kind + ": " + problem);
-                    Assert.AreSame(set, ElementSet.OfArt(made));
+                    Assert.IsTrue(set.IsIn(made), made.Name);
                 }
         }
 

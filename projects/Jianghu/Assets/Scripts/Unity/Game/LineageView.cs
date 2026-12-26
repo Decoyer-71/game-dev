@@ -78,7 +78,7 @@ namespace Jianghu.Unity.Game
                 InkUi.Place(row.gameObject, 0, 1, 1, 1, 14, y - 54, 20, -y);
                 Text name = row.transform.Find("Text").GetComponent<Text>();
                 name.alignment = TextAnchor.MiddleLeft;
-                name.horizontalOverflow = HorizontalWrapMode.Overflow;
+                name.Fit(92f);
                 InkUi.Place(name.gameObject, 0, 0, 1, 1, 20, 4, 50, 3);
                 Text count = InkUi.Label(row.transform, "Count", have + " / " + whole, 18, have > 0 ? InkUi.Gold : InkUi.Faint, TextAnchor.MiddleRight, true);
                 InkUi.Place(count.gameObject, 0, 0, 1, 1, 0, 4, 18, 3);
@@ -103,9 +103,14 @@ namespace Jianghu.Unity.Game
                 bool any = false;
                 foreach (MartialArt each in arts)
                 {
-                    if (each.Secret != null || !Contains(ArtLadder.NeedsOf(each), art.Name)) continue;
+                    if (each.Secret != null || at.ContainsKey(each.Name) || !Contains(ArtLadder.NeedsOf(each), art.Name)) continue;
+                    // 두 무공을 모두 딛고 서는 무공은 둘째가 앉은 뒤에 그 옆에 앉는다.
+                    float under = column;
+                    bool ready = true;
+                    foreach (string below in ArtLadder.NeedsOf(each)) if (at.TryGetValue(below, out Vector2 seat)) under = Mathf.Max(under, seat.x); else ready = false;
+                    if (!ready) continue;
                     any = true;
-                    Seat(each, column + 1);
+                    Seat(each, (int)under + 1);
                 }
                 if (!any) next++;
             }
@@ -124,12 +129,15 @@ namespace Jianghu.Unity.Game
                     foreach (string each in needs) sum += at[each].y;
                     at[art.Name] = new Vector2(3f, needs.Count == 0 ? next++ : sum / needs.Count);
                 }
-            foreach (MartialArt art in arts) foreach (string below in ArtLadder.NeedsOf(art)) Join(sheet, at[below], at[art.Name], art.Secret != null, Succession.IsDone(who.Body, below));
+            // 꺼진 줄기를 먼저 깔고 붉은 줄기를 그 위에 긋는다.
+            foreach (bool lit in new[] { false, true })
+                foreach (MartialArt art in arts) foreach (string below in ArtLadder.NeedsOf(art))
+                    if (Succession.IsDone(who.Body, below) == lit) Join(sheet, at[below], at[art.Name], art.Secret != null, lit);
             foreach (MartialArt art in arts) Card(sheet, art, at[art.Name]);
             sheet.sizeDelta = new Vector2(0f, next * Pitch + 16f);
 
             Sect hall = HallOf(school);
-            Text foot = InkUi.Label(tree, "Foot", "아래 무공을 끝까지 닦으면 다음 무공 개방.   " + (hall != null ? "전수 장소  " + hall.PlaceName : "전수 장소 없음. 서책과 기연, 창안으로 습득"), 20, InkUi.Ash);
+            Text foot = InkUi.Label(tree, "Foot", "전수  " + (hall != null ? hall.PlaceName : "사문 동료의 되살리기, 서책, 창안"), 20, InkUi.Ash).Fit(1100f);
             InkUi.Pin(foot.gameObject, 0f, 0f, 36, 12, 1100, 32, 0f, 0f);
         }
 
@@ -184,8 +192,7 @@ namespace Jianghu.Unity.Game
                 : Shard.Make(sheet, "Branch " + art.Name, Cut.Blade, open ? 1f : reach ? 0.84f : 0.55f);
             InkUi.Pin(card.gameObject, 0f, 1f, corner.x, corner.y, Wide, Tall, 0f, 1f);
             Color ink = mine != null ? InkUi.Gold : InkUi.Paper;
-            Text name = InkUi.Label(card.transform, "Name", art.Name, art.Name.Length > 5 ? 23 : 26, ink, TextAnchor.MiddleLeft, true);
-            name.horizontalOverflow = HorizontalWrapMode.Overflow;
+            Text name = InkUi.Label(card.transform, "Name", art.Name, 26, ink, TextAnchor.MiddleLeft, true).Fit(160f);
             InkUi.Pin(name.gameObject, 0f, 1f, 22, -8, 170, 36, 0f, 1f);
             bool kept = false;                 // 서책을 이미 지녔다. 서열만 풀리면 저절로 익힌다
             if (mine == null) foreach ((MartialArt art, int stage) book in app.State.KeptBooks()) kept |= book.art.Name == art.Name;
@@ -196,17 +203,17 @@ namespace Jianghu.Unity.Game
                 int goal = Succession.GoalOf(body, art);
                 for (int i = 0; i < goal; i++)
                 {
-                    Image dot = InkUi.Fill(card.transform, "Dot" + i, i < mine.Stage ? InkUi.Blood : new Color(1f, 1f, 1f, 0.22f));
-                    dot.sprite = InkUi.Frame("disc");
-                    InkUi.Pin(dot.gameObject, 0f, 0f, 24 + i * 15, 18, 11, 11, 0f, 0f);
+                    // 대나무 그림은 이 폭에서 뭉개진다. 같은 빛깔의 마디만 잇는다.
+                    bool grown = i < mine.Stage;
+                    InkUi.Pin(InkUi.Fill(card.transform, "Dot" + i, grown ? new Color(0.08f, 0.76f, 0.62f) : new Color(0.62f, 0.56f, 0.53f, 0.45f)).gameObject, 0f, 0f, 24 + i * 15, 18, 13, 10, 0f, 0f);
+                    InkUi.Pin(InkUi.Fill(card.transform, "Joint" + i, grown ? InkUi.Gold : new Color(0.62f, 0.56f, 0.53f, 0.7f)).gameObject, 0f, 0f, 37 + i * 15, 16, 2, 14, 0f, 0f);
                 }
                 Text stage = InkUi.Label(card.transform, "Stage", Succession.IsDone(body, art.Name) ? "대성" : mine.Stage + "성", 20, Succession.IsDone(body, art.Name) ? InkUi.Gold : InkUi.Paper, TextAnchor.MiddleRight, true);
                 InkUi.Pin(stage.gameObject, 1f, 0f, -20, 9, 70, 30, 1f, 0f);
                 return;
             }
-            string state = !reach ? "소속 전용" : open ? "지금 배울 수 있음" : Wants(body, art);
-            Text word = InkUi.Label(card.transform, "State", state, 18, !reach ? InkUi.Paper : open ? InkUi.Jade : new Color(0.96f, 0.62f, 0.50f), TextAnchor.MiddleLeft, true);
-            word.horizontalOverflow = HorizontalWrapMode.Overflow;
+            string state = !reach ? "소속 전용" : open ? "습득 가능" : Wants(body, art);
+            Text word = InkUi.Label(card.transform, "State", state, 18, !reach ? InkUi.Paper : open ? InkUi.Jade : new Color(0.96f, 0.62f, 0.50f), TextAnchor.MiddleLeft, true).Fit(212f);
             InkUi.Pin(word.gameObject, 0f, 0f, 22, 9, 200, 30, 0f, 0f);
         }
 

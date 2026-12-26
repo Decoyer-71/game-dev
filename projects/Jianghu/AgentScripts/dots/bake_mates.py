@@ -2,9 +2,10 @@
 
   python AgentScripts/dots/bake_mates.py [모습…]      (projects/Jianghu 에서. 안 적으면 원본이 있는 사람 모두)
 
-원본은 ArtDrafts/raw/crew/<모습>/ — GPT 가 초록 바탕에 두 줄로 그린 세 장이다.
+원본은 ArtDrafts/raw/crew/<모습>/ — GPT 가 초록 바탕에 그린 네 장이다. train.png 만 세 줄이고 나머지는 두 줄이다.
   way.png   앞으로 걸어옴 여섯 · 뒤로 걸어감 여섯                → Dots/Way/<모습>.png
-  dash.png  옆으로 달림 여섯 · 이야기 몸짓 여섯                  → Dots/Run/<모습>.png(한 줄) · Dots/Talk/<모습>.png(이미 있으면 그대로 둔다)
+  dash.png  옆으로 달림 여섯 · 이야기 몸짓 여섯                  → Dots/Run/<모습>.png(첫 줄) · Dots/Talk/<모습>.png(이미 있으면 그대로 둔다)
+  train.png 앞으로 달려옴 여섯 · 뒤로 달려감 여섯 · 가부좌 둘     → Dots/Run/<모습>.png(둘째 · 셋째 줄) · Dots/Lotus/<모습>.png(두 손을 아랫배에 모은 첫 장만)
   rest.png  누워 잠 두 장 · 앉아 먹음 네 장                      → Rest/nap_<모습>.png · Dots/Eat/<모습>.png
 
 키는 싸움 시트의 선 몸(창끝을 뺀)에서 잰다. 한 그림의 두 줄은 같은 크기로 그려져 있으므로 선 사람 하나로 잰 배율을 함께 쓴다.
@@ -36,6 +37,16 @@ def halves(picture):
     if abs(cut - middle) > middle * 0.4:
         raise SystemExit("두 줄 사이가 붙었다")
     return picture[:cut], picture[cut:]
+
+
+def thirds(picture):
+    """세 줄. 가장 빈 두 자리에서 가른다."""
+    filled = (picture[..., 3] > 127).any(1)
+    edges = np.flatnonzero(np.diff(np.pad(filled.astype(np.int8), 1)))
+    lines = [(a, b) for a, b in zip(edges[::2], edges[1::2]) if b - a > picture.shape[0] * 0.08]
+    if len(lines) != 3:
+        raise SystemExit("세 줄로 갈리지 않는다: %d" % len(lines))
+    return [picture[max(0, a - 2):b + 2] for a, b in lines]
 
 
 def standing(look):
@@ -90,7 +101,15 @@ def bake(look):
     if os.path.exists(folder + "dash.png"):
         dash, talk = halves(bp.drawn(folder + "dash.png"))
         scale = fit(talk, 6, 2, stand)
-        bp.keep(toned(bp.row(dash, 6, lambda _: scale), look), bp.DOTS + "Run/" + look + ".png")
+        lines = [toned(bp.row(dash, 6, lambda _: scale), look)]
+        if os.path.exists(folder + "train.png"):
+            front, back, lotus = thirds(bp.drawn(folder + "train.png"))
+            ran = [bp.row(line, 6, lambda _: fit(line, 6, 0, stand * 0.98)) for line in (front, back)]          # 디딘 첫 장이 자다. 뜬 장은 그만큼 바닥에서 떨어진다
+            lines += [toned(line, look) for line in ran]
+            much = fit(front, 6, 0, stand * 0.98)
+            sat = bp.row(lotus, 2, lambda _: much)[:, :pd.CELL_W]
+            bp.keep(lit(sat, 1.0 if look in LOUD else light_of(sat, look)), bp.DOTS + "Lotus/" + look + ".png", False)
+        bp.keep(np.concatenate(lines), bp.DOTS + "Run/" + look + ".png")
         if look not in OWN_TALK:
             told = bp.row(talk, 6, lambda _: scale)
             bp.keep(told if look in LOUD else toned(told, look), bp.DOTS + "Talk/" + look + ".png")

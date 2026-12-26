@@ -50,6 +50,7 @@ namespace Jianghu.Unity.Game
             ShowBody(sheet);
             ShowGear(sheet);
             ShowArts(sheet);
+            ShowUltimate(sheet);
         }
 
         // ─────────────── 사이 ───────────────
@@ -68,7 +69,7 @@ namespace Jianghu.Unity.Game
             Word(sheet, mate.Style, Left + 74f, -133f, 21, InkUi.Black, false, 780f);
             Word(sheet, FormationRule.NameOf(mate.Role), Left, -166f, 20, InkUi.Bronze, true);
             Word(sheet, FormationRule.AboutOf(mate.Role), Left + 74f, -165f, 21, InkUi.Black, false, 420f);
-            Word(sheet, mate.KnowsUnison(state) ? "합공에 절초 동참" : "지기가 되면 합공에 절초 동참", Left + 510f, -165f, 21, mate.KnowsUnison(state) ? InkUi.Moss : InkUi.Ash, true);
+            Word(sheet, mate.KnowsUnison(state) ? "합공 위력 증가" : "지기가 되면 합공 위력 증가", Left + 510f, -165f, 21, mate.KnowsUnison(state) ? InkUi.Moss : InkUi.Ash, true);
             Rule(sheet, -206f);
         }
 
@@ -135,11 +136,11 @@ namespace Jianghu.Unity.Game
             worn.Add(("경공", body.EquippedIn(ArtKind.Movement)));
             for (int i = 0; i < worn.Count; i++)
             {
-                float x = Left + i % 2 * 440f, y = -488f - i / 2 * 78f;
+                float x = Left + i % 2 * 440f, y = -474f - i / 2 * 58f;
                 LearnedArt art = worn[i].art;
                 Shard card = Shard.Make(sheet, "Art" + i, Cut.Slab, 1f);
                 card.raycastTarget = false;
-                InkUi.Pin(card.gameObject, 0f, 1f, x, y, 424f, 68f, 0f, 1f);
+                InkUi.Pin(card.gameObject, 0f, 1f, x, y, 424f, 52f, 0f, 1f);
                 Text where = InkUi.Label(card.transform, "Where", worn[i].where, 19, InkUi.Faint, TextAnchor.MiddleLeft);
                 InkUi.Pin(where.gameObject, 0f, 0.5f, 26, 0, 90, 30, 0f, 0.5f);
                 Text name = InkUi.Label(card.transform, "Name", art == null ? "비어 있음" : art.Art.Name, 26, art == null ? InkUi.Faint : InkUi.Paper, TextAnchor.MiddleLeft, true);
@@ -148,6 +149,50 @@ namespace Jianghu.Unity.Game
                 Text stage = InkUi.Label(card.transform, "Stage", art.Stage + "성", 24, InkUi.Gold, TextAnchor.MiddleRight, true);
                 InkUi.Pin(stage.gameObject, 1f, 0.5f, -28, 0, 80, 36, 1f, 0.5f);
             }
+        }
+
+        // ─────────────── 절대비기 ───────────────
+
+        /// <summary>문파의 절대비기와 거기까지 남은 길. 익힌 뒤에는 그때 열린 절초를 보인다.</summary>
+        private void ShowUltimate(Transform sheet)
+        {
+            const float top = -652f;
+            Companion mate = who.Mate;
+            MartialArt art = MateUltimate.Of(mate);
+            bool knows = MateUltimate.Knows(mate, who.Body), open = MateUltimate.IsOpen(mate, who.Body);
+            Rule(sheet, top + 4f);
+            Head(sheet, "비기", Left, top - 6f);
+            Word(sheet, art.Name, Left + 74f, top - 6f, 26, knows ? InkUi.Crimson : InkUi.Black, true);
+            float after = Left + 74f + art.Name.Length * 27f + 22f;
+            string line = open ? "절초 " + mate.Secret.Name + " · " + mate.Secret.Words : "습득 시 절초 " + mate.Secret.Name + " 개방";
+            Word(sheet, line, after, top - 9f, 21, open ? InkUi.Moss : InkUi.Ash, true);
+            if (knows) return;
+
+            bool alone = MateUltimate.HallOf(App.Library, mate) == null;
+            float x = Left;
+            foreach (MateUltimate.Step step in MateUltimate.Steps(App.Library, App.State, mate))
+            {
+                Text text = InkUi.Label(sheet, "Step", step.Name + (step.Done ? "" : " (" + step.State + ")"), 20, step.Done ? InkUi.Moss : InkUi.Ash, TextAnchor.UpperLeft, true);
+                text.horizontalOverflow = HorizontalWrapMode.Overflow;
+                InkUi.Pin(text.gameObject, 0f, 1f, x, top - 46f, text.preferredWidth + 4f, 28, 0f, 1f);
+                x += text.preferredWidth + 22f;
+            }
+            if (!alone) { Word(sheet, "연무장 전수", Left + Half + 284f, top - 46f, 20, InkUi.Bronze, true); return; }
+            Button awaken = InkUi.Button(sheet, "Awaken", "깨치기", 22, () => App.StartCoroutine(Awaken()), true);
+            InkUi.Pin(awaken.gameObject, 0f, 1f, Left + Half + 274f, top - 36f, 120, 44, 0f, 1f);
+            awaken.interactable = MateUltimate.CanAwaken(App.Library, App.State, mate);
+        }
+
+        private IEnumerator Awaken()
+        {
+            if (away || !MateUltimate.CanAwaken(App.Library, App.State, who.Mate)) yield break;
+            away = true;
+            LearnedArt learned = MateUltimate.Awaken(App.Library, App.State, who.Mate);
+            var scene = new MeditateScreen(App, who, learned, true, ("비기", "절초 " + who.Mate.Secret.Name + " 개방\n" + who.Mate.Secret.Words));
+            yield return scene.Run();
+            scene.Close();
+            Look(who);
+            away = false;
         }
 
         // ─────────────── 공용 ───────────────

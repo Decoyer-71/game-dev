@@ -73,10 +73,16 @@ namespace Jianghu.Unity.Game
             for (BondGift gift = kin.NextGift(state); gift != null; gift = kin.NextGift(state))
             {
                 if (gift.Word.Length > 0) yield return talk.Say(person.Title, look, false, gift.Word);
-                List<string> got = kin.Take(state, gift);
+                List<string> got = app.Library.TakeGift(state, kin, gift);
                 if (got.Count == 0) continue;
                 Sound.Play("coin");
                 app.Announce(got);
+            }
+            int keys = app.Library.TakeKeys(state, kin);
+            if (keys > 0)
+            {
+                Sound.Play("coin");
+                app.Announce(new[] { StoryLibrary.EchoKeyName + " +" + keys + "   " + kin.Name + "의 몫" });
             }
             string town = kin.Town;
             for (Fame.Tier tier = app.Library.NextTownGift(town, state); tier != null; tier = app.Library.NextTownGift(town, state))

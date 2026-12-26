@@ -21,6 +21,8 @@ KINDS = {
     'draw': (480, 162, 8, 9, 0.4),
     'seat': (480, 270, 8, 11, 0.0),
     'arc': (640, 360, 6, 11, 0.0),
+    'mate': (640, 360, 6, 11, 0.0),          # 동료의 절대비기. 끝 장이 남도록 앞을 버리고 뒤의 66장을 쓴다
+    'tall': (512, 480, 8, 8, 0.0),           # 두 번 베며 병기를 머리 위로 드는 사람. 몸의 도트 크기는 같고 칸만 높다. 뒤의 64장
 }
 
 
@@ -64,10 +66,20 @@ def rim(picture, solid):
     return Image.fromarray(f.astype(np.uint8))
 
 
+def unstain(picture):
+    """바탕의 초록이 밴 자리(누런 테 · 푸르스름한 칼바람)를 가라앉힌다. 청록 수실은 붉은 기가 없어 걸리지 않는다."""
+    f = np.asarray(picture).astype(np.float32)
+    r, g, b = f[..., 0], f[..., 1], f[..., 2]
+    f[..., 1] = np.where((g > b * 1.05) & (g > r * 0.93) & (r > b * 0.6), np.minimum(g, (r + b) / 2), g)
+    return Image.fromarray(f.astype(np.uint8))
+
+
 def main(kind, source, target):
     wide, tall, columns, rows, cut = KINDS[kind]
     frames = read(source, wide, tall, cut)
     pages = columns * rows
+    if kind in ('mate', 'tall'):
+        frames = frames[-pages:]
     sheet = Image.new('RGB', (wide * columns, tall * rows))
     holes = Image.new('L', sheet.size, 255)
     for i in range(pages):
@@ -80,9 +92,12 @@ def main(kind, source, target):
         colour = np.where(alpha > 0.02, small[..., :3] / np.maximum(alpha, 0.02), 0)
         solid = alpha[..., 0] > 0.5
         drawn = sharpen(Image.fromarray(np.clip(colour, 0, 255).astype(np.uint8)))
-        sheet.paste(rim(drawn, solid) if kind == 'front' else drawn, at)
+        sheet.paste(rim(drawn, solid) if kind == 'front' else unstain(drawn) if kind in ('mate', 'tall') else drawn, at)
         holes.paste(Image.fromarray(np.where(solid, 255, 0).astype(np.uint8)), at)
-    few = sheet.quantize(COLOURS, Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+    if kind in ('mate', 'tall'):          # 넓이로 묶으면 칼날과 수실처럼 가는 것의 빛깔이 옷 빛깔에 먹힌다. 단계만 줄인다
+        few = Image.fromarray((np.asarray(sheet) // 6 * 6 + 3).astype(np.uint8))
+    else:
+        few = sheet.quantize(COLOURS, Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
     if kind != 'face':
         few = few.convert('RGBA')
         few.putalpha(holes)

@@ -4,7 +4,7 @@ using Jianghu.Core.Martial.Morphemes;
 namespace Jianghu.Core.Martial
 {
     /// <summary>
-    /// 무공 138종. **이 파일에는 수치가 하나도 없다** — 전부 무공명에서 유도된다(정의서 §0).
+    /// 무공 188종. **이 파일에는 수치가 하나도 없다** — 전부 무공명에서 유도된다(정의서 §0).
     ///
     /// ⚠⚠ 2026-07-30 전면 교체. 이전에는 36종에 `basePower: 25` 같은 값을 손으로 박아 뒀는데,
     ///   형태소 체계로 넘어오며 **수치가 이 파일에서 사라졌다.** 여기 남은 것은 이름·계층·유형·문파뿐이고
@@ -18,7 +18,8 @@ namespace Jianghu.Core.Martial
     /// ⚠ **강호무학과 절대경지는 성향이 없다**(null). 강호무학은 익힌 사람을 따르고(§5-1 "시작점이자
     ///   최후의 보루"), 절대경지는 기연으로 얻어 문파에 속하지 않는다(§5-3).
     ///
-    /// 구성: 강호 9 + 소문파 28 + 문파무학 72 + 전승 9 + 대형세력 16 + 절대경지 4 = **138** (§5-4)
+    /// 구성: 강호 9 + 소문파 28 + 문파무학 72 + 전승 9 + 대형세력 16 + 절대경지 4 = 138 (§5-4),
+    /// 그리고 작은 문파와 세력을 저마다 열 가지로 채운 50 = **188** (2026-12-26 사용자 지시 141. 열은 절대비기까지 센 수다)
     /// </summary>
     public static class MartialArtCatalog
     {
@@ -46,7 +47,7 @@ namespace Jianghu.Core.Martial
             return null;
         }
 
-        /// <summary>이름으로 찾는다. 무공명은 138종이 전부 고유하다(테스트로 고정). 절대비기(<see cref="SecretArts"/>)도 찾아 준다.</summary>
+        /// <summary>이름으로 찾는다. 무공명은 전부 고유하다(테스트로 고정). 절대비기(<see cref="SecretArts"/>)도 찾아 준다.</summary>
         public static MartialArt ByName(string name)
         {
             for (int i = 0; i < AllArts.Count; i++)
@@ -269,6 +270,40 @@ namespace Jianghu.Core.Martial
             Add("식무유수", ArtKind.Internal, ArtTier.Absolute, Discipline.InnerArt);
             Add("음쌍쾌신", ArtKind.Internal, ArtTier.Absolute, Discipline.InnerArt);
             Add("합통현유", ArtKind.Internal, ArtTier.Absolute, Discipline.InnerArt);
+
+            // ═══ 작은 문파와 세력의 채움 50 (10곳 × 5) — 2026-12-26 사용자 지시 141 ═══
+            // 문파마다 정통 초식 하나, 상승 초식 둘, 내공 하나, 경공 하나. 저마다의 색 하나가 초식 · 내공 · 경공에 고루 들게 지었다(FillTests 가 센다).
+            // 상승 초식은 넉 자라 급이 대문파와 같다. 앞의 둘은 정통무공 둘을 모두 대성해야 배운다(ArtLadder).
+            // ⚠ 여기 맨 끝에만 더한다. 가운데 끼우면 앞선 무공의 Id 가 밀린다.
+            void Fill(string school, Alignment? side, ArtTier plain, Discipline midArm, string mid, Discipline highArm, string high, Discipline twinArm, string twin, string inner, string steps)
+            {
+                Add(mid, ArtKind.Attack, plain, midArm, school, side);
+                Add(twin, ArtKind.Attack, MAJ, twinArm, school, side);
+                Add(high, ArtKind.Attack, MAJ, highArm, school, side);
+                Add(inner, ArtKind.Internal, plain, Discipline.InnerArt, school, side);
+                Add(steps, ArtKind.Movement, plain, Discipline.Movement, school, side);
+            }
+
+            // 종남 — 바람. 숨과 걸음이 함께 기력을 앗는다
+            Fill("종남파", Alignment.Orthodox, MIN, Discipline.Spear, "쾌풍자", Discipline.Spear, "신풍직창", Discipline.Spear, "쾌풍탈창", "풍양탈공", "섬풍탈보");
+            // 점창 — 해를 쏘는 불
+            Fill("점창파", Alignment.Orthodox, MIN, Discipline.Sword, "쾌화자", Discipline.Sword, "명화쾌창", Discipline.Sword, "쾌화자탈", "쾌화양공", "화섬탈보");
+            // 팽가 — 문을 지키는 도. 막고, 무겁고, 뜨겁다
+            Fill("하북팽가", Alignment.Orthodox, MIN, Discipline.Blade, "항중단", Discipline.Blade, "명중화벌", Discipline.Blade, "중화탈참", "호양후공", "거후탈보");
+            // 녹림 — 어두운 산의 피
+            Fill("녹림", Alignment.Unorthodox, MIN, Discipline.Blade, "궤암참", Discipline.Blade, "환암벌독", Discipline.Blade, "궤암참혈", "독음궤공", "피환혈보");
+            // 장강 — 물결의 도와 독 바른 비도
+            Fill("장강수로채", Alignment.Unorthodox, MIN, Discipline.Blade, "유수벌", Discipline.Blade, "수혈변참", Discipline.Dagger, "유수포독", "음수독공", "둔수독보");
+            // 시마 — 무덤의 독과 굳은 몸
+            Fill("시마궁", Alignment.Demonic, MIN, Discipline.Fist, "궤독박", Discipline.Fist, "야환구독", Discipline.Fist, "환야격비", "독합환공", "역궤독보");
+            // 흑문 — 얼어붙은 창
+            Fill("흑문", Alignment.Demonic, MIN, Discipline.Spear, "냉후창", Discipline.Spear, "한후냉자", Discipline.Spear, "냉중창경", "냉경음결", "거냉경보");
+            // 무림맹 — 막고 바로 친다
+            Fill("무림맹", Alignment.Orthodox, MAJ, Discipline.Sword, "방정벌", Discipline.Spear, "광화직창", Discipline.Sword, "직명참탈", "호양명결", "방정탈보");
+            // 사도련 — 밤의 피와 독
+            Fill("사도련", Alignment.Unorthodox, MAJ, Discipline.Dagger, "환독투", Discipline.Blade, "변야참혈", Discipline.Dagger, "환야투독", "혈음야결", "섬환혈보");
+            // 제천성 — 얼음과 굳힘
+            Fill("제천성", null, MAJ, Discipline.Fist, "후냉박", Discipline.Fist, "후냉격빙", Discipline.Sword, "명중절경", "경양냉공", "항냉경보");
 
             return list;
         }

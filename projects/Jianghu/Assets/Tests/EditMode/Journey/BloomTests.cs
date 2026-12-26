@@ -162,10 +162,10 @@ namespace Jianghu.Tests
                         if (node.Size == BloomSize.Trait) { gained++; Assert.IsTrue(seen.Add(node.Name), node.Name); }
                         if (node.Size == BloomSize.Deepen) { deeper++; Assert.IsNotNull(state.RootOf(node), background + " " + node.Name + " 이 가리키는 특성이 없다."); }
                     }
-                Assert.AreEqual(3, gained, background);
+                Assert.AreEqual(6, gained, background);
                 Assert.AreEqual(3, deeper, background);
                 var now = new List<Trait>(state.Traits);
-                Assert.AreEqual(state.Growth.TraitsIn(state).Count + 4, now.Count, background);
+                Assert.AreEqual(state.Growth.TraitsIn(state).Count + 7, now.Count, background);
                 Assert.IsTrue(now.Exists(t => t.Deeper.Length > 0), background);
             }
         }
@@ -321,6 +321,52 @@ namespace Jianghu.Tests
             DeepenTo(state, Dantian.Upper, Blossom.Depth);
             Assert.AreEqual(Blossom.First, state.FreePoints(Dantian.Upper));
             Assert.AreEqual(1, state.TakeBlooms().Count);
+        }
+
+        /// <summary>수련으로 핀 단전도 개화 화면에 오르고, 한 번 맞이하면 다시 오르지 않는다.</summary>
+        [Test]
+        public void 새로_핀_단전은_한_번만_맞이한다()
+        {
+            JourneyState state = HeroOf("정파");
+            Assert.IsEmpty(state.WaitingBlooms());
+            Assert.Throws<System.InvalidOperationException>(() => state.GreetBloom(Dantian.Lower));
+            DeepenTo(state, Dantian.Lower, Blossom.Depth);
+            CollectionAssert.AreEqual(new[] { Dantian.Lower }, state.WaitingBlooms());
+            Assert.AreEqual(1, state.TakeBlooms().Count);
+            CollectionAssert.AreEqual(new[] { Dantian.Lower }, state.WaitingBlooms(), "알림 한 줄이 개화 화면까지 삼켰다.");
+            state.GreetBloom(Dantian.Lower);
+            Assert.IsEmpty(StoryContentTests.Load().Restore(JourneySave.Write(state)).WaitingBlooms());
+            Assert.IsEmpty(state.TakeBlooms());
+
+            // 개화 화면을 먼저 보았어도 삼화취정은 따로 알린다.
+            DeepenTo(state, Dantian.Upper, Blossom.Depth);
+            DeepenTo(state, Dantian.Middle, Blossom.Depth);
+            state.GreetBloom(Dantian.Upper);
+            state.GreetBloom(Dantian.Middle);
+            Assert.AreEqual(1, state.TakeBlooms().Count);
+        }
+
+        /// <summary>망의 크기는 레벨의 끝에서 받는 점수에 맞춘다. 가장 깊은 사람은 거의 다 채우고, 아무도 점수가 남아돌지 않는다.</summary>
+        [Test]
+        public void 레벨의_끝에서_가장_깊은_단전이_망을_거의_다_채운다()
+        {
+            var fills = new List<double>();
+            foreach (string background in Backgrounds)
+            {
+                JourneyState state = HeroOf(background);
+                while (state.Level < JourneyState.MaxLevel) state.EarnExp(state.ExpNeeded);
+                if (state.Growth.FreeMark.Length > 0) state.SetMark(state.Growth.FreeMark, 1);
+                foreach (Dantian which in Gates)
+                {
+                    int cost = 0;
+                    foreach (BloomNode node in state.WebOf(which).Nodes) cost += node.Cost;
+                    TestContext.WriteLine(background + " " + Growth.Names[(int)which] + "  깊이 " + state.ReleasedOf(which) + "  점수 " + state.PointsOf(which) + " / " + cost);
+                    fills.Add(state.PointsOf(which) / (double)cost);
+                }
+            }
+            fills.Sort();
+            Assert.LessOrEqual(fills[fills.Count - 1], 1.0, "찍을 데 없는 점수가 남는다.");
+            Assert.GreaterOrEqual(fills[fills.Count - 1], 0.8, "끝까지 자라도 망이 비어 있다.");
         }
 
         [Test]

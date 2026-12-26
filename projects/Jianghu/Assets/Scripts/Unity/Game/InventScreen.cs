@@ -9,11 +9,12 @@ using UnityEngine.UI;
 
 namespace Jianghu.Unity.Game
 {
-    /// <summary>창안 화면 — 왼쪽의 습득한 구결을 눌러 이으면, 오른쪽에 그 이름의 무공이 떠오른다.</summary>
-    internal sealed class InventScreen : GameScreen
+    /// <summary>
+    /// 창안 화면 — 왼쪽의 습득한 구결을 눌러 이으면, 오른쪽에 그 이름의 무공이 떠오른다.
+    /// 왼쪽은 두 갈래다. 글자를 하나씩 잇는 「습득 구결」과, 지을 수 있는 무공을 모두 펼쳐 놓고 고르는 「가능한 조합」(InventScreen.Recipes.cs).
+    /// </summary>
+    internal sealed partial class InventScreen : GameScreen
     {
-        private const int Columns = 6;
-        private const float CardWidth = 118f, CardHeight = 124f, Gap = 10f;
 
         private static readonly (ArtKind kind, string label)[] Kinds =
         {
@@ -56,18 +57,17 @@ namespace Jianghu.Unity.Game
         {
             UiFactory.Clear(letters);
             UiFactory.Clear(scroll);
-            ShowLetters();
+            ShowTabs();
+            if (browsing) ShowRecipes(); else ShowLetters();
             ShowScroll();
         }
 
         private void ShowLetters()
         {
-            Text head = InkUi.Label(letters, "Head", "습득 구결", 24, InkUi.Bronze, TextAnchor.MiddleLeft, true);
-            InkUi.Pin(head.gameObject, 0f, 1f, 30, -24, 400, 34, 0f, 1f);
             if (known.Count == 0)
             {
-                Text none = InkUi.Label(letters, "None", "습득 구결 없음.\n무공을 " + Invention.InsightStage + "성까지 수련하면 그 이름의 구결 습득.", 24, InkUi.Black, TextAnchor.UpperLeft);
-                InkUi.Pin(none.gameObject, 0f, 1f, 30, -74, 700, 90, 0f, 1f);
+                Text none = InkUi.Label(letters, "None", "습득 구결 없음\n무공 " + Invention.InsightStage + "성에 그 이름의 구결 습득", 24, InkUi.Black, TextAnchor.UpperLeft);
+                InkUi.Pin(none.gameObject, 0f, 1f, 30, -96, 700, 90, 0f, 1f);
             }
 
             // 이 종류에 꼭 필요한 갈래부터 갈래별로 모아 보인다.
@@ -80,33 +80,29 @@ namespace Jianghu.Unity.Game
             known.Sort((a, b) => Order(a) != Order(b) ? Order(a).CompareTo(Order(b)) : a.Korean.CompareTo(b.Korean));
             int limit = Invention.LetterLimit(App.State.Realm);
 
-            int rows = (known.Count + Columns - 1) / Columns;
-            float shrink = rows > 4 ? 4f / rows : 1f;       // 글자가 늘어도 한 화면에 다 보인다
-            for (int i = 0; i < known.Count; i++)
-            {
-                Morpheme letter = known[i];
-                int at = chosen.IndexOf(letter);
-                bool open = at >= 0 || Invention.WhyNot(chosen, letter, kind, limit) == null;
-                Button card = InkUi.Button(letters, "Letter " + letter.Korean, "", 20, () =>
-                {
-                    if (!chosen.Remove(letter)) chosen.Add(letter);
-                    Refresh();
-                }, at >= 0);
-                float height = CardHeight * shrink;
-                InkUi.Pin(card.gameObject, 0f, 1f, 30 + i % Columns * (CardWidth + Gap), -72 - i / Columns * (height + Gap), CardWidth, height, 0f, 1f);
-                card.interactable = open;
-                Text hanja = InkUi.Label(card.transform, "Hanja", letter.Hanja.ToString(), (int)(46 * shrink), open ? InkUi.Gold : new Color(0.5f, 0.5f, 0.52f), TextAnchor.MiddleCenter);
-                InkUi.Place(hanja.gameObject, 0, 0.42f, 1, 1, 0, 0, 0, 4);
-                Text read = InkUi.Label(card.transform, "Read", letter.Korean + " · " + letter.Meaning + "\n" + KoreanNames.Of(letter.Category), (int)(18 * Mathf.Max(0.8f, shrink)), open ? InkUi.Paper : InkUi.Faint, TextAnchor.MiddleCenter);
-                InkUi.Place(read.gameObject, 0, 0, 1, 0.46f, 2, 6, 2, 0);
-            }
-
+            // 활자 한 벌을 상자에 고르게 늘어놓는다. 많아지면 작아지고, 아주 작으면 뜻은 커서를 올렸을 때만 읽힌다.
             var soon = new List<string>();
             foreach (LearnedArt art in App.State.Arts)
                 if (art.Stage < Invention.InsightStage) soon.Add(art.Art.Name + " " + art.Stage + "성");
-            if (soon.Count == 0) return;
-            Text next = InkUi.Label(letters, "Soon", "습득 중   " + string.Join(" · ", soon), 24, InkUi.Ash, TextAnchor.LowerLeft);
-            InkUi.Place(next.gameObject, 0, 0, 1, 0, 30, 24, 30, -84);
+            Text line = InkUi.Label(letters, "Soon", soon.Count == 0 ? "" : "습득 중   " + string.Join(" · ", soon), 24, InkUi.Ash, TextAnchor.MiddleLeft).Fit(740f);
+            InkUi.Pin(line.gameObject, 0f, 0f, 34, 22, 740, 40, 0f, 0f);
+            const float gap = 14f, read = 40f;
+            float size = TypeCase.SizeFor(known.Count, 746f, 572f, gap, read, out int columns);
+            for (int i = 0; i < known.Count; i++)
+            {
+                Morpheme letter = known[i];
+                bool on = chosen.Contains(letter);
+                string blocked = on ? null : Invention.WhyNot(chosen, letter, kind, limit);
+                float x = 34f + i % columns * (size + gap), y = -92f - i / columns * (size + read);
+                Button block = TypeCase.Block(letters, "Letter " + letter.Korean, letter.Hanja, on, x, y, size, () =>
+                {
+                    if (!chosen.Remove(letter)) chosen.Add(letter);
+                    Refresh();
+                }, blocked == null);
+                Caption.On(block.gameObject, line, TypeCase.Tale(letter) + (blocked != null ? "   " + blocked : ""), blocked != null ? InkUi.Crimson : InkUi.Black);
+                Text word = InkUi.Label(letters, "Read", size >= 72f ? letter.Korean + " · " + letter.Meaning : letter.Korean.ToString(), 18, blocked == null ? InkUi.Black : InkUi.Ash, TextAnchor.MiddleCenter, on).Fit(size + gap - 4f, 12);
+                InkUi.Pin(word.gameObject, 0f, 1f, x + size * 0.5f, y - size - 2f, size + gap, 28, 0.5f, 1f);
+            }
         }
 
         private void ShowScroll()
@@ -114,7 +110,7 @@ namespace Jianghu.Unity.Game
             for (int i = 0; i < Kinds.Length; i++)
             {
                 ArtKind pick = Kinds[i].kind;
-                Button tab = InkUi.Button(scroll, "Kind " + Kinds[i].label, Kinds[i].label, 30, () => { kind = pick; Refresh(); }, pick == kind);
+                Button tab = InkUi.Button(scroll, "Kind " + Kinds[i].label, Kinds[i].label, 30, () => { Turn(pick); Refresh(); }, pick == kind);
                 InkUi.Pin(tab.gameObject, 0f, 1f, 28 + i * 200, -20, 190, 64, 0f, 1f);
                 RawImage mark = InkUi.Icon(tab.transform, i == 0 ? Glyph.Strike : i == 1 ? Glyph.Breathe : Glyph.Afterimage);
                 InkUi.Pin(mark.gameObject, 0f, 0.5f, 22, 0, 40, 40, 0f, 0.5f);
@@ -142,35 +138,39 @@ namespace Jianghu.Unity.Game
             var waiting = new Queue<string>();          // 아직 채우지 않은 필수 갈래
             foreach (MorphemeCategory need in Invention.Required(kind))
                 if (!chosen.Exists(m => m.Category == need)) waiting.Enqueue(KoreanNames.Of(need));
-            for (int i = 0; i < Mathf.Max(limit, chosen.Count); i++)
+            int seats = Mathf.Max(limit, chosen.Count);
+            float hole = Mathf.Min(128f, 572f / seats);
+            for (int i = 0; i < seats; i++)
             {
-                Image slot = InkUi.Panel(scroll, "Slot" + i, i < chosen.Count ? 1f : 0.45f, Cut.Card);
-                InkUi.Pin(slot.gameObject, 0f, 1f, 30 + i * 142, -160, 132, 128, 0f, 1f);
+                // 빈 홈이 나란히 파인 판에 활자가 차례로 꽂힌다. 꽂힌 활자를 누르면 힘이 같은 다른 글자로 바뀐다 — 이름을 고르는 자리다.
+                int seat = i;
+                float x = 34f + i * (hole + 4f), y = -162f;
+                RawImage empty = Relics.Type(scroll, "Hole" + i, "", false, 0);
+                InkUi.Pin(empty.gameObject, 0f, 1f, x, y, hole, hole, 0f, 1f);
                 if (i >= chosen.Count)
                 {
-                    Text need = InkUi.Label(slot.transform, "Need", waiting.Count > 0 ? waiting.Dequeue() + "\n필수" : "자유", 21, InkUi.Paper, TextAnchor.MiddleCenter);
-                    InkUi.Place(need.gameObject, 0, 0, 1, 1, 4, 4, 4, 4);
+                    bool must = waiting.Count > 0;
+                    Text need = InkUi.Label(scroll, "Need", must ? waiting.Dequeue() : "자유", 20, must ? InkUi.Crimson : InkUi.Ash, TextAnchor.MiddleCenter, must).Fit(hole);
+                    InkUi.Pin(need.gameObject, 0f, 1f, x, y - hole, hole, 30, 0f, 1f);
                     continue;
                 }
-                Text hanja = InkUi.Label(slot.transform, "Hanja", chosen[i].Hanja.ToString(), 76, i < limit ? InkUi.Gold : InkUi.Blood, TextAnchor.MiddleCenter);
-                InkUi.Place(hanja.gameObject, 0, 0, 1, 1, 0, 22, 0, 0);
+                List<Morpheme> same = known.FindAll(each => Invention.IsSame(each, chosen[seat]));
+                TypeCase.Block(scroll, "Slot" + i, chosen[i].Hanja, true, x, y + 5f, hole, () => { chosen[seat] = same[(same.IndexOf(chosen[seat]) + 1) % same.Count]; Refresh(); }).enabled = same.Count > 1;
                 int share = own ? Invention.ShareAt(i, chosen.Count) : 100;
-                Text part = InkUi.Label(slot.transform, "Share", "힘 " + share + "%", 19, share > 100 ? InkUi.Jade : share < 100 ? InkUi.Blood : InkUi.Paper, TextAnchor.LowerCenter, true);
-                InkUi.Place(part.gameObject, 0, 0, 1, 1, 0, 10, 0, 0);
+                Text read = InkUi.Label(scroll, "Read", chosen[i].Korean + "  힘 " + share + "%" + (same.Count > 1 ? "  " + (same.IndexOf(chosen[i]) + 1) + "/" + same.Count : ""), 19, i >= limit ? InkUi.Blood : share > 100 ? InkUi.Moss : share < 100 ? InkUi.Crimson : InkUi.Black, TextAnchor.MiddleCenter, true).Fit(hole, 13);
+                InkUi.Pin(read.gameObject, 0f, 1f, x, y - hole, hole, 30, 0f, 1f);
             }
 
-            string shown = chosen.Count == 0 ? "글자 선택 — 최대 " + limit + "자, 갈래마다 한 글자" : Invention.NameOf(chosen, kind);
-            Text name = InkUi.Label(scroll, "Name", shown, chosen.Count == 0 ? 26 : 46, chosen.Count == 0 ? InkUi.Ash : InkUi.Black, TextAnchor.MiddleLeft, true);
-            InkUi.Pin(name.gameObject, 0f, 1f, 32, -294, 580, 58, 0f, 1f);
+            string shown = chosen.Count == 0 ? "" : Invention.NameOf(chosen, kind);
+            Text name = InkUi.Label(scroll, "Name", shown, 46, InkUi.Black, TextAnchor.MiddleLeft, true).Fit(580f);
+            InkUi.Pin(name.gameObject, 0f, 1f, 32, -324, 580, 58, 0f, 1f);
 
             if (art != null) ShowPower(art);
-            else
+            else if (chosen.Count > 0)
             {
-                Text about = InkUi.Label(scroll, "About", chosen.Count > 0 ? problem : "앞에 둔 글자일수록 짙고, 끝에 둔 글자일수록 옅다. 같은 글자도 차례가 다르면 다른 무공이다.", 23, InkUi.Ash, TextAnchor.UpperLeft);
-                InkUi.Place(about.gameObject, 0, 0, 1, 1, 34, 300, 30, 362);
+                Text about = InkUi.Label(scroll, "About", problem, 23, InkUi.Ash, TextAnchor.UpperLeft);
+                InkUi.Place(about.gameObject, 0, 0, 1, 1, 34, 110, 30, 390);
             }
-
-            ShowExamples();
 
             Button make = InkUi.Button(scroll, "Make", "창안 · " + Invention.Days + "일", 25, () =>
             {
@@ -191,53 +191,26 @@ namespace Jianghu.Unity.Game
         private void ShowPower(MartialArt art)
         {
             const float wide = 290f, tall = 50f;
-            float top = -356f;
+            float top = -386f;
             string from = !Invention.IsOwn(art) ? "옛 무공 복원   " + (art.IsWandererArt ? "강호" : art.School) : "";
             float x = 34f;
-            if (art.QiCost > 0) x = InkUi.Chip(scroll, "기력 " + art.QiCost, x, top, InkUi.Bronze, 30f);
-            if (from.Length > 0) InkUi.Chip(scroll, from, x, top, InkUi.Moss, 30f);
-            if (art.QiCost > 0 || from.Length > 0) top -= 40f;
+            Transform chips = InkUi.Pin(InkUi.Group(scroll, "Chips"), 0f, 1f, 0, top, 620, 30, 0f, 1f);
+            if (kind == ArtKind.Attack) x = InkUi.Chip(chips, "위력 " + PowerOf(art), x, 0, InkUi.Crimson, 30f);
+            if (art.QiCost > 0) x = InkUi.Chip(chips, "기력 " + art.QiCost, x, 0, InkUi.Bronze, 30f);
+            if (from.Length > 0) InkUi.Chip(chips, from, x, 0, InkUi.Moss, 30f);
+            if (x > 34f || from.Length > 0) top -= 40f;
             List<StatAxisValue> axes = ArtScale.Of(art);
             for (int i = 0; i < axes.Count && i < 6; i++)
             {
                 StatAxisValue axis = axes[i];
                 bool cost = axis.Name == "기력소모" == axis.IsGain;
                 float left = 34f + i % 2 * (wide + 18f), y = top - i / 2 * tall;
-                Text name = InkUi.Label(scroll, "Axis", axis.Name, 21, InkUi.Black, TextAnchor.MiddleLeft, true);
+                Text name = InkUi.Label(scroll, "Axis", axis.Name, 21, InkUi.Black, TextAnchor.MiddleLeft, true).Fit(160f);
                 InkUi.Pin(name.gameObject, 0f, 1f, left, y, 180, 30, 0f, 1f);
                 Text value = InkUi.Label(scroll, "Value", axis.Text, 23, cost ? InkUi.Crimson : InkUi.Moss, TextAnchor.MiddleRight, true);
                 InkUi.Pin(value.gameObject, 0f, 1f, left + wide - 130f, y, 122, 30, 0f, 1f);
                 Stripe.Draw(scroll, "Power " + axis.Name, left, y - 31f, wide, 11f, Mathf.Max(0.05f, (float)System.Math.Abs(axis.Value) / ArtScale.Most(kind, axis.Name)), 0f, cost ? new Color(0.68f, 0.2f, 0.16f, 0.85f) : InkUi.Moss, Color.clear);
             }
-        }
-
-        /// <summary>지금 습득한 구결로 되는 조합들. 누르면 그대로 놓인다 — 무엇이 되는지 몰라 헤매지 않게.</summary>
-        private void ShowExamples()
-        {
-            const int most = 6;
-            var examples = new List<IReadOnlyList<Morpheme>>();
-            foreach (MartialArt old in Invention.Revivable(App.State, kind)) if (examples.Count < 3) examples.Add(Invention.LettersOf(old));
-            foreach (Morpheme a in known) foreach (Morpheme b in known)
-            {
-                if (examples.Count >= most || a == b) continue;
-                var pair = new List<Morpheme> { a, b };
-                MartialArt made = Invention.Compose(App.State, pair, kind, weapon, out _);
-                if (made != null && App.State.Find(made.Name) == null && !examples.Exists(e => e.Count == 2 && Has(e, a) && Has(e, b))) examples.Add(pair);       // 차례만 다른 짝은 하나만. 뒤집기 단추가 있다
-            }
-            Text head = InkUi.Label(scroll, "ExampleHead", examples.Count > 0 ? "가능한 조합" : "가능한 조합 없음. " + Missing(), 23, InkUi.Bronze, TextAnchor.MiddleLeft, true);
-            InkUi.Pin(head.gameObject, 0f, 0f, 32, 236, 580, 34, 0f, 0f);
-            for (int i = 0; i < examples.Count; i++)
-            {
-                IReadOnlyList<Morpheme> pick = examples[i];
-                Button button = InkUi.Button(scroll, "Example" + i, Invention.NameOf(pick, kind), 22, () => { chosen.Clear(); chosen.AddRange(pick); Refresh(); });
-                InkUi.Pin(button.gameObject, 0f, 0f, 30 + i % 3 * 196, 176 - i / 3 * 56, 186, 50, 0f, 0f);
-            }
-        }
-
-        private static bool Has(IReadOnlyList<Morpheme> letters, Morpheme wanted)
-        {
-            foreach (Morpheme each in letters) if (each == wanted) return true;
-            return false;
         }
 
         private string Missing()

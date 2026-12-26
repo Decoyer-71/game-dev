@@ -119,6 +119,7 @@ namespace Jianghu.Unity.Game
             hero = new Side { Name = battle.Hero.Name, Ours = true, Actor = stage.Enter(app.HeroLook, place.x, true, place.y), MaxHealth = battle.Hero.Stats.MaxHealth, Weapon = WeaponOf(battle.Hero) };
             sides[battle.Hero.Name] = hero;
             WorldStage.Footing(hero.Actor.Home.y);
+            Reel.Rehearse(app.HeroSelf);          // 앞서 읽어 둔 것을 비우므로 동료를 세우기 전에 부른다
             Muster(allyLooks);
             Vector2[] spots = FoeSpots[Mathf.Min(battle.FoeCount, FoeSpots.Length) - 1];
             for (int i = 0; i < battle.FoeCount; i++)
@@ -136,7 +137,6 @@ namespace Jianghu.Unity.Game
             }
             tally = BattleTally.Build(Root);
             Score.Fight(sides.Keys, SchoolOf(battle));
-            Reel.Rehearse(app.HeroSelf);
             hud = new BattleHud(Root, battle, app.HeroFace, foeLooks, kind => wanted = kind, Finishers, allyLooks, index => wantedMate = index);
             Sync(true);
             Withdraw(present, here);
@@ -315,8 +315,8 @@ namespace Jianghu.Unity.Game
                 InkUi.Pin(name.gameObject, 0f, 0.5f, 44, 0, 150, 40, 0f, 0.5f);
                 Text uses = InkUi.Label(row.transform, "Uses", tally.Uses + "번", 23, InkUi.Faint, TextAnchor.MiddleRight);
                 InkUi.Pin(uses.gameObject, 0f, 0.5f, 190, 0, 64, 40, 0f, 0.5f);
-                Gauge bar = InkUi.Bar(row.transform, "Damage", InkUi.Gold);
-                InkUi.Pin(bar.gameObject, 0f, 0.5f, 272, 0, 150, 14, 0f, 0.5f);
+                Gauge bar = Relics.Vessel(row.transform, "Damage", VesselKind.Brush, InkUi.Gold, 154f, out _, 20f);
+                InkUi.Pin(bar.gameObject, 0f, 0.5f, 270, 0, 154, 20, 0f, 0.5f);
                 bar.Set(tally.Damage / (float)most, true);
                 Text damage = InkUi.Label(row.transform, "Sum", tally.Damage.ToString(), 24, InkUi.Paper, TextAnchor.MiddleLeft, true);
                 InkUi.Pin(damage.gameObject, 0f, 0.5f, 434, 0, 80, 40, 0f, 0.5f);
@@ -624,14 +624,14 @@ namespace Jianghu.Unity.Game
                     Reason(target.Actor.OverHead + Vector3.up * 1.05f, Why(ArtOf(strike.ArtName, sides[strike.ActorName]), target.Stance, strike.Note), 1.25f);
                 }
             }
-            else if (last && dull) Splash(target.Actor.OverHead + Vector3.up * 0.75f, "막힘", InkUi.Faint, 62f);
+            else if (last && dull && !dullHushed) Splash(target.Actor.OverHead + dullSpot, "막힘", InkUi.Faint, 62f);
             ShowHealth(target, healthLeft);
             Color blood = target.Ours ? new Color(1.1f, 0.24f, 0.2f) : Tone.Aura;
             if (touch != Touch.None) { if (!guarded && !blocked) Bite(target.Actor.Chest, right, last, heavy, blood); }
             else if (lastShare == 0 && !guarded)
                 Slash.Spray(target.Actor.Chest, last ? heavy ? 5 : 3 : 1, heavy && last ? 7f : 4.2f, heavy && last ? 0.075f : 0.045f,
                     blood, last ? 0.32f : 0.2f);
-            if (!(last && strong && !target.Ours)) Sound.Play(guarded || blocked ? "clang" : strike.Note != null && strike.Note.StartsWith("[파훼]") ? "parry" : heavy && last ? "hit_heavy" : last ? tempo.Hit : "hit", last ? 1f : 0.65f);
+            if (!(last && strong && !target.Ours)) Sound.Play(guarded || blocked ? "clang" : strike.Note != null && strike.Note.StartsWith("[파훼]") ? "parry" : heavy && last ? "hit_heavy" : last ? tempo.Hit : "hit", (last ? 1f : 0.65f) * (crowded ? 0.4f : 1f));
             App.Stage.Shake(last ? tempo.Shake + (heavy ? 0.05f : 0f) : 0.025f);
             if (last) App.Stage.Punch(tempo.Punch);
 

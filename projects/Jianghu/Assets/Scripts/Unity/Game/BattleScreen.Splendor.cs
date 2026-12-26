@@ -82,9 +82,7 @@ namespace Jianghu.Unity.Game
             if (breath != null) Object.Destroy(breath.gameObject);
 
             IReadOnlyList<CombatLogEntry> log = battle.UseFinisher(ArtKind.Attack);
-            var strikes = new List<CombatLogEntry>();
-            int told = 0;
-            while (told < log.Count && log[told].Kind == CombatLogKind.Action && log[told].ActorName == battle.Hero.Name && log[told].TargetName != battle.Hero.Name) strikes.Add(log[told++]);
+            List<CombatLogEntry> strikes = BlowsOf(log, battle.Hero.Name, out List<CombatLogEntry> rest);
             Vector3 mark = Vector3.right * 2f;
             if (strikes.Count > 0)
             {
@@ -201,10 +199,7 @@ namespace Jianghu.Unity.Game
             yield return Wait(0.38f);
             hero.Actor.Ease();
 
-            if (told >= log.Count) yield break;
-            var rest = new List<CombatLogEntry>();
-            for (int i = told; i < log.Count; i++) rest.Add(log[i]);
-            yield return Play(rest, PlainSize);
+            if (rest.Count > 0) yield return Play(rest, PlainSize);
         }
 
         /// <summary>앞 장면에서 남은 칼자국과 숫자를 걷는다. 얼굴 위에 걸리면 흠처럼 보인다.</summary>

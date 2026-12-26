@@ -75,7 +75,9 @@ namespace Jianghu.Unity.Game
                 float x = 540f;
                 x = InkUi.Chip(row.transform, "레벨 " + state.Level, x, 12f, InkUi.Gold, 32f);
                 x = InkUi.Chip(row.transform, state.Day + "일째", x, 12f, InkUi.Paper, 32f);
-                InkUi.Chip(row.transform, "은전 " + state.Silver, x, 12f, InkUi.Paper, 32f);
+                InkUi.Pin(Relics.Show(row.transform, "Coin", RelicKind.Coin, 0).gameObject, 0f, 0f, x + 8f, 11, 34, 34, 0f, 0f);
+                Text purse = InkUi.Label(row.transform, "Purse", state.Silver.ToString(), 25, InkUi.Gold, TextAnchor.MiddleLeft, true);
+                InkUi.Pin(purse.gameObject, 0f, 0f, x + 48f, 10, 120, 36, 0f, 0f);
                 Text when = InkUi.Label(row.transform, "When", JourneySlots.WhenOf(slot), 22, InkUi.Faint, TextAnchor.MiddleLeft);
                 InkUi.Pin(when.gameObject, 0f, 0f, 544, 49, 300, 36, 0f, 0f);
             }

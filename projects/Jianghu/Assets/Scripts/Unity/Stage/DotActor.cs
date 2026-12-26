@@ -59,16 +59,16 @@ namespace Jianghu.Unity.Stage
             }
         }
 
-        /// <summary>걸음 한 바퀴(두 발)에 드는 시간.</summary>
-        internal const float WalkSeconds = 0.72f;
+        /// <summary>걸음과 달리기 한 바퀴(두 발)에 드는 시간. 그림이 몇 장이든, 어느 쪽을 보든 누구나 같다.</summary>
+        internal const float WalkSeconds = 0.72f, RunSeconds = 0.46f;
 
-        /// <summary>걸음의 빠르기. 1 이 걷기, 2 안팎이 달리기다.</summary>
+        /// <summary>걸음의 빠르기. 달리는 동안에는 쓰지 않는다.</summary>
         public float Hurry { get; set; } = 1f;
 
-        /// <summary>달리는 한 바퀴(두 발)에 드는 시간.</summary>
-        private const float RunSeconds = 0.46f;
+        /// <summary>발을 구른 만큼(한 바퀴가 1). ⚠ 흐른 시간에 빠르기를 곱해 구하면 안 된다 — 빠르기가 조금만 바뀌어도 장이 껑충 뛰어 잔걸음이 된다.</summary>
+        internal float Stride { get; private set; }
 
-        /// <summary>달리는 중인가. 달리는 그림이 있는 사람만 바뀌고, 없으면 걸음을 재촉한다.</summary>
+        /// <summary>달리는 중인가. 달리는 그림이 없는 방향에서는 걷는 그림이 달리는 박자로 돈다.</summary>
         public bool Running { get; set; }
 
         /// <summary>쉬는 동작. 싸울 때는 겨눔, 이야기할 때는 서기.</summary>
@@ -292,6 +292,19 @@ namespace Jianghu.Unity.Stage
             playing = true;
         }
 
+        /// <summary>맞은 자세 그대로 굳고 몸을 감춘다. 그 자리는 <see cref="Glass"/> 가 덮는다.</summary>
+        internal MeshRenderer Freeze()
+        {
+            Play(DotMotion.Hurt, 0.4f);
+            clock = 0.12f;
+            flash = 0f;
+            Draw();
+            enabled = body.enabled = false;
+            return body;
+        }
+
+        internal void Thaw() => enabled = body.enabled = true;
+
         public void Flash(Color color, float strength = 1f)
         {
             flashColor = color;
@@ -374,6 +387,7 @@ namespace Jianghu.Unity.Stage
         private void Update()
         {
             clock += Time.deltaTime;
+            Stride = Mathf.Repeat(Stride + Time.deltaTime * (Running ? 1f / RunSeconds : Hurry / WalkSeconds), 1f);
             flash = Mathf.MoveTowards(flash, 0f, Time.deltaTime * 4f);
             if (ghostGap > 0f && (ghostAt -= Time.deltaTime) <= 0f)
             {
@@ -383,6 +397,9 @@ namespace Jianghu.Unity.Stage
             if (playing && clock >= motionLength * (landUntil > 0f ? landUntil : 1f)) { playing = false; clock = 0f; }
             Draw();
         }
+
+        /// <summary>지금 디딘 장. 몇 장으로 그렸든 두 발에 한 바퀴다.</summary>
+        internal int Beat(int frames) => (int)(Stride * frames) % frames;
 
         private void Draw()
         {
@@ -400,7 +417,7 @@ namespace Jianghu.Unity.Stage
             int frames = DotSheet.FramesOf(shown), frame = 0, sink = 0;
             if (playing && landUntil > 0f && shown == DotMotion.Leap) frame = DotActs.FrameAt(DotAct.Land, clock / motionLength) == 0 ? frames - 3 : frames - 1;      // 웅크려 떨어지다 땅을 짚는다
             else if (playing) frame = Mathf.Min(frames - 1, (int)(clock / Mathf.Max(0.01f, motionLength) * frames));
-            else if (walking) frame = (int)(clock * Hurry / WalkSeconds * frames) % frames;
+            else if (walking) frame = Beat(frames);
             else if (shown == DotMotion.Hurt) frame = frames - 1;
             else if (shown != DotMotion.Down)
             {
@@ -412,12 +429,12 @@ namespace Jianghu.Unity.Stage
             Texture2D way = !playing && !acting && held == null && toward != DotMotion.Walk && (walking || shown == DotMotion.Stand) ? DotSheet.Way(Look) : null;
             bool living = life != null && !playing && shown == DotMotion.Stand && way == null;
             Texture2D dash = Running && !playing && !acting && held == null && (Rest == DotMotion.Walk || afoot) ? DotSheet.Run(Look) : null;
-            if (dash != null && way != null && !DotSheet.RunsEveryWay(dash)) dash = null;      // 옆으로 달리는 그림뿐이면 앞뒤로는 걸음을 재촉한다
+            if (dash != null && way != null && !DotSheet.RunsEveryWay(dash)) dash = null;      // 옆으로 달리는 그림뿐이면 앞뒤로는 걷는 그림을 달리는 박자로 돌린다
             if (dash != null) way = null;
-            if (way != null) { stroll = null; frame = walking ? (int)(clock * Hurry / WalkSeconds * DotSheet.LifeFrames) % DotSheet.LifeFrames : StillFrame; }
+            if (way != null) { stroll = null; frame = walking ? Beat(DotSheet.LifeFrames) : StillFrame; }
             if (dash != null) stroll = null;
-            if (dash != null) frame = (int)(clock / RunSeconds * DotSheet.LifeFrames) % DotSheet.LifeFrames;
-            if (stroll != null) frame = afoot ? lifeFrame : (int)(clock * Hurry / WalkSeconds * DotSheet.LifeFrames) % DotSheet.LifeFrames;
+            if (dash != null) frame = Beat(DotSheet.LifeFrames);
+            if (stroll != null) frame = afoot ? lifeFrame : Beat(DotSheet.LifeFrames);
             if (living && lifeFrame > 0) sink = 0;      // 움직이는 동안에는 그림이 숨을 쉰다
             if (held != null || acting) sink = 0;
             Shape(shown == DotMotion.Kneel ? 0.27f : 0.37f, sink);

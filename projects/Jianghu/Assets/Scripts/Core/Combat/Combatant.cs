@@ -90,6 +90,7 @@ namespace Jianghu.Core.Combat
             Masteries = masteries ?? NoMastery;
             Lineage = lineage;
             Gift = gift ?? InnateGift.None;
+            if (loadout.Set != null) Gift = loadout.Set.Over(Gift);        // 구결 세트의 몫도 몸에 얹힌다
         }
 
         /// <summary>
@@ -499,7 +500,7 @@ namespace Jianghu.Core.Combat
                 //   선공에도 속도가 들어가므로 창은 두 축을 겸한다(2026-07-31 유형 재조정).
                 // ⚠ 프로토타입 단순화는 `Initiative` 와 같다 — 창 숙달자는 다른 무기를 들어도 받는다.
                 int spearSpeed = DisciplineCurve.SpeedBonus(Discipline.Spear, MasteryOf(Discipline.Spear));
-                return Stats.Agility + (int)Math.Round(Gift.Lift(bonus)) + spearSpeed;
+                return Stats.Agility + (int)Math.Round(Gift.Lift(bonus)) + spearSpeed + (Loadout.Set?.Speed ?? 0);
             }
         }
 

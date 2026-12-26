@@ -124,7 +124,7 @@ GPT 는 **동작마다 그림 한 장**을 낸다. Claude 가 `AgentScripts/dots
 ### 2-1. 절초의 몸짓과 얼굴
 
 - **몸짓** — `ArtDrafts/raw/splendor/<주인공>/{rise,air,dive,dash,spin,land,gather,final}.png` → `pack_dots.py acts <폴더> Resources/Dots/Acts/<시트> <싸움 시트>` → `give_relief.py Acts/<시트>`. 한 줄에 다섯 사람이고 **첫 사람은 늘 「겨눔」**(크기를 재는 자, 버린다). 띄우는 것은 게임이 하므로 공중 동작도 바닥선 바로 위에 그린다. 줄 순서와 장마다 머무는 시간은 `DotActs.cs`
-- **컷신 영상** — Kling 4.5 로 뽑은 영상을 `AgentScripts/dots/film_sheet.py <종류> <영상.mp4> Resources/Cutin/<이름>.png` 가 도트 그림책으로 굽는다. 초당 24장이고 규격은 `Stage/Reel.cs` 와 같아야 한다. 원본은 `ArtDrafts/raw/cutin/video/`(커밋 안 함). 은휴의 `seat` 를 다시 구웠으면 `mend_guard.py` 로 코등이를 자루에 되돌린다
+- **컷신 영상** — Kling 4.5 로 뽑은 영상을 `AgentScripts/dots/film_sheet.py <종류> <영상.mp4> Resources/Cutin/<이름>.png` 가 도트 그림책으로 굽는다. 초당 24장이고 규격은 `Stage/Reel.cs` 와 같아야 한다. 원본은 `ArtDrafts/raw/cutin/video/`(커밋 안 함). 은휴의 `seat` 를 다시 구웠으면 `mend_guard.py` 로 코등이를 자루에 되돌린다. `sheathe` 를 다시 구웠으면 `mend_blade.py` 로 칼날을 코등이까지 잇는다(한 번만 돌린다)
 
 | 종류 | 칸 | 가로×세로 | 파일 | 바탕 |
 |---|---|---|---|---|
@@ -134,6 +134,8 @@ GPT 는 **동작마다 그림 한 장**을 낸다. Claude 가 `AgentScripts/dots
 | `draw` 제 눈으로 본 손 | 480×162 | 8×9 | `주인공_draw_film` | 초록을 뺀다. 위 40% 를 자른다 |
 | `seat` 앉은 전신 | 480×270 | 8×11 | `제천주인공_seat_film` | 초록을 뺀다 |
 | `arc` 넓게 베는 전신 | 640×360 | 6×11 | `제천주인공_arc_film` · `_sheathe_film` | 초록을 뺀다 |
+| `mate` 동료의 절대비기 | 640×360 | 6×11 | `하연_mate_film` · `마운희_mate_film` | 초록을 빼고 테두리에 밴 초록을 가라앉힌다. 색을 묶지 않는다(칼날 · 수실 같은 가는 빛깔이 옷에 먹힌다). 3초 영상의 뒤쪽 66장을 쓴다. 때와 빛깔은 `Cutin/동료.txt` 한 줄 |
+| `tall` 치켜들거나 길게 뻗는 동료 | 512×480 | 8×8 | `단목비_mate_film` · `열아홉_mate_film` | `mate` 와 같되 영상 두 편을 이어 64장으로 만든다. 구운 뒤 `mend_sash.py <이름>` 을 **한 번만** 돌려 띠에 밴 초록을 걷는다. 헛칼 · 유리 · 발자국 같은 낱말은 `Cutin/동료.txt` 머리글에 있다 |
 
 **큰 도트의 비율은 6~6.5등신이다**(2026-12-25 사용자가 8등신으로 그린 동료 넷을 돌려보냈다 — *"지금 이게 사람 비율이라 생각하는거야?"*). **그림체의 본보기는 은휴 `wide_ready` 와 서리 `mates/서리/ready` 다** — 가는 도트, 색이 든 옅은 선, 눌린 색, 한쪽에서만 오는 테두리 빛, 애니메이션 풍 얼굴. 굵은 검은 선과 원색은 쓰지 않는다. 작은 도트의 3.5등신도, 애니메이션 풍 원화의 7.5~8등신도 아니다.
 - 본보기는 도경 `back_ready` · 은휴 `wide_ready` · 위지헌 `front_ready` 다. 맡길 때 꼭 붙이고, 다 되면 **같은 키로 나란히 놓고 본 뒤에** 보여 준다
@@ -355,6 +357,8 @@ $B -b ArtDrafts/models/inn.blend -P AgentScripts/blender/look.py -- <그림.png>
 ## 6. UI
 
 ⭐ **판과 단추는 네모 틀이 아니라 칼로 벤 조각이다**(`Shard.cs`, 2026-12-24 — 페르소나 5 의 벤 조각을 먹으로 옮겼다). 쓰임새는 `Cut` 이 정하고, 고른 것은 주인공의 빛깔(정파 푸름 · 사파 주황 · 마교 핏빛)로 바뀌어 흔들린다. 새 화면도 네모 `Image` 대신 이것을 쓴다. 왼쪽 위 아이콘에는 `Tooltip` 으로 이름을 단다.
+
+⭐ **양과 단계를 보일 때는 막대와 숫자를 그리기 전에 `Relics.cs` 의 물건에서 고른다**(2026-12-26). 판과 단추의 벤 조각은 그대로 두고 그 안의 계기만 물건으로 바꾼다. 그림은 GPT 가 그린 판 셋(`ArtDrafts/raw/ui/relic_a · b · c.png`)을 `python AgentScripts/dots/cut_relics.py` 가 `Resources/Ui/Relic/` 로 자른다. 자홍으로 칠한 자리는 속이 비고, 그 속은 `Ui/Vessel.shader` 가 출렁이는 기운으로 채운다. 화풍은 `Ui/bloom.png`(진한 갈색 윤곽 · 금빛과 상앗빛 · 평평한 두세 단 음영)이다.
 
 `Assets/Scripts/Unity/Game/InkUi.cs` 가 색 · 판 · 단추 · 막대 · 글씨의 한 벌이다. **여기를 고치면 모든 화면이 함께 바뀐다.** 그림 틀(9조각)을 쓰려면 `Assets/Resources/Ui` 에 둔다. 기준 해상도 1600×900. 틀 없는 단추는 `InkButton.Wash()` — `Ui/Wash.png` 먹 번짐 위에 얹히고, 고르면 `Ui/WashLine.png` 금빛 붓금이 밑에 그어진다(둘 다 `AgentScripts/ui/ink_frames.py brush()`). 짧은 낱말은 `InkUi.Chip` 패로 늘어놓는다.
 화면: 표지 · 머무는 곳 · 지도 · 무공 · 대화 · 전투 · 살초 · 결말 (`Assets/Scripts/Unity/Game/*.cs`)

@@ -456,7 +456,7 @@ namespace Jianghu.Tests.Journey
 
         /// <summary>지기가 되어 말을 걸면 저마다 따라나서는 자리가 열리고, 끝까지 들으면 곁에 선다. 벗이거나 레벨이 모자라면 아직 열리지 않는다.</summary>
         [Test]
-        public void 지기가_되면_어느_동료든_청해서_함께_걷는다([Values("정파", "사파", "마교", "제천성")] string side)
+        public void 지기가_되면_길이_있는_사람은_따라나서고_없는_사람은_벗으로_남는다([Values("정파", "사파", "마교", "제천성")] string side)
         {
             StoryLibrary library = StoryContentTests.Load();
             foreach (Companion who in library.Companions)
@@ -474,22 +474,117 @@ namespace Jianghu.Tests.Journey
                 foreach (StoryScene scene in library.Scenes) if (scene.Name == who.Name + " · 함께 걷기" || scene.Name == who.Name + "의 시험") asking = scene;
                 Assert.IsFalse(who.IsRipe(state));
                 Assert.IsFalse(asking.Condition.IsMet(state), who.Name + " 이 벗일 때부터 따라나선다");
+                CompanionWay way = library.WayOf(who, state);
                 state.SetMark(Bond.MarkOf(who.Name), 12);
+                if (way == null)
+                {
+                    Assert.IsFalse(who.IsRipe(state));
+                    Assert.IsFalse(asking.Condition.IsMet(state), side + " · " + who.Name + " 은 길이 없는데 따라나선다");
+                    Tell(library, state, who);
+                    Assert.IsFalse(who.IsWith(state), side + " · " + who.Name);
+                    Assert.AreEqual(1, state.MarkOf(who.Name.Replace(" ", "") + "_벗"), side + " · " + who.Name + " 이 까닭을 말하지 않는다");
+                    continue;
+                }
+                if (way.Kind == WayKind.Story)
+                {
+                    Assert.IsFalse(who.IsRipe(state));
+                    Assert.IsFalse(asking.Condition.IsMet(state), side + " · " + who.Name + " 이 사연도 없이 따라나선다");
+                    Tell(library, state, who);
+                    Assert.IsFalse(who.IsWith(state));
+                    Assert.AreEqual(1, state.MarkOf(CompanionWay.StoryMark(who.Name)), side + " · " + who.Name + " 의 사연이 열리지 않는다");
+                }
                 Assert.IsTrue(who.IsRipe(state));
                 Assert.IsTrue(asking.Condition.IsMet(state), who.Name + " 의 영입 줄과 장면의 조건이 다르다");
                 JourneyState novice = Playthrough.Begin(library, side, 5u);
                 foreach (string mark in new[] { Bond.MarkOf(who.Name), "둘째수_전함", "노_전함", "부목_전함" }) novice.SetMark(mark, 12);
                 Assert.IsFalse(who.IsRipe(novice));
                 Assert.IsFalse(asking.Condition.IsMet(novice), who.Name + " 이 1장 처음부터 따라나선다");
-                foreach (Passerby each in library.Folk)
-                {
-                    if (library.CompanionOf(each) != who || who.IsWith(state)) continue;
-                    state.Place = each.PlaceName;
-                    if (!library.FolkAt(state).Contains(each)) continue;
-                    foreach (StoryScene topic in library.TopicsOf(each, state))
-                        for (uint seed = 1; seed <= 12 && !who.IsWith(state); seed++) Playthrough.For(state).Tell(library, topic, new Jianghu.Core.Rng.XorShiftRandom(seed));
-                }
+                Tell(library, state, who);
                 Assert.IsTrue(who.IsWith(state), side + " · " + who.Name);
+            }
+        }
+
+        /// <summary>그 사람이 서 있는 자리를 돌며 꺼내는 말을 모두 듣는다. 따라나설 때까지.</summary>
+        private static void Tell(StoryLibrary library, JourneyState state, Companion who)
+        {
+            foreach (Passerby each in library.Folk)
+            {
+                if (library.CompanionOf(each) != who || who.IsWith(state)) continue;
+                state.Place = each.PlaceName;
+                if (!library.FolkAt(state).Contains(each)) continue;
+                foreach (StoryScene topic in library.TopicsOf(each, state))
+                    for (uint seed = 1; seed <= 12 && !who.IsWith(state); seed++) Playthrough.For(state).Tell(library, topic, new Jianghu.Core.Rng.XorShiftRandom(seed));
+            }
+        }
+
+        /// <summary>누구도 모두를 얻지는 못한다. 대신 저마다 고를 만큼은 있고, 모든 동료와 세트는 적어도 한 주인공이 얻는다.</summary>
+        [Test]
+        public void 주인공마다_데려갈_수_있는_사람이_다르다()
+        {
+            StoryLibrary library = StoryContentTests.Load();
+            var asked = new List<Companion>();
+            foreach (Companion who in library.Companions) if (!who.ByStory) asked.Add(who);
+            var taken = new HashSet<string>();
+            var traits = new HashSet<string>();
+            foreach (Protagonist hero in library.Heroes)
+            {
+                JourneyState state = Playthrough.Begin(library, hero.Background, 5u);
+                int all = 0, early = 0;
+                foreach (Companion who in asked)
+                {
+                    CompanionWay way = library.WayOf(who, state);
+                    if (way == null) continue;
+                    all++; taken.Add(who.Name);
+                    if (who.RecruitHero <= 14) early++;
+                    Assert.IsTrue(traits.Add(way.Trait.Name), way.Trait.Name + " 이 겹친다");
+                    if (way.Kind == WayKind.School) Assert.IsTrue(new List<string>(hero.Schools).Contains(who.School), hero.Name + " · " + who.Name + " 은 동문이 아니다");
+                }
+                TestContext.WriteLine(hero.Name + " " + all + "명 · 레벨 14 까지 " + early);
+                Assert.That(all, Is.InRange(9, asked.Count - 3), hero.Name);
+                Assert.GreaterOrEqual(early, 2, hero.Name + " 은 셋이 나서는 첫 싸움 전에 둘을 못 얻는다");
+            }
+            foreach (Companion who in asked) Assert.IsTrue(taken.Contains(who.Name), who.Name + " 은 아무도 데려가지 못한다");
+        }
+
+        /// <summary>같은 사람도 누구를 따라나섰는가에 따라 특성이 다르고, 그 특성은 개화 전부터 몸에 실린다.</summary>
+        [Test]
+        public void 따라나선_길의_특성이_몸에_실린다()
+        {
+            StoryLibrary library = StoryContentTests.Load();
+            foreach (CompanionWay way in library.Ways)
+            {
+                JourneyState state = Playthrough.Begin(library, way.Background, 5u);
+                Companion who = library.CompanionOf(way.Mate);
+                JourneyState body = who.BodyIn(state);
+                Assert.AreEqual(way.Trait.Name, body.Growth.Traits[body.Growth.Traits.Count - 1].Name);
+                Assert.IsTrue(new List<Trait>(body.Traits).Exists(t => t.Name == way.Trait.Name));
+                Assert.IsFalse(new List<Trait>(who.Growth.Traits).Exists(t => t.Name == way.Trait.Name), "타고난 결이 물들었다");
+                foreach ((BloomStat stat, int amount) in way.Gives) Assert.GreaterOrEqual(body.Blooms[stat], amount, way.Mate + " · " + way.Trait.Name);
+            }
+        }
+
+        /// <summary>함께 서면 켜지는 세트마다 그 둘을 모두 얻는 주인공이 있다.</summary>
+        [Test]
+        public void 세트마다_모을_수_있는_주인공이_있다()
+        {
+            StoryLibrary library = StoryContentTests.Load();
+            foreach (FormationSet set in library.Sets)
+            {
+                bool any = false;
+                foreach (Protagonist hero in library.Heroes)
+                {
+                    JourneyState state = Playthrough.Begin(library, hero.Background, 5u);
+                    bool whole = true;
+                    foreach (FormationSet.Seat seat in set.Seats)
+                    {
+                        string name = seat.Who;
+                        Companion who = library.CompanionOf(name);
+                        if (who == null) { foreach (Protagonist each in library.Heroes) if (each.Name == name && each != hero) whole = false; }
+                        else if (!who.ByStory && library.WayOf(who, state) == null) whole = false;
+                    }
+                    any |= whole;
+                }
+                Assert.IsTrue(any, set.Name + " 은 아무도 켜지 못한다");
             }
         }
 

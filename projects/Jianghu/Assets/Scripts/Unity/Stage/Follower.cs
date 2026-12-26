@@ -11,12 +11,12 @@ namespace Jianghu.Unity.Stage
         /// <summary>이보다 빨리 따라갈 때는 달린다(m/초). 두 값이 달라야 걸음과 달리기가 깜빡이지 않는다.</summary>
         private const float RunAbove = 6.4f, WalkBelow = 5.6f;
 
-        /// <summary>걸음 한 바퀴에 나아가는 거리(m). 주인공의 걸음(초속 5m)과 같다.</summary>
-        private const float Stride = 3.6f;
+        /// <summary>주인공이 걷는 빠르기(m/초). 이보다 느리게 다가설 때만 발도 천천히 옮긴다. 더 빨라도 발은 주인공과 같은 박자로 구른다.</summary>
+        private const float Even = 5f;
 
         private DotActor body;
         private Transform hero;
-        private float gap, clock, pace;
+        private float gap, pace;
         private readonly List<Vector3> trail = new List<Vector3>();
 
         /// <param name="gap">주인공과 두는 간격(m, 자취의 길이로 잰다).</param>
@@ -39,7 +39,7 @@ namespace Jianghu.Unity.Stage
             float step = Mathf.Min((left - gap) * Hurry, TopSpeed) * Time.deltaTime;
             if (step < 0.004f)
             {
-                clock = pace = 0f;
+                pace = 0f;
                 body.Running = false;
                 body.Hurry = 1f;
                 body.Pose(false, 0);
@@ -50,8 +50,7 @@ namespace Jianghu.Unity.Stage
 
             pace = Mathf.Lerp(pace, step / Time.deltaTime, 1f - Mathf.Exp(-10f * Time.deltaTime));
             body.Running = pace > (body.Running ? WalkBelow : RunAbove);
-            body.Hurry = Mathf.Clamp(pace / Stride * DotActor.WalkSeconds, 0.7f, 2f);
-            clock += Time.deltaTime * body.Hurry;
+            body.Hurry = Mathf.Clamp(pace / Even, 0.7f, 1f);
             Vector3 before = transform.position;
             while (step > 0f)
             {
@@ -64,7 +63,7 @@ namespace Jianghu.Unity.Stage
             Vector3 moved = transform.position - before;
             if (Mathf.Abs(moved.z) > Mathf.Abs(moved.x) * 1.2f) body.Turn(new Vector2(0f, moved.z));
             else if (Mathf.Abs(moved.x) > 0.002f) body.Face(moved.x > 0f);
-            body.Pose(true, (int)(clock / DotActor.WalkSeconds * DotSheet.LifeFrames) % DotSheet.LifeFrames);
+            body.Pose(true, body.Beat(DotSheet.LifeFrames));
         }
     }
 }

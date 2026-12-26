@@ -24,7 +24,7 @@ namespace Jianghu.Core.Journey
     /// 사이를 쌓을 수 있는 사람 하나. 거리에서는 때에 따라 다른 덩어리(<see cref="Passerby"/>)로 나오지만 여기서는 하나다.
     /// <code>
     /// 정보: [조건] 초면|안면|벗|지기 / 글
-    /// 보상: 안면|벗|지기 / 은전 8, 탁주 1 / 건네며 하는 말
+    /// 보상: 안면|벗|지기 / 만상령 2, 은전 20 / 건네며 하는 말
     /// 배경: 사파                 그 주인공만 만날 수 있는 사람
     /// </code>
     /// </summary>
@@ -71,6 +71,14 @@ namespace Jianghu.Core.Journey
 
         public bool HasTaken(JourneyState state, BondGift gift) => state.MarkOf(GivenMark(gift.Level)) != 0;
 
+        /// <summary>보상에 만상령이 없던 때에 받아 간 단계인가. 그때는 기억에 1 을, 지금은 2 를 적는다.</summary>
+        internal bool IsShort(JourneyState state, BondGift gift) => state.MarkOf(GivenMark(gift.Level)) == 1;
+
+        internal void SettleShort(JourneyState state)
+        {
+            foreach (BondGift gift in gifts) if (IsShort(state, gift)) state.SetMark(GivenMark(gift.Level), 2);
+        }
+
         /// <summary>사이는 닿았는데 아직 건네받지 않은 것. 없으면 null.</summary>
         public BondGift NextGift(JourneyState state) => IsMet(state) ? gifts.Find(g => g.Level <= Bond.Level(state, Name) && !HasTaken(state, g)) : null;
 
@@ -79,7 +87,7 @@ namespace Jianghu.Core.Journey
         {
             if (HasTaken(state, gift)) throw new InvalidOperationException("이미 받았다: " + Name + " " + gift.Level);
             if (gift.Level > Bond.Level(state, Name)) throw new InvalidOperationException("아직 그런 사이가 아니다: " + Name);
-            state.SetMark(GivenMark(gift.Level), 1);
+            state.SetMark(GivenMark(gift.Level), 2);
             var lines = new List<string>();
             foreach (Boon boon in gift.Boons) if (boon.Kind != BoonKind.Mate) lines.Add(boon.Give(state));
             return lines;

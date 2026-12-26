@@ -12,7 +12,7 @@ namespace Jianghu.Unity.Game
     /// </summary>
     internal sealed class MateStrip : MonoBehaviour
     {
-        private const float Wide = 252f, Tall = 78f, Gap = 10f, Small = 50f;
+        private const float Wide = QuestStrip.Wide, Tall = 78f, Gap = 10f, Small = 50f;
 
         /// <summary>쉬는 사람의 얼굴이 한 줄에 서는 수. 넘치면 남은 수를 적는다.</summary>
         private const int Resting = 4;
@@ -23,13 +23,28 @@ namespace Jianghu.Unity.Game
         public static MateStrip Build(Transform hud, GameApp app, Action<Companion> onOpen)
         {
             GameObject go = InkUi.Group(hud, "Mates");
-            InkUi.Pin(go, 1f, 1f, -14, -82, Wide, 400, 1f, 1f);
+            InkUi.Pin(go, 1f, 1f, -14, -14, Wide, 400, 1f, 1f);
             var strip = go.AddComponent<MateStrip>();
             strip.app = app;
             strip.open = onOpen;
             strip.Draw();
             return strip;
         }
+
+        /// <summary>위에 선 임무 띠의 높이만큼 내려선다.</summary>
+        public void Below(float taken)
+        {
+            above = taken;
+            ((RectTransform)transform).anchoredPosition = new Vector2(-14f, -14f - taken);
+        }
+
+        private float above, mine;
+
+        /// <summary>동료의 패가 차지한 높이.</summary>
+        public float Mine => mine;
+
+        /// <summary>오른쪽 띠 둘이 화면 위에서부터 차지한 높이.</summary>
+        public float Bottom => above + mine;
 
         /// <summary>딸린 화면을 닫고 돌아올 때마다 다시 그린다.</summary>
         private void OnEnable()
@@ -43,6 +58,7 @@ namespace Jianghu.Unity.Game
             List<Companion> party = app.Library.Party(app.State), rest = app.Library.Following(app.State).FindAll(c => !party.Contains(c));
             float y = 0f;
             foreach (Companion who in party) { Card(who, y); y -= Tall + Gap; }
+            mine = -y + (rest.Count > 0 ? Small : 0f);
             for (int i = 0; i < rest.Count && i < Resting; i++)
             {
                 Companion who = rest[i];
@@ -70,16 +86,17 @@ namespace Jianghu.Unity.Game
             Gem.Set(card.transform, "Face", who.Look, who.Name, 72f, InkUi.Gold, 46f, Tall * 0.5f);
             Text name = InkUi.Label(card.transform, "Name", who.Name, 23, InkUi.Paper, TextAnchor.MiddleLeft, true);
             name.horizontalOverflow = HorizontalWrapMode.Overflow;
-            InkUi.Pin(name.gameObject, 0f, 1f, 92, -8, 90, 30, 0f, 1f);
+            InkUi.Pin(name.gameObject, 0f, 1f, 92, -8, 76, 30, 0f, 1f);
             Text level = InkUi.Label(card.transform, "Level", "레벨 " + body.Level, 18, InkUi.Faint, TextAnchor.MiddleRight, true);
-            InkUi.Pin(level.gameObject, 1f, 1f, -22, -10, 80, 28, 1f, 1f);
-            Gauge vigor = InkUi.Bar(card.transform, "Vigor", VigorColor(body));
-            InkUi.Pin(vigor.gameObject, 0f, 0f, 90, 20, 74, 13, 0f, 0f);
+            InkUi.Pin(level.gameObject, 1f, 1f, -22, -9, 64, 28, 1f, 1f);
+            // 아랫줄은 용머리 대롱이 다 쓴다. 좁으면 용머리가 뭉개진다
+            Gauge vigor = Relics.Vessel(card.transform, "Vigor", VesselKind.DragonShort, VigorColor(body), 206f, out float thick);
+            InkUi.Pin(vigor.gameObject, 0f, 0f, 84, 8, 206, thick, 0f, 0f);
             vigor.Set(body.Vigor / 100f, true);
             RawImage heart = InkUi.Icon(card.transform, Glyph.Bond);
-            InkUi.Pin(heart.gameObject, 0f, 0f, 168, 12, 30, 30, 0f, 0f);
+            InkUi.Pin(heart.gameObject, 0f, 1f, 170, -8, 30, 30, 0f, 1f);
             Text bond = InkUi.Label(card.transform, "Bond", Bond.Score(app.State, who.Name).ToString(), 21, InkUi.Gold, TextAnchor.MiddleLeft, true);
-            InkUi.Pin(bond.gameObject, 0f, 0f, 200, 12, 40, 30, 0f, 0f);
+            InkUi.Pin(bond.gameObject, 0f, 1f, 202, -8, 40, 30, 0f, 1f);
         }
 
         /// <summary>성하면 푸르고, 지치거나 내상이 깊으면 붉다.</summary>

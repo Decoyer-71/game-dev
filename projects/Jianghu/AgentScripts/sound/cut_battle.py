@@ -125,6 +125,11 @@ SHOTS = {
                                        cut("campfire", 42.56, 0.6, gain=-14, at=0.10, low=800, hard=8, fade=0.6, wide=1.0)]),
     "element_ice": (-14.0, 0.5, -28, [cut("ice_snap", 0.605, 0.25, low=350, hard=5, fade=0.12), cut("freeze", 0.110, 0.95, gain=-2, low=250, hard=4, fade=0.5), cut("ice_crush", 0.440, 0.8, gain=-6, at=0.05, speed=1.15, low=1200, hard=5, fade=0.6, wide=1.0),
                                       cut("glass", 1.1, 0.9, gain=-6, at=0.10, speed=1.45, low=1800, fade=0.6, wide=1.0)]),
+    # 유리처럼 굳은 몸에 금이 간다 · 한꺼번에 깨진다(단목비의 절초)
+    "glass_crack": (-14.0, 0.5, -30, [cut("ice_snap", 0.605, 0.25, gain=0, speed=1.25, low=500, hard=6, fade=0.12), cut("ice_split", 0.32, 0.7, gain=-3, at=0.02, speed=1.35, low=900, hard=5, fade=0.45, wide=0.7),
+                                      cut("glass", 1.1, 0.5, gain=-10, at=0.03, speed=1.7, low=2200, fade=0.35, wide=1.0)]),
+    "glass_burst": (-9.4, 0.65, -26, [cut("cracker", 0.083, 0.12, gain=-1, low=1000, fade=0.08), cut("ice_crush", 0.440, 0.8, gain=0, low=700, hard=6, fade=0.5, wide=0.5), cut("boom_b", 0.262, 1.9, gain=0, at=0.01, low=34, fade=1.2),
+                                      cut("blast", 0.02, 0.8, gain=-4, at=0.01, speed=0.9, low=250, hard=5, fade=0.5, wide=0.5), cut("glass", 1.1, 1.0, gain=-1, at=0.03, speed=1.15, low=1500, fade=0.7, wide=1.0), cut("glass", 1.1, 0.9, gain=-7, at=0.22, speed=1.6, low=2200, fade=0.7, wide=1.0)]),
     "element_thunder": (-13.5, 0.5, -28, [cut("cracker", 0.083, 0.12, low=1200, fade=0.08), cut("clap", 3.330, 0.45, gain=0, speed=1.15, low=400, hard=8, fade=0.3, wide=0.4), cut("spark", 0.030, 1.1, gain=-2, speed=1.2, low=500, hard=6, fade=0.7, wide=0.7),
                                           cut("clap", 3.740, 0.5, gain=-8, at=0.16, speed=1.3, low=700, hard=6, fade=0.4, wide=1.0)]),
     "element_poison": (-15.0, 0.5, -30, [cut("liquid", 0.140, 0.6, speed=0.75, low=130, hard=4, fade=0.35), cut("bubbles", 0.0, 0.85, gain=-4, at=0.08, speed=0.62, low=150, high=3500, fade=0.3, wide=0.7),

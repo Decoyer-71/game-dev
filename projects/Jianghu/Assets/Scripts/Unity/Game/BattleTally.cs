@@ -48,8 +48,8 @@ namespace Jianghu.Unity.Game
             InkUi.Pin(foeName.gameObject, 0f, 1f, 98, -4, 500, 38, 0f, 1f);
             foeHealth = InkUi.Label(foe.transform, "Rest", "", 24, InkUi.Paper, TextAnchor.LowerRight, true).Outlined();
             InkUi.Pin(foeHealth.gameObject, 1f, 1f, -6, -4, 220, 38, 1f, 1f);
-            gauge = InkUi.Bar(foe.transform, "Long", InkUi.Blood);
-            InkUi.Pin(gauge.gameObject, 0f, 0f, 94, 8, 764, 30, 0f, 0f);
+            gauge = Relics.Vessel(foe.transform, "Long", VesselKind.Brush, InkUi.Blood, 772f, out _, 42f);
+            InkUi.Pin(gauge.gameObject, 0f, 0f, 90, 0, 772, 42, 0f, 0f);
 
             GameObject right = InkUi.Group(transform, "Chain");
             chainGroup = right.AddComponent<CanvasGroup>();

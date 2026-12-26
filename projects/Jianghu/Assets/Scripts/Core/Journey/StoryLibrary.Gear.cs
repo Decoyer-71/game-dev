@@ -78,11 +78,10 @@ namespace Jianghu.Core.Journey
 
         internal void ClearDepth(JourneyState state, FoeTemplate boss, int depth) => state.SetMark(DepthMark(boss.Name), Math.Max(depth, state.MarkOf(DepthMark(boss.Name))));
 
-        /// <summary>만상비 앞에 선다. 하루가 가고, 그 층의 그림자와 겨룬다.</summary>
+        /// <summary>만상비 앞에 선다. 만상령 하나를 끼우고 그 층의 그림자와 겨룬다. 날은 가지 않는다.</summary>
         public StoryRunner FaceEcho(JourneyState state, FoeTemplate boss, int depth)
         {
             if (depth < 1 || depth > OpenDepth(state, boss)) throw new ArgumentOutOfRangeException(nameof(depth));
-            state.PassDays(1);
             return new StoryRunner(this, state, SceneOf(EchoScene), r => r.StartEcho(boss, depth, EchoWon, EchoLost));
         }
     }

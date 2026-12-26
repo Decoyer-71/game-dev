@@ -105,14 +105,16 @@ namespace Jianghu.Unity.Game
             RawImage face = InkUi.Picture(hole.transform, "Face", Jianghu.Unity.Stage.DotSheet.LoadPortrait(App.HeroFace));
             if (face.texture is Texture2D bust) face.uvRect = BattleTally.FaceOf(bust);          // 머리끝부터 턱까지 다 들어오게
             InkUi.Pin(face.gameObject, 0.5f, 0.5f, 0, 0, 50, 50);
-            hero.anchoredPosition = shown.At(here.Longitude, here.Latitude) + Vector2.up * Rise;
+            hero.anchoredPosition = shown.At(here.Longitude, here.Latitude) + new Vector2(Aside, Rise);
             hero.gameObject.SetActive(here.Longitude >= shown.West && here.Longitude <= shown.East);
         }
 
         /// <summary>지도에서 주인공이 선 곳 — 구역에 있으면 그 고을, 길 위면 길 한가운데.</summary>
         private Place Standing => App.Library.TownOf(App.State.Place);
 
-        /// <summary>핀 끝이 표식의 지붕에 닿는 높이.</summary>
+        /// <summary>깃대 끝이 표식의 지붕에 닿는 높이.</summary>
+        /// <summary>깃발은 성 왼쪽 땅에 꽂는다. 한가운데에 꽂으면 바로 위 고을의 그림을 가린다.</summary>
+        private const float Aside = -44f;
         private float Rise => wide ? 12f : 30f;
 
         // ─────────────── 쪽지 ───────────────
@@ -299,7 +301,7 @@ namespace Jianghu.Unity.Game
             for (float t = 0f; t < seconds; t += Time.deltaTime)
             {
                 float hop = Mathf.Abs(Mathf.Sin(t * 9f)) * 6f;
-                hero.anchoredPosition = Along(from, to, Mathf.SmoothStep(0f, 1f, t / seconds)) + new Vector2(0f, Rise + hop);
+                hero.anchoredPosition = Along(from, to, Mathf.SmoothStep(0f, 1f, t / seconds)) + new Vector2(Aside, Rise + hop);
                 yield return null;
             }
             yield return App.Cover();

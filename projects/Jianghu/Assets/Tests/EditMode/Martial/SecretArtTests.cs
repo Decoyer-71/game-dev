@@ -188,8 +188,8 @@ namespace Jianghu.Tests.Martial
                     state.PassDays(40);
                     Assert.IsTrue(door.Condition.IsMet(state), art.Name + " · " + side);
                     int with = 0;
-                    foreach (Companion who in library.Companions) if (who.BodyIn(state).Find(art.Name) != null) { with++; Assert.AreEqual(art.School, who.School); }
-                    Assert.AreEqual(1, with, art.Name + " 를 아는 동료");
+                    foreach (Companion who in library.Companions) if (MateUltimate.Of(who) == art) { with++; Assert.IsNull(who.BodyIn(state).Find(art.Name), who.Name + " 이 처음부터 비기를 안다"); }
+                    Assert.AreEqual(1, with, art.Name + " 를 이을 동료");
                 }
             }
             Assert.AreEqual(5, trials);

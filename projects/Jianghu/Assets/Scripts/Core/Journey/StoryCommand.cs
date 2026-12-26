@@ -52,7 +52,7 @@ namespace Jianghu.Core.Journey
             Make("은전", (r, a) => Pay(r, int.Parse(a[1])), Arg.Number),
             Make("경험", (r, a) => r.EarnExp(int.Parse(a[1])), Arg.Number),
             Make("단전", (r, a) => Deepen(r, a[1], int.Parse(a[2])), Arg.Dantian, Arg.Number),
-            Make("일감끝", (r, a) => { int more = r.Library.Settle(r.State, a[1]); if (more > 0) r.Notify("고을의 명성 덕에 은전 +" + more); }, Arg.Wild),
+            Make("일감끝", (r, a) => { int keys = r.State.CountOf(r.Library.EchoKey), more = r.Library.Settle(r.State, a[1]); if (more > 0) r.Notify("고을의 명성 덕에 은전 +" + more); if (r.State.CountOf(r.Library.EchoKey) > keys) r.Notify(StoryLibrary.EchoKeyName + " +1"); }, Arg.Wild),
             Make("가르침", (r, a) => Hear(r, a[1]), Arg.Lesson),
             Make("심득", (r, a) => Ponder(r, int.Parse(a[1])), Arg.Number),
             Make("시간", (r, a) => PassDays(r, int.Parse(a[1])), Arg.Number),

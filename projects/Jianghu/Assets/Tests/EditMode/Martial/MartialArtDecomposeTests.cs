@@ -16,13 +16,13 @@ namespace Jianghu.Tests.Martial
     ///   그런데 `MartialArt` 가 자기 `Kind` 를 **보관하지 않고 있었다.**
     ///   → 즉 **카탈로그의 93%를 다시 분해할 수 없는 상태**였고, 화면을 짜다 런타임에 터졌을 것이다.
     ///
-    /// ⚠ 그래서 이 파일이 보는 것은 *"몇 종이 되는가"* 가 아니라 **"138종 전부가 되는가"** 다.
+    /// ⚠ 그래서 이 파일이 보는 것은 *"몇 종이 되는가"* 가 아니라 **"전부가 되는가"** 다.
     ///   표본 몇 개로 전수 결론을 내는 것이 이 저장소가 반복해서 밟은 실수다.
     /// </summary>
     public class MartialArtDecomposeTests
     {
         [Test]
-        public void 카탈로그_138종을_전부_다시_분해할_수_있다()
+        public void 카탈로그를_전부_다시_분해할_수_있다()
         {
             var failures = new List<string>();
             IReadOnlyList<MartialArt> all = MartialArtCatalog.All;
@@ -42,7 +42,7 @@ namespace Jianghu.Tests.Martial
             }
 
             Assert.IsEmpty(failures, "다시 분해하지 못한 무공 " + failures.Count + "종:\n" + string.Join("\n", failures));
-            Assert.AreEqual(138, all.Count, "카탈로그 종수가 138 이 아니다 — 이 시험의 전제가 바뀌었다");
+            Assert.AreEqual(188, all.Count, "카탈로그 종수가 188 이 아니다 — 이 시험의 전제가 바뀌었다");
         }
 
         [Test]

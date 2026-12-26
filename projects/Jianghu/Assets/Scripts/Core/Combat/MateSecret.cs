@@ -47,6 +47,11 @@ namespace Jianghu.Core.Combat
         /// <summary>치지 않고 돌보는 절초인가.</summary>
         public bool Heals => Rule.HealPercent > 0;
 
+        /// <summary>아직 절초를 배우지 못한 사람의 것. 두 때가 함께 올 수 없으므로 싸움이 끝나도록 나가지 않는다.</summary>
+        public static readonly MateSecret None = new MateSecret { Name = "", Rule = new SecretRule { Words = "아직 배우지 못한 절초" }, Whens = new[] { TacticWhen.ManyFoes, TacticWhen.LoneFoe } };
+
+        public bool IsNone => this == None;
+
         /// <summary>제 비기를 적어 두지 않은 사람의 것.</summary>
         internal static MateSecret Plain(FormationRole role) =>
             new MateSecret { Name = "", Rule = role == FormationRole.Mender ? new SecretRule { Words = "우리 편 모두 회복", HealPercent = 30 } : new SecretRule { Words = "크게 한 방" } };

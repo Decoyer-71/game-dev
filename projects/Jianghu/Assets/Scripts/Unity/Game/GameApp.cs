@@ -120,7 +120,7 @@ namespace Jianghu.Unity.Game
         private void Compose(Transform root)
         {
             Screen = InkUi.Group(root, "Screen").GetComponent<RectTransform>();
-            toast = ToastLine.Build(root);
+            toast = ToastLine.Build(root, this);
             curtain = InkUi.Fill(root, "Curtain", Color.black, true);
             InkUi.Place(curtain.gameObject, 0, 0, 1, 1);
 
@@ -257,6 +257,9 @@ namespace Jianghu.Unity.Game
 
         // ─────────────── 화면 사이 ───────────────
 
+        /// <summary>막이 내려와 화면이 보이지 않는가.</summary>
+        public bool Dark => curtain.color.a > 0.6f;
+
         public IEnumerator Cover(float seconds = 0.35f) => Fade(1f, seconds);
         public IEnumerator Uncover(float seconds = 0.5f) => Fade(0f, seconds);
 
@@ -275,10 +278,14 @@ namespace Jianghu.Unity.Game
 
         public void Announce(IEnumerable<string> lines)
         {
-            bool any = false, paid = false;
-            foreach (string line in lines) { toast.Add(line); any = true; paid |= line.Contains("은전 +"); }
-            if (any) Sound.Play(paid ? "coin" : "notice", 0.7f);
+            List<NewsLine> news = NewsLine.ReadAll(lines);
+            if (news.Count == 0) return;
+            toast.Tell(news);
+            Sound.Play(news.Exists(n => n.Kind == NewsKind.Silver && n.Amount > 0) ? "coin" : "notice", 0.7f);
         }
+
+        /// <summary>알림이 떠 있거나 차례를 기다리는가. 같은 자리에 뜨는 것이 비켜 준다.</summary>
+        public bool Announcing => toast.Busy;
 
         /// <summary>화면의 한 점이 마을 땅의 어디인가.</summary>
         public FieldPoint ToGround(Vector3 pixel)
@@ -294,48 +301,6 @@ namespace Jianghu.Unity.Game
             Vector3 pixel = Stage.Eye.WorldToScreenPoint(world);
             RectTransformUtility.ScreenPointToLocalPointInRectangle(Screen, pixel, null, out Vector2 local);
             return local;
-        }
-    }
-
-    /// <summary>화면 위쪽에 잠깐 떴다 사라지는 알림.</summary>
-    internal sealed class ToastLine : MonoBehaviour
-    {
-        private const float Seconds = 3.4f;
-
-        private bool hushed;
-
-        /// <summary>영상이 도는 동안에는 알림을 감추고 시계도 멈춘다. 끝나면 이어서 보인다.</summary>
-        public void Hush(bool on) => hushed = on;
-
-        public static ToastLine Build(Transform parent)
-        {
-            GameObject go = InkUi.Group(parent, "Toasts");
-            InkUi.Pin(go, 0.5f, 1f, 0f, -26f, 480f, 10f, 0.5f, 1f);
-            VerticalLayoutGroup stack = UiFactory.VerticalStack(go, 0, 8f);
-            stack.childAlignment = TextAnchor.UpperCenter;
-            go.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-            return go.AddComponent<ToastLine>();
-        }
-
-        public void Add(string line)
-        {
-            Image back = InkUi.Panel(transform, "Toast", 0.94f, Cut.Slab);
-            back.raycastTarget = false;
-            back.gameObject.AddComponent<LayoutElement>().preferredHeight = 52f;
-            Text text = InkUi.Label(back.transform, "Text", line, 22, InkUi.Gold, TextAnchor.MiddleCenter);
-            InkUi.Place(text.gameObject, 0, 0, 1, 1, 12, 2, 12, 2);
-            StartCoroutine(Leave(back.gameObject.AddComponent<CanvasGroup>()));
-        }
-
-        private IEnumerator Leave(CanvasGroup group)
-        {
-            for (float t = 0f; t < Seconds; t += Tick.Step)
-            {
-                while (hushed) { group.alpha = 0f; yield return null; }
-                group.alpha = Mathf.Min(1f, t / 0.25f, (Seconds - t) / 0.6f);
-                yield return null;
-            }
-            Destroy(group.gameObject);
         }
     }
 

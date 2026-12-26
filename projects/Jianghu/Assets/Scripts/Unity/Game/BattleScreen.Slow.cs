@@ -15,7 +15,7 @@ namespace Jianghu.Unity.Game
     internal sealed partial class BattleScreen
     {
         /// <summary>닿기까지와 터진 뒤를 눈으로 보는 시간(초). 배속이어도 조금만 짧다 — 보라고 늦추는 것이다.</summary>
-        private const float SlowBefore = 0.42f, SlowAfter = 0.5f, SlowBack = 0.22f;
+        private const float SlowBefore = 0.42f, SlowDrawn = 0.4f, SlowAfter = 0.5f, SlowBack = 0.22f;
 
         private static float Long => BattleHud.Fast ? 0.7f : 1f;
 
@@ -38,9 +38,32 @@ namespace Jianghu.Unity.Game
             yield return Wait(lead);
         }
 
+        /// <summary>
+        /// 던지는 사람의 것 — 날아가는 동안이 아니라 <b>던지기 직전</b>을 늘인다. 손끝에 날이 한 번 번득이고, 떠나는 순간 시간이 제 빠르기로 돌아온다.
+        /// 카메라는 벌써 맞을 사람 쪽으로 가고 있어, 눈에는 번득임 다음에 곧바로 박힌 날이 보인다.
+        /// </summary>
+        private IEnumerator SlowDraw(DotActor thrower, Vector3 ahead, Side struck, Color tint, float lead)
+        {
+            float look = SlowDrawn * Long;
+            ShowTags(false);
+            App.Stage.Aim(StageShot.Lerp(StageShot.Battle, StageShot.CloseOn(thrower.Home.x), 0.45f), look * 0.6f);
+            Sound.Play("blade_song", 0.5f, 1.7f, 0f);
+            Tick.Together = true;
+            Time.timeScale = Mathf.Min(Pace, lead / look);
+            yield return Wait(lead * 0.55f);
+            Vector3 hand = thrower.Chest + ahead * 0.4f + Vector3.up * 0.3f;
+            Tick.Together = false;          // 번득임은 느려지지 않는다
+            Slash.Line(hand, 90f, 0.9f, 0.035f, Color.white, 0.16f, 0.02f);
+            Slash.Line(hand, 0f, 1.5f, 0.045f, Color.Lerp(tint, Color.white, 0.7f), 0.2f, 0.02f);
+            yield return Wait(lead * 0.45f);
+            Time.timeScale = Pace;
+            App.Stage.Aim(StageShot.Lerp(StageShot.Battle, StageShot.CloseOn(struck.Actor.Home.x), 0.6f), 0.12f / Pace);
+        }
+
         /// <summary>닿은 뒤 — 멎고, 느리게 퍼지고, 돌아온다.</summary>
         private IEnumerator SlowOut(float stop)
         {
+            Tick.Together = true;
             yield return Hold(Mathf.Max(0.09f, stop));
             yield return Hold(SlowAfter * Long * Pace, SlowRate);           // Hold 가 배속으로 나눈다
             App.Stage.Aim(StageShot.Battle, 0.4f / Pace);

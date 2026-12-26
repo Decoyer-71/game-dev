@@ -37,6 +37,8 @@ namespace Jianghu.Unity.Game
                 var side = new Side { Name = who.Name, Ours = true, Actor = App.Stage.Enter(looks[i], spot.x, true, spot.y), MaxHealth = who.Stats.MaxHealth, Weapon = WeaponOf(who) };
                 mates.Add(side);
                 sides[side.Name] = side;
+                Reel.Await(MateFilm.SheetOf(looks[i]));
+                Sound.Rehearse(looks[i]);
             }
         }
 
@@ -55,7 +57,7 @@ namespace Jianghu.Unity.Game
         }
 
         /// <summary>
-        /// 동료의 절대비기. 제 문파의 영상이 화면을 채우고 이름과 효과 한 줄이 뜬 뒤 바로 친다. 한 싸움에 한 번이라 언제나 처음부터 다 보여 준다.
+        /// 동료의 절대비기. 제 영상이 있는 사람은 <see cref="MateStrike"/> 로 간다. 없으면 제 문파의 영상이 화면을 채우고 이름과 효과 한 줄이 뜬 뒤 바로 친다. 한 싸움에 한 번이라 언제나 처음부터 다 보여 준다.
         /// 영상이 없는 문파의 사람은 얼굴이 먹띠를 타고 들어와 이름을 부른다.
         /// </summary>
         private IEnumerator MateFinisher(int index)
@@ -64,6 +66,12 @@ namespace Jianghu.Unity.Game
             yield return Until(mate);
             MartialArt art = battle.AllyFinisherArt(index).Art;
             bool heals = battle.AllyFinisherKind(index) == ArtKind.Internal;
+            MateFilm.Marks marks = heals ? null : MateFilm.MarksOf(mate.Actor.Look);
+            if (marks != null && Resources.Load<Texture2D>("Cutin/" + MateFilm.SheetOf(mate.Actor.Look)) != null)          // 제 영상이 있는 사람
+            {
+                yield return MateStrike(index, marks, battle.AllyFinisherName(index), mate.Name + " · " + battle.AllyAt(index).Secret.Words);
+                yield break;
+            }
             Color aura = ArtLook.Of(art).Aura ?? Tone.Aura;
             mate.Actor.Flash(InkUi.Gold, 1.2f);
             DotSpell.Cast("finisher_qi", mate.Actor.Chest, 3f, true, ArtLook.Glow, 0.8f);

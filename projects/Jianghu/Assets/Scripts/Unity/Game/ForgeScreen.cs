@@ -317,8 +317,7 @@ namespace Jianghu.Unity.Game
                 GearView.Badge(tile.transform, item);
                 return;
             }
-            Shard empty = Shard.Make(anvil, "Empty", Cut.TileDark, 1f);
-            empty.raycastTarget = false;
+            RawImage empty = Relics.Type(anvil, "Empty", "", false, 0);          // 빈 나무 틀
             InkUi.Pin(empty.gameObject, 0.5f, 1f, x, y, size, size, 0.5f, 1f);
             Text word = InkUi.Label(empty.transform, "Ask", ask, 25, InkUi.Faint, TextAnchor.MiddleCenter, true);
             InkUi.Place(word.gameObject, 0, 0, 1, 1);

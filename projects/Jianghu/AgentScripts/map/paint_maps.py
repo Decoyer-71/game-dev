@@ -1,5 +1,5 @@
 """지도 세 장을 짓는다 — 해안선 · 강 · 산줄기는 실제 경위도로, 산과 숲과 배는 GPT 가 그린 먹그림 조각(ArtDrafts/raw/map3)으로.
-  python paint_maps.py        → Assets/Resources/Map/china.png · mid.png · west.png · icons.png · pin.png
+  python paint_maps.py        → Assets/Resources/Map/china.png · mid.png · west.png · icons.png (pin.png 은 paint_banner.py)
 그림의 가장자리가 곧 경위도 범위다. 여기 RANGE 를 바꾸면 MapScreen.cs 의 Sheet 도 같이 바꾼다."""
 import io, os, re
 import numpy as np
@@ -245,13 +245,10 @@ def marks():
         dark = Image.new('RGBA', (128, 128), (34, 28, 25, 0)); dark.putalpha(glow); one.alpha_composite(dark); out.paste(one, (i * 128, 0))
     out.save(os.path.join(OUT, 'icons.png'), optimize=True)
     pins = Image.open(os.path.join(RAW, 'pin.png')).convert('RGB')
-    for i, name in ((0, 'pin'), (3, 'star')):                # 흰 속은 남기고 바깥의 흰 바탕만 걷는다
+    for i, name in ((3, 'star'),):                # 흰 속은 남기고 바깥의 흰 바탕만 걷는다
         p = cell(pins, i, 2, 2); p = Image.fromarray(np.pad(np.asarray(p), ((3, 3), (3, 3), (0, 0)), constant_values=255)); outside = p.convert('L')
         for corner in ((0, 0), (p.width - 1, 0), (0, p.height - 1), (p.width - 1, p.height - 1)): ImageDraw.floodfill(outside, corner, 1, thresh=40)
         alpha = Image.fromarray(np.where(np.asarray(outside) != 1, 255, 0).astype('uint8')).filter(ImageFilter.GaussianBlur(.7)); p = p.convert('RGBA'); p.putalpha(alpha); p.save(os.path.join(OUT, name + '.png'))
-        if i == 0:
-            g = np.asarray(p.convert('L')).copy(); h, w = g.shape; print('pin', w, h, [(x, y) for y in range(0, h, 12) for x in (0,)][:0])
-            m = Image.fromarray(g); best = max(((sum(g[y + dy, x + dx] < 60 for dx, dy in ((0, 0), (14, 0), (-14, 0), (0, 14), (0, -14))), -abs(x - w * .3)), x, y) for y in range(16, h - 16, 2) for x in range(16, int(w * .6), 2)); print(best)
 
 if __name__ == '__main__':
     import sys

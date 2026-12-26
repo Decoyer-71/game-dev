@@ -175,7 +175,7 @@ namespace Jianghu.Core.Combat
 
             private void AddSpirit(int ally, int amount)
             {
-                if (heroSide[ally + 1].IsDown || spentSecrets.Contains(ally)) return;
+                if (heroSide[ally + 1].IsDown || spentSecrets.Contains(ally) || allyInfo[ally].Secret.IsNone) return;          // 비기를 아직 못 익힌 사람은 기세가 쌓이지 않는다
                 spirits[ally] = Clamp(spirits[ally] + (amount * (100 + allyInfo[ally].Fighter.Stats.Ardor) + 50) / 100, 0, MaxMomentum);
             }
         }

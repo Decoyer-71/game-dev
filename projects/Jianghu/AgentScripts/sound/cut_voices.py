@@ -1,6 +1,6 @@
-"""세 주인공의 기합을 잘라 만든다.
+"""주인공과 동료의 기합을 잘라 만든다.
 
-  python cut_voices.py        원본은 ArtDrafts/raw/voice (higgsfield 로 만든 것 · 커밋하지 않는다)
+  python cut_voices.py [이름]   이름을 주면 그 사람 것만. 원본은 ArtDrafts/raw/voice (higgsfield 로 만든 것 · 커밋하지 않는다)
 
 ⛔ 토막을 이어 붙여 웃음을 지어내지 않는다 — 도경의 「하! 하하하하」를 외침에서 떼어 만들었더니 이상하게 들렸다. 없는 소리는 higgsfield 로 새로 뽑는다(2026-12-24 사용자).
 성품이 소리로 갈린다 — 강운은 맑고 곧게 터뜨리고, 도경은 킥킥거리다 더 크게 웃어젖히고, 위지헌은 외치지 않고 「흣」 하고 끊는다(2026-12-24 사용자).
@@ -8,6 +8,7 @@
 """
 import os
 import subprocess
+import sys
 import wave
 
 import numpy as np
@@ -22,7 +23,32 @@ CUTS = {
     '주인공_short': ('kangwoon', 2.88, 0.36, 0.12, -7), '주인공_shout': ('kangwoon', 5.32, 1.42, 0.16, -3), '주인공_after': ('kangwoon', 8.25, 0.60, 0.20, -20),
     '사파주인공_laugh': ('dokyung', 0.24, 0.98, 0.15, -9), '사파주인공_short': ('dokyung', 2.74, 0.60, 0.15, -7), '사파주인공_shout': ('dokyung_laugh', 7.44, 2.52, 0.25, -3), '사파주인공_after': ('dokyung', 7.62, 1.10, 0.30, -14),
     '마교주인공_breath': ('wiji', 0.28, 0.44, 0.12, -13), '마교주인공_short': ('wiji', 2.24, 0.36, 0.12, -9), '마교주인공_shout': ('wiji', 2.24, 0.32, 0.16, -5),
+    '하연_short': ('hayeon', 0.76, 0.40, 0.08, -7), '하연_shout': ('hayeon', 3.63, 1.00, 0.30, -6), '하연_after': ('hayeon', 8.97, 1.15, 0.20, -8),          # 핫 · 하아앗 · …나갔다!
+    '단목비_breath': ('danmokbi', 1.50, 1.08, 0.12, -13), '단목비_short': ('danmokbi', 4.80, 0.32, 0.08, -9), '단목비_again': ('danmokbi', 7.60, 0.38, 0.10, -7), '단목비_shout': ('danmokbi', 10.20, 0.92, 0.20, -5),          # 내 뒤에 서시오 · 핫 · 핫 · 하앗
+    '열아홉_short': ('yeolahop', 0.34, 0.34, 0.08, -9), '열아홉_after': ('yeolahop', 1.80, 2.72, 0.15, -12),          # 훗 · 들었나. 내 발소리다
 }
+
+
+# 기합이 아니라 말. 알아들어야 하므로 크기를 고르게 펴고 자음을 세운다(2026-12-26 사용자 — "중얼거려서 잘 모르겠다").
+# 이름: 말 사이의 쉼을 줄일 자리 [(그 토막 안의 시작, 끝, 남길 길이)]
+SPOKEN = {'단목비_breath': [], '하연_after': [], '열아홉_after': [(0.62, 1.80, 0.42)]}
+
+
+def clear(x, pauses):
+    for start, end, left in reversed(pauses):
+        a, b = int(start * RATE), int(end * RATE)
+        k, half = int(0.02 * RATE), int(left * RATE) // 2
+        head, tail = x[:a + half].copy(), x[b - half:].copy()
+        head[-k:] *= np.linspace(1, 0, k)
+        tail[:k] *= np.linspace(0, 1, k)
+        x = np.concatenate([head, tail])
+    x = sosfilt(butter(2, 130, 'high', fs=RATE, output='sos'), x)
+    x = x + 0.9 * sosfilt(butter(2, [2000, 5500], 'band', fs=RATE, output='sos'), x)
+    loud = np.sqrt(np.maximum(sosfilt(butter(1, 9, 'low', fs=RATE, output='sos'), x ** 2), 0))
+    floor = loud.max() * 0.05          # 숨소리와 바닥 소음까지 끌어올리지 않는다
+    x = x * np.where(loud > floor, (loud.max() / np.maximum(loud, floor)) ** 0.55, (loud.max() / floor) ** 0.55 * loud / floor)
+    x = x / np.abs(x).max()
+    return np.tanh(x * 2.6) / np.tanh(2.6)
 
 
 def read(name):
@@ -37,17 +63,21 @@ def main():
     room = sosfilt(butter(2, [250, 4200], 'band', fs=RATE, output='sos'), rng.standard_normal(len(t))) * np.exp(-t * 11)      # 짧은 울림 — 마른 녹음이 무대에 붙는다
     room /= np.sqrt((room ** 2).sum())
     for name, (source, start, length, fade, peak) in CUTS.items():
+        if len(sys.argv) > 1 and not name.startswith(sys.argv[1]):
+            continue
         x = read(source)[int(start * RATE):int((start + length) * RATE)]
         x = sosfilt(butter(2, 90, 'high', fs=RATE, output='sos'), x)
         if name == '주인공_shout':          # 뒤로 갈수록 커지는 목소리를 처음부터 고르게 편다
             loud = np.sqrt(np.maximum(sosfilt(butter(1, 6, 'low', fs=RATE, output='sos'), x ** 2), 0)) + 1e-4
             loud[:int(0.06 * RATE)] = loud[int(0.06 * RATE)]
             x = x * np.clip(np.max(loud) / loud, 1, 3.2) ** 0.75
+        if name in SPOKEN:
+            x, peak = clear(x, SPOKEN[name]), -1.5
         rise, fall = int(0.006 * RATE), int(fade * RATE)
         x[:rise] *= np.linspace(0, 1, rise)
         x[-fall:] *= np.linspace(1, 0, fall) ** 1.5
         x = np.concatenate([x, np.zeros(len(room))])
-        x = x + 0.22 * fftconvolve(x, room)[:len(x)]
+        x = x + (0.07 if name in SPOKEN else 0.22) * fftconvolve(x, room)[:len(x)]
         x *= 10 ** (peak / 20) / np.abs(x).max()
         with wave.open(TARGET + name + '.wav', 'wb') as out:
             out.setnchannels(1); out.setsampwidth(2); out.setframerate(RATE)

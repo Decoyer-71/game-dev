@@ -60,9 +60,6 @@ namespace Jianghu.Core.Journey
         private IReadOnlyList<(IReadOnlyList<TacticWhen> whens, MartialArt art)> moves;
         private int stage;
 
-        /// <summary>처음부터 아는 절대비기. 한 성에서 시작한다. 없으면 null.</summary>
-        private MartialArt ultimate;
-
         // ─────────────── 영입 ───────────────
 
         /// <summary>함께 걷자고 할 수 있는 사이(<see cref="Bond.Names"/> 의 순번)와 그때 내가 이르러야 하는 레벨.</summary>
@@ -73,15 +70,20 @@ namespace Jianghu.Core.Journey
         public bool ByStory { get; private set; }
 
         /// <summary>영입의 조건이 찼는가. 부탁과 비무는 이야기가 따로 묻는다.</summary>
-        public bool IsRipe(JourneyState state) => !ByStory && Bond.Level(state, Name) >= RecruitLevel && state.Level >= RecruitHero;
+        public bool IsRipe(JourneyState state) => !ByStory && library.WayOf(this, state)?.IsOpen(state) == true && Bond.Level(state, Name) >= RecruitLevel && state.Level >= RecruitHero;
 
         /// <summary>화면에 적는 조건 한 줄.</summary>
-        public string RecruitText => ByStory ? "이야기에서 동행" : Bond.Names[RecruitLevel] + " 사이 · 레벨 " + RecruitHero + " 이상";
+        public string RecruitText(JourneyState state)
+        {
+            if (ByStory) return "이야기에서 동행";
+            CompanionWay way = library.WayOf(this, state);
+            return way == null ? "가는 길이 달라 벗으로 남음" : (way.IsOpen(state) ? "" : "둘의 사연 · ") + Bond.Names[RecruitLevel] + " 사이 · 레벨 " + RecruitHero;
+        }
 
         /// <summary>동료가 되는 순간의 한마디.</summary>
         public string Word { get; private set; }
 
-        /// <summary>한 싸움에 한 번 쓰는 제 비기.</summary>
+        /// <summary>한 싸움에 한 번 쓰는 제 절초. 문파의 절대비기를 익힌 뒤에야 쓴다(<see cref="MateUltimate"/>).</summary>
         public MateSecret Secret { get; private set; }
 
         /// <summary>하나라도 맞으면 떠난다. 앞은 까닭, 뒤는 떠나며 남기는 말이다.</summary>
@@ -112,7 +114,7 @@ namespace Jianghu.Core.Journey
         public JourneyState BodyIn(JourneyState state)
         {
             if (!state.Crew.TryGetValue(Name, out JourneyState body)) state.Admit(Name, body = Born(state));
-            body.Growth = Growth;
+            body.Growth = library.WayOf(this, state)?.Growth ?? Growth;       // 따라나선 길의 특성이 함께 실린다
             return body;
         }
 
@@ -133,7 +135,7 @@ namespace Jianghu.Core.Journey
                 LearnedArt learned = body.LearnAt(art, reached);
                 if (learned != null && !art.Discipline.IsSupport()) body.RestoreMastery(art.Discipline, learned.TrainingSessions);
             }
-            if (ultimate != null) body.LearnAt(ultimate, 1);
+            MateUltimate.Begin(body);
             var order = new List<Tactic>();
             foreach ((IReadOnlyList<TacticWhen> whens, MartialArt art) in moves) order.Add(new Tactic(whens, body.Find(art.Name)));
             body.RestoreTactics(order);
@@ -161,7 +163,7 @@ namespace Jianghu.Core.Journey
         public LiveAlly ToAlly(JourneyState state)
         {
             JourneyState body = BodyIn(state);
-            return new LiveAlly(body.ToCombatant(), body.ToMoves(), Formations.RowOf(state, this), Knack, KnowsUnison(state) ? body.BestAttack : null, Role, Formations.Of(library, state), Secret, body.BestAttack);
+            return new LiveAlly(body.ToCombatant(), body.ToMoves(), Formations.RowOf(state, this), Knack, KnowsUnison(state) ? body.BestAttack : null, Role, Formations.Of(library, state), MateUltimate.IsOpen(this, body) ? Secret : MateSecret.None, body.BestAttack);
         }
 
         private static bool Contains(IReadOnlyList<string> names, string name)
@@ -191,10 +193,8 @@ namespace Jianghu.Core.Journey
             foreach (string name in b.GetList("병기")) arsenal.Add(gears.TryGetValue(name, out Gear gear) ? gear : throw new FormatException(b.Name + ": 없는 병기다 — " + name));
             string school = b.Get("소속");
             if (!Contains(Affinity.Schools, school)) throw new FormatException(b.Name + ": 없는 문파다 — " + school);
-            MartialArt ultimate = b.Get("비기").Length > 0 ? Art(b.Get("비기")) : null;
-            var all = new List<MartialArt>(arts);
-            if (ultimate != null) all.Add(ultimate);
-            foreach (MartialArt art in all)
+            if (SecretArts.OfSchool(school) == null) throw new FormatException(b.Name + ": 절대비기가 없는 문파다 — " + school);          // 곰치처럼 비기의 병기를 쥐지 않는 사람도 익히기는 한다. 절초는 병기를 가리지 않는다
+            foreach (MartialArt art in arts)
             {
                 if (!art.IsWandererArt && art.School != school) throw new FormatException(b.Name + ": 제 문파의 무공이 아니다 — " + art.Name);
                 if (Gear.Needed(art) && !arsenal.Exists(g => g.Kind == art.Discipline)) throw new FormatException(b.Name + ": 맞는 병기가 없다 — " + art.Name);
@@ -217,7 +217,7 @@ namespace Jianghu.Core.Journey
                 Knack = knack == "방어" ? CrisisAnswer.Block : knack == "회피" ? CrisisAnswer.Dodge : knack == "반격" ? CrisisAnswer.Clash
                     : throw new FormatException(b.Name + ": 살초는 방어 · 회피 · 반격 가운데 하나다 — " + knack),
                 Role = role, library = library, Row = b.Get("열").Length == 0 ? FormationRule.RowOf(role) : b.Get("열") == "뒤" ? BattleRow.Rear : BattleRow.Front,
-                School = school, Growth = Growth.Read(b), Arsenal = arsenal, Arts = arts, moves = moves, Partings = partings, stage = b.GetInt("경지", 3), ultimate = ultimate,
+                School = school, Growth = Growth.Read(b), Arsenal = arsenal, Arts = arts, moves = moves, Partings = partings, stage = b.GetInt("경지", 3),
                 ByStory = byStory, RecruitLevel = byStory ? 0 : bond, RecruitHero = least, Word = b.Get("한마디"), Secret = MateSecret.Read(b.Name, b.Get("절초"), b.Get("절초의 때")),
             };
         }

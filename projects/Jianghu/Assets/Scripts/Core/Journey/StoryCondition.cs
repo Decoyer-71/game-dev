@@ -6,7 +6,7 @@ namespace Jianghu.Core.Journey
 {
     /// <summary>
     /// 이야기의 조건 — 쉼표로 이은 것을 **모두** 만족해야 한다.
-    ///   <c>소소_구함</c> 있다 · <c>!소소_구함</c> 없다 · <c>의협>=3</c> 견준다 · <c>무공=쾌풍절탈</c> 익혔다 · <c>배경=사파</c> 그 주인공이다(<c>배경=사파|마교</c> 는 둘 중 하나)
+    ///   <c>소소_구함</c> 있다 · <c>!소소_구함</c> 없다 · <c>의협>=3</c> 견준다 · <c>무공=쾌풍절탈</c> 익혔다 · <c>배경=사파</c> 그 주인공이다(<c>배경=사파|마교</c> 는 둘 중 하나) · <c>배경=정파 또는 사연_원정</c> 하나만 맞아도 된다
     /// 견줄 수 있는 특별한 이름은 <c>날</c> · <c>깨달음</c> · <c>내상</c> 이고, 나머지는 강호의 기억이다.
     /// </summary>
     public sealed class StoryCondition
@@ -14,6 +14,8 @@ namespace Jianghu.Core.Journey
         public static readonly StoryCondition Always = new StoryCondition(new List<Func<JourneyState, bool>>(), new List<string>());
 
         private static readonly Regex Compare = new Regex(@"^(.+?)\s*(>=|<=|>|<|=)\s*(.+)$");
+
+        private const string Either = " 또는 ";
 
         private readonly List<Func<JourneyState, bool>> tests;
 
@@ -66,6 +68,15 @@ namespace Jianghu.Core.Journey
             int goal = 0;
             foreach (string part in parts)
             {
+                if (part.Contains(Either))
+                {
+                    var any = new List<StoryCondition>();
+                    foreach (string one in part.Split(new[] { Either }, StringSplitOptions.RemoveEmptyEntries)) any.Add(Parse(one));
+                    foreach (StoryCondition one in any) marks.AddRange(one.MarksRead);
+                    tests.Add(s => any.Exists(one => one.IsMet(s)));
+                    continue;
+                }
+
                 Match match = Compare.Match(part);
                 if (!match.Success)
                 {

@@ -133,5 +133,48 @@ namespace Jianghu.Tests
                 }
             Assert.Greater(made, 300);
         }
+
+        /// <summary>조합표가 내놓은 것은 전부 그대로 지어져야 하고, 두 글자로 되는 힘은 하나도 빠지지 않아야 한다.</summary>
+        [Test]
+        public void 조합표는_지을_수_있는_것만_빠짐없이_늘어놓는다()
+        {
+            JourneyState state = Wanderer(6, "절정검법", "양화신공", "피신보", "환혈참", "유독척", "중뇌창", "호중한보", "쾌풍양공", "풍정단");
+            Discipline weapon = Invention.Weapons(state)[0];
+            List<Morpheme> known = Invention.KnownLetters(state);
+            foreach (ArtKind kind in new[] { ArtKind.Attack, ArtKind.Internal, ArtKind.Movement })
+            {
+                List<Invention.Recipe> recipes = Invention.Recipes(state, kind);
+                Assert.Greater(recipes.Count, 6, kind.ToString());
+                var names = new HashSet<string>();
+                foreach (Invention.Recipe each in recipes)
+                {
+                    MartialArt art = Invention.Compose(state, each.Letters, kind, weapon, out string problem);
+                    Assert.IsNotNull(art, each.Name + " — " + problem);
+                    Assert.AreEqual(each.Name, art.Name);
+                    Assert.AreEqual(each.Old != null, !Invention.IsOwn(art), each.Name);
+                    Assert.IsTrue(names.Add(each.Name), "두 번 나온 이름 " + each.Name);
+                }
+                // 부정 글자만 홀로 든 것은 힘이 없어 일부러 뺀다.
+                foreach (Morpheme a in known) foreach (Morpheme b in known)
+                    if (a != b && !a.IsNegation && !b.IsNegation && Invention.Compose(state, new[] { a, b }, kind, weapon, out _) != null)
+                        Assert.IsTrue(recipes.Exists(each => each.Letters.Count == 2 && each.Has(a) && each.Has(b)), kind + " " + a + b);
+                TestContext.WriteLine(kind + " 조합 " + recipes.Count);
+            }
+        }
+
+        [Test]
+        public void 모든_글자를_알아도_조합표가_곧바로_나온다()
+        {
+            var all = new List<string>();
+            foreach (MartialArt art in MartialArtCatalog.All) all.Add(art.Name);
+            JourneyState state = Wanderer(6, all.ToArray());
+            foreach (ArtKind kind in new[] { ArtKind.Attack, ArtKind.Internal, ArtKind.Movement })
+            {
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                int count = Invention.Recipes(state, kind).Count;
+                TestContext.WriteLine(kind + " 조합 " + count + " · " + watch.ElapsedMilliseconds + "ms");
+                Assert.Less(watch.ElapsedMilliseconds, 3000);
+            }
+        }
     }
 }

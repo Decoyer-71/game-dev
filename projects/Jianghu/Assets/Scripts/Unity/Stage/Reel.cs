@@ -12,7 +12,7 @@ namespace Jianghu.Unity.Stage
         public const int Rate = 24;
 
         /// <summary>칸의 크기. 그림책의 종류마다 하나다.</summary>
-        public static readonly Vector2Int FaceCell = new Vector2Int(384, 216), BackCell = new Vector2Int(288, 384), FrontCell = new Vector2Int(384, 384), DrawCell = new Vector2Int(480, 162), SeatCell = new Vector2Int(480, 270), ArcCell = new Vector2Int(640, 360);
+        public static readonly Vector2Int FaceCell = new Vector2Int(384, 216), BackCell = new Vector2Int(288, 384), FrontCell = new Vector2Int(384, 384), DrawCell = new Vector2Int(480, 162), SeatCell = new Vector2Int(480, 270), ArcCell = new Vector2Int(640, 360), TallCell = new Vector2Int(512, 480);
 
         private static readonly List<ResourceRequest> kept = new List<ResourceRequest>();
 
@@ -44,6 +44,9 @@ namespace Jianghu.Unity.Stage
             kept.Clear();
             foreach (string shot in new[] { "", "_back", "_front", "_draw", "_seat", "_arc", "_sheathe" }) kept.Add(Resources.LoadAsync<Texture2D>("Cutin/" + look + shot + "_film"));
         }
+
+        /// <summary>한 편을 더 미리 읽는다. 없는 이름이면 아무 일도 없다.</summary>
+        public static void Await(string name) => kept.Add(Resources.LoadAsync<Texture2D>("Cutin/" + name));
 
         /// <summary>지금 보이는 자리(영상의 초).</summary>
         public float At => at;

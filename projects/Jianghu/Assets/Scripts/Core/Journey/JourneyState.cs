@@ -238,7 +238,7 @@ namespace Jianghu.Core.Journey
                 attack: Between(from.Attack, to.Attack, Dantian.Middle) + ArmorOf(GearStat.Attack) + bloom[BloomStat.Attack],
                 defense: Between(from.Defense, to.Defense, Dantian.Lower) + ArmorOf(GearStat.Defense) + bloom[BloomStat.Defense],
                 agility: Between(from.Agility, to.Agility, Dantian.Upper) + ArmorOf(GearStat.Agility) + bloom[BloomStat.Agility],
-                ardor: Math.Min(70, RipeOf(Dantian.Middle) / 2 + bloom[BloomStat.Ardor]));
+                ardor: Math.Min(90, RipeOf(Dantian.Middle) / 2 + bloom[BloomStat.Ardor]));
         }
 
         /// <summary>

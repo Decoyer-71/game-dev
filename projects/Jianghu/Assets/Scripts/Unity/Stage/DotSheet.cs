@@ -87,7 +87,7 @@ namespace Jianghu.Unity.Stage
 
         private static readonly Dictionary<string, Texture2D> Runs = new Dictionary<string, Texture2D>();
 
-        /// <summary>달리는 그림(<c>pack_dots.py run</c>) — 여섯 칸 다섯 줄. 위에서부터 옆 · 앞 · 뒤 · 비낀 앞 · 비낀 뒤. 동료는 옆 한 줄만 있다. 차림마다 그리지 못했으면 바탕 옷으로, 그것도 없으면 null.</summary>
+        /// <summary>달리는 그림(<c>pack_dots.py run</c>) — 여섯 칸 다섯 줄. 위에서부터 옆 · 앞 · 뒤 · 비낀 앞 · 비낀 뒤. 동료는 앞의 세 줄이고, 옆 한 줄뿐인 사람도 있다. 차림마다 그리지 못했으면 바탕 옷으로, 그것도 없으면 null.</summary>
         public static Texture2D Run(string look)
         {
             if (Runs.TryGetValue(look, out Texture2D found)) return found;
@@ -117,6 +117,7 @@ namespace Jianghu.Unity.Stage
         public static Rect RunUv(Texture strip, DotMotion toward, int frame)
         {
             int rows = StripRows(strip), row = rows == 1 || toward < DotMotion.WalkFront ? 0 : (int)toward - (int)DotMotion.WalkFront + 1;
+            if (row >= rows) row -= 2;          // 비낀 줄이 없으면 곧은 줄로
             return new Rect(frame / (float)LifeFrames, (rows - 1 - row) / (float)rows, 1f / LifeFrames, 1f / rows);
         }
 

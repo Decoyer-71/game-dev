@@ -177,13 +177,14 @@ namespace Jianghu.Core.Journey
             state.Heal(days * CareNow(state));
         }
 
-        /// <summary>공고의 일감을 마쳤다. 그 고을에 이름이 나 있으면 은전을 더 얹어 준다. 얹어 준 만큼을 돌려준다.</summary>
+        /// <summary>공고의 일감을 마쳤다. 그 고을에 이름이 나 있으면 은전을 더 얹어 주고, 이따금 만상령이 끼어 있다. 얹어 준 은전을 돌려준다.</summary>
         public int Settle(JourneyState state, string noticeName)
         {
             state.SetMark(TakenMark(noticeName), 0);
             Notice notice = notices.Find(n => n.Name == noticeName);
             int extra = notice == null ? 0 : ExtraFor(state, notice);
             state.EarnSilver(extra);
+            if (notice != null && HidesKey(state, notice)) state.Gain(EchoKey, 1);
             return extra;
         }
 

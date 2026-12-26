@@ -57,10 +57,11 @@ namespace Jianghu.Unity.Game
 
         private readonly DayDial dial;
         private readonly Gauge vigorBar, windBar;
-        private readonly Text vigor, silver, lore, injury, level, trackLine;
+        private readonly Text vigor, silver, lore, injury, level;
         private readonly Tooltip levelTip, injuryTip, vigorTip;
-        private readonly RawImage injuryIcon, trackIcon;
-        private readonly GameObject track;
+        private readonly RawImage injuryIcon, injuryJade;
+        private readonly QuestStrip quests;
+        private readonly MateStrip mates;
         private readonly CanvasGroup banner, hint;
         private float shownFor;
         private static bool taught;
@@ -118,14 +119,14 @@ namespace Jianghu.Unity.Game
             band.raycastTarget = false;
             InkUi.Pin(band.gameObject, 0f, 1f, -40, -12, 690, 56, 0f, 1f);
             vigor = Figure(0, "Vigor", Glyph.Breathe, InkUi.Jade, out _);
-            vigorBar = InkUi.Bar(hud, "VigorBar", VigorGreen);
-            InkUi.Pin(vigorBar.gameObject, 0f, 1f, 20, -70, 300, 15, 0f, 1f);
-            windBar = InkUi.Bar(hud, "WindBar", WindBlue);
-            InkUi.Pin(windBar.gameObject, 0f, 1f, 20, -89, 240, 9, 0f, 1f);
+            vigorBar = Relics.Vessel(hud, "VigorBar", VesselKind.Dragon, VigorGreen, 330f, out float tall);
+            InkUi.Pin(vigorBar.gameObject, 0f, 1f, 14, -66, 330, tall, 0f, 1f);
+            windBar = Relics.Vessel(hud, "WindBar", VesselKind.Gourd, WindBlue, 196f, out tall);
+            InkUi.Pin(windBar.gameObject, 0f, 1f, 22, -98, 196, tall, 0f, 1f);
             windBar.Set(wind, true);
             // 쉬어야 하는 몸이면 체력 줄 옆에 패가 뜬다. 눌러도 휴식 화면이 열린다.
             tired = InkUi.Alarm(hud, "Tired", "휴식 필요", InkUi.Blood);
-            InkUi.Pin(tired, 0f, 1f, 340, -68, 164, 38, 0f, 1f);
+            InkUi.Pin(tired, 0f, 1f, 360, -66, 164, 38, 0f, 1f);
             Image press = tired.GetComponent<Image>();
             press.raycastTarget = true;
             Button rest = tired.AddComponent<Button>();
@@ -134,11 +135,15 @@ namespace Jianghu.Unity.Game
             rest.onClick.AddListener(() => Do(OpenRest));
             InkUi.PinKey(tired.transform, "R", 26f, 1f, 0.5f, 18, 0);
             dial = DayDial.Build(hud, app.Stage);
-            MateStrip.Build(hud, app, who => Do(() => Visit(new MateScreen(App, who))));
+            // 오른쪽 위에는 지금 하는 일이, 그 밑에는 함께 걷는 사람이 같은 모양의 패로 선다.
+            quests = QuestStrip.Build(hud, app, name => Do(() => Visit(new JournalScreen(App, name))));
+            mates = MateStrip.Build(hud, app, who => Do(() => Visit(new MateScreen(App, who))));
             silver = Figure(1, "Silver", Glyph.Silver, InkUi.Gold, out _);
             lore = Figure(2, "Lore", Glyph.Lore, InkUi.Sky, out _);
             level = Figure(3, "Level", Glyph.Meditate, InkUi.Paper, out _);
             injury = Figure(4, "Injury", Glyph.Fresh, InkUi.Jade, out injuryIcon);
+            injuryJade = Relics.Show(hud, "InjuryJade", RelicKind.Jade, 0);          // 내상은 금이 가는 옥패다
+            InkUi.Pin(injuryJade.gameObject, 0f, 1f, 26 + 4 * 122, -18, 46, 46, 0f, 1f);
             vigorTip = Tooltip.Under(Over(0), "체력");
             Tooltip.Under(Over(1), "자금");
             Tooltip.Under(Over(2), "심득");
@@ -172,14 +177,6 @@ namespace Jianghu.Unity.Game
                 InkUi.Pin(button.gameObject, 0f, 1f, 58, -154 - i * 70, 60, 60);          // 아이콘은 단추보다 조금 크다. 두 막대(-98 까지) 아래에서 시작한다
                 if (menu[i].name == "Self") BloomScreen.Badge(App, button.transform);
             }
-
-            // 좇는 일은 오른쪽 위에 한 줄. 자세한 것은 일지에 있다.
-            track = InkUi.Group(hud, "Track");
-            InkUi.Pin(track, 1f, 1f, -24, -20, 620, 44, 1f, 1f);
-            trackLine = InkUi.Label(track.transform, "Line", "", 23, InkUi.Paper, TextAnchor.MiddleRight).Outlined();
-            InkUi.Place(trackLine.gameObject, 0, 0, 1, 1, 0, 0, 52, 0);
-            trackIcon = InkUi.Icon(track.transform, Glyph.Story);
-            InkUi.Pin(trackIcon.gameObject, 1f, 0.5f, 0, 0, 42, 42, 1f, 0.5f);
 
             // 고을 이름은 들어설 때 한 번 크게 떴다 사라진다.
             banner = InkUi.Group(hud, "Sign").AddComponent<CanvasGroup>();
@@ -234,16 +231,10 @@ namespace Jianghu.Unity.Game
             bool hurt = state.Injury > 0;
             injury.text = hurt ? state.Injury + "%" : "";
             injury.color = new Color(1f, 0.55f, 0.46f);
-            InkUi.Draw(injuryIcon, hurt ? Glyph.Injury : Glyph.Fresh);
-            injuryIcon.enabled &= hurt || state.Fresh;              // 멀쩡할 때는 아무것도 띄우지 않는다
-            Quest quest = JournalScreen.Tracked(App);
-            track.SetActive(quest != null);
-            if (quest != null)
-            {
-                Quest.Step step = quest.Now(state);
-                InkUi.Draw(trackIcon, quest.Kind == "본줄기" ? Glyph.Story : Glyph.Quest);
-                trackLine.text = step == null ? quest.Name : step.TextFor(state) + (step.PlaceName.Length > 0 && step.PlaceName != state.Place ? "   " + step.PlaceName : "");
-            }
+            injuryIcon.enabled = !hurt && state.Fresh;              // 멀쩡할 때는 아무것도 띄우지 않는다
+            injuryJade.enabled = hurt;
+            Relics.Turn(injuryJade, Relics.CrackOf(state.Injury));
+            mates.Below(quests.Show(Aside - mates.Mine));
 
             UiFactory.Clear(street);
             spots.Clear();
@@ -313,7 +304,7 @@ namespace Jianghu.Unity.Game
             }
         }
 
-        private static readonly Color VigorGreen = new Color(0.38f, 0.72f, 0.45f);
+        internal static readonly Color VigorGreen = new Color(0.38f, 0.72f, 0.45f);
 
         /// <summary>남은 체력. 다음 싸움은 이 몸으로 시작하므로 낮으면 붉게 알린다.</summary>
         private void ShowVigor()
@@ -397,7 +388,10 @@ namespace Jianghu.Unity.Game
         /// <summary>고을 이름과 첫 안내가 떴다 스러진다.</summary>
         private void DrawBanner()
         {
+            // 알림과 같은 자리에 뜬다. 알림이 먼저면 기다리고, 뜬 뒤에 오면 일찍 비켜 준다.
+            if (App.Announcing && shownFor <= 0f) return;
             shownFor += Time.deltaTime;
+            if (App.Announcing) shownFor = Mathf.Max(shownFor, 3.3f);
             banner.alpha = Mathf.Clamp01(Mathf.Min(shownFor / 0.6f, (4.2f - shownFor) / 0.9f));
             hint.alpha = taught ? Mathf.MoveTowards(hint.alpha, 0f, Time.deltaTime) : Mathf.Clamp01((shownFor - 1f) / 0.6f);
         }
@@ -542,7 +536,10 @@ namespace Jianghu.Unity.Game
                 }
                 bool underHud = at.x < -half.x + 130f && at.y > half.y - 800f || at.x < -half.x + 640f && at.y > half.y - 116f;       // 왼쪽 위 단추 자리에는 아이콘을 띄우지 않는다
                 off |= underHud;
-                bool show = spot == near || pointing && (!off || banner.alpha < 0.3f) || !off && (spot.News || spot.Kind == Kind.House || spot.Kind == Kind.Gate || spot.Kind == Kind.Board || spot.Kind == Kind.Sign || spot.Kind != Kind.Hidden && !spot.Beside && far < NameWithin);
+                // 오른쪽 위에는 임무와 동료의 패가 서 있다. 멀리 있는 것은 감추고, 말을 걸 것과 큰 이야기는 패의 왼쪽으로 비켜 세운다
+                float panels = half.y - 24f - mates.Bottom;
+                bool besidePanels = at.x > half.x - QuestStrip.Wide - 40f && at.y > panels;
+                bool show = spot == near || pointing && (!off || banner.alpha < 0.3f) || !off && !besidePanels && (spot.News || spot.Kind == Kind.House || spot.Kind == Kind.Gate || spot.Kind == Kind.Board || spot.Kind == Kind.Sign || spot.Kind != Kind.Hidden && !spot.Beside && far < NameWithin);
                 if (spot.Tag.gameObject.activeSelf != show) spot.Tag.gameObject.SetActive(show);
                 if (!show) continue;
 
@@ -558,6 +555,7 @@ namespace Jianghu.Unity.Game
                 float width = spot.Rect.sizeDelta.x * 0.5f + 16f;
                 if (pointing) at = new Vector2(Mathf.Clamp(at.x, -half.x + width + 116f, half.x - width), Mathf.Clamp(at.y, -half.y + 100f, half.y - 260f));
                 else if (Mathf.Abs(at.x - head.x) < width + 20f && at.y > head.y - 130f && at.y < head.y) at.y = head.y;       // 주인공의 얼굴을 덮지 않는다
+                if (at.y > panels) at.x = Mathf.Min(at.x, half.x - QuestStrip.Wide - 40f - width);
                 spot.Rect.anchoredPosition = at + new Vector2(0f, bob);
                 if (spot == near) spot.Rect.SetAsLastSibling();
             }
@@ -681,16 +679,19 @@ namespace Jianghu.Unity.Game
         private enum Way { Stay, Road, Haste }
         private Way way;
 
+        /// <summary>오른쪽 띠 둘이 함께 쓰는 높이. 그 밑에는 날과 시각이 선다.</summary>
+        private const float Aside = 760f;
+
         /// <summary>길을 걸어서 갈지, 서둘러 갈지. 길이 그려진 곳만 걸을 수 있다. 길 위에서는 그냥 나아간다.</summary>
         private IEnumerator AskWay(string to)
         {
             Place town = App.Library.TownOf(Here.Name), road = Here.IsRoad ? null : App.Library.RoadBetween(town.Name, to);
             int days = App.Library.DaysTo(App.State.Place, to);
             var talk = new TalkBox(App);
-            string asked = (App.State.NeedsRest ? "몸이 성하지 않다. 쉬었다 가는 편이 좋다. " : "") + to + "까지 " + days + "일 길.";
+            string asked = (App.State.NeedsRest ? "휴식이 필요한 몸. " : "") + to + "까지 " + days + "일 길.";
             if (road != null)
             {
-                yield return talk.Ask("", asked + " " + road.Name + (Final(road.Name) ? "이" : "가") + " 앞에 놓여 있다.", "길을 따라 걷기", "서둘러 가기", "조금 더 머물기");
+                yield return talk.Ask("", asked + " 가는 길은 " + road.Name + ".", "길을 따라 걷기", "서둘러 가기", "조금 더 머물기");
                 way = talk.Chosen == 0 ? Way.Road : talk.Chosen == 1 ? Way.Haste : Way.Stay;
             }
             else
@@ -700,9 +701,6 @@ namespace Jianghu.Unity.Game
             }
             talk.Close();
         }
-
-        /// <summary>끝 글자에 받침이 있는가.</summary>
-        private static bool Final(string word) => (word[word.Length - 1] - '가') % 28 != 0;
 
         private void StepOut(string to)
         {

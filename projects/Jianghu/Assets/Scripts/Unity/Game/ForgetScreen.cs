@@ -25,7 +25,7 @@ namespace Jianghu.Unity.Game
             Transform sheet = paper.transform;
             Text head = InkUi.Label(sheet, "Head", "무공 삭제", 26, InkUi.Crimson, TextAnchor.MiddleLeft, true);
             InkUi.Pin(head.gameObject, 0f, 1f, 50, -30, 400, 40, 0f, 1f);
-            Text name = InkUi.Label(sheet, "Name", art.Art.Name, 50, InkUi.Black, TextAnchor.MiddleLeft, true);
+            Text name = InkUi.Label(sheet, "Name", art.Art.Name, 50, InkUi.Black, TextAnchor.MiddleLeft, true).Fit(510f);
             InkUi.Pin(name.gameObject, 0f, 1f, 48, -70, 520, 68, 0f, 1f);
             Text stage = InkUi.Label(sheet, "Stage", art.Stage + "성", 34, InkUi.Crimson, TextAnchor.MiddleRight, true);
             InkUi.Pin(stage.gameObject, 1f, 1f, -56, -76, 160, 56, 1f, 1f);
@@ -38,7 +38,7 @@ namespace Jianghu.Unity.Game
             InkUi.Pin(icon.gameObject, 0f, 0.5f, 26, 0, 66, 66, 0f, 0.5f);
             Text word = InkUi.Label(back.transform, "Word", "돌려받을 심득", 26, InkUi.Paper, TextAnchor.LowerLeft, true);
             InkUi.Pin(word.gameObject, 0f, 0.5f, 108, 2, 300, 36, 0f, 0f);
-            Text paid = InkUi.Label(back.transform, "Paid", "들인 심득 " + body.PaidFor(art) + "의 절반", 21, InkUi.Faint, TextAnchor.UpperLeft);
+            Text paid = InkUi.Label(back.transform, "Paid", "들인 심득 " + body.PaidFor(art) + "의 절반", 21, InkUi.Faint, TextAnchor.UpperLeft).Fit(330f);
             InkUi.Pin(paid.gameObject, 0f, 0.5f, 108, -4, 340, 32, 0f, 1f);
             Text sum = InkUi.Label(back.transform, "Sum", "+" + body.ReturnFor(art), 58, InkUi.Sky, TextAnchor.MiddleRight, true);
             InkUi.Pin(sum.gameObject, 1f, 0.5f, -36, 0, 220, 80, 1f, 0.5f);
@@ -46,7 +46,7 @@ namespace Jianghu.Unity.Game
             float y = -274f;
             foreach (string line in After(body, art))
             {
-                Text text = InkUi.Label(sheet, "After", line, 23, InkUi.Black);
+                Text text = InkUi.Label(sheet, "After", line, 23, InkUi.Black).Fit(670f);
                 InkUi.Pin(text.gameObject, 0f, 1f, 54, y, 680, 34, 0f, 1f);
                 y -= 38f;
             }
@@ -63,9 +63,9 @@ namespace Jianghu.Unity.Game
             ArtKind kind = art.Art.Kind;
             string seat = kind == ArtKind.Attack ? "기본 초식" : kind == ArtKind.Internal ? "내공" : "경공";
             if (body.EquippedIn(kind) == art)
-                lines.Add(body.Heir(kind, art) is LearnedArt heir ? seat + "의 빈자리는 " + heir.Art.Name + " 장착" : kind == ArtKind.Attack ? "남은 초식 없음. 맨손으로 전투" : "남은 " + seat + " 없음. 빈자리로 유지");
+                lines.Add(body.Heir(kind, art) is LearnedArt heir ? "빈 " + seat + " 자리에 " + heir.Art.Name + " 장착" : kind == ArtKind.Attack ? "남은 초식 없음, 맨손 전투" : "남은 " + seat + " 없음, 빈자리 유지");
             foreach (Tactic each in body.Tactics) if (each.Art == art) { lines.Add("초식 순서에서도 제외"); break; }
-            lines.Add("쌓은 성취 소멸. 같은 글자로 다시 창안 가능");
+            lines.Add("쌓은 성취 소멸, 같은 글자로 재창안 가능");
             return lines;
         }
 

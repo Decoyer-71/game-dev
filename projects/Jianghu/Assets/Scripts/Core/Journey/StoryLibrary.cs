@@ -450,6 +450,7 @@ namespace Jianghu.Core.Journey
             foreach (TextBlock b in TextBlock.Parse(read("foes"))) library.foes.Add(b.Name, library.ReadFoe(b));
             foreach (TextBlock b in TextBlock.Parse(read("companions"))) library.companions.Add(Companion.Read(b, library.gears, library));
             Blossom.Weave(TextBlock.Parse(read("bloom")), library.Bodies());
+            foreach (TextBlock b in TextBlock.Parse(read("ways"))) library.ways.AddRange(CompanionWay.Read(b, library.CompanionOf(b.Name), library.heroes));     // 특성망을 짠 뒤에 읽는다. 길의 결이 그 망을 함께 쓴다
             foreach (TextBlock b in TextBlock.Parse(read("sets"))) foreach (string line in b.GetAll("세트")) library.sets.Add(FormationSet.Read(line));
             library.SortGears();
             foreach (TextBlock b in TextBlock.Parse(read("wilds"))) library.AddWild(b);
@@ -775,6 +776,7 @@ namespace Jianghu.Core.Journey
                     if (seat.Side == null && !companions.Exists(c => c.Name == seat.Who) && !heroes.Exists(h => h.Name == seat.Who)) found.Add(set.Name + ": 없는 사람의 세트다 — " + seat.Who);
 
             if (scenes.ContainsKey(EchoScene)) foreach (string echo in new[] { EchoScene, EchoWon, EchoLost }) reached.Add(echo);       // 화면이 직접 연다
+            CheckTales(reached, found);
             foreach (StoryScene scene in sceneOrder)
             {
                 void Say(string message) => found.Add("[" + scene.Name + "] " + message);
@@ -1045,6 +1047,12 @@ namespace Jianghu.Core.Journey
 
         public Companion CompanionOf(Passerby person) => companions.Find(c => c.Name == person.BondName);
         public Companion CompanionOf(string name) => companions.Find(c => c.Name == name);
+
+        private readonly List<CompanionWay> ways = new List<CompanionWay>();
+        public IReadOnlyList<CompanionWay> Ways => ways;
+
+        /// <summary>이 주인공이 그 사람을 동료로 들이는 길. 없으면 null 이고 벗으로만 지낸다.</summary>
+        public CompanionWay WayOf(Companion who, JourneyState state) => ways.Find(w => w.Mate == who.Name && w.Background == state.Background);
 
         /// <summary>지금 곁을 걷는가 — 함께 다니는 사람 가운데 싸움에 나설 차례인 사람이다.</summary>
         public bool IsBeside(Companion who, JourneyState state) => who != null && Party(state).Contains(who);

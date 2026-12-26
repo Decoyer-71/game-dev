@@ -98,6 +98,7 @@ DEFECTS = [
     ('객잔 주인의 도트를 지운다', '사람', lose(RES + 'Dots/객잔주인.png'), '사람-그림', '객잔주인'),
     ('하연의 앞뒤 걸음을 지운다', '사람', lose(RES + 'Dots/Way/하연.png'), '사람-동료', '하연'),
     ('원정의 눕는 그림을 지운다', '사람', lose(RES + 'Rest/nap_원정.png'), '사람-동료', '원정'),
+    ('묵련의 가부좌를 지운다', '사람', lose(RES + 'Dots/Lotus/묵련.png'), '사람-동료', '묵련'),
     ('진소소의 걷는 줄을 비운다', '사람', repaint(RES + 'Dots/Walk/상단처녀.png', wipe_walk), '사람-걷기', '상단처녀'),
     ('진소소의 걷는 줄을 선 그림으로 채운다', '사람', repaint(RES + 'Dots/Walk/상단처녀.png', freeze_walk), '사람-걷기', '상단처녀'),
     ('강운의 싸움 시트에서 걷기 줄을 비운다', '사람', repaint(RES + 'Dots/주인공.png', wipe_row), '사람-걷기', '주인공'),

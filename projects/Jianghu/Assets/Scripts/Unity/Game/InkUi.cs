@@ -426,13 +426,33 @@ namespace Jianghu.Unity.Game
 
         public void Bind(RectTransform fillRect, RectTransform lateRect) { fill = fillRect; late = lateRect; }
 
-        public void Tint(Color color) => fill.GetComponent<Image>().color = color;
+        /// <summary>그릇에 담긴 것(<see cref="Relics.Vessel"/>). 폭 대신 셰이더의 수위를 움직인다.</summary>
+        public void Bind(Graphic liquid, Material stuff) { inside = liquid; vessel = stuff; }
+        private Graphic inside;
+        private Material vessel;
+
+        private void OnDestroy() { if (vessel != null) Destroy(vessel); }
+
+        public void Tint(Color color)
+        {
+            if (inside != null) inside.color = color;
+            else fill.GetComponent<Image>().color = color;
+        }
 
         public void Set(float ratio, bool now = false)
         {
             target = Mathf.Clamp01(ratio);
             if (now || target > shown) shown = target;
             Draw();
+        }
+
+        /// <summary>지금(<paramref name="now"/>)에서 어디까지 찰지(<paramref name="then"/>)를 밝게 미리 보인다. 움직이지 않는다.</summary>
+        public void Preview(float now, float then)
+        {
+            target = Mathf.Clamp01(now);
+            shown = Mathf.Clamp01(then);
+            Draw();
+            enabled = false;
         }
 
         private void Update()
@@ -444,6 +464,12 @@ namespace Jianghu.Unity.Game
 
         private void Draw()
         {
+            if (vessel != null)
+            {
+                // 마스크 안에 놓이면 그리는 재질이 복사본이다. 둘 다에 적는다.
+                foreach (Material each in new[] { vessel, inside.materialForRendering }) { each.SetFloat("_Fill", target); each.SetFloat("_Late", shown); }
+                return;
+            }
             fill.anchorMax = new Vector2(target, 1f);
             late.anchorMax = new Vector2(shown, 1f);
             fill.gameObject.SetActive(target > 0.001f);

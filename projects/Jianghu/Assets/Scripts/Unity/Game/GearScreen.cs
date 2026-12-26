@@ -14,12 +14,15 @@ namespace Jianghu.Unity.Game
     /// </summary>
     internal sealed class GearScreen : GameScreen, IPack
     {
-        private const int Across = 8;
+        private const int Across = 7;
         private const float TileSize = 100f, Gap = 12f;
 
-        /// <summary>찬 것을 늘어놓는 줄. 병기 밑에는 갖춰 둔 다른 병기가 한 줄 더 선다.</summary>
-        private const float WornX = 84f, WornSize = 96f, ArmSize = 46f;
-        private static readonly float[] WornY = { -118f, -284f, -390f, -496f, -602f };
+        /// <summary>찬 것을 늘어놓는 줄. 그림 밑에 이름이 서고, 병기 이름 밑에는 갖춰 둔 다른 병기가 한 줄 더 선다.</summary>
+        private const float WornX = 92f, WornWide = 160f, WornSize = 76f, ArmSize = 36f;
+        private static readonly float[] WornY = { -118f, -278f, -391f, -504f, -617f };
+
+        /// <summary>짐이 시작하는 자리와, 사람이 서는 칸 — 찬 것의 오른쪽에서 짐의 왼쪽까지, 능력 판의 위에서 제목 줄의 아래까지다.</summary>
+        private const float BagX = 712f, FigureLeft = WornX + WornWide + 4f, FigureRight = BagX - 10f, FigureFoot = 154f, FigureTop = 900f - 124f;
 
         private readonly Transform body, tabs, shelf, sheet;
         private readonly RawImage figure;
@@ -47,8 +50,8 @@ namespace Jianghu.Unity.Game
             body = InkUi.Group(Root, "Worn").transform;
 
             Image back = InkUi.Panel(Root, "Bag", 1f, Cut.Paper);
-            InkUi.Place(back.gameObject, 0, 0, 1, 1, 600, 40, 60, 116);
-            tabs = InkUi.Pin(InkUi.Group(back.transform, "Tabs"), 0f, 1f, 30, -22, 880, 48, 0f, 1f);
+            InkUi.Place(back.gameObject, 0, 0, 1, 1, BagX, 40, 60, 116);
+            tabs = InkUi.Pin(InkUi.Group(back.transform, "Tabs"), 0f, 1f, 24, -22, 790, 48, 0f, 1f);
             shelf = InkUi.Place(InkUi.Group(back.transform, "Shelf"), 0, 0, 1, 1, 26, 294, 14, 80);
             sheet = InkUi.Place(InkUi.Group(back.transform, "Sheet"), 0, 0, 1, 0, 26, 18, 26, -276);
             Look(of ?? Trainee.Me(app));
@@ -75,7 +78,12 @@ namespace Jianghu.Unity.Game
             Texture2D bust = DotSheet.LoadPortrait(who.Look);
             figure.texture = bust;
             figure.enabled = bust != null;
-            if (bust != null) InkUi.Pin(figure.gameObject, 0f, 0f, 480, 120, 660f * bust.width / bust.height, 660, 0.5f, 0f);
+            if (bust != null)
+            {
+                // 사람마다 그림의 비율이 다르다. 칸에 온전히 들어가는 가장 큰 크기로 세워 짐에도 찬 것에도 가리지 않는다.
+                float tall = Mathf.Min(FigureTop - FigureFoot, (FigureRight - FigureLeft) * bust.height / bust.width);
+                InkUi.Pin(figure.gameObject, 0f, 0f, (FigureLeft + FigureRight) * 0.5f, FigureFoot, tall * bust.width / bust.height, tall, 0.5f, 0f);
+            }
             Roster.Switch(App, Root, who, Look);
             if (chosen == null || !bag.For(who.Mate).Contains(chosen)) ChooseFirst();
             Refresh();
@@ -107,14 +115,11 @@ namespace Jianghu.Unity.Game
             {
                 GearItem item = Mine.WornIn((GearSlot)i);
                 float y = WornY[i];
-                Text slot = InkUi.Label(body, "Slot" + i, Gear.SlotNames[i], 19, InkUi.Faint, TextAnchor.MiddleLeft).Outlined();
-                InkUi.Pin(slot.gameObject, 0f, 1f, WornX + WornSize + 12, y - 4, 150, 26, 0f, 1f);
-                Text name = InkUi.Label(body, "Name" + i, item == null ? "비어 있음" : item.Title, 24, item == null ? InkUi.Faint : GearView.Glow(item.Grade), TextAnchor.UpperLeft, true).Outlined();
-                InkUi.Pin(name.gameObject, 0f, 1f, WornX + WornSize + 12, y - 30, 164, 64, 0f, 1f);
-                // 이름이 옷 그림 위에 얹히는 자리가 있어 먹을 한 겹 깐다
-                Image plate = Skew.On(InkUi.Fill(body, "Plate" + i, new Color(0.03f, 0.03f, 0.035f, 0.78f)), 0.12f);
-                InkUi.Pin(plate.gameObject, 0f, 1f, WornX + WornSize - 6, y - 2, Mathf.Min(name.preferredWidth, 164f) + 34f, 34f + name.preferredHeight, 0f, 1f);
-                plate.transform.SetSiblingIndex(slot.transform.GetSiblingIndex());
+                Text name = InkUi.Label(body, "Name" + i, item == null ? Gear.SlotNames[i] + " 없음" : item.Title, 19, item == null ? InkUi.Faint : GearView.Glow(item.Grade), TextAnchor.MiddleLeft, true).Outlined();
+                InkUi.Pin(name.gameObject, 0f, 1f, WornX, y - WornSize - 11f, WornWide, 24, 0f, 1f);
+                name.resizeTextForBestFit = true;               // 긴 이름은 줄을 바꾸지 않고 줄인다. 밑에 다음 칸이 바로 선다
+                name.resizeTextMinSize = 13;
+                name.resizeTextMaxSize = 19;
                 if (item == null)
                 {
                     Shard empty = Shard.Make(body, "Empty" + i, Cut.TileDark, 1f);
@@ -143,7 +148,7 @@ namespace Jianghu.Unity.Game
             foreach (GearItem each in GearView.Sorted(Mine.Items, i => (int)i.Origin.Kind))
             {
                 if (each.Origin.Slot != GearSlot.Weapon || !Mine.IsWorn(each) || each == Mine.HeldWeapon) continue;
-                Worn(each, "Arm " + each.Name, x, WornY[0] - WornSize - 10f, ArmSize);
+                Worn(each, "Arm " + each.Name, x, WornY[0] - WornSize - 39f, ArmSize);
                 x += ArmSize + 6f;
             }
         }
@@ -153,10 +158,10 @@ namespace Jianghu.Unity.Game
             CharacterStats whole = Mine.WholeStats;
             int[] sums = { whole.Attack, whole.Defense, whole.MaxHealth, whole.Agility, Mine.BonusOf(GearStat.Fortune), Mine.BonusOf(GearStat.Insight) };
             Image back = InkUi.Panel(body, "Sums", 0.94f, Cut.Slab);
-            InkUi.Pin(back.gameObject, 0f, 0f, 60, 36, 520, 116, 0f, 0f);
+            InkUi.Pin(back.gameObject, 0f, 0f, 60, 36, 620, 116, 0f, 0f);
             for (int i = 0; i < sums.Length; i++)
             {
-                float x = 34f + i % 3 * 162f, y = -14f - i / 3 * 46f;
+                float x = 40f + i % 3 * 194f, y = -14f - i / 3 * 46f;
                 Text name = InkUi.Label(back.transform, "Sum" + i, Gear.StatNames[i], 21, InkUi.Faint, TextAnchor.MiddleLeft);
                 InkUi.Pin(name.gameObject, 0f, 1f, x, y, 60, 40, 0f, 1f);
                 Text value = InkUi.Label(back.transform, "Figure" + i, sums[i] + (i >= (int)GearStat.Fortune ? "%" : ""), 27, InkUi.Paper, TextAnchor.MiddleLeft, true);
@@ -173,7 +178,7 @@ namespace Jianghu.Unity.Game
             {
                 int which = i;
                 Button tab = InkUi.Button(tabs, "Tab" + (i + 1), i < 0 ? "모두" : Gear.SlotNames[i], 22, () => { filter = which; ScrollKeep.Forget(shelf); Refresh(); }, filter == which);
-                InkUi.Pin(tab.gameObject, 0f, 1f, (i + 1) * 146f, 0, 136, 48, 0f, 1f);
+                InkUi.Pin(tab.gameObject, 0f, 1f, (i + 1) * 131f, 0, 123, 48, 0f, 1f);
             }
         }
 
@@ -234,7 +239,7 @@ namespace Jianghu.Unity.Game
             InkUi.Pin(kind.gameObject, 0f, 1f, 204 + name.preferredWidth + 18, -24, 200, 40, 0f, 1f);
             GearView.Stats(sheet, item, beside, 204, -74, 138, true);
             Text about = InkUi.Label(sheet, "About", item.Origin.About, 22, InkUi.Black, TextAnchor.UpperLeft);
-            InkUi.Pin(about.gameObject, 0f, 1f, 204, -122, 480, 64, 0f, 1f);
+            InkUi.Pin(about.gameObject, 0f, 1f, 204, -122, 340, 70, 0f, 1f);
 
             Companion holder = bag.HolderOf(item);
             bool worn = Mine.IsWorn(item), other = !worn && bag.IsWorn(item);
@@ -260,7 +265,7 @@ namespace Jianghu.Unity.Game
         private void Note(string word, Color ink)
         {
             Text note = InkUi.Label(sheet, "Beside", word, 21, ink, TextAnchor.MiddleLeft);
-            InkUi.Pin(note.gameObject, 0f, 1f, 204, -196, 480, 34, 0f, 1f);
+            InkUi.Pin(note.gameObject, 0f, 1f, 204, -198, 350, 34, 0f, 1f);
         }
 
         /// <summary>고른 것을 잠그거나 푼다. 잠근 것은 팔기와 모루의 재료에서 빠진다.</summary>

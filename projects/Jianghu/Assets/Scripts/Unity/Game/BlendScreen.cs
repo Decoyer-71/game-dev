@@ -12,10 +12,11 @@ namespace Jianghu.Unity.Game
     internal sealed class BlendScreen : GameScreen
     {
         private const int Columns = 7;
-        private const float CardWidth = 96f, CardHeight = 108f, Gap = 8f;
+        private const float CardWidth = 88f, CardHeight = 116f, Gap = 16f;
         private static readonly string[] KindNames = { "초식", "내공", "경공" };
 
         private readonly Transform letters, pot;
+        private readonly Text head;          // 커서를 올린 구결의 뜻이 여기에 뜬다
         private readonly List<Morpheme> chosen = new List<Morpheme>();
         private Morpheme made;
         private bool done, blending;
@@ -27,8 +28,8 @@ namespace Jianghu.Unity.Game
             Image left = InkUi.Panel(Root, "Letters", 1f, Cut.Paper);
             InkUi.Place(left.gameObject, 0, 0, 0.55f, 1, 60, 40, 10, 116);
             letters = InkUi.Place(InkUi.Group(left.transform, "Cards"), 0, 0, 1, 1, 20, 20, 14, 70);
-            Text head = InkUi.Label(left.transform, "Head", "지닌 구결", 24, InkUi.Bronze, TextAnchor.MiddleLeft, true);
-            InkUi.Pin(head.gameObject, 0f, 1f, 30, -22, 400, 34, 0f, 1f);
+            head = InkUi.Label(left.transform, "Head", "지닌 구결", 24, InkUi.Bronze, TextAnchor.MiddleLeft, true);
+            InkUi.Pin(head.gameObject, 0f, 1f, 30, -22, 700, 34, 0f, 1f);
             Image right = InkUi.Panel(Root, "Pot", 1f, Cut.Paper);
             InkUi.Place(right.gameObject, 0.55f, 0, 1, 1, 10, 40, 60, 116);
             pot = InkUi.Group(right.transform, "Body").transform;
@@ -53,7 +54,7 @@ namespace Jianghu.Unity.Game
             List<Morpheme> known = Invention.KnownLetters(App.State).FindAll(each => Blending.KindOf(each) != null);
             if (known.Count == 0)
             {
-                Text none = InkUi.Label(shelf, "None", "섞을 구결 없음.\n무공을 " + Invention.InsightStage + "성까지 수련하면 그 이름의 구결 습득.", 24, InkUi.Black, TextAnchor.UpperLeft);
+                Text none = InkUi.Label(shelf, "None", "섞을 구결 없음\n무공 " + Invention.InsightStage + "성에 그 이름의 구결 습득", 24, InkUi.Black, TextAnchor.UpperLeft);
                 InkUi.Pin(none.gameObject, 0f, 1f, 10, -10, 700, 90, 0f, 1f);
             }
             // 겹쳐서 남는 글자부터 보인다.
@@ -68,21 +69,19 @@ namespace Jianghu.Unity.Game
             {
                 Morpheme letter = known[i];
                 int left = Left(letter);
-                Button card = InkUi.Button(shelf, "Letter " + letter.Korean, "", 20, () =>
+                float x = 10 + i % Columns * (CardWidth + Gap), y = -8 - i / Columns * (CardHeight + Gap);
+                Button block = TypeCase.Block(shelf, "Letter " + letter.Korean, letter.Hanja, chosen.Contains(letter), x, y, CardWidth, () =>
                 {
                     made = null;
                     chosen.Add(letter);
                     Refresh();
-                }, chosen.Contains(letter));
-                InkUi.Pin(card.gameObject, 0f, 1f, 10 + i % Columns * (CardWidth + Gap), -8 - i / Columns * (CardHeight + Gap), CardWidth, CardHeight, 0f, 1f);
-                card.interactable = open && left > 0 && chosen.Count < 2;
-                Color ink = left > 0 ? InkUi.Gold : InkUi.Faint;
-                Text hanja = InkUi.Label(card.transform, "Hanja", letter.Hanja.ToString(), 42, ink, TextAnchor.MiddleCenter);
-                InkUi.Place(hanja.gameObject, 0, 0.42f, 1, 1, 0, 0, 0, 4);
-                Text read = InkUi.Label(card.transform, "Read", letter.Korean + " · " + letter.Meaning + "\n" + KindNames[(int)Blending.KindOf(letter).Value], 16, InkUi.Paper, TextAnchor.MiddleCenter);
-                InkUi.Place(read.gameObject, 0, 0, 1, 0.46f, 2, 6, 2, 0);
-                Text count = InkUi.Label(card.transform, "Count", "×" + left, 20, left > 1 ? InkUi.Jade : InkUi.Paper, TextAnchor.MiddleRight, true).Outlined();
-                InkUi.Pin(count.gameObject, 1f, 1f, -9, -4, 50, 28, 1f, 1f);
+                }, open && left > 0 && chosen.Count < 2);
+                Caption.On(block.gameObject, head, letter.Korean + "   " + letter.Meaning + "   " + KindNames[(int)Blending.KindOf(letter).Value], InkUi.Black);
+                // 남은 벌 수는 활자의 옆면에 새긴다.
+                Text count = InkUi.Label(shelf, "Count", "×" + left, 17, left > 1 ? InkUi.Jade : InkUi.Paper, TextAnchor.MiddleCenter, true).Outlined();
+                InkUi.Pin(count.gameObject, 0f, 1f, x + CardWidth * 0.5f, y - CardWidth + 20f, CardWidth, 22, 0.5f, 1f);
+                Text read = InkUi.Label(shelf, "Read", letter.Korean + " · " + letter.Meaning, 17, InkUi.Black, TextAnchor.MiddleCenter).Fit(CardWidth + 4f, 11);
+                InkUi.Pin(read.gameObject, 0f, 1f, x + CardWidth * 0.5f, y - CardWidth, CardWidth + Gap, 26, 0.5f, 1f);
             }
             shelf.sizeDelta = new Vector2(0f, (known.Count + Columns - 1) / Columns * (CardHeight + Gap) + 16f);
         }
@@ -93,37 +92,28 @@ namespace Jianghu.Unity.Game
             {
                 int at = i;
                 float x = i == 0 ? -140f : 140f;
-                if (i < chosen.Count)
-                {
-                    Button slot = InkUi.Button(pot, "Slot" + i, "", 20, () => { chosen.RemoveAt(at); Refresh(); }, true);
-                    InkUi.Pin(slot.gameObject, 0.5f, 1f, x, -50, 190, 190, 0.5f, 1f);
-                    slot.interactable = !blending;
-                    Text hanja = InkUi.Label(slot.transform, "Hanja", chosen[i].Hanja.ToString(), 90, InkUi.Paper, TextAnchor.MiddleCenter, true);
-                    InkUi.Place(hanja.gameObject, 0, 0.2f, 1, 1);
-                    Text read = InkUi.Label(slot.transform, "Read", chosen[i].Korean + " · " + chosen[i].Meaning, 22, InkUi.Paper, TextAnchor.MiddleCenter);
-                    InkUi.Place(read.gameObject, 0, 0, 1, 0.26f, 0, 8);
-                    continue;
-                }
-                Shard empty = Shard.Make(pot, "Empty" + i, Cut.TileDark, 1f);
-                empty.raycastTarget = false;
-                InkUi.Pin(empty.gameObject, 0.5f, 1f, x, -50, 190, 190, 0.5f, 1f);
-                Text ask = InkUi.Label(empty.transform, "Ask", "구결", 26, InkUi.Faint, TextAnchor.MiddleCenter, true);
-                InkUi.Place(ask.gameObject, 0, 0, 1, 1);
+                RawImage hole = Relics.Type(pot, "Hole" + i, "", false, 0);
+                InkUi.Pin(hole.gameObject, 0.5f, 1f, x, -50, 180, 180, 0.5f, 1f);
+                if (i >= chosen.Count) continue;
+                Button slot = TypeCase.Block(hole.transform, "Slot" + i, chosen[i].Hanja, true, 0, 6, 180, () => { chosen.RemoveAt(at); Refresh(); });
+                slot.interactable = !blending;
+                Text read = InkUi.Label(pot, "Read", chosen[i].Korean + " · " + chosen[i].Meaning, 22, InkUi.Black, TextAnchor.MiddleCenter, true).Fit(200f);
+                InkUi.Pin(read.gameObject, 0.5f, 1f, x, -232, 210, 34, 0.5f, 1f);
             }
             RawImage plus = InkUi.Icon(pot, Glyph.Arts);
             InkUi.Pin(plus.gameObject, 0.5f, 1f, 0, -112, 66, 66, 0.5f, 1f);
 
+            Text rule = InkUi.Label(pot, "Rule", "", 21, InkUi.Ash, TextAnchor.MiddleCenter);
+            InkUi.Pin(rule.gameObject, 0.5f, 1f, 0, -340, 600, 32, 0.5f, 1f);
             for (int i = 0; i < KindNames.Length; i++)
             {
                 bool hit = made != null && (int)Blending.KindOf(made).Value == i;
                 Shard kind = Shard.Make(pot, "Kind" + i, hit ? Cut.Tile : Cut.TileDark, made == null || hit ? 1f : 0.5f);
-                kind.raycastTarget = false;
                 InkUi.Pin(kind.gameObject, 0.5f, 1f, (i - 1) * 190f, -274, 170, 54, 0.5f, 1f);
                 Text word = InkUi.Label(kind.transform, "Word", KindNames[i], 26, InkUi.Paper, TextAnchor.MiddleCenter, true);
                 InkUi.Place(word.gameObject, 0, 0, 1, 1);
+                Caption.On(kind.gameObject, rule, "셋 중 하나에서 무작위 한 글자, 미습득 구결 우선", InkUi.Ash);
             }
-            Text rule = InkUi.Label(pot, "Rule", "셋 가운데 하나에서 무작위 한 글자. 모르는 구결 우선", 21, InkUi.Ash, TextAnchor.MiddleCenter);
-            InkUi.Pin(rule.gameObject, 0.5f, 1f, 0, -340, 600, 32, 0.5f, 1f);
 
             if (made != null)
             {
@@ -144,7 +134,7 @@ namespace Jianghu.Unity.Game
                 Text now = InkUi.Label(bar, "Now", upper + " / " + Blending.UpperNeeded, 32, InkUi.Crimson, TextAnchor.MiddleRight, true);
                 InkUi.Pin(now.gameObject, 1f, 1f, 0, 0, 200, 40, 1f, 1f);
                 Stripe.Draw(bar, "Fill", 0, -46, 460, 18, Mathf.Clamp01(upper / (float)Blending.UpperNeeded), 0f, InkUi.Crimson, Color.clear);
-                Text need = InkUi.Label(bar, "Need", "상단전이 " + (Blending.UpperNeeded - upper) + " 더 깊어지면 혼합 개방", 22, InkUi.Black, TextAnchor.MiddleCenter);
+                Text need = InkUi.Label(bar, "Need", "혼합 개방까지 상단전 +" + (Blending.UpperNeeded - upper), 22, InkUi.Black, TextAnchor.MiddleCenter);
                 InkUi.Pin(need.gameObject, 0.5f, 1f, 0, -70, 460, 32, 0.5f, 1f);
             }
 

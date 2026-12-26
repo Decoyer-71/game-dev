@@ -47,7 +47,7 @@ namespace Jianghu.Unity.Game
         public void Add(Vector3 at, int amount, Ink ink, float size)
         {
             if (stack.Count == 0) world = at;           // 쌓이는 동안에는 자리를 지킨다
-            foreach (Entry old in stack) old.Lift += size * 0.62f;
+            foreach (Entry old in stack) old.Lift += size * 0.8f;          // 잇달아 터진 숫자가 겹쳐 읽히지 않던 것(0.62)
             string text = amount.ToString();
             var entry = new Entry { Ink = ink, Size = size, Digits = new int[text.Length], Letters = new RawImage[text.Length] };
             GameObject go = InkUi.Group(transform, "Number");

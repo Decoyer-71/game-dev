@@ -18,7 +18,8 @@ namespace Jianghu.Unity.Game
     {
         private readonly CombatResolver.LiveBattle battle;
         private readonly GameObject controls;
-        private readonly Gauge qi, momentum;
+        private readonly Gauge qi;
+        private readonly Lamp momentum;
         private readonly Text name, boons, healthText, healthMost, qiText, momentumText;
         private readonly TurnStrip turns;
         private readonly List<AllyPlate> allies = new List<AllyPlate>();
@@ -49,13 +50,21 @@ namespace Jianghu.Unity.Game
             boons = InkUi.Label(panel.transform, "Boons", "", 19, InkUi.Sky, TextAnchor.LowerLeft, true).Outlined();       // 이름 위 한 줄 — 옆에 붙이면 체력을 덮는다
             InkUi.Pin(boons.gameObject, 0f, 0f, 146, 118, 300, 24, 0f, 0f);
             healthText = InkUi.Label(panel.transform, "체력값", "", 42, InkUi.Paper, TextAnchor.LowerRight, true).Outlined();
-            InkUi.Pin(healthText.gameObject, 0f, 0f, 376, 82, 140, 52, 1f, 0f);
+            InkUi.Pin(healthText.gameObject, 0f, 0f, 376, 84, 140, 52, 1f, 0f);
             healthMost = InkUi.Label(panel.transform, "체력끝", "", 21, InkUi.Faint, TextAnchor.LowerLeft);
-            InkUi.Pin(healthMost.gameObject, 0f, 0f, 382, 88, 70, 30, 0f, 0f);
-            Health = InkUi.Bar(panel.transform, "체력막대", InkUi.Blood);
-            InkUi.Pin(Health.gameObject, 0f, 0f, 146, 70, 296, 14, 0f, 0f);
-            (qi, qiText) = Line(panel.transform, "기력", InkUi.Sky, 42);
-            (momentum, momentumText) = Line(panel.transform, "기세", InkUi.Gold, 16);
+            InkUi.Pin(healthMost.gameObject, 0f, 0f, 382, 90, 70, 30, 0f, 0f);
+            // 체력은 용머리 대롱, 기력은 호리병, 기세는 등잔불이다(Relics). 불이 치솟으면 절초를 쓴다.
+            Health = Relics.Vessel(panel.transform, "체력막대", VesselKind.Dragon, InkUi.Blood, 334f, out float tall);
+            InkUi.Pin(Health.gameObject, 0f, 0f, 118, 52, 334, tall, 0f, 0f);
+            qi = Relics.Vessel(panel.transform, "기력막대", VesselKind.Gourd, InkUi.Sky, 206f, out tall);
+            InkUi.Pin(qi.gameObject, 0f, 0f, 134, 18, 206, tall, 0f, 0f);
+            Tooltip.Under(qi.gameObject, "기력");
+            qiText = InkUi.Label(panel.transform, "기력값", "", 21, InkUi.Paper, TextAnchor.MiddleLeft, true).Outlined();
+            InkUi.Pin(qiText.gameObject, 0f, 0f, 346, 18, 50, 24, 0f, 0f);
+            momentum = Relics.Lamp(panel.transform, "기세등");
+            InkUi.Pin(momentum.gameObject, 0f, 0f, 420, 6, 58, 58, 0.5f, 0f);
+            momentumText = InkUi.Label(panel.transform, "기세값", "", 20, InkUi.Gold, TextAnchor.LowerCenter, true).Outlined();
+            InkUi.Pin(momentumText.gameObject, 0f, 0f, 420, -8, 70, 24, 0.5f, 0f);
             // 위태로운 것은 내 판 바로 위에 뜬다.
             dying = InkUi.Alarm(controls.transform, "Dying", "체력 위급", InkUi.Blood);
             InkUi.Pin(dying, 0f, 0f, 30, 164, 150, 38, 0f, 0f);
@@ -101,17 +110,6 @@ namespace Jianghu.Unity.Game
                 Mathf.Lerp(476, -20, start) + 8, 24, 8 - Mathf.Lerp(476, -20, end), -24 - height);
         }
 
-        private static (Gauge, Text) Line(Transform parent, string label, Color color, float y)
-        {
-            Text title = InkUi.Label(parent, label, label, 19, InkUi.Faint);
-            InkUi.Pin(title.gameObject, 0f, 0f, 146, y, 50, 24, 0f, 0f);
-            Gauge gauge = InkUi.Bar(parent, label + "막대", color);
-            InkUi.Pin(gauge.gameObject, 0f, 0f, 192, y + 7, 180, 10, 0f, 0f);
-            Text number = InkUi.Label(parent, label + "값", "", 21, InkUi.Paper, TextAnchor.MiddleLeft, true);
-            InkUi.Pin(number.gameObject, 0f, 0f, 382, y, 70, 24, 0f, 0f);
-            return (gauge, number);
-        }
-
         /// <summary>맞는 순간의 체력. 규칙은 이미 앞서가 있으므로 기록에 적힌 값을 받는다.</summary>
         public void ShowHealth(int health, bool now = false)
         {
@@ -139,9 +137,9 @@ namespace Jianghu.Unity.Game
             spent.SetActive(dry);
             turns.Refresh();
             qi.Set(battle.HeroQi / (float)Mathf.Max(1, maxQi), now);
-            momentum.Set(battle.Momentum / (float)CombatResolver.LiveBattle.MaxMomentum, now);
+            momentum.Set(battle.Momentum / (float)CombatResolver.LiveBattle.MaxMomentum);
             bool full = battle.Momentum >= CombatResolver.LiveBattle.MaxMomentum;
-            momentumText.text = full ? "절초" : battle.Momentum.ToString();
+            momentumText.text = full ? "절초" : "";
             if (full && !wasFull) Sound.Play("notice", 0.6f);
             wasFull = full;
             boons.text = (battle.WardOf(0) > 0 ? "호신강기 " + battle.WardOf(0) + "   " : "") + (battle.HasAfterimage ? "잔영" : "");
@@ -270,8 +268,10 @@ namespace Jianghu.Unity.Game
 
         private readonly CombatResolver.LiveBattle battle;
         private readonly int index;
+        private readonly bool learned;
         private readonly GameObject root, call;
-        private readonly Gauge gauge, spirit;
+        private readonly Gauge gauge;
+        private readonly Lamp spirit;
         private readonly Text health;
         private readonly RawImage secret;
         private readonly CanvasGroup group;
@@ -288,16 +288,18 @@ namespace Jianghu.Unity.Game
             InkUi.Pin(root, 0f, 0f, 484, 14 + (battle.AllyCount - 1 - index) * (Tall + 6f), Wide, Tall, 0f, 0f);
             Gem.Set(root.transform, "Face", look, name, 58f, InkUi.Gold, 40f, Tall * 0.5f);
             Text word = InkUi.Label(root.transform, "Name", name, 22, InkUi.Paper, TextAnchor.LowerLeft, true).Outlined();
-            InkUi.Pin(word.gameObject, 0f, 0f, 80, 28, 120, 30, 0f, 0f);
+            InkUi.Pin(word.gameObject, 0f, 0f, 110, 29, 100, 30, 0f, 0f);          // 용머리의 뿔 오른쪽
             health = InkUi.Label(root.transform, "Rest", "", 22, InkUi.Paper, TextAnchor.LowerRight, true).Outlined();
-            InkUi.Pin(health.gameObject, 0f, 0f, 236, 28, 70, 30, 1f, 0f);
-            gauge = InkUi.Bar(root.transform, "Health", InkUi.Blood);
-            InkUi.Pin(gauge.gameObject, 0f, 0f, 80, 19, 156, 9, 0f, 0f);
-            spirit = InkUi.Bar(root.transform, "Spirit", InkUi.Gold);          // 차면 스스로 절초를 쓴다
-            InkUi.Pin(spirit.gameObject, 0f, 0f, 80, 9, 156, 6, 0f, 0f);
+            InkUi.Pin(health.gameObject, 0f, 0f, 246, 29, 70, 30, 1f, 0f);
+            gauge = Relics.Vessel(root.transform, "Health", VesselKind.DragonShort, InkUi.Blood, 176f, out float tall);
+            InkUi.Pin(gauge.gameObject, 0f, 0f, 70, 7, 176, tall, 0f, 0f);
+            spirit = Relics.Lamp(root.transform, "Spirit");          // 불이 치솟으면 스스로 절초를 쓴다
+            InkUi.Pin(spirit.gameObject, 1f, 0f, -48, 10, 46, 46, 0.5f, 0f);
             secret = InkUi.Picture(root.transform, "Secret", Resources.Load<Texture2D>("Ui/secret"));          // 얼굴 모서리의 인장. 왼칸은 남은 비기, 오른칸은 깨진 인장이다
             InkUi.Pin(secret.gameObject, 0f, 0.5f, 60, -17, 36, 36, 0.5f, 0.5f);
             secret.raycastTarget = false;
+            learned = !battle.AllyAt(index).Secret.IsNone;
+            secret.gameObject.SetActive(learned);          // 비기를 아직 못 익힌 동료는 인장도 등잔도 없다
             call = InkUi.Group(root.transform, "Call");
             InkUi.Pin(call, 1f, 0.5f, -12, 0, 74, 56, 1f, 0.5f);
             Text unison = InkUi.Label(call.transform, "Word", "합공", 25, InkUi.Gold, TextAnchor.UpperCenter, true).Outlined();
@@ -317,14 +319,14 @@ namespace Jianghu.Unity.Game
         public void Refresh(bool now)
         {
             Show(battle.AllyHealth(index), now);
-            spirit.Set(battle.AllySpirit(index) / (float)CombatResolver.LiveBattle.MaxMomentum, now);
+            spirit.Set(battle.AllySpirit(index) / (float)CombatResolver.LiveBattle.MaxMomentum);
             bool done = battle.AllyFinisherSpent(index);          // 한 싸움에 한 번이다. 쓰고 나면 인장이 깨지고 차지 않는 막대는 거둔다
-            spirit.gameObject.SetActive(!done);
             secret.uvRect = new Rect(done ? 0.5f : 0f, 0f, 0.5f, 1f);
             secret.color = Color.Lerp(new Color(0.86f, 0.82f, 0.74f), Color.white, done ? 1f : battle.AllySpirit(index) / (float)CombatResolver.LiveBattle.MaxMomentum);
             bool ready = battle.CanUseUnison(index);
             button.interactable = ready;
             call.SetActive(ready);
+            spirit.gameObject.SetActive(learned && !done && !ready);          // 합공을 부를 수 있으면 그 자리를 내준다
         }
 
         public void Hide(bool hidden) => root.SetActive(!hidden);
@@ -462,8 +464,8 @@ namespace Jianghu.Unity.Game
             tag.rect = InkUi.Pin(go, 0.5f, 0.5f, 0, 0, 170, 40, 0.5f, 0f);
             Text label = InkUi.Label(go.transform, "Name", name, 22, InkUi.Paper, TextAnchor.LowerCenter, true).Outlined();
             InkUi.Place(label.gameObject, 0, 0, 1, 1, -60, 18, -60, 0);
-            Gauge gauge = InkUi.Bar(go.transform, "Health", InkUi.Blood);
-            InkUi.Pin(gauge.gameObject, 0.5f, 0f, 0, 0, 136, 14, 0.5f, 0f);
+            Gauge gauge = Relics.Vessel(go.transform, "Health", VesselKind.Brush, InkUi.Blood, 150f, out _, 18f);
+            InkUi.Pin(gauge.gameObject, 0.5f, 0f, 0, -2, 150, 18, 0.5f, 0f);
 
             tag.stance = InkUi.Group(go.transform, "Stance");
             InkUi.Pin(tag.stance, 0.5f, 1f, 0, 4, 130, 34, 0.5f, 0f);
