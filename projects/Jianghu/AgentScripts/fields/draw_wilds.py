@@ -118,7 +118,7 @@ class Wild:
 
 
 def all_lands(M):
-    from towns import ferry, lanzhou, luoyang
+    from towns import ferry, kaifeng, lanzhou, luoyang
     made = []
 
     def new(name, wide, deep, theme):
@@ -245,7 +245,7 @@ def all_lands(M):
     a.stand("culttower", 22, 22, 7.6, solid=2); a.stand("brazier", 17, 18.6, 2.2, solid=0.5); a.stand("brazier", 27, 18.6, 2.2, solid=0.5); a.look("등불 17 2 18.2 10 9 FFA050"); a.look("등불 27 2 18.2 10 9 FFA050"); a.stand("serpent", 34, 17, 2.8, solid=0.7)
     w.spot("성화 앞", 22, 19.6).spot("절벽 끝", 34, 24).spot("기름 창고", 34, 8).spot("석상 뒤", 35.6, 19)
 
-    for town in (ferry, luoyang, lanzhou):        # 고을마다 제 파일이 있다
+    for town in (ferry, luoyang, lanzhou, kaifeng):        # 고을마다 제 파일이 있다
         town.wards(M, new)
 
     # ─────────────── 길 ───────────────

@@ -86,6 +86,7 @@ namespace Jianghu.Core.Journey
         /// <summary>아직 수수께끼에 막혀 있는 곳인가.</summary>
         public bool IsSealed(JourneyState state, string placeName)
         {
+            if (!places[placeName].Opens.IsMet(state)) return true;
             Riddle riddle = riddles.Find(r => r.Opens == placeName);
             return riddle != null && !riddle.IsSolved(state);
         }

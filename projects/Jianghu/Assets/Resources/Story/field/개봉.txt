@@ -1,0 +1,75 @@
+// draw_fields.py 가 지은 지도다. 고칠 때는 AgentScripts/fields/draw_fields.py 를 고치고 다시 돌린다.
+
+글자 * 풀 flowers 0.55
+글자 , 흙
+글자 . 풀
+글자 = 널
+글자 C 풀 tree_cherry 4.4 막힘
+글자 T 풀 tree_oak|tree_oak|tree_cherry 4.8 막힘
+글자 b 풀 bush|flowerbush 1.1 막힘
+글자 g 풀 grass_tall 0.7
+글자 o 포석
+글자 x 돌길
+글자 ~ 물 막힘
+
+공기 낮 맑음
+해 1.25 46 -28 FFF2D8
+안개 28 76 D8E2E8
+노출 0.4
+둘레 tree_oak|tree_cherry 5
+소리 town
+시야 39
+
+세움 inn 14 23 7 발판 6.44 3.2
+세움 armory 35.4 23 4.9 발판 9.74 2.2
+세움 hqgate 27 30 8 발판 13.31 2.6
+세움 arena 45 22 3 발판 3.76 4.7
+세움 board 21.4 21.6 2.3 발판 2.19 0.4
+세움 echostele 30.6 21.8 1.9 발판 1.00 0.5
+세움 well 20 13.4 1.3 발판 1.45 0.8
+길목 낙양 1.4 17
+자리 다리 위 27 8
+자리 다리 밑 20 4
+자리 거지들의 화톳불 12 4.6
+자리 투기장 앞 45 16.6
+자리 관아 앞 27 25
+자리 객잔 문 14 19.6
+자리 강가 좌판 38 12.4
+자리 성벽 밑 48 27
+자리 서쪽 길머리 5 17
+
+지도
+.TT..TT......T..T.TTTTT.TTTT.TTTTTTTTT.TT.T.TTT.T.TTTT
+T....T..TTT.TTTT.TT................T*T.T.T.TT.T..TT.TT
+.T..T.T.TTTTTTTTT.T......xxxx........T.TTTTTTT.TTT....
+.TT.T...T....T.CT.T......xxxx.............T.........TT
+.T.......................xxxx.........T.......b....TTT
+..T.............g....b...xxxx.......g*..*......g...T.T
+.T..b.........b..........xxxx..C.........b.........TTT
+TT...................*...xxxx.......................T.
+T.T...................*..xxxx......................TTT
+.........................xxxx.......................TT
+TT.......................xxxx......................T.T
+TTT.C....................xxxx.......xxxxxxxxx.......TT
+.........*...............xxxx.....xxxxxxxxxxxxxx.....T
+TTTg....b................xxxx....xxxxxxxxxxxxxxxxCg...
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+ooooooooooooooooooooooooooooxxxxxxxxxxxxxxxxxxxxxxxxxx
+ooooooooooooooooooooooooooooxxxxxxxxxxxxxxxxxxxxxxxxxx
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+.........................xxxx............*.......*.T.T
+.........................xxxx......*....b..........TT.
+.........................====...................b.T.T.
+.TT................*.....====......................T.T
+~~~~~~~~~~~~~~~==============~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~================~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~=======~====~====~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~,,,,,,,,,,~~=====~====~~~~~~~~~~~~~~~~~~~~~~~~~
+T....,,,,,,,,,,,,,,......====.......................T.
+.Tb.,,,,,,,,,,,,,,,,....*====...C........b..........T.
+TT..,,,,,,,,,,,,,,,...*..xxxx.T...T........T*......TbT
+T.TTT,,,,,,,,,,,,,,....T.xxxxT.T.T....TT..TTT.gT.TT.TT
+TT..TT..,,,,,,,T.T.TTT.T.xxxx....TTTgTTTTT.T.T..TT.T.T
+T.TTTTTTTTTTTTTT.TTTTTTTT.TTT.T...TT..TT...TTT..T.T...

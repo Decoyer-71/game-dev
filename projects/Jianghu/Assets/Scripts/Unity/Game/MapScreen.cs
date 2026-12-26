@@ -248,7 +248,7 @@ namespace Jianghu.Unity.Game
             foreach (Place each in App.Library.Places.Values)
             {
                 Place place = each;
-                if (!place.IsDistrict && !place.IsRoad && (place.Kind == "도성" || place.Kind == "산문" || place.Longitude < Near.West)) Pinned(place.Kind, place.Name, Far.At(place.Longitude, place.Latitude), 40f, true, () => Tell(place.Name, place.Kind, place.Description));
+                if (!place.IsDistrict && !place.IsRoad && (place.Kind == "도성" || place.Kind == "산문" || place.Longitude < Near.West)) Pinned(place.Kind, place.Name, Far.At(place.Longitude, place.Latitude), 40f, !App.Library.IsSealed(App.State, place.Name), () => Tell(place.Name, place.Kind, place.Description));
             }
         }
 

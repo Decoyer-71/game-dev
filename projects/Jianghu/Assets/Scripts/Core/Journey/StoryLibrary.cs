@@ -19,6 +19,9 @@ namespace Jianghu.Core.Journey
         public double Longitude { get; internal set; }
         public double Latitude { get; internal set; }
 
+        /// <summary>길이 열리는 때. 주인공마다 제 땅이 있고, 남의 땅은 엔딩 뒤에 열린다(places.txt 의 '여는때').</summary>
+        internal StoryCondition Opens = StoryCondition.Always;
+
         /// <summary>걸어 다니는 마을 땅. 시험용 이야기에는 없을 수 있다.</summary>
         public Field Field { get; internal set; }
 
@@ -562,7 +565,7 @@ namespace Jianghu.Core.Journey
                 Description = string.Join("\n", b.Body),
                 Longitude = at.X, Latitude = at.Z, Field = field,
                 Stage = b.Get("배경", "들"),
-                Roads = roads,
+                Roads = roads, Opens = StoryCondition.Parse(b.Get("여는때")),
                 Town = b.Get("고을"),
                 Between = b.GetList("사이"),
                 InnPrice = b.GetInt("객잔", 0),
