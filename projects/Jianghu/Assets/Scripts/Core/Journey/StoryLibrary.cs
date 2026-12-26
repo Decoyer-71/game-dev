@@ -297,6 +297,10 @@ namespace Jianghu.Core.Journey
         /// <summary>한 번 본 것이 아니라 이 기억이 남아야 끝난 일이다(이길 때까지 · 익힐 때까지). 비어 있으면 한 번 보면 끝이다.</summary>
         internal string Until { get; set; } = "";
 
+        /// <summary>이 이야기가 올리는 사이 — 누구와의 몇째 단계인가(<see cref="Kinship"/>). 0 이면 그런 이야기가 아니다.</summary>
+        internal string KinWho = "";
+        public int KinStep { get; internal set; }
+
         /// <summary>이만큼(m) 다가가면 저절로 벌어진다 — 길을 막는 도적. 0 이면 말을 걸어야 한다.</summary>
         public double Ambush { get; internal set; }
 
@@ -620,9 +624,10 @@ namespace Jianghu.Core.Journey
         {
             var lines = new List<StoryLine>();
             foreach (string line in b.Body) lines.Add(ReadLine(b, line));
+            (string kin, int step) = KinOf(b);
             return new StoryScene
             {
-                Name = b.Name,
+                Name = b.Name, KinWho = kin, KinStep = step,
                 Title = b.Get("제목", b.Name),
                 PlaceName = b.Get("장소"),
                 Stage = b.Get("배경"),
@@ -777,6 +782,7 @@ namespace Jianghu.Core.Journey
 
             if (scenes.ContainsKey(EchoScene)) foreach (string echo in new[] { EchoScene, EchoWon, EchoLost }) reached.Add(echo);       // 화면이 직접 연다
             CheckTales(reached, found);
+            CheckKin(reached, found);
             foreach (StoryScene scene in sceneOrder)
             {
                 void Say(string message) => found.Add("[" + scene.Name + "] " + message);
@@ -1006,7 +1012,7 @@ namespace Jianghu.Core.Journey
         public StoryScene AutomaticScene(JourneyState state)
         {
             foreach (StoryScene scene in sceneOrder) if (scene.Automatic && IsOpen(scene, state)) return scene;
-            return null;
+            return KinVisit(state);
         }
 
         /// <summary>지금 있는 곳에서 고를 수 있는 장면들.</summary>

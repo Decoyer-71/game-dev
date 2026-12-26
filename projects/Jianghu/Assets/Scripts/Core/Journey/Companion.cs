@@ -25,6 +25,8 @@ namespace Jianghu.Core.Journey
         /// <summary>합공에 제 절초를 싣기 시작하는 사이 — 지기.</summary>
         private const int SignatureLevel = 3;
 
+        private const int Grown = 20;
+
         public string Name { get => name; private set { name = value; joined = JoinedMark(value); benched = BenchMark(value); } }
         private string name, joined, benched;      // 표의 이름은 걸음마다 묻는다. 물을 때마다 잇지 않는다
         public string Look { get; private set; }
@@ -86,6 +88,15 @@ namespace Jianghu.Core.Journey
         /// <summary>한 싸움에 한 번 쓰는 제 절초. 문파의 절대비기를 익힌 뒤에야 쓴다(<see cref="MateUltimate"/>).</summary>
         public MateSecret Secret { get; private set; }
 
+        /// <summary>둘만의 합격기. 사이가 그만큼 깊어져야 합공에 실린다(<see cref="Kinship"/>).</summary>
+        public MateSecret Duo { get; private set; }
+
+        /// <summary>정인이 될 수 있는 주인공의 배경들. 나이가 어른으로 적힌 사람에게만 있다.</summary>
+        private IReadOnlyList<string> loves;
+
+        public bool CanLove(JourneyState state) => Contains(loves, state.Background);
+        internal bool HasLove => loves.Count > 0;
+
         /// <summary>하나라도 맞으면 떠난다. 앞은 까닭, 뒤는 떠나며 남기는 말이다.</summary>
         internal IReadOnlyList<(StoryCondition when, string word)> Partings { get; private set; }
 
@@ -107,6 +118,9 @@ namespace Jianghu.Core.Journey
             state.AddMark(CountMark, on ? 1 : -1);
             state.SetMark(benched, 0);
         }
+
+        /// <summary>맺은 사이의 합공에 더 실리는 위력(%)과, 한마음이 되면 합공에 드는 기세. 작게 잡는다 — 합공 한 번의 절반은 내 몫이라 이만해도 눈에 보인다.</summary>
+        private const int KinPower = 30, KinMomentum = 90;
 
         public bool KnowsUnison(JourneyState state) => Bond.Level(state, Name) >= SignatureLevel;
 
@@ -163,7 +177,9 @@ namespace Jianghu.Core.Journey
         public LiveAlly ToAlly(JourneyState state)
         {
             JourneyState body = BodyIn(state);
-            return new LiveAlly(body.ToCombatant(), body.ToMoves(), Formations.RowOf(state, this), Knack, KnowsUnison(state) ? body.BestAttack : null, Role, Formations.Of(library, state), MateUltimate.IsOpen(this, body) ? Secret : MateSecret.None, body.BestAttack);
+            int step = Kinship.StepOf(state, Name);
+            return new LiveAlly(body.ToCombatant(), body.ToMoves(), Formations.RowOf(state, this), Knack, KnowsUnison(state) ? body.BestAttack : null, Role, Formations.Of(library, state), MateUltimate.IsOpen(this, body) ? Secret : MateSecret.None, body.BestAttack,
+                step >= Kinship.DuoStep ? Duo : null, step > 0 ? KinPower : 0, step >= Kinship.EarlyStep ? KinMomentum : CombatResolver.LiveBattle.MaxMomentum);
         }
 
         private static bool Contains(IReadOnlyList<string> names, string name)
@@ -206,6 +222,8 @@ namespace Jianghu.Core.Journey
                 partings.Add((when, word));
             }
             string knack = b.Get("살초");
+            string[] loves = b.GetList("정인");
+            if (loves.Length > 0 && b.GetInt("나이", 0) < Grown) throw new FormatException(b.Name + ": 정인의 길은 나이가 스물 이상으로 적힌 사람에게만 있다");
             string[] recruit = b.Get("영입").Split('/');
             bool byStory = recruit[0].Trim() == "이야기";
             int bond = Array.IndexOf(Bond.Names, recruit[0].Trim()), least = 0;
@@ -219,6 +237,7 @@ namespace Jianghu.Core.Journey
                 Role = role, library = library, Row = b.Get("열").Length == 0 ? FormationRule.RowOf(role) : b.Get("열") == "뒤" ? BattleRow.Rear : BattleRow.Front,
                 School = school, Growth = Growth.Read(b), Arsenal = arsenal, Arts = arts, moves = moves, Partings = partings, stage = b.GetInt("경지", 3),
                 ByStory = byStory, RecruitLevel = byStory ? 0 : bond, RecruitHero = least, Word = b.Get("한마디"), Secret = MateSecret.Read(b.Name, b.Get("절초"), b.Get("절초의 때")),
+                Duo = MateSecret.Read(b.Name, b.Get("합격기"), ""), loves = loves,
             };
         }
     }

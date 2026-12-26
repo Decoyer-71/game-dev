@@ -51,8 +51,11 @@ namespace Jianghu.Unity.Game
             MartialArt art = (battle.AllyAt(index).Signature ?? battle.AllyAt(index).Fighter.Loadout.Attack).Art;
             hero.Actor.Flash(Tone.Aura, 1.1f);
             mate.Actor.Flash(InkUi.Gold, 1.1f);
-            yield return Herald(art.Name, mate.Name + " · 합공", hero.Actor.Home.x, 1.2f, (mate.Actor.Look, 660f, 420f, 0.12f), (App.HeroFace, 720f, 10f, 0f));
-            yield return Play(battle.UseUnison(index), FinisherSize, "finisher_strike");
+            MateSecret duo = battle.AllyAt(index).Duo;          // 둘만의 합격기가 열렸으면 그 이름을 부른다
+            yield return Herald(duo?.Name ?? art.Name, mate.Name + (duo == null ? " · 합공" : " · " + duo.Words), hero.Actor.Home.x, 1.2f, (mate.Actor.Look, 660f, 420f, 0.12f), (App.HeroFace, 720f, 10f, 0f));
+            IReadOnlyList<CombatLogEntry> log = battle.UseUnison(index);
+            if (duo != null && duo.Heals) Tend();
+            yield return Play(log, FinisherSize, "finisher_strike");
             yield return App.Stage.Mute(0f, 0.3f);
         }
 
@@ -83,21 +86,24 @@ namespace Jianghu.Unity.Game
             if (emblem == null || emblem.At < 0f && !skipping) yield return Herald(named, under, mate.Actor.Home.x, 1.3f, (mate.Actor.Look, 720f, 10f, 0f));
             Unskip();
             IReadOnlyList<CombatLogEntry> log = battle.UseAllyFinisher(index);
-            if (heals)
-            {
-                Sound.Play("heal", 0.9f, 1f, 0f);
-                foreach (Side side in sides.Values)
-                {
-                    if (!side.Ours || !side.Standing) continue;
-                    Impact.Embrace(side.Actor.Home, HealInk, 1.6f);
-                    DotSpell.Cast("heal", side.Actor.Chest, 3.4f, true, ArtLook.Glow, 1.1f);
-                }
-            }
+            if (heals) Tend();
             hud.Refresh(false);
             secretNamed = named;
             yield return Play(log, FinisherSize, heals ? null : "finisher_strike");
             secretNamed = null;
             yield return App.Stage.Mute(0f, 0.3f);
+        }
+
+        /// <summary>선 사람 모두가 숨을 돌린다.</summary>
+        private void Tend()
+        {
+            Sound.Play("heal", 0.9f, 1f, 0f);
+            foreach (Side side in sides.Values)
+            {
+                if (!side.Ours || !side.Standing) continue;
+                Impact.Embrace(side.Actor.Home, HealInk, 1.6f);
+                DotSpell.Cast("heal", side.Actor.Chest, 3.4f, true, ArtLook.Glow, 1.1f);
+            }
         }
 
         /// <summary>동료가 몸담은 문파. 익힌 무공이 임자 없는 강호 무공이어도 제 문파의 영상이 나온다.</summary>

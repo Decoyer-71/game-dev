@@ -58,9 +58,20 @@ namespace Jianghu.Core.Combat
         /// <summary>이 사람이 낀 편성. 함께 나선 동료들이 같은 것을 든다. null 이면 자리와 세트의 규칙이 없는 싸움이다.</summary>
         public Formation Formation { get; }
 
+        /// <summary>둘만의 합격기. 아직 열리지 않았으면 null 이고, 합공은 저마다 한 번씩 친다.</summary>
+        public MateSecret Duo { get; }
+
+        /// <summary>지기를 넘어선 만큼 합공에 더 실리는 위력(%)과, 합공에 드는 기세.</summary>
+        public int UnisonBonus { get; }
+        public int UnisonAt { get; }
+
         public LiveAlly(Combatant fighter, IReadOnlyList<TacticMove> moves = null, BattleRow row = BattleRow.Front, CrisisAnswer knack = CrisisAnswer.Block, LearnedArt signature = null,
-            FormationRole role = FormationRole.None, Formation formation = null, MateSecret secret = null, LearnedArt finisher = null)
+            FormationRole role = FormationRole.None, Formation formation = null, MateSecret secret = null, LearnedArt finisher = null,
+            MateSecret duo = null, int unisonBonus = 0, int unisonAt = CombatResolver.LiveBattle.MaxMomentum)
         {
+            Duo = duo;
+            UnisonBonus = unisonBonus;
+            UnisonAt = unisonAt;
             Role = role;
             Formation = formation;
             Fighter = fighter ?? throw new ArgumentNullException(nameof(fighter));
@@ -720,7 +731,14 @@ namespace Jianghu.Core.Combat
                 PickTargets(foes, mine.Art, 1, rng, struck);
                 Strike(hero, struck[0], mine, UnisonPowerPercent, "[합공]", log, true);
                 if (struck[0].IsDown) PickTargets(foes, theirs.Art, 1, rng, struck);
-                if (struck.Count > 0) Strike(other, struck[0], theirs, allyInfo[ally].Signature != null ? SignaturePowerPercent : UnisonPowerPercent, "[합공]", log, true);
+                int power = (allyInfo[ally].Signature != null ? SignaturePowerPercent : UnisonPowerPercent) + allyInfo[ally].UnisonBonus;
+                if (allyInfo[ally].Duo is MateSecret duo)
+                {
+                    Unleash(other, theirs, duo, log, power, "[합공]", struck.Count > 0 ? struck[0] : null);
+                    foreach (Fighter each in heroSide) if (!each.IsDown && duo.Heals) Heal(each, duo.Rule.HealPercent);
+                    Linger(duo);
+                }
+                else if (struck.Count > 0) Strike(other, struck[0], theirs, power, "[합공]", log, true);
                 Settle(log);
                 return log;
             }

@@ -10,7 +10,7 @@ namespace Jianghu.Core.Journey
     /// </summary>
     internal sealed class StoryCommand
     {
-        private enum Arg { Toward, Scene, Art, Foes, Place, Number, Mark, Ending, Words, Person, Pose, Gear, Goods, Bond, Sect, Water, Companion, Side, Seat, Gesture, Table, Dantian, Wild, Lesson, Outfit, Stage }
+        private enum Arg { Toward, Scene, Art, Foes, Place, Number, Mark, Ending, Words, Person, Pose, Gear, Goods, Bond, Sect, Water, Companion, Mate, Kin, Side, Seat, Gesture, Table, Dantian, Wild, Lesson, Outfit, Stage }
 
         private string name;
         private Arg[] args;
@@ -49,6 +49,8 @@ namespace Jianghu.Core.Journey
             Make("얻음", (r, a) => Gain(r, a[1], a.Length > 2 ? int.Parse(a[2]) : 1), 1, Arg.Goods, Arg.Number),
             Make("건넴", (r, a) => Gain(r, a[1], a.Length > 2 ? -int.Parse(a[2]) : -1), 1, Arg.Goods, Arg.Number),
             Make("인연", (r, a) => Befriend(r, a[1], int.Parse(a[2])), Arg.Bond, Arg.Number),
+            Make("맺음", (r, a) => Tie(r, a[1], (KinKind)Array.IndexOf(Kinship.Kinds, a[2])), Arg.Mate, Arg.Kin),
+            Make("깊어짐", (r, a) => Rise(r, a[1]), Arg.Mate),
             Make("은전", (r, a) => Pay(r, int.Parse(a[1])), Arg.Number),
             Make("경험", (r, a) => r.EarnExp(int.Parse(a[1])), Arg.Number),
             Make("단전", (r, a) => Deepen(r, a[1], int.Parse(a[2])), Arg.Dantian, Arg.Number),
@@ -193,6 +195,21 @@ namespace Jianghu.Core.Journey
             r.Welcome(mate);
         }
 
+        private static void Tie(StoryRunner r, string who, KinKind kind)
+        {
+            Companion mate = r.Library.CompanionOf(who);
+            int before = Kinship.StepOf(r.State, who);
+            kind = Kinship.Tie(r.State, mate, kind);
+            r.Notify(who + " — " + (kind == KinKind.Friend ? "벗으로 맺은 사이" : Kinship.Kinds[(int)kind]) + (before == 0 ? ". " + Kinship.PerkOf(1, mate) : ""));
+        }
+
+        private static void Rise(StoryRunner r, string who)
+        {
+            Companion mate = r.Library.CompanionOf(who);
+            int step = Kinship.Rise(r.State, mate);
+            r.Notify(who + " — " + Kinship.Steps[step] + ". " + Kinship.PerkOf(step, mate));
+        }
+
         private static void Deepen(StoryRunner r, string name, int amount)
         {
             r.State.Deepen((Dantian)Array.IndexOf(Growth.Names, name), amount);
@@ -331,6 +348,18 @@ namespace Jianghu.Core.Journey
                         written.Add(Companion.BenchMark(value));
                         written.Add(Companion.CountMark);
                         if (library.CompanionOf(value) == null) report("동료가 될 수 없는 사람 — " + value);
+                        break;
+                    case Arg.Mate:
+                        written.Add(Kinship.StepMark(value));
+                        if (library.CompanionOf(value) == null) report("동료가 될 수 없는 사람 — " + value);
+                        break;
+                    case Arg.Kin:
+                        OneOf(Kinship.Kinds);
+                        if (value == Kinship.Kinds[0]) break;
+                        written.Add(value + ":" + values[i]);
+                        if (value != Kinship.BelovedMark) break;
+                        written.Add(Kinship.BelovedMark);
+                        if (library.CompanionOf(values[i])?.HasLove != true) report("정인의 길이 없는 사람 — " + values[i]);
                         break;
                     case Arg.Bond:
                         if (!library.HasBond(value)) report("인연이 없는 사람 — " + value);

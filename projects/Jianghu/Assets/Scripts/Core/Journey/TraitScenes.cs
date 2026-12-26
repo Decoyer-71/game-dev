@@ -40,7 +40,12 @@ namespace Jianghu.Core.Journey
             if (mate == null) return scene;
             if (trait == Blossom.Triune) return null;               // 주인공 혼자의 장면이다
             string words = MateWords(trait, mate);
-            if (words == null) return null;
+            return words == null ? null : Recast(scene, mate, words, scene.Name);
+        }
+
+        /// <summary>대역의 이름으로 적힌 장면을 그 동료의 것으로 바꾼다.</summary>
+        private static StoryScene Recast(StoryScene scene, Companion mate, string words, string name)
+        {
             var lines = new List<StoryLine>();
             foreach (StoryLine line in scene.Lines)
                 lines.Add(new StoryLine
@@ -51,8 +56,9 @@ namespace Jianghu.Core.Journey
                 });
             return new StoryScene
             {
-                Name = scene.Name, Title = scene.Title, PlaceName = "", Stage = scene.Stage, Condition = StoryCondition.Always, Repeatable = true, Side = true,
-                Prop = "", Companion = "", Waiting = scene.Waiting, Lines = lines,
+                Name = name, Title = scene.Title, PlaceName = "", Stage = scene.Stage, Condition = StoryCondition.Always, Repeatable = true, Side = true,
+                Prop = "", Companion = "", Lines = lines,
+                Waiting = new List<string>(scene.Waiting).ConvertAll(who => who == StandIn ? mate.Name : who),
             };
         }
 

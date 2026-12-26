@@ -60,16 +60,19 @@ namespace Jianghu.Unity.Game
             JourneyState state = App.State;
             Companion mate = who.Mate;
             Head(sheet, "사이", Left, -26f);
-            int fond = Bond.Score(state, mate.Name);
-            Word(sheet, Bond.NameOf(state, mate.Name), Left + 74f, -22f, 28, InkUi.Crimson, true);
-            Stripe.Draw(sheet, "Fond", Left + 160f, -36f, 520f, 18f, fond / 100f, 0f, InkUi.Crimson, Color.clear);
-            Word(sheet, fond + " / 100", Left + 700f, -26f, 23, InkUi.Ash, true);
+            int step = Kinship.StepOf(state, mate.Name);
+            Word(sheet, Kinship.NameOf(state, mate.Name), Left + 74f, -22f, 28, InkUi.Crimson, true);
+            Stripe.Draw(sheet, "Fond", Left + 300f, -36f, 330f, 18f, Kinship.Progress(state, mate.Name), 0f, InkUi.Crimson, Color.clear);
+            Word(sheet, Kinship.WaitingOf(state, mate.Name, App.Library.IsBeside(mate, state)), Left + 650f, -26f, 22, Kinship.IsDue(state, mate.Name) ? InkUi.Crimson : InkUi.Ash, true);
             Word(sheet, mate.About.Replace("\n", " "), Left, -72f, 22, InkUi.Black, false, 860f);
             Word(sheet, "싸움법", Left, -134f, 20, InkUi.Bronze, true);
             Word(sheet, mate.Style, Left + 74f, -133f, 21, InkUi.Black, false, 780f);
             Word(sheet, FormationRule.NameOf(mate.Role), Left, -166f, 20, InkUi.Bronze, true);
             Word(sheet, FormationRule.AboutOf(mate.Role), Left + 74f, -165f, 21, InkUi.Black, false, 420f);
-            Word(sheet, mate.KnowsUnison(state) ? "합공 위력 증가" : "지기가 되면 합공 위력 증가", Left + 510f, -165f, 21, mate.KnowsUnison(state) ? InkUi.Moss : InkUi.Ash, true);
+            int next = mate.KnowsUnison(state) ? step + 1 : 0;          // 다음에 열릴 것. 끝까지 왔으면 가진 것을 보인다
+            bool whole = next >= Kinship.Steps.Length;
+            Word(sheet, whole ? "합격기" : Kinship.Steps[next], Left + 510f, -166f, 20, InkUi.Bronze, true);
+            Word(sheet, whole ? mate.Duo.Name + " · 이른 합공" : Kinship.PerkOf(next, mate), Left + 584f, -165f, 21, whole ? InkUi.Moss : InkUi.Ash, true);
             Rule(sheet, -206f);
         }
 

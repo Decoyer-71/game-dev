@@ -168,6 +168,7 @@ namespace Jianghu.Core.Journey
         {
             state.Lodge(InnPriceNow(state));
             state.Heal(CareNow(state));
+            ShareNight(state);
         }
 
         /// <summary>한뎃잠. 이름난 고을에서는 누군가 약을 들고 온다.</summary>
@@ -175,6 +176,7 @@ namespace Jianghu.Core.Journey
         {
             state.Rest(days);
             state.Heal(days * CareNow(state));
+            ShareNight(state);
         }
 
         /// <summary>공고의 일감을 마쳤다. 그 고을에 이름이 나 있으면 은전을 더 얹어 주고, 이따금 만상령이 끼어 있다. 얹어 준 은전을 돌려준다.</summary>

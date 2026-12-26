@@ -302,7 +302,7 @@ namespace Jianghu.Core.Combat
             }
 
             /// <summary>그 동료와의 합공에 드는 기세.</summary>
-            public int UnisonNeed(int ally) => SetOf(SetRule.EarlyUnison, heroSide[ally + 1]) != null ? FormationRule.EarlyUnisonAt : MaxMomentum;
+            public int UnisonNeed(int ally) => SetOf(SetRule.EarlyUnison, heroSide[ally + 1]) != null ? Math.Min(FormationRule.EarlyUnisonAt, allyInfo[ally].UnisonAt) : allyInfo[ally].UnisonAt;
 
             /// <summary>쓰러질 한 방을 버틴다. 세트마다 싸움에 한 번이다.</summary>
             internal bool HoldOn(Fighter who)

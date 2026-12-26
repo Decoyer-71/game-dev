@@ -97,13 +97,15 @@ namespace Jianghu.Core.Combat
             }
 
             /// <summary>제 비기로 친다. 기다리던 적이 있으면 그 적부터다. 누가 쓰러졌으면 true.</summary>
-            private bool Unleash(Fighter who, LearnedArt art, MateSecret secret, List<CombatLogEntry> log)
+            /// <param name="first">먼저 칠 적. 합격기는 내가 친 사람을 잇달아 친다.</param>
+            private bool Unleash(Fighter who, LearnedArt art, MateSecret secret, List<CombatLogEntry> log, int percent = AllyFinisherPercent, string note = "[절초]", Fighter first = null)
             {
                 SecretRule rule = secret.Rule;
                 bool felled = false;
                 var struck = new List<Fighter>();
                 for (int stroke = 0; stroke < secret.Strokes && AnyAlive(foes); stroke++)
                 {
+                    if (stroke == 0 && first != null && !first.IsDown && !rule.AllFoes) struck.Add(first);
                     if (struck.Count == 0 || struck.TrueForAll(foe => foe.IsDown))
                     {
                         Fighter[] fitting = Fitting(secret.Whens, who);
@@ -112,7 +114,7 @@ namespace Jianghu.Core.Combat
                     foreach (Fighter foe in struck)
                     {
                         if (foe.IsDown) continue;
-                        Strike(who, foe, art, AllyFinisherPercent * SecretPower(rule, foe, who) / 100, "[절초]", log, rule.Through, rule.Exposes);
+                        Strike(who, foe, art, percent * SecretPower(rule, foe, who) / 100, note, log, rule.Through || first != null, rule.Exposes);
                         Aftermath(rule, foe, 0, log);
                         if (secret.Opens) opened.Add(foe);
                         felled |= foe.IsDown;
