@@ -149,6 +149,46 @@ namespace Jianghu.Tests
         }
 
         [Test]
+        public void 함께_이긴_싸움은_곁에_선_사람하고만_사이를_키운다()
+        {
+            StoryLibrary library = StoryContentTests.Load();
+            Companion mate = library.CompanionOf("원정"), away = library.CompanionOf("하연");
+            JourneyState state = Playthrough.Random(library, 3, 0.6, "정파").State;          // 끝까지 걸어 이길 만큼 자란 사람
+            foreach (Companion each in library.Companions) if (each.IsWith(state)) each.SetWith(state, false);
+            mate.SetWith(state, true);
+            state.SetMark(Bond.MarkOf(mate.Name), 5);
+            state.SetMark(Bond.MarkOf(away.Name), 5);
+            state.PassDays(1);
+            state.Heal(100);
+            Passerby rival = null;
+            foreach (Passerby each in library.Folk) if (rival == null && library.CanDuel(each, state)) rival = each;
+            Assert.IsNotNull(rival);
+            void Win(StoryRunner runner)
+            {
+                while (runner.Beat != StoryBeat.Battle) if (runner.Beat == StoryBeat.Choice) runner.Choose(0); else runner.Next();
+                Playthrough.Fight(runner.Battle, new XorShiftRandom(9u), 0.9);
+                Assert.AreEqual(LiveBattlePhase.Won, runner.Battle.Phase);
+                runner.FinishBattle();
+                state.Heal(100);
+            }
+
+            Win(new StoryRunner(library, state, rival.Duel));
+            Assert.AreEqual(5, Bond.Points(state, mate.Name), "혼자 나선 비무다.");
+
+            FoeTemplate boss = library.Foes["월영"];
+            state.SetMark("만상비:월영", 0);
+            state.SetMark(StoryLibrary.BeatenMark(boss.Name), 1);
+            state.Gain(library.EchoKey, 3);
+            foreach (int expected in new[] { 6, 6, 7 })          // 같은 날 두 번 이겨도 한 번, 날이 바뀌면 또 한 번
+            {
+                if (expected == 7) state.PassDays(1);
+                Win(library.FaceEcho(state, boss, 1));
+                Assert.AreEqual(expected, Bond.Points(state, mate.Name));
+            }
+            Assert.AreEqual(5, Bond.Points(state, away.Name), "쉬고 있던 사람이다.");
+        }
+
+        [Test]
         public void 단계마다_합공이_좋아진다()
         {
             foreach (string background in Backgrounds)
