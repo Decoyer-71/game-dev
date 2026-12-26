@@ -26,6 +26,7 @@ namespace Jianghu.Unity.Game
         private readonly LineageView lineage;
         private bool tracing;                     // 계보를 펼쳐 두었는가
         private LearnedArt picked;
+        private ElementSet sought;                // 구결 띠에서 고른 글자. 목록을 그 글자가 든 무공으로 거른다
         private MartialArt lost;                  // 고른 사문 무공. 아직 되살리지 않은 것이다
         private bool done;
         private Trainee who;
@@ -40,7 +41,7 @@ namespace Jianghu.Unity.Game
             shelf = InkUi.Place(InkUi.Group(Root, "Learned"), 0, 0, 1, 1);
             family = InkUi.Place(InkUi.Group(Root, "Lineage"), 0, 0, 1, 1);
             Image left = InkUi.Panel(shelf, "List", 1f, Cut.Paper);
-            InkUi.Place(left.gameObject, 0, 0, 0.38f, 1, 60, 170, 10, 116);
+            InkUi.Place(left.gameObject, 0, 0, 0.38f, 1, 60, 40 + SetBand.Tall + 10, 10, 116);
             list = InkUi.Scroll(left.transform, "Scroll");
             Image right = InkUi.Panel(shelf, "Detail", 1f, Cut.Paper);
             InkUi.Place(right.gameObject, 0.38f, 0, 1, 1, 10, 40, 60, 116);
@@ -68,6 +69,7 @@ namespace Jianghu.Unity.Game
         private void Look(Trainee whom)
         {
             who = whom;
+            sought = null;
             picked = Mine.EquippedIn(ArtKind.Attack) ?? (Mine.Arts.Count > 0 ? Mine.Arts[0] : null);
             lost = null;
             lore.Show(Mine.Lore, true);
@@ -114,8 +116,14 @@ namespace Jianghu.Unity.Game
             UiFactory.Clear(detail);
             Transform old = shelf.Find("SetBand");
             if (old != null) { old.name = "SetBandGone"; Object.Destroy(old.gameObject); }
-            SetBand.Draw(shelf, Mine, 66, 40, 530);
+            SetBand.Draw(shelf, Mine, 66, 40, 530, sought, set => { sought = set; Refresh(); });
             float y = -12f;
+            if (sought != null)
+            {
+                Button all = InkUi.Button(list, "ShowAll", SetBand.NameOf(sought) + " 무공만 · 모두 보기", 23, () => { sought = null; Refresh(); }, true).Fit(480f);
+                InkUi.Place(all.gameObject, 0, 1, 1, 1, 26, y - 50, 26, -y);
+                y -= 66f;
+            }
             foreach ((ArtKind kind, string label) in Kinds)
             {
                 Text head = InkUi.Label(list, label, label, 24, InkUi.Bronze, TextAnchor.MiddleLeft, true);
@@ -124,7 +132,7 @@ namespace Jianghu.Unity.Game
                 int count = 0;
                 foreach (LearnedArt art in Mine.Arts)
                 {
-                    if (art.Art.Kind != kind) continue;
+                    if (art.Art.Kind != kind || sought != null && !sought.IsIn(art.Art)) continue;
                     LearnedArt mine = art;
                     bool worn = Mine.EquippedIn(kind) == art;
                     Button row = InkUi.Button(list, "Art " + art.Art.Name, art.Art.Name, 26,
@@ -151,6 +159,7 @@ namespace Jianghu.Unity.Game
                 y -= 18f;
             }
             if (who.Mate != null) y = ShowLost(y);
+            if (sought != null) y = ShowTeachable(y);
             list.sizeDelta = new Vector2(list.sizeDelta.x, -y);
             if (lost != null) ShowDetail(new LearnedArt(lost, 0, Mine.Alignment));
             else if (picked != null) ShowDetail(picked);
@@ -165,7 +174,7 @@ namespace Jianghu.Unity.Game
         /// <summary>연무장이 먼 문파에서 온 동료는 사문의 무공을 스스로 되살린다.</summary>
         private float ShowLost(float y)
         {
-            List<MartialArt> left = Heritage.Of(App.Library, who.Mate, Mine);
+            List<MartialArt> left = Heritage.Of(App.Library, who.Mate, Mine).FindAll(each => sought == null || sought.IsIn(each));
             if (left.Count == 0) return y;
             Text head = InkUi.Label(list, "Lost", "되살릴 사문 무공", 24, InkUi.Bronze, TextAnchor.MiddleLeft, true);
             InkUi.Pin(head.gameObject, 0f, 1f, 30, y, 300, 34, 0f, 1f);
@@ -180,6 +189,34 @@ namespace Jianghu.Unity.Game
                 InkUi.Place(title.gameObject, 0, 0, 1, 1, Spine, 4, 90, 3);
                 Book(row, art);
                 InkUi.Chip(row.transform, Describe.Weapon(art.Discipline) + (art.Kind == ArtKind.Attack ? "법" : ""), Spine + title.preferredWidth + 16f, 15f, InkUi.Faint, 26f);
+                y -= 64f;
+            }
+            return y - 18f;
+        }
+
+        /// <summary>찾는 글자가 든, 아직 익히지 않은 무공. 누르면 그 문파의 계보로 간다.</summary>
+        private float ShowTeachable(float y)
+        {
+            List<MartialArt> own = who.Mate != null ? Heritage.Of(App.Library, who.Mate, Mine) : new List<MartialArt>();
+            List<MartialArt> left = SetSeek.Teachable(Mine, sought).FindAll(each => !own.Contains(each));
+            if (left.Count == 0) return y;
+            Text head = InkUi.Label(list, "Teachable", "배울 수 있는 " + SetBand.NameOf(sought) + " 무공", 24, InkUi.Bronze, TextAnchor.MiddleLeft, true).Fit(480f);
+            InkUi.Pin(head.gameObject, 0f, 1f, 30, y, 480, 34, 0f, 1f);
+            y -= 44f;
+            foreach (MartialArt each in left)
+            {
+                MartialArt art = each;
+                bool open = Succession.IsOpen(Mine, art);
+                Button row = InkUi.Button(list, "Teach " + art.Name, art.Name, 24, () => { tracing = true; lineage.Seek(art.School); Refresh(); });
+                InkUi.Place(row.gameObject, 0, 1, 1, 1, 26, y - 56, 26, -y);
+                row.interactable = !art.IsWandererArt;
+                Text title = row.transform.Find("Text").GetComponent<Text>();
+                title.alignment = TextAnchor.MiddleLeft;
+                InkUi.Place(title.gameObject, 0, 0, 1, 1, Spine, 4, 90, 3);
+                Book(row, art);
+                string kind = art.Kind == ArtKind.Attack ? Describe.Weapon(art.Discipline) + "법" : art.Kind == ArtKind.Internal ? "내공" : "경공";
+                Text state = InkUi.Label(row.transform, "State", art.IsWandererArt ? kind + " · 강호 서책" : kind + " · " + (open ? art.School : LineageView.Wants(Mine, art)), 18, open ? InkUi.Jade : InkUi.Faint, TextAnchor.MiddleRight, true).Fit(270f, 12);
+                InkUi.Pin(state.gameObject, 1f, 0.5f, -22, 0, 270, 40, 1f, 0.5f);
                 y -= 64f;
             }
             return y - 18f;

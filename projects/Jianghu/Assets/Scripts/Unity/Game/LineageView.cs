@@ -34,11 +34,17 @@ namespace Jianghu.Unity.Game
             tree = InkUi.Group(right.transform, "Body").transform;
         }
 
+        /// <summary>다음에 펼칠 때 이 문파부터 보인다.</summary>
+        public void Seek(string name) => sought = name;
+        private string sought;
+
         public void Show(Trainee whom)
         {
             if (who == null || !who.Is(whom)) school = null;
             who = whom;
             List<string> all = SchoolsOf(who.Body);
+            if (sought != null && all.Contains(sought)) school = sought;
+            sought = null;
             if (school == null || !all.Contains(school)) school = all.Count > 0 ? all[0] : null;
             Draw(all);
         }
