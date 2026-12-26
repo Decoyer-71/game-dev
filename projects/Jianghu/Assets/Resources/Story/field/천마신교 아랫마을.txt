@@ -6,23 +6,89 @@
 글자 u 눈 snow_rock 1.2 막힘
 
 공기 저녁 눈
-해 1.05 30 -34 FFC8A8
 하늘빛 7C88B8 3A3440
 안개 18 58 8C90B4
-노출 0.5
 둘레 snow_spruce|snow_pine 6
 소리 wind
-등불 29.4 1.8 18 9 8 FFA050
+해 1.15 34 -34 FFD6B4
+노출 0.42
+시야 39
+등불 19.6 1.5 20 6 6 FFB066
+등불 42.2 1.5 20.4 6 6 FFB066
+등불 6.2 1.5 12.8 6 6 FFB066
+등불 30 1.5 26 6 6 FFB066
+등불 15.4 1.5 26.2 6 6 FFB066
+등불 38.4 1.5 26.4 6 6 FFB066
 
 세움 culthouse 12 20 4.6 발판 6.27 2.2
 세움 culthouse 34 20.6 4.6 발판 6.27 2.2
-세움 thatch 41.6 21 4.2 발판 4.05 2
-세움 strawhut 7 13 3.6 발판 3.29 1.8
+세움 snow_cabin 19.4 20.2 4.6 발판 4.60 3.2
+세움 snow_cabin 42 20.6 4.6 발판 4.60 3.2
+세움 snow_hut 6.4 13 4 발판 3.50 2.8
+세움 snow_hut 30 26.2 4.2 발판 3.60 3
+세움 snow_cabin 15.4 26.4 4.4 발판 4.50 3
+세움 snow_hut 38.4 26.6 4.2 발판 3.60 3
 세움 well 20.6 18.6 1.3 발판 1.45 0.8
 세움 brazier 29.4 18.4 1.9 발판 0.90 0.5
 세움 jars 16 19.4 1.2 발판 1.20 0.5
 세움 snow_wall 38 8 1.6 발판 3.34 0.5
 세움 cargo 37.6 19.4 1.4 발판 1.89 0.6
+세움 hearth 23 11.6 1 발판 2.2 1.8
+세움 campfire 33 12.2 1.5 발판 1.2 0.5
+세움 dining_table 35.6 11.6 0.95 발판 1.5 0.7
+앉은이 0 34.65 11.65
+앉은이 3 36.55 11.65 왼쪽
+세움 snow_woodpile 28.2 21.2 1.3 발판 2.5 0.8
+세움 snow_woodpile 7.4 19.6 1.3 발판 2.5 0.8
+세움 snow_woodpile 46.4 20.4 1.3 발판 2.5 0.8
+세움 snow_woodpile 2.8 17 1.3 발판 2.4 0.8
+세움 firewood 26.6 12.8 1.1 발판 1 0.5
+세움 firewood 30.8 12.9 1.1 발판 1 0.5
+세움 fur_rack 42.6 17.8 1.8 발판 3.2 0.8
+세움 fur_rack 16.6 12 1.8 발판 3.2 0.8
+세움 snow_cart 46.6 17.6 1.2 발판 1.6 0.6
+세움 logs 13.2 11 1.2 발판 2 0.6
+세움 snow_bank 30.4 9.8 0.7 발판 2.4 0.8
+세움 snow_bank 27.4 24.6 0.7 발판 2.2 0.7
+세움 snow_bank 22.6 26.6 0.7 발판 2.2 0.7
+세움 snow_bank 44 9.8 0.7 발판 2.4 0.8
+세움 snow_bank 18.6 9.4 0.7 발판 2.4 0.8
+세움 snow_bank 35.8 9.4 0.7 발판 2.2 0.7
+세움 snow_bank 47 12.2 0.7 발판 2.2 0.7
+세움 snow_cairn 45.6 13 1.6 발판 1.2 0.6
+세움 snow_cairn 28 28.6 1.6 발판 1.2 0.6
+세움 baskets 17.4 19.8 0.9 발판 1 0.5
+세움 charcoal_sack 36.2 19.7 0.8 발판 0.8 0.5
+세움 charcoal_sack 24.8 11.2 0.8 발판 0.8 0.5
+세움 rice_sacks 39 20 0.9 발판 1 0.5
+세움 water_buckets 21.9 18.4 0.6
+세움 stump 20.2 11.2 0.6
+세움 stump 26 11.4 0.6
+세움 tea_stove 31.4 11.4 1 발판 0.7 0.4
+세움 torch_post 22.8 20 2 발판 0.4 0.3
+세움 torch_post 27.2 20.2 2 발판 0.4 0.3
+세움 torch_post 37.4 13 2 발판 0.4 0.3
+세움 torch_post 13.4 13 2 발판 0.4 0.3
+세움 torch_post 44.8 13.6 2 발판 0.4 0.3
+세움 torch_post 30 20 2 발판 0.4 0.3
+세움 torch_post 38.4 21 2 발판 0.4 0.3
+세움 cultbanner 22.4 23.6 3.4 발판 0.5 0.4
+세움 cultbanner 27.8 23.4 3.4 발판 0.5 0.4
+행인 행인_산골아낙 21.2 13
+행인 행인_사냥꾼 24.8 13.2 왼쪽
+행인 행인_수다 24.5 14.6 왼쪽
+행인 행인_아기업은 21.4 14.6
+행인 행인_눈삽 9.2 15.6
+행인 행인_산골아낙 11.4 14.4
+행인 행인_수다 12.7 14.5 왼쪽
+행인 행인_눈삽 40.6 13.4 왼쪽
+행인 행인_눈삽 26.6 26.4
+행인 행인_산골아낙 34.6 13.2 왼쪽
+행인 행인_사냥꾼 40.6 17
+행인 행인_상인 41.8 17.1 왼쪽
+행인 행인_산골아낙 12 14.8 길 10.4 13.2 17 16.2 25 17.4 33 17.6 37.4 15.4
+행인 행인_사냥꾼 25 28 길 25.6 28 25.4 20 32 15 46 15
+행인 행인_아이 33 18 길 33 18.2 27 17.4 25.6 19.6 27.4 16.6 걸음 2.2
 길목 천마신교 25 30.6
 길목 난주 48.6 15
 자리 우물가 19.6 17.4
@@ -33,29 +99,29 @@
 자리 짐 부리는 곳 38 17.6
 
 지도
-sssSssuSSsSSSsSSSSSSSssskkssssSSSsSsSSSSSSsSSsSSSs
-ssSsSSSSSsSsSsSSSSSSSssskkssssssssSSsssSSSSsSSssSs
-sSSSSssSSsSsSSSSSssSsssskkssssSSsSSsSSsSSSSSSSSSSS
-sSSssssSssssSSSssssssssskksssssSssSssSsSSssssSssss
-SsSSssssssssssssSssssssskksssssssssssssssssssssssS
-sSsssssssssssssssssssssskksssssssssssusssssssssSSS
-SssSsssssssssssssssssssskksssssssssssssssssssssSSs
-sSSssssssssssssssususssskksssssssssssssssssssssSSs
-SSSsssssssssssSssssssssskksssssssssssssssssssssssS
-sSSSsssssssssssssssssssskkussssssssssssssssssssSSS
-SSsssssssssssssssssSsssskkssssssssssssssssssssSsSS
-SSsssssssssssssssssssssskksssssssssssssssssssssSSs
-SsSssusssssssssssssssssskksssssssssssssssssssssssS
-SSsssssssssssssssssssssskkssssssssssssssssssssssss
-SSSssssssssssssssssssssskksssssssssssssssssssssSSS
-SSSssssssssssssssssssssskkkkkkkkkkkkkkkkkkkkkkssss
-SSsssssssssssssssssssssskkkkkkkkkkkkkkkkkkkkkkkkkk
-SSssssssssssssssssssssssssssskkkkkkkkkkkkkkkkkkkkk
-SSSSssssssssssssssssssssssssssssssssssssssssssssss
-SSSssssssssssssssssssssssussssssssssssssssssssssss
-SSSsssssssssssssssssssssssssssssssssssssssssssssss
-SSssssssssssssssssssssssssssssssssssssssssssssssss
-sSsSsssssssssssssssssssssssssssssssussssssssssssss
+sssSssuSSsSSSsSSSSSSSsskkkksssSSSsSsSSSSSSsSSsSSSs
+ssSsSSSSSsSsSsSSSSSSSsskkkksssssssSSsssSSsssssssSs
+sSSSSssSSsSsSssssssSssskkkkssssssSSsssssssssssSSSS
+sSSssssSssssSsssssssssskkkksssssssSsssssssssssssss
+SsSSssssssssssssssssssskkkkssssssssssssssssssssssS
+sSsssssssssssssssssssssskkkssssssssssssssssssssSSS
+SssSsssssssssssssssssssskkkssssssssssssssssssssSSs
+sSSssssssssssssssususssskkkssssssssssssssssssssSSs
+SSSssssssssssssssssssssskkkssssssssssssssssssssssS
+sSSSsssssssssssssssssssskkkssssssssssssssssssssSSS
+SSsssssssssssssssssssssskkksssssssssssssssssssSsSS
+SSssssssssssssssssssssskkkkssssssssssssssssssssSSs
+SsSssussssssssssssskssskkkkssssssssssssssssssssssS
+SSssssssssskkkssskkkkkkkkkkssskkkkkkkssskkkkssssss
+SSSsssssskkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkssSSS
+SSSsssssskkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+SSssssssskkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+SSssssskkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+SSSSsskkkkkkkkkksskkkkkkkkkkkkkskkkkkkkkkkkkkkkkkk
+SSSssskkkkkksssssssskkkkkkkkkksssssssskksskkssssss
+SSSssskkkkkssssssssssskkkkkssssssssssskkssssssssss
+SSsssskkkksssssssssssssssssssssssssssskkssssssssss
+sSsSssssssssssssssssssssssssssssssssssssssssssssss
 SSSsusssssssssssssssssssssssssssssssssssssssssssSS
 SSsSssssssSsssssssssssssssssssSsssssssssssssssssss
 ssSsssssssssssssssssssssssssSsssusssssssSsssSsssSS
