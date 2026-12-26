@@ -17,11 +17,13 @@ namespace Jianghu.Unity.Game
         internal sealed class Cut
         {
             public float Moves, Meets;
-            /// <summary>찌르기 · 베기(위에서 비스듬히) · 올려(아래에서 위로) · 가로 · 내려(머리 위에서 곧게) · 헛칼(보여 주기만 하고 맞지 않는다).</summary>
+            /// <summary>찌르기 · 베기(위에서 비스듬히) · 올려(아래에서 위로) · 가로 · 내려(머리 위에서 곧게) · 헛칼(보여 주기만 하고 맞지 않는다) · 던짐(병기 하나가 먼저 날아가 박힌다) · 멈춤(때리려다 그친다. 돌보는 사람의 것이다).</summary>
             public string Way;
             public Vector2 Seat;
             public string Voice;
-            public bool Feint => Way == "헛칼";
+            public bool Thrown => Way == "던짐";
+            /// <summary>몸은 움직이지만 피해가 터지지 않는 칼.</summary>
+            public bool Feint => Way == "헛칼" || Thrown;
         }
 
         /// <summary>표의 한 줄.</summary>

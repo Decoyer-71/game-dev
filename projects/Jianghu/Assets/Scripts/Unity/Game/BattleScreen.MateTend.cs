@@ -52,6 +52,18 @@ namespace Jianghu.Unity.Game
                 Text who = InkUi.Label(title.transform, "Who", under, 32, InkUi.Paper, TextAnchor.LowerRight, true).Outlined();
                 InkUi.Pin(who.gameObject, 1f, 1f, -20, 4, 1100, 50, 1f, 0f);
             }
+            for (int i = 0; i < marks.Cuts.Count - 1; i++)
+            {
+                // 때리려던 주먹. 바람 소리가 나다 말고, 몸이 한 박 멎는다.
+                MateFilm.Cut held = marks.Cuts[i];
+                yield return Till(() => film.At >= held.Moves);
+                film.Zoom(i + 1f, (held.Meets - held.Moves) / Pace);
+                Ring("heft", 0.8f, 0.9f);
+                yield return Till(() => film.At >= held.Meets);
+                film.Play(hand.Moves, 0.12f * Pace);
+                yield return Hold(skipping ? 0.02f : 0.4f);
+                film.Play(hand.Moves, Pace);
+            }
             yield return Till(() => film.At >= hand.Moves - 0.12f);
             if (title != null) App.StartCoroutine(Fade(title, 0.2f));
             yield return Till(() => film.At >= hand.Moves);

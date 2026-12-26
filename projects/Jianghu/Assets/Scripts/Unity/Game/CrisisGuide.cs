@@ -32,33 +32,19 @@ namespace Jianghu.Unity.Game
 
             // ── 뜻을 알 때 ──
             Transform know = Leaf(card, 56f, InkUi.Gold, "글자의 뜻을 알 때");
-            IReadOnlyList<Morpheme> letters = MartialArtFactory.Decompose(art).Body;
-            float step = Mathf.Min(120f, 520f / art.Name.Length), left = Half * 0.5f - (art.Name.Length - 1) * step * 0.5f;
-            for (int i = 0; i < art.Name.Length; i++)
-            {
-                Morpheme letter = null;
-                foreach (Morpheme each in letters) if (art.Name.IndexOf(each.Korean) == i) letter = each;
-                bool key = letter == form;
-                if (key)
-                {
-                    Image glow = InkUi.Fill(know, "Key", new Color(InkUi.Gold.r, InkUi.Gold.g, InkUi.Gold.b, 0.2f));
-                    InkUi.Pin(glow.gameObject, 0f, 1f, left + i * step, -62, step - 6f, 144, 0.5f, 1f);
-                }
-                Text big = Put(know, art.Name[i].ToString(), left + i * step, -60, step, 92, 74, key ? InkUi.Gold : InkUi.Faint, TextAnchor.MiddleCenter, 0.5f);
-                big.font = InkUi.Heavy;
-                if (letter != null) Put(know, letter.Hanja + (key ? " " + letter.Meaning : ""), left + i * step, -152, 170, 44, 25, key ? InkUi.Gold : InkUi.Faint, TextAnchor.MiddleCenter, 0.5f);
-            }
+            Letters(know, art, form);
             Put(know, CrisisRule.WhyOf(art), 24, -212, Half - 48, 66, 26, InkUi.Paper, TextAnchor.MiddleCenter);
             Answer(know, best, "정답");
 
             // ── 뜻을 모를 때 ──
             Transform guess = Leaf(card, Wide - 56f - Half, InkUi.Sky, "글자의 뜻을 모를 때");
-            Put(guess, "이름 아래 문장이 초식의 기색", 24, -64, Half - 48, 40, 24, InkUi.Faint, TextAnchor.MiddleCenter);
-            Image quote = InkUi.Fill(guess, "Quote", new Color(InkUi.Sky.r, InkUi.Sky.g, InkUi.Sky.b, 0.14f));
-            InkUi.Pin(quote.gameObject, 0f, 1f, 24, -112, Half - 48, 92, 0f, 1f);
+            Letters(guess, art, null);          // 같은 초식을 나란히 놓는다. 다른 것은 뜻이 안 보인다는 것뿐이다
+            Put(guess, "회색은 모르는 글자. 아래 문장의 뜻을 잘 볼 것", 24, -198, Half - 48, 34, 23, InkUi.Sky, TextAnchor.MiddleCenter);
+            Image quote = InkUi.Fill(guess, "Quote", new Color(InkUi.Sky.r, InkUi.Sky.g, InkUi.Sky.b, 0.24f));
+            InkUi.Pin(quote.gameObject, 0f, 1f, 24, -234, Half - 48, 50, 0f, 1f);
             Text tell = InkUi.Label(quote.transform, "Tell", CrisisRule.TellOf(art), 27, InkUi.Paper, TextAnchor.MiddleCenter, true);
-            InkUi.Place(tell.gameObject, 0, 0, 1, 1, 16, 4, 16, 4);
-            Put(guess, Hunch(best), 24, -212, Half - 48, 66, 26, InkUi.Paper, TextAnchor.MiddleCenter);
+            InkUi.Place(tell.gameObject, 0, 0, 1, 1, 12, 2, 12, 2);
+            Put(guess, Hunch(best), 24, -286, Half - 48, 34, 23, InkUi.Faint, TextAnchor.MiddleCenter);
             Answer(guess, best, "짐작");
 
             // ── 답 셋 ──
@@ -83,11 +69,32 @@ namespace Jianghu.Unity.Game
         private static Transform Leaf(Transform card, float x, Color tone, string title)
         {
             Transform leaf = InkUi.Fill(card, "Leaf", new Color(0f, 0f, 0f, 0.4f)).transform;
-            InkUi.Pin(leaf.gameObject, 0f, 1f, x, -96, Half, 420, 0f, 1f);
+            InkUi.Pin(leaf.gameObject, 0f, 1f, x, -96, Half, 446, 0f, 1f);
             Image edge = InkUi.Fill(leaf, "Edge", tone);
             InkUi.Pin(edge.gameObject, 0f, 1f, 0, 0, Half, 4, 0f, 1f);
             Put(leaf, title, 24, -14, Half - 48, 42, 28, tone);
             return leaf;
+        }
+
+        /// <summary>초식의 이름을 한 글자씩 놓고 그 아래에 한자를 단다. 아는 글자만 금빛으로 뜻까지 밝히고, 모르면 모두 회색이다.</summary>
+        private static void Letters(Transform leaf, MartialArt art, Morpheme known)
+        {
+            IReadOnlyList<Morpheme> letters = MartialArtFactory.Decompose(art).Body;
+            float step = Mathf.Min(120f, 520f / art.Name.Length), left = Half * 0.5f - (art.Name.Length - 1) * step * 0.5f;
+            for (int i = 0; i < art.Name.Length; i++)
+            {
+                Morpheme letter = null;
+                foreach (Morpheme each in letters) if (art.Name.IndexOf(each.Korean) == i) letter = each;
+                bool key = letter != null && letter == known;
+                if (key)
+                {
+                    Image glow = InkUi.Fill(leaf, "Key", new Color(InkUi.Gold.r, InkUi.Gold.g, InkUi.Gold.b, 0.2f));
+                    InkUi.Pin(glow.gameObject, 0f, 1f, left + i * step, -62, step - 6f, 134, 0.5f, 1f);
+                }
+                Text big = Put(leaf, art.Name[i].ToString(), left + i * step, -56, step, 92, 74, key ? InkUi.Gold : InkUi.Faint, TextAnchor.MiddleCenter, 0.5f);
+                big.font = InkUi.Heavy;
+                if (letter != null) Put(leaf, letter.Hanja + (key ? " " + letter.Meaning : ""), left + i * step, -148, 170, 44, 25, key ? InkUi.Gold : InkUi.Faint, TextAnchor.MiddleCenter, 0.5f);
+            }
         }
 
         /// <summary>읽은 끝에 고를 답.</summary>

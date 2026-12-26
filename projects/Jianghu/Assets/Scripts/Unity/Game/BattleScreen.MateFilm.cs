@@ -87,8 +87,19 @@ namespace Jianghu.Unity.Game
                 {
                     // 보여 준 칼은 적의 눈앞에서 흩어진다. 화면이 흔들리지 않아야 다음 칼이 진짜로 보인다.
                     shown++;
-                    if (strokes.Count > 0) DotSpell.Cast("mirage_break", sides[strokes[0][0].TargetName].Actor.Chest + new Vector3(-0.8f, 0.3f, 0f), 2.6f, true, Glowing(aura, 0.6f), 0.6f);
-                    Ring("mirage", 0.7f, 1.2f);
+                    if (cut.Thrown)
+                    {
+                        // 손을 떠난 병기가 먼저 가서 박힌다. 피해는 몸소 내리꽂을 때 터진다.
+                        if (strokes.Count > 0)
+                        {
+                            DotActor pinned = sides[strokes[0][0].TargetName].Actor;
+                            Missile.Throw(Missile.Kind.Knife, pinned.Chest + new Vector3(-3.6f, 2.4f, -0.3f), pinned.Chest, 0.12f, Missile.Fate.Stick, aura, pinned.transform);
+                            App.StartCoroutine(Pinned(pinned, aura));
+                        }
+                        Ring("swish_quick", 1f, 1.15f);
+                    }
+                    else if (strokes.Count > 0) DotSpell.Cast("mirage_break", sides[strokes[0][0].TargetName].Actor.Chest + new Vector3(-0.8f, 0.3f, 0f), 2.6f, true, Glowing(aura, 0.6f), 0.6f);
+                    if (!cut.Thrown) Ring("mirage", 0.7f, 1.2f);
                 }
                 else
                 {
@@ -192,6 +203,10 @@ namespace Jianghu.Unity.Game
                     Slash.Line(step, 0f, 0.42f, 0.16f, aura, 2.4f);
                     Slash.Line(step + new Vector3(-0.34f, 0f, 0f), 0f, 0.14f, 0.13f, aura, 2.4f);
                 }
+                else if (marks.Leaves == "물")
+                {
+                    if (stroke == strokes[strokes.Count - 1]) Splash(struck.Actor.Home, aura);
+                }
                 else if (marks.Leaves.EndsWith("비", System.StringComparison.Ordinal))
                 {
                     // 맞은 적의 머리 위에만 비가 내린다. 마지막 칼 뒤에 한 번이면 된다.
@@ -217,7 +232,31 @@ namespace Jianghu.Unity.Game
             Unskip();
             yield return Wait(0.3f);
 
+            if (battle.AllyAt(index).Secret.Rushes) yield return Hastened();          // 먼저 뛴 사람이 부르면 우리 편이 따라 나선다
             if (rest.Count > 0) yield return Play(rest, PlainSize);
+        }
+
+        /// <summary>날아온 병기가 박히는 순간의 작은 튐.</summary>
+        private IEnumerator Pinned(DotActor body, Color aura)
+        {
+            yield return Beat(0.12f);
+            Ring("clang_2", 0.4f, 1.25f);
+            Slash.Spray(body.Chest, 5, 4f, 0.05f, aura, 0.3f);
+            body.Flash(aura, 0.5f);
+        }
+
+        /// <summary>높은 데서 물로 내리꽂힌 자리 — 물기둥이 솟고, 둥근 물결이 번지고, 물방울이 늦게 떨어진다.</summary>
+        private void Splash(Vector3 feet, Color aura)
+        {
+            var foam = new Color(0.78f, 0.93f, 1f, 0.9f);
+            Ring("element_water", 0.8f, 0.9f);
+            DotSpell.Cast("water", feet + new Vector3(0f, 1.1f, -0.2f), 4.2f, true, ArtLook.Glow, 1f);
+            for (int i = 0; i < 3; i++) Slash.Ring(feet + new Vector3(0f, 0.04f, -0.2f), 1.1f + i * 0.8f, 0.07f, i == 0 ? foam : aura, 0.6f, i * 0.12f);
+            for (int i = 0; i < 16; i++)
+            {
+                float across = Random.Range(-1f, 1f);
+                Slash.Line(feet + new Vector3(across, Random.Range(0.6f, 2.4f), -0.25f), 90f - across * 24f, Random.Range(0.5f, 1.3f), 0.05f, foam, 0.35f, i * 0.02f);
+            }
         }
 
         /// <summary>한 사람에게만 쏟아지는 비. 가는 줄이 비스듬히 떨어지고 발밑에 고리가 번진다.</summary>
