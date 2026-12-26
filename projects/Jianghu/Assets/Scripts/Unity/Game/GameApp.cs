@@ -193,8 +193,26 @@ namespace Jianghu.Unity.Game
                 yield return Cover(0f);
                 toast.Hush(false);
             }
+            else if (prologue.Empty && !midway) yield return Linger(false, 1f);          // 오프닝이 없는 주인공(은휴)은 표지의 곡이 여운을 맡는다
             prologue.Close();
         }
+
+        /// <summary>
+        /// 오프닝의 여운(2026-12-26 사용자). 화면은 어두운 채 곡이 <paramref name="seconds"/> 더 흐르다 사그라들고, 다음 화면은 천천히 밝아지며 그곳의 곡이 스민다.
+        /// 건너뛰었거나 여운 도중에 누르면 짧게 끝낸다.
+        /// </summary>
+        internal IEnumerator Linger(bool hurried, float seconds)
+        {
+            for (float t = 0f; t < seconds && !hurried; t += Tick.Step) { hurried = Press.Go() || Input.GetMouseButtonDown(0); yield return null; }
+            float ebb = hurried ? 0.8f : 3f;
+            Sound.Still(1f, ebb);
+            for (float t = 0f; t < ebb; t += Tick.Step) yield return null;
+            Score.Seep(hurried ? 1.4f : 4.5f);
+            dawn = hurried ? 0.8f : 2.6f;
+        }
+
+        /// <summary>다음에 막을 걷을 때 걸릴 시간. 한 번 쓰면 0 으로 돌아간다.</summary>
+        private float dawn;
 
         /// <summary>한 사람의 여정. 표지로 돌아가면 멈춘다. 장이 매듭지어져도 여정은 이어진다.</summary>
         private IEnumerator Journey()
@@ -261,7 +279,12 @@ namespace Jianghu.Unity.Game
         public bool Dark => curtain.color.a > 0.6f;
 
         public IEnumerator Cover(float seconds = 0.35f) => Fade(1f, seconds);
-        public IEnumerator Uncover(float seconds = 0.5f) => Fade(0f, seconds);
+        public IEnumerator Uncover(float seconds = 0.5f)
+        {
+            if (dawn > 0f) seconds = dawn;
+            dawn = 0f;
+            return Fade(0f, seconds);
+        }
 
         private IEnumerator Fade(float to, float seconds)
         {
@@ -269,7 +292,7 @@ namespace Jianghu.Unity.Game
             curtain.raycastTarget = true;
             for (float t = 0f; t < seconds && !Mathf.Approximately(from, to); t += Tick.Step)
             {
-                curtain.color = new Color(0, 0, 0, Mathf.Lerp(from, to, t / seconds));
+                curtain.color = new Color(0, 0, 0, Mathf.Lerp(from, to, seconds > 1f ? Mathf.SmoothStep(0f, 1f, t / seconds) : t / seconds));
                 yield return null;
             }
             curtain.color = new Color(0, 0, 0, to);

@@ -62,7 +62,9 @@ namespace Jianghu.Unity.Game
         private readonly RawImage injuryIcon, injuryJade;
         private readonly QuestStrip quests;
         private readonly MateStrip mates;
-        private readonly CanvasGroup banner, hint;
+        private readonly CanvasGroup banner, hint, legend;
+        private readonly RectTransform sign;
+        private Vector3 signHome;
         private float shownFor;
         private static bool taught;
         private readonly Transform street, hud;
@@ -182,10 +184,11 @@ namespace Jianghu.Unity.Game
             banner = InkUi.Group(hud, "Sign").AddComponent<CanvasGroup>();
             banner.blocksRaycasts = false;
             InkUi.Pin(banner.gameObject, 0.5f, 1f, 0, -96, 1200, 150, 0.5f, 1f);
-            RectTransform sign = InkUi.Pin(InkUi.Group(banner.transform, "Name"), 0.5f, 1f, 0, 6, 10, 110, 0f, 1f);
+            sign = InkUi.Pin(InkUi.Group(banner.transform, "Name"), 0.5f, 1f, 0, 6, 10, 110, 0f, 1f);
             sign.anchoredPosition = new Vector2(-0.5f * InkUi.Tiles(sign, Here.Name, 104f), 6f);
             Image strip = InkUi.Panel(banner.transform, "Strip", 0.86f, Cut.Slab);
             strip.raycastTarget = false;
+            legend = strip.gameObject.AddComponent<CanvasGroup>();
             Text about = InkUi.Label(strip.transform, "About", Here.Description, 23, InkUi.Paper, TextAnchor.MiddleCenter);
             InkUi.Place(about.gameObject, 0, 0, 1, 1, 10, 0, 10, 0);
             InkUi.Pin(strip.gameObject, 0.5f, 1f, 0, -110, about.preferredWidth + 72f, 48, 0.5f, 1f);
@@ -227,13 +230,14 @@ namespace Jianghu.Unity.Game
             lore.text = state.Lore.ToString();
             level.text = state.Level.ToString();
             levelTip.Say(state.Level >= JourneyState.MaxLevel ? "레벨" : "레벨   경험 " + state.Exp + " / " + state.ExpNeeded);
-            injuryTip.Say(state.Injury > 0 ? "내상" : state.Fresh ? "충만한 기운" : "");
+            injuryTip.Say(state.Injury > 0 ? InjuryNote(state) : state.Fresh ? "충만한 기운" : "");
             bool hurt = state.Injury > 0;
             injury.text = hurt ? state.Injury + "%" : "";
             injury.color = new Color(1f, 0.55f, 0.46f);
             injuryIcon.enabled = !hurt && state.Fresh;              // 멀쩡할 때는 아무것도 띄우지 않는다
             injuryJade.enabled = hurt;
             Relics.Turn(injuryJade, Relics.CrackOf(state.Injury));
+            TellInjury();
             mates.Below(quests.Show(Aside - mates.Mine));
 
             UiFactory.Clear(street);
@@ -304,6 +308,25 @@ namespace Jianghu.Unity.Game
             }
         }
 
+        /// <summary>내상이 무엇을 깎고 어떻게 낫는지. 고을의 명성으로 더 낫는 몫까지 더한 값이다.</summary>
+        private string InjuryNote(JourneyState state)
+        {
+            int care = App.Library.CareNow(state), lost = state.WholeStats.MaxHealth - state.Stats.MaxHealth;
+            return "내상 " + state.Injury + "%\n최대 체력 -" + lost
+                + "\n노숙 하루   내상 -" + (JourneyState.InjuryHealedPerDay + care) + "%"
+                + (Here.InnPrice > 0 ? "\n객잔 하루   내상 -" + (JourneyState.InjuryHealedAtInn + care) + "%" : "")
+                + "\n약초 등 약으로도 회복";
+        }
+
+        /// <summary>처음 내상을 입으면 한 번만 뜻을 알린다. 여정에 적혀 다시 뜨지 않는다.</summary>
+        private void TellInjury()
+        {
+            const string told = "안내_내상";
+            if (App.State.Injury <= 0 || App.State.MarkOf(told) > 0) return;
+            App.State.SetMark(told, 1);
+            App.Announce(new[] { "내상 " + App.State.Injury + "%   최대 체력 감소 · 휴식과 약으로 회복" });
+        }
+
         internal static readonly Color VigorGreen = new Color(0.38f, 0.72f, 0.45f);
 
         /// <summary>남은 체력. 다음 싸움은 이 몸으로 시작하므로 낮으면 붉게 알린다.</summary>
@@ -323,7 +346,7 @@ namespace Jianghu.Unity.Game
         /// <summary>쉬어야 하는 몸이 되면 주인공이 한 번 혼잣말을 한다.</summary>
         private void Warn()
         {
-            if (warned || !App.State.NeedsRest || banner.alpha > 0.05f || speaking != null && speakLeft > 0f) return;
+            if (warned || !App.State.NeedsRest || shownFor < 4.2f || speaking != null && speakLeft > 0f) return;
             warned = true;
             Sound.Play("notice", 0.8f);
             Speak(self, App.Library.HeroOf(App.State).WearyWords);
@@ -389,10 +412,18 @@ namespace Jianghu.Unity.Game
         private void DrawBanner()
         {
             // 알림과 같은 자리에 뜬다. 알림이 먼저면 기다리고, 뜬 뒤에 오면 일찍 비켜 준다.
-            if (App.Announcing && shownFor <= 0f) return;
+            if (App.Announcing && shownFor <= 0f) { banner.alpha = hint.alpha = 0f; return; }
+            float before = shownFor;
             shownFor += Time.deltaTime;
             if (App.Announcing) shownFor = Mathf.Max(shownFor, 3.3f);
-            banner.alpha = Mathf.Clamp01(Mathf.Min(shownFor / 0.6f, (4.2f - shownFor) / 0.9f));
+            // 풀이가 먼저 스러지고, 이름은 작아지며 시각 위의 제자리로 날아가 앉는다
+            if (before < 3.3f) signHome = sign.position;
+            float fly = Mathf.SmoothStep(0f, 1f, (shownFor - 3.3f) / 0.9f);
+            sign.position = Vector3.Lerp(signHome, dial.Seat, fly);
+            sign.localScale = Vector3.one * Mathf.Lerp(1f, 0.24f, fly);
+            legend.alpha = 1f - Mathf.Clamp01((shownFor - 3.2f) / 0.35f);
+            banner.alpha = Mathf.Clamp01(Mathf.Min(shownFor / 0.6f, (4.2f - shownFor) / 0.2f));
+            if (before < 4.2f && shownFor >= 4.2f) dial.Greet();
             hint.alpha = taught ? Mathf.MoveTowards(hint.alpha, 0f, Time.deltaTime) : Mathf.Clamp01((shownFor - 1f) / 0.6f);
         }
 
@@ -554,7 +585,8 @@ namespace Jianghu.Unity.Game
                 float bob = spot.News && !close ? Mathf.Sin(Time.time * 3f + spot.Rect.GetSiblingIndex()) * 4f : 0f;
                 float width = spot.Rect.sizeDelta.x * 0.5f + 16f;
                 if (pointing) at = new Vector2(Mathf.Clamp(at.x, -half.x + width + 116f, half.x - width), Mathf.Clamp(at.y, -half.y + 100f, half.y - 260f));
-                else if (Mathf.Abs(at.x - head.x) < width + 20f && at.y > head.y - 130f && at.y < head.y) at.y = head.y;       // 주인공의 얼굴을 덮지 않는다
+                if (pointing && at.x + width > half.x - dial.Reach) at.y = Mathf.Max(at.y, -half.y + 182f);          // 오른쪽 아래의 곳 이름과 시각을 덮지 않는다
+                if (!pointing && Mathf.Abs(at.x - head.x) < width + 20f && at.y > head.y - 130f && at.y < head.y) at.y = head.y;       // 주인공의 얼굴을 덮지 않는다
                 if (at.y > panels) at.x = Mathf.Min(at.x, half.x - QuestStrip.Wide - 40f - width);
                 spot.Rect.anchoredPosition = at + new Vector2(0f, bob);
                 if (spot == near) spot.Rect.SetAsLastSibling();
@@ -567,7 +599,7 @@ namespace Jianghu.Unity.Game
             speakLeft -= Time.deltaTime;
             FieldPoint mouth = speaking == self ? App.At : PointOf(speaking);
             Vector2 over = App.ToScreen(new Vector3((float)mouth.X, speaking.Lift, (float)mouth.Z));
-            bubble.anchoredPosition = new Vector2(Mathf.Clamp(over.x, -half.x + 280f, half.x - 280f), over.y + 56f);
+            bubble.anchoredPosition = new Vector2(Mathf.Clamp(over.x, -half.x + 280f, half.x - 280f), Mathf.Min(over.y + 56f, half.y - 12f - bubble.sizeDelta.y));          // 길 끝에 서도 말이 화면 위로 잘리지 않는다
         }
 
         /// <summary>가까이 붙은 이름표끼리 겹치지 않게 위로 올린다.</summary>
@@ -810,7 +842,15 @@ namespace Jianghu.Unity.Game
         private IEnumerator OpenSaves()
         {
             App.Save();
-            var saves = new SaveScreen(App, true);
+            return PickSave(true);
+        }
+
+        /// <summary>불러오기만 할 때는 먼저 저장하지 않는다. 마지막 자동 저장으로 되돌아가려는 것일 수 있다.</summary>
+        private IEnumerator OpenLoads() => PickSave(false);
+
+        private IEnumerator PickSave(bool writing)
+        {
+            var saves = new SaveScreen(App, writing, true);
             yield return Visit(saves);
             if (saves.Loaded == null) yield break;
             App.Reloading = saves.Loaded;

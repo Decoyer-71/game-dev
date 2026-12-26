@@ -28,10 +28,23 @@ namespace Jianghu.Unity.Game
         {
             if (word.text == text && tip.activeSelf) return;
             word.text = text;
-            InkUi.Pin(tip, 0f, 0f, 0, -4, word.preferredWidth + 48f, 46, 0f, 1f);
+            int lines = text.Split('\n').Length;           // 여러 줄이면 첫 줄이 이름이고 나머지가 뜻이다
+            word.alignment = lines > 1 ? TextAnchor.MiddleLeft : TextAnchor.MiddleCenter;
+            InkUi.Place(word.gameObject, 0, 0, 1, 1, lines > 1 ? 24 : 0);
+            InkUi.Pin(tip, 0f, 0f, 0, -4, word.preferredWidth + 48f, lines > 1 ? lines * 34f + 22f : 46f, 0f, 1f);
         }
 
-        public void OnPointerEnter(PointerEventData e) => tip.SetActive(word.text.Length > 0);
+        public void OnPointerEnter(PointerEventData e)
+        {
+            tip.SetActive(word.text.Length > 0);
+            if (!tip.activeSelf) return;
+            // 말풍선이나 곳 이름이 겹쳐도 짚은 것의 뜻이 위에 온다
+            Canvas over = tip.GetComponent<Canvas>();
+            if (over == null) over = tip.AddComponent<Canvas>();
+            over.overrideSorting = true;
+            over.sortingOrder = tip.transform.parent.GetComponentInParent<Canvas>().rootCanvas.sortingOrder + 1;
+        }
+
         public void OnPointerExit(PointerEventData e) => tip.SetActive(false);
         private void OnDisable() { if (tip != null) tip.SetActive(false); }
     }

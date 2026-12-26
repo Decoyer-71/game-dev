@@ -6,19 +6,24 @@ using UnityEngine.UI;
 
 namespace Jianghu.Unity.Game
 {
-    /// <summary>저장 목록. 여정 중에는 적고 불러오며, 표지에서는 불러오기만 한다. 덮어쓰기는 한 번 더 눌러야 된다.</summary>
+    /// <summary>저장 목록. 여정 중에는 적고 불러오며, 표지에서는 불러오기만 한다. 덮어쓰기는 한 번 더 눌러야 되고, 지우기와 지금 여정을 잃는 불러오기는 <see cref="SlotBox"/> 가 한 번 더 묻는다.</summary>
     internal sealed class SaveScreen : GameScreen, IVisit
     {
-        private readonly bool writing;
+        private readonly bool writing, playing;
         private readonly Transform body;
         private int sure = -1;
         private bool done;
 
+        /// <summary>한 번 더 묻는 중인 일.</summary>
+        private IEnumerator inquiry;
+
         /// <summary>불러오기로 고른 여정. 고르지 않았으면 null.</summary>
         public JourneyState Loaded { get; private set; }
 
-        public SaveScreen(GameApp app, bool writing) : base(app, "Saves")
+        /// <param name="playing">여정을 가다가 열었는가. 그러면 불러올 때 지금 여정을 잃는지 살핀다.</param>
+        public SaveScreen(GameApp app, bool writing, bool playing) : base(app, "Saves")
         {
+            this.playing = playing;
             this.writing = writing;
             InkUi.Page(Root);
             InkUi.Heading(Root, writing ? "저장 목록" : "불러오기");
@@ -82,7 +87,8 @@ namespace Jianghu.Unity.Game
                 InkUi.Pin(when.gameObject, 0f, 0f, 544, 49, 300, 36, 0f, 0f);
             }
 
-            if (state != null) Act(row.transform, "Load" + slot, "불러오기", -30f, () => { Loaded = state; done = true; }, !writing);
+            if (state != null) Act(row.transform, "Load" + slot, "불러오기", -30f, () => inquiry = Load(slot, state), !writing);
+            if (JourneySlots.Has(slot)) InkUi.Pin(Act(row.transform, "Erase" + slot, "지우기", 0f, () => inquiry = Erase(slot, state), false).gameObject, 1f, 0.5f, writing && !JourneySlots.IsAuto(slot) ? -398f : -214f, 0, 124, 58, 1f, 0.5f);
             if (!writing || JourneySlots.IsAuto(slot)) return;
             bool asking = sure == slot;
             Act(row.transform, "Write" + slot, asking ? "덮어쓰기" : "저장", state != null ? -214f : -30f, () =>
@@ -95,16 +101,52 @@ namespace Jianghu.Unity.Game
             }, true);
         }
 
-        private static void Act(Transform row, string name, string label, float x, UnityEngine.Events.UnityAction act, bool strong)
+        private static Button Act(Transform row, string name, string label, float x, UnityEngine.Events.UnityAction act, bool strong)
         {
             Button button = InkUi.Button(row, name, label, 23, act, strong);
             InkUi.Pin(button.gameObject, 1f, 0.5f, x, 0, 172, 58, 1f, 0.5f);
+            return button;
+        }
+
+        /// <summary>적어 두지 않은 지금 여정을 잃게 되면 한 번 알린다.</summary>
+        private IEnumerator Load(int slot, JourneyState state)
+        {
+            if (playing && JourneySlots.Loses(App.State, slot))
+            {
+                var box = new SlotBox(App, slot, state, "불러오기", "불러오기", "지금 여정 중 저장하지 않은 진행은 소실");
+                yield return box.Run();
+                box.Close();
+                if (!box.Agreed) yield break;
+            }
+            Loaded = state;
+            done = true;
+        }
+
+        private IEnumerator Erase(int slot, JourneyState state)
+        {
+            var box = new SlotBox(App, slot, state, "저장 지우기", "지우기", JourneySlots.IsAuto(slot) && playing ? "복구 불가 · 다음 자동 저장 때 새로 생성" : "복구 불가");
+            yield return box.Run();
+            box.Close();
+            if (!box.Agreed) yield break;
+            JourneySlots.Erase(slot);
+            sure = -1;
+            Refresh();
         }
 
         public IEnumerator Run()
         {
             yield return null;
-            while (!done && !Dismissed(KeyCode.K)) yield return null;
+            while (!done)
+            {
+                if (inquiry != null)
+                {
+                    IEnumerator now = inquiry;
+                    inquiry = null;
+                    yield return now;
+                }
+                else if (Dismissed(writing ? KeyCode.K : KeyCode.L)) yield break;
+                else yield return null;
+            }
         }
     }
 

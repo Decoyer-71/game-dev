@@ -16,7 +16,8 @@ namespace Jianghu.Unity
         private static Dictionary<string, string> songs;
 
         private AudioSource now, before;
-        private float level;          // 고요가 덜어 내기 전의 크기
+        private float level, fading;          // 고요와 사람이 고른 크기가 덜어 내기 전의 크기
+        private float rise = FadeSeconds;
         private string place = "", playing = "", wanted = "";
         private readonly Dictionary<string, int> fought = new Dictionary<string, int>();
 
@@ -52,6 +53,9 @@ namespace Jianghu.Unity
 
         public static void Hush() => Player.Turn("");
 
+        /// <summary>다음에 흐를 곡은 이만큼(초)에 걸쳐 스민다. 다 올라오면 여느 빠르기로 돌아간다.</summary>
+        public static void Seep(float seconds) => Player.rise = seconds;
+
         private static Score Player
         {
             get
@@ -81,13 +85,14 @@ namespace Jianghu.Unity
         private void Turn(string song)
         {
             wanted = song;
-            Sound.Still(0f, FadeSeconds);          // 고요한 절초 도중에 싸움을 떠나도 다음 자리의 곡은 들린다
+            Sound.Still(0f, rise);          // 고요한 절초 도중에 싸움을 떠나도 다음 자리의 곡은 들린다
         }
 
         private void Change()
         {
             playing = wanted;
             (now, before) = (before, now);
+            fading = level * Sound.Left;
             now.Stop();
             now.clip = Clip(playing);
             now.volume = level = 0f;
@@ -97,13 +102,15 @@ namespace Jianghu.Unity
         private void Update()
         {
             if (wanted != playing) Change();
-            float step = Tick.Step / FadeSeconds * Loud;
+            float gain = Loudness.Gain(SoundPart.Music);
             Sound.Breathe(Tick.Step);
-            level = Mathf.MoveTowards(level, Sound.Narrating ? Loud * Aside : Loud, step);
-            now.volume = level * Sound.Left;
+            level = Mathf.MoveTowards(level, Sound.Narrating ? Loud * Aside : Loud, Tick.Step / rise * Loud);
+            now.volume = level * Sound.Left * gain;
+            if (now.clip != null && level >= Loud) rise = FadeSeconds;
             if (!before.isPlaying) return;
-            before.volume = Mathf.MoveTowards(before.volume, 0f, step);
-            if (before.volume <= 0f) before.Stop();
+            fading = Mathf.MoveTowards(fading, 0f, Tick.Step / FadeSeconds * Loud);
+            before.volume = fading * gain;
+            if (fading <= 0f) before.Stop();
         }
 
         private static Dictionary<string, string> Songs

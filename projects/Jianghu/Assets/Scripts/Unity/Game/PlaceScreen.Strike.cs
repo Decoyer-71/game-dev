@@ -198,6 +198,6 @@ namespace Jianghu.Unity.Game
         }
 
         /// <summary>[Esc] — 저장하거나, 그만두거나, 표지로 돌아간다.</summary>
-        private IEnumerator Leave() => LeaveBox.Ask(App, true, () => { Leaving = true; done = true; }, OpenSaves);
+        private IEnumerator Leave() => LeaveBox.Ask(App, true, () => { Leaving = true; done = true; }, OpenSaves, OpenLoads);
     }
 }

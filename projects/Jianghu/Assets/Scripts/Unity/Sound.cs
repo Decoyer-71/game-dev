@@ -9,7 +9,6 @@ namespace Jianghu.Unity
     /// </summary>
     internal static class Sound
     {
-        private const string OffKey = "sound_off";
         private const int Voices = 10;
 
         private static readonly Dictionary<string, AudioClip> Clips = new Dictionary<string, AudioClip>();
@@ -17,27 +16,27 @@ namespace Jianghu.Unity
         private static AudioSource air;
         private static int next;
 
-        /// <summary>'-mute' 로 띄웠는가. 자동 점검은 소리 없이 돈다. 사람이 고른 설정은 건드리지 않는다.</summary>
-        private static readonly bool Hushed = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-mute") >= 0;
-
-        public static bool Off
+        /// <summary>사람이 고른 크기를 지금 나는 소리에 바로 입힌다. 곡은 <c>Score</c> 가 장면마다 스스로 입힌다.</summary>
+        public static void Retune()
         {
-            get => Hushed || PlayerPrefs.GetInt(OffKey, 0) == 1;
-            set
-            {
-                PlayerPrefs.SetInt(OffKey, value ? 1 : 0);
-                AudioListener.volume = value ? 0f : 1f;
-            }
+            if (air == null) return;
+            for (int i = 0; i < Voices; i++) Tune(i);
+            air.volume = airAt * Loudness.Gain(SoundPart.Effect);
+            cover.volume = coverAt * Loudness.Gain(SoundPart.Effect);
         }
+
+        private static void Tune(int i) => voices[i].volume = loud[i] * (voices[i] == speaker ? 1f : aside) * Loudness.Gain(spoken[i] ? SoundPart.Voice : SoundPart.Effect);
 
         /// <param name="spread">높낮이를 흔드는 폭. 같은 소리가 잇달아도 기계처럼 들리지 않는다.</param>
         public static void Play(string name, float volume = 1f, float pitch = 1f, float spread = 0.06f)
         {
             Ready();
-            AudioSource voice = voices[next++ % Voices];
+            int i = next++ % Voices;
+            AudioSource voice = voices[i];
             voice.clip = Take(name);
-            loud[System.Array.IndexOf(voices, voice)] = volume;
-            voice.volume = voice == speaker ? volume : volume * aside;
+            loud[i] = volume;
+            spoken[i] = name.StartsWith("Voice/", System.StringComparison.Ordinal);
+            Tune(i);
             voice.pitch = pitch * (1f + Random.Range(-spread, spread));
             voice.Play();
         }
@@ -64,7 +63,7 @@ namespace Jianghu.Unity
             line = narrator.clip;
         }
 
-        public static bool Narrating => narrator != null && narrator.isPlaying && narrator.clip == line;
+        public static bool Narrating => narrator != null && narrator.isPlaying && narrator.clip == line && Loudness.Gain(SoundPart.Voice) > 0f;
 
         private static AudioSource narrator;
         private static AudioClip line;
@@ -95,6 +94,7 @@ namespace Jianghu.Unity
         /// <summary>동료가 말하는 동안 효과음이 물러나는 크기. 끊지 않고 줄이기만 한다 — 목소리만 남으면 녹음실에서 읽는 것처럼 들린다(2026-12-26 사용자).</summary>
         private const float Under = 0.5f;
         private static readonly float[] loud = new float[Voices];
+        private static readonly bool[] spoken = new bool[Voices];
         private static AudioClip talking;
         private static float aside = 1f;
 
@@ -104,7 +104,7 @@ namespace Jianghu.Unity
             if (!now) talking = null;
             if (voices == null || (!now && aside >= 1f)) return;
             aside = Mathf.MoveTowards(aside, now ? Under : 1f, 4f * step);
-            for (int i = 0; i < Voices; i++) if (voices[i] != speaker && voices[i].isPlaying) voices[i].volume = loud[i] * aside;
+            for (int i = 0; i < Voices; i++) if (voices[i] != speaker && voices[i].isPlaying) Tune(i);
         }
 
         /// <summary>
@@ -131,18 +131,20 @@ namespace Jianghu.Unity
             GiveWay(step);
             if (cover != null && cover.isPlaying)
             {
-                cover.volume = Mathf.MoveTowards(cover.volume, coverTo, coverRate * step);
-                if (cover.volume <= 0f && coverTo <= 0f) cover.Stop();
+                coverAt = Mathf.MoveTowards(coverAt, coverTo, coverRate * step);
+                cover.volume = coverAt * Loudness.Gain(SoundPart.Effect);
+                if (coverAt <= 0f && coverTo <= 0f) cover.Stop();
             }
             if (spent >= taking) return;
             spent += step;
             Calm = Mathf.Lerp(from, to, Mathf.SmoothStep(0f, 1f, spent / taking));
             Ready();
-            air.volume = AirLoud * (0.3f + 0.7f * Left);
+            airAt = AirLoud * (0.3f + 0.7f * Left);
+            air.volume = airAt * Loudness.Gain(SoundPart.Effect);
         }
 
         private const float AirLoud = 0.5f;
-        private static float from, to, spent, taking;
+        private static float from, to, spent, taking, airAt = AirLoud;          // airAt 은 사람이 고른 크기를 곱하기 전
 
         /// <summary>무대의 바탕 소리를 바꾼다.</summary>
         public static void Ambience(string name)
@@ -163,15 +165,15 @@ namespace Jianghu.Unity
             if (name.Length > 0 && (cover.clip != Clip(name) || !cover.isPlaying))
             {
                 cover.clip = Clip(name);
-                cover.volume = 0f;
+                cover.volume = coverAt = 0f;
                 cover.Play();
             }
             coverTo = name.Length > 0 ? volume : 0f;
-            coverRate = Mathf.Abs(coverTo - cover.volume) / Mathf.Max(0.01f, seconds);
+            coverRate = Mathf.Abs(coverTo - coverAt) / Mathf.Max(0.01f, seconds);
         }
 
         private static AudioSource cover;
-        private static float coverTo, coverRate;
+        private static float coverTo, coverRate, coverAt;
 
         /// <summary>같은 소리의 여러 벌 가운데 하나.</summary>
         private static AudioClip Take(string name)
@@ -201,10 +203,9 @@ namespace Jianghu.Unity
             for (int i = 0; i < Voices; i++) voices[i] = go.AddComponent<AudioSource>();
             air = go.AddComponent<AudioSource>();
             air.loop = true;
-            air.volume = AirLoud;
             cover = go.AddComponent<AudioSource>();
             cover.loop = true;
-            AudioListener.volume = Off ? 0f : 1f;
+            Retune();
         }
     }
 }

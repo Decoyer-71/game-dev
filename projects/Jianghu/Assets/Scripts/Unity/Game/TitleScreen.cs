@@ -24,18 +24,12 @@ namespace Jianghu.Unity.Game
 
             Button fresh = InkUi.Button(Root, "NewGame", "새 여정", 28, () => done = true, true);
             InkUi.Pin(fresh.gameObject, 0.5f, 0.17f, -270, 0, 250, 70);
-            Button resume = InkUi.Button(Root, "Continue", "이어하기", 28, () => done = (Loaded = JourneySlots.Read(0, app.Library)) != null);
+            resume = InkUi.Button(Root, "Continue", "이어하기", 28, () => done = (Loaded = JourneySlots.Read(0, app.Library)) != null);
             InkUi.Pin(resume.gameObject, 0.5f, 0.17f, 0, 0, 250, 70);
-            resume.interactable = GameApp.HasSave;
-            Button load = InkUi.Button(Root, "LoadList", "불러오기", 28, () => app.StartCoroutine(PickSave()));
+            load = InkUi.Button(Root, "LoadList", "불러오기", 28, () => app.StartCoroutine(PickSave()));
             InkUi.Pin(load.gameObject, 0.5f, 0.17f, 270, 0, 250, 70);
-            load.interactable = JourneySlots.Any;
-            Button sound = null;
-            sound = InkUi.Button(Root, "SoundSwitch", Sound.Off ? "소리 꺼짐" : "소리 켜짐", 22, () =>
-            {
-                Sound.Off = !Sound.Off;
-                sound.GetComponentInChildren<Text>().text = Sound.Off ? "소리 꺼짐" : "소리 켜짐";
-            });
+            Offer();
+            Button sound = InkUi.Button(Root, "SoundLevels", "소리", 22, () => app.StartCoroutine(OpenSounds()));
             InkUi.Pin(sound.gameObject, 1f, 1f, -262, -44, 170, 50);
             Button window = null;
             window = InkUi.Button(Root, "WindowSwitch", GameWindow.Full ? "전체 화면" : "창 화면", 22, () =>
@@ -48,13 +42,30 @@ namespace Jianghu.Unity.Game
             InkUi.Pin(quit.gameObject, 1f, 1f, -96, -44, 150, 50);
         }
 
+        private readonly Button resume, load;
+
+        /// <summary>이을 것이 있는 단추만 살린다. 저장을 지우고 돌아오면 다시 본다.</summary>
+        private void Offer()
+        {
+            resume.interactable = GameApp.HasSave;
+            load.interactable = JourneySlots.Any;
+        }
+
+        private IEnumerator OpenSounds()
+        {
+            Root.gameObject.SetActive(false);
+            yield return SoundScreen.Open(App);
+            Root.gameObject.SetActive(true);
+        }
+
         private IEnumerator PickSave()
         {
             Root.gameObject.SetActive(false);
-            var saves = new SaveScreen(App, false);
+            var saves = new SaveScreen(App, false, false);
             yield return saves.Run();
             saves.Close();
             Root.gameObject.SetActive(true);
+            Offer();
             Loaded = saves.Loaded;
             done = Loaded != null;
         }

@@ -119,7 +119,10 @@ namespace Jianghu.Unity.Game
             words.text = "";
             hint.text = "";
             back.color = Color.clear;
-            for (float t = 0f; t < 0.7f; t += Tick.Step) { front.color = Color.Lerp(Color.white, Color.black, t / 0.7f); yield return null; }
+            float dim = done ? 0.6f : 1.4f;
+            for (float t = 0f; t < dim; t += Tick.Step) { front.color = Color.Lerp(Color.white, Color.black, t / dim); yield return null; }
+            front.color = Color.black;
+            yield return App.Linger(done, 2.4f);
         }
 
         // ─────────────── 원화 ───────────────

@@ -49,6 +49,20 @@ namespace Jianghu.Unity.Game
             catch (System.Exception problem) { Debug.LogError("[Save] " + PathOf(slot) + " — " + problem.Message); return null; }
         }
 
+        /// <summary>그 칸을 비운다. 되돌릴 수 없으므로 부르는 쪽이 먼저 묻는다.</summary>
+        public static void Erase(int slot) => File.Delete(PathOf(slot));
+
+        /// <summary>
+        /// 그 칸을 불러오면 지금 여정을 잃는가. 자동 저장은 불러온 여정이 곧 덮으므로, 사람이 적은 칸에 지금 모습이 그대로 있어야 안전하다.
+        /// </summary>
+        public static bool Loses(JourneyState state, int slot)
+        {
+            string now = JourneySave.Write(state);
+            if (Has(slot) && File.ReadAllText(PathOf(slot)) == now) return false;
+            for (int i = 1; i <= Count; i++) if (Has(i) && File.ReadAllText(PathOf(i)) == now) return false;
+            return true;
+        }
+
         /// <summary>언제 적었나.</summary>
         public static string WhenOf(int slot) => File.GetLastWriteTime(PathOf(slot)).ToString("M월 d일  HH:mm");
     }
