@@ -16,6 +16,9 @@ namespace Jianghu.Unity.Game
         /// <summary>「막힘」 글자의 자리. 잇달아 터지는 동안에는 마지막에 한 번만, 숫자를 가리지 않게 옆에 찍는다.</summary>
         private Vector3 dullSpot = Vector3.up * 0.75f;
         private bool dullHushed;
+
+        /// <summary>한 칼에 함께 맞은 적 가운데 몇 번째인가. 붙어 선 적들의 글씨가 겹치지 않게 글은 첫 사람에게만 띄우고 숫자는 옆으로 비킨다.</summary>
+        private int among;
         /// <summary>여럿의 피해가 한꺼번에 터지는 동안. 타격음이 겹쳐 찢어지지 않게 하나하나를 낮춘다.</summary>
         private bool crowded;
 
@@ -47,6 +50,7 @@ namespace Jianghu.Unity.Game
             foreach (DotActor one in hidden) one.gameObject.SetActive(false);          // 큰 몸 뒤에 작은 몸이 겹치지 않는다
 
             if (marks.Air.Length > 0) Sound.Lay(marks.Air, first.Thrown ? 0.7f : 0.38f, 0.5f);
+            else if (first.Thrown) Sound.Lay(marks.Words, 0.7f, 0.4f);          // 말로 여는 사람은 그 말에도 바탕을 깐다. 목소리만 남으면 녹음실처럼 들린다
 
             // 숨 한 번. 이름은 몸이 움직이기 전에 걷힌다 — 한 수를 글자가 가리지 않는다.
             CanvasGroup title = null;
@@ -94,7 +98,8 @@ namespace Jianghu.Unity.Game
                 {
                     // 보여 준 칼은 적의 눈앞에서 흩어진다. 화면이 흔들리지 않아야 다음 칼이 진짜로 보인다.
                     shown++;
-                    if (cut.Thrown)
+                    if (cut.Way == "여섯") Ringed(strokes, aura);
+                    else if (cut.Thrown)
                     {
                         // 손을 떠난 병기가 먼저 가서 박힌다. 피해는 몸소 내리꽂을 때 터진다.
                         if (strokes.Count > 0)
@@ -171,7 +176,9 @@ namespace Jianghu.Unity.Game
                     if (!glass) DotSpell.Cast(marks.Blow, body, GrandSize * 0.8f * size, last, ArtLook.Glow, 0.7f);          // 유리는 깨지는 조각이 곧 이펙트다
                     Slash.Spray(body, 6, 5f, 0.07f, aura, 0.4f);
                     Land(struck, strike, 0, 1, Tempo.Grand, true);
+                    among++;
                 }
+                among = 0;
                 dullHushed = crowded = false;
                 dullSpot = Vector3.up * 0.75f;
                 if (last)
@@ -200,8 +207,16 @@ namespace Jianghu.Unity.Game
                         film.Play(99f, 0.5f * Pace);
                         continue;
                     }
+                    if (next.Way == "섬광")
+                    {
+                        // 칼자루를 쥔 채 멎는다. 딱 한 번 짤깍 하고, 반 뼘의 빛이 샌다.
+                        film.Play(film.At, Pace);
+                        yield return Beat(0.45f);
+                        Ring("blade_click", 1f, 1.25f);
+                        film.Play(99f, Pace);
+                    }
+                    else Ring("swish_heavy", 0.9f, i + 2 == marks.Cuts.Count ? 0.95f : 1.12f);
                     if (cut.Feint) film.Zoom(i + 2f, (next.Meets - film.At) / Pace);          // 웅크린 동안에는 땅에 붙어 있다가 한 번에 적을 지나친다
-                    Ring("swish_heavy", 0.9f, i + 2 == marks.Cuts.Count ? 0.95f : 1.12f);
                     App.StartCoroutine(Shout(mate.Actor.Look, next.Voice));
                     yield return Till(() => film.At >= next.Meets);
                     if (i + 2 == marks.Cuts.Count) film.Play(marks.Rest > 0f ? marks.Rest : 99f, (first.Thrown ? 0.85f : 0.5f) * Pace);          // 다 벤 뒤는 천천히 — 옷자락이 내려앉고 표정이 번진다
@@ -228,6 +243,10 @@ namespace Jianghu.Unity.Game
                     Slash.Line(step, 0f, 0.42f, 0.16f, aura, 2.4f);
                     Slash.Line(step + new Vector3(-0.34f, 0f, 0f), 0f, 0.14f, 0.13f, aura, 2.4f);
                 }
+                else if (marks.Leaves == "그림자")
+                {
+                    foreach (CombatLogEntry strike in stroke) Slash.Line(sides[strike.TargetName].Actor.Home + new Vector3(0f, 0.05f, -0.2f), 0f, 2.2f, 0.05f, aura, 1.4f);
+                }
                 else if (marks.Leaves == "물")
                 {
                     if (stroke == strokes[strokes.Count - 1]) Splash(struck.Actor.Home, aura);
@@ -246,6 +265,7 @@ namespace Jianghu.Unity.Game
             {
                 yield return Till(() => shouting <= 0.35f);          // 기합의 울림이 가시는 동안 웅크려 숨을 고르고
                 film.Play(99f, 0.85f * Pace);
+                if (marks.Leaves == "그림자") Ring("blade_click", 0.9f, 1f);          // 뽑다 만 칼을 도로 넣고 일어선다
             }
             if (first.Thrown) yield return Till(() => film.Settled);          // 제자리에 선 뒤에 부른다
             yield return Till(() => shouting <= 0.2f);          // 두 목소리가 겹치지 않게
@@ -294,6 +314,39 @@ namespace Jianghu.Unity.Game
             Ring("swish_quick", 0.8f, 0.9f);
         }
 
+        /// <summary>여섯 자루가 하나씩 날아가 적들의 발 둘레에 박히고, 그 안의 그림자를 묶는다. 싸움이 이어질 때까지 박혀 있다.</summary>
+        private void Ringed(List<List<CombatLogEntry>> strokes, Color aura)
+        {
+            var bodies = new List<DotActor>();
+            foreach (List<CombatLogEntry> stroke in strokes)
+                foreach (CombatLogEntry strike in stroke)
+                    if (!bodies.Contains(sides[strike.TargetName].Actor)) bodies.Add(sides[strike.TargetName].Actor);
+            if (bodies.Count == 0) return;
+            for (int i = 0; i < 6; i++)
+            {
+                DotActor body = bodies[i % bodies.Count];
+                int around = i / bodies.Count, each = Mathf.CeilToInt(6f / bodies.Count);
+                float turn = (around + 0.5f) / each * Mathf.PI * 2f;
+                Vector3 spot = body.Home + new Vector3(Mathf.Cos(turn) * 1.15f, 0.22f, Mathf.Sin(turn) * 0.45f - 0.15f);
+                Missile.Throw(Missile.Kind.Knife, spot + new Vector3(-4.6f, 1.7f, -0.4f), spot, 0.11f, Missile.Fate.Stick, aura, null, i * 0.055f, 0f, 5f);
+                App.StartCoroutine(Nailed(spot, aura, 0.11f + i * 0.055f, 1f + 0.05f * i));
+            }
+            foreach (DotActor body in bodies)
+            {
+                Slash.Ring(body.Home + new Vector3(0f, 0.04f, -0.2f), 1.25f, 0.05f, aura, 2.6f, 0.42f);
+                body.Flash(aura, 0.4f);
+            }
+        }
+
+        private IEnumerator Nailed(Vector3 spot, Color aura, float when, float pitch)
+        {
+            yield return Beat(when - 0.08f);
+            Ring("swish_quick", 0.6f, 1.2f * pitch);
+            yield return Beat(0.08f);
+            Ring("clang_2", 0.22f, 1.5f * pitch);
+            Slash.Spray(spot, 3, 3f, 0.04f, aura, 0.25f);
+        }
+
         /// <summary>날아온 병기가 박히는 순간의 작은 튐.</summary>
         private IEnumerator Pinned(DotActor body, Color aura)
         {
@@ -340,6 +393,11 @@ namespace Jianghu.Unity.Game
                     Slash.Line(body, 15f * turn, 11f * size, 0.34f * size, aura, 0.5f);
                     Slash.Line(body, 15f * turn, 11f * size, 0.09f, Color.white, 0.38f);
                     Slash.Ring(body, 1.5f * size, 0.12f, aura, 0.45f);
+                    return;
+                case "섬광":
+                    // 반 뼘에서 샌 빛은 호를 그리지 않는다. 곧은 흰 줄 하나가 끝에서 끝까지 지나간다.
+                    Slash.Line(body, 0f, 26f * size, 0.16f, aura, 0.6f);
+                    Slash.Line(body, 0f, 26f * size, 0.06f, Color.white, 0.75f);
                     return;
                 case "가로":
                     Slash.Arc(body + new Vector3(0f, 0.5f, 0f), new Vector2(5f, 1.1f) * size, -20f, -150f, 0f, 0.44f * size, aura, 0.5f);          // 앞을 오른쪽에서 왼쪽으로 납작하게 훑는다

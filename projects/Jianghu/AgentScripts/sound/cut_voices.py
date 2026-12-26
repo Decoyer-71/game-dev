@@ -28,14 +28,17 @@ CUTS = {
     '열아홉_short': ('yeolahop2', 0.56, 0.40, 0.10, -9), '열아홉_after': ('yeolahop2', 3.70, 3.62, 0.15, -12),          # 훗 · 들었나. 내 발소리다
     '독고한_short': ('dokgohan', 2.18, 0.46, 0.14, -10), '독고한_after': ('dokgohan', 5.84, 3.20, 0.15, -12),          # 흐읍 · 손이 시리거든, 이리 대게
     '여울_breath': ('yeoul', 0.93, 1.24, 0.12, -10), '여울_shout': ('yeoul', 5.66, 1.22, 0.35, -5), '여울_after': ('yeoul', 9.98, 1.16, 0.12, -9),          # 먼저 간다 · 하아앗 · 따라와
+    '서리_breath': ('서리', 1.93, 1.02, 0.15, -12), '서리_short': ('서리', 4.64, 0.48, 0.16, -13), '서리_after': ('서리', 6.71, 2.76, 0.15, -12),          # 부르셨습니까 · 흡 · 일곱째는, 아껴 두겠습니다
 }
 
 
 # 기합이 아니라 말. 알아들어야 하므로 크기를 고르게 펴고 자음을 세운다(2026-12-26 사용자 — "중얼거려서 잘 모르겠다").
 # 이름: 말 사이의 쉼을 줄일 자리 [(그 토막 안의 시작, 끝, 남길 길이)]
-SPOKEN = {'단목비_breath': [], '하연_after': [], '열아홉_after': [(0.62, 2.50, 0.46)], '독고한_after': [(1.27, 2.40, 0.42)], '여울_breath': [], '여울_after': []}
+SPOKEN = {'단목비_breath': [], '하연_after': [], '열아홉_after': [(0.62, 2.50, 0.46)], '독고한_after': [(1.27, 2.40, 0.42)], '여울_breath': [], '여울_after': [], '서리_breath': [], '서리_after': [(0.68, 1.70, 0.80)]}          # 서리는 「일곱째는」 뒤에 한 박자를 쉰다(2026-12-26 사용자)
 # 말은 CUTS 의 크기를 쓰지 않고 모두 -1.5 로 맞춘다. 나직해야 하는 사람만 여기에 적는다(2026-12-26 사용자).
-QUIET = {'열아홉_after': -7}
+QUIET = {'열아홉_after': -7, '서리_breath': -7, '서리_after': -8}
+# 말의 빠르기. 높이는 그대로 두고 이만큼 당긴다(2026-12-26 사용자 — 「부르셨습니까」를 살짝 빠르게).
+TEMPO = {'서리_breath': 1.18}
 # 귀엣말. 목청의 울림을 숨소리로 바꾼 것을 이만큼 섞는다 — 말의 높이와 빠르기는 그대로다.
 WHISPER = {'열아홉_after': 0.7}
 
@@ -72,13 +75,18 @@ def clear(x, pauses, even=0.55, grit=2.6):
 # 울림 없이 담백하게 두는 사람. 입 앞의 저음과 입술 소리만 던다.
 # ⛔ 야외 울림과 메아리를 입혀 봤으나 "울림이 너무 커졌다"(2026-12-26 사용자). 녹음실 티는 목소리만 고요 속에 남아서 난 것이라,
 #    목소리를 꾸미는 대신 곡 · 바탕 · 효과음을 줄여서 함께 들려준다(Sound.Voice · BattleScreen.MateFilm).
-PLAIN = ('독고한', '여울')
+PLAIN = ('독고한', '여울', '서리')
 
 
 def plain(x):
     x = sosfilt(butter(2, 170, 'high', fs=RATE, output='sos'), x)
     x = sosfilt(butter(1, 6500, 'low', fs=RATE, output='sos'), x)
     return np.concatenate([x, np.zeros(int(0.4 * RATE))])          # 부르는 쪽은 끝의 0.35초를 여운으로 보고 기다리지 않는다
+
+
+def hurried(x, tempo):
+    return np.frombuffer(subprocess.run([FFMPEG, '-v', 'error', '-f', 'f32le', '-ar', str(RATE), '-ac', '1', '-i', '-', '-af', f'atempo={tempo}', '-f', 'f32le', '-'],
+                                        input=x.astype(np.float32).tobytes(), capture_output=True, check=True).stdout, np.float32).astype(float)
 
 
 def read(name):
@@ -102,8 +110,10 @@ def main():
             loud = np.sqrt(np.maximum(sosfilt(butter(1, 6, 'low', fs=RATE, output='sos'), x ** 2), 0)) + 1e-4
             loud[:int(0.06 * RATE)] = loud[int(0.06 * RATE)]
             x = x * np.clip(np.max(loud) / loud, 1, 3.2) ** 0.75
+        if name in TEMPO:
+            x = hurried(x, TEMPO[name])
         if name in SPOKEN:
-            x, peak = clear(x, SPOKEN[name], *((0.4, 1.8) if dry else ())), QUIET.get(name, -1.5)
+            x, peak = clear(x, SPOKEN[name], *((0.25, 1.0) if name in QUIET else (0.4, 1.8)) if dry else ()), QUIET.get(name, -1.5)
         if name in WHISPER:
             x = whisper(x, WHISPER[name])
         rise, fall = int(0.006 * RATE), int(fade * RATE)

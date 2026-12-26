@@ -36,18 +36,19 @@ namespace Jianghu.Unity.Stage
         private Transform host;
         private Vector3 from, to, spot, way, hand;
         private Color tint;
-        private float seconds, clock, stay, arc, near, angle;
+        private float seconds, clock, stay, stays, arc, near, angle;
         private bool landed;
 
         /// <param name="to">박히는 자리(맞는 몸 위의 한 점).</param>
         /// <param name="seconds">날아가는 시간. <paramref name="delay"/> 만큼 늦게 떠난다.</param>
         /// <param name="arc">가운데에서 솟는 높이(m).</param>
-        /// <param name="host">박히면 이 몸을 따라다닌다.</param>
-        public static void Throw(Kind kind, Vector3 from, Vector3 to, float seconds, Fate fate, Color tint, Transform host, float delay = 0f, float arc = 0f)
+        /// <param name="host">박히면 이 몸을 따라다닌다. 없으면 땅에 박힌다.</param>
+        /// <param name="stays">박힌 채 머무는 시간(초).</param>
+        public static void Throw(Kind kind, Vector3 from, Vector3 to, float seconds, Fate fate, Color tint, Transform host, float delay = 0f, float arc = 0f, float stays = Stuck)
         {
             var made = new GameObject("Missile").AddComponent<Missile>();
             made.kind = kind; made.fate = fate; made.host = host; made.tint = tint; made.arc = arc;
-            made.from = made.spot = from; made.to = to; made.seconds = seconds; made.clock = -delay; made.hand = from;
+            made.from = made.spot = from; made.to = to; made.seconds = seconds; made.clock = -delay; made.hand = from; made.stays = stays;
             made.Build();
         }
 
@@ -133,8 +134,8 @@ namespace Jianghu.Unity.Stage
                     if (host != null) spot = host.position + from;
                     stay += Time.deltaTime;          // 박혀 있는 동안은 맞은 몸의 시간을 따른다. 떨림과 섬광은 제 걸음으로 먼저 스러진다
                     float shiver = Mathf.Sin(after * 90f) * 7f * Mathf.Clamp01(1f - after * 6f);
-                    Show(Mathf.Clamp01((Stuck - stay) * 8f), 1f, 1f - after * 5f, false, shiver);
-                    if (stay >= Stuck || (host != null && !host.gameObject.activeInHierarchy)) Destroy(gameObject);
+                    Show(Mathf.Clamp01((stays - stay) * 8f), 1f, 1f - after * 5f, false, shiver);
+                    if (stay >= stays || (host != null && !host.gameObject.activeInHierarchy)) Destroy(gameObject);
                     return;
             }
         }

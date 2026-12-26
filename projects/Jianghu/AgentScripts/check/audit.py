@@ -274,6 +274,16 @@ def measure(job):
     return path, out
 
 
+FIGHTING = (('겨눔', 0, 10), ('베기', 1, 12), ('찌르기', 2, 12), ('맞기', 3, 8), ('점프', 4, 8))
+
+
+def frozen(path):
+    """싸움 줄 가운데 한 장만 늘어놓은 것. 서리가 이 채로 싸움에 들어가 서서 미끄러졌다(2026-12-26)."""
+    sheet = np.array(Image.open(path).convert('RGBA'))
+    return path, [name for name, row, count in FIGHTING
+                  if len({sheet[row * CELL_H:(row + 1) * CELL_H, i * CELL_W:(i + 1) * CELL_W].tobytes() for i in range(count)}) < 2]
+
+
 def strollers(tree):
     text = tree.text('Assets/Scripts/Unity/Stage/DotSheet.cs')
     found = re.search(r'Strollers = new HashSet<string> \{(.*?)\}', text, re.S)
@@ -321,6 +331,13 @@ def check_people(tree, book):
         unique.setdefault(path, []).extend(w for w in wanted if w not in unique.get(path, []))
     with ProcessPoolExecutor(6) as pool:
         sizes = dict(pool.map(measure, unique.items(), chunksize=4))
+
+    fighters = {b.get('모습'): f'{name}.txt:{b.line} {b.name}' for name in ('foes', 'companions', 'heroes') for b in blocks(tree.text(STORY + name + '.txt')) if b.get('모습')}
+    sheets = {plan[look][0]: look for look in fighters if look in plan and plan[look][0]}
+    with ProcessPoolExecutor(6) as pool:
+        for path, rows in pool.map(frozen, sheets, chunksize=4):
+            if rows:
+                book.bad('사람-싸움', sheets[path], fighters[sheets[path]], '싸우는 줄이 선 그림 한 장이다 — ' + ' · '.join(rows))
 
     for look, (sheet, own, run) in sorted(plan.items()):
         where = people[look][0] + (f' 외 {len(people[look]) - 1}곳' if len(people[look]) > 1 else '')

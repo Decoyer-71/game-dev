@@ -32,7 +32,7 @@ namespace Jianghu.Unity.Game
 
             // ── 뜻을 알 때 ──
             Transform know = Leaf(card, 56f, InkUi.Gold, "글자의 뜻을 알 때");
-            Scene(know, art, form);
+            (Image mark, float from) = Scene(know, art, form);
             Explain(know, InkUi.Gold, "금빛 글자의 뜻은 「" + form.Meaning + "」", CrisisRule.WhyOf(art));
             Answer(know, best, "정답");
 
@@ -54,7 +54,18 @@ namespace Jianghu.Unity.Game
                 Put(cell, NameOf(answers[i]), 116, -14, 100, 50, 32, answers[i] == best ? InkUi.Gold : InkUi.Paper);
                 Put(cell, needs[i], 220, -18, 170, 44, 22, InkUi.Faint, TextAnchor.MiddleRight);
                 float at = 116f;
-                foreach (string kind in CrisisRule.StrongForms(answers[i])) at = InkUi.Chip(cell, kind, at, 18f, InkUi.Jade, 36f);
+                foreach (string kind in CrisisRule.StrongForms(answers[i]))
+                {
+                    // 위의 보기에서 읽은 뜻이 이 답의 어느 말인지 금빛 점선으로 잇는다(2026-12-26 사용자).
+                    bool same = answers[i] == best && kind == form.Meaning;
+                    float left = at;
+                    at = InkUi.Chip(cell, kind, at, 18f, same ? InkUi.Gold : InkUi.Jade, 36f);
+                    if (!same) continue;
+                    const float gutter = 64f, seam = -548f, chip = -(Tall - 118f - 36f);
+                    float x = 56f + i * 420f + left, turn = x - 9f;
+                    DottedTrail.Draw(card, InkUi.Gold, new Vector2(56f + from, -231f), new Vector2(gutter, -231f), new Vector2(gutter, seam), new Vector2(turn, seam), new Vector2(turn, chip), new Vector2(x, chip))
+                        .Glint(mark, 0.14f, 0.55f, false).Glint(cell.Find("Chip " + kind).GetComponent<Image>(), 0.22f, 0.75f, true);
+                }
             }
             Put(card, "한 번 겪은 글자는 다음부터 금빛으로 뜻 표시 · 제한 시간 " + CrisisPanel.Limit.ToString("0") + "초", 56, -(Tall - 92f), 900, 62, 24, InkUi.Faint);
             Button go = InkUi.Button(card, "CloseGuide", "확인", 26, () => done = true, true);
@@ -75,7 +86,8 @@ namespace Jianghu.Unity.Game
         /// 싸움에서 살초가 뜨는 모양 그대로다(<see cref="CrisisPanel"/>). 붓글씨 이름, 한자, 기색 문장.
         /// 두 쪽의 다른 점은 아는 글자가 있느냐뿐이고, 볼 자리에만 빛깔을 깐다.
         /// </summary>
-        private static void Scene(Transform leaf, MartialArt art, Morpheme known)
+        /// <returns>아는 글자에 깐 빛깔과 그 왼쪽 끝(잎의 왼쪽에서 잰 x).</returns>
+        private static (Image Mark, float Left) Scene(Transform leaf, MartialArt art, Morpheme known)
         {
             const float size = 104f, step = size * 0.86f;
             Image night = InkUi.Fill(leaf, "Scene", new Color(0.10f, 0.13f, 0.20f, 1f));
@@ -103,6 +115,7 @@ namespace Jianghu.Unity.Game
             }
             Text tell = InkUi.Label(night.transform, "Tell", CrisisRule.TellOf(art), 25, InkUi.Paper, TextAnchor.MiddleCenter, true).Outlined();
             InkUi.Pin(tell.gameObject, 0.5f, 0f, 0, 6, Half - 60, 62, 0.5f, 0f);
+            return (mark, Half * 0.5f + (known == null ? 0f : art.Name.IndexOf(known.Korean) - mid) * step - (step + 8f) * 0.5f);
         }
 
         /// <summary>보기를 풀어 주는 글. 게임의 말과 헷갈리지 않도록 상자 밖에 명조로 쓰고 낙관을 단다.</summary>

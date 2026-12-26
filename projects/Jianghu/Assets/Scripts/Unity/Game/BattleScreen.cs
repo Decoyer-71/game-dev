@@ -605,7 +605,7 @@ namespace Jianghu.Unity.Game
             bool heavy = strike.Damage * 5 >= target.MaxHealth, guarded = target == guarding;
             bool crit = strike.Note != null && strike.Note.Contains("치명");
             if (dealt > 0)
-                target.Numbers.Add(target.Actor.OverHead + Vector3.up * 0.35f, dealt,
+                target.Numbers.Add(target.Actor.OverHead + new Vector3(among * 1.9f, 0.35f + among * 0.2f, 0f), dealt,
                     target.Ours ? HitNumbers.Ink.Taken : (heavy || crit) && (last || lastShare == 0) ? HitNumbers.Ink.Heavy : HitNumbers.Ink.Plain,
                     last && lastShare > 0 ? 112f : (heavy || crit) && last ? 84f : last ? 62f : 50f);
             if (target.Ours) tally.Break(); else tally.Hit(last ? Remark(strike.Note) : null);
@@ -617,14 +617,14 @@ namespace Jianghu.Unity.Game
             if (last && strong)
             {
                 // 짜 둔 초식이 적의 자세에 맞아떨어졌다. 누구의 무엇이 통했는지 한눈에 보이게 한다.
-                Splash(target.Actor.OverHead + Vector3.up * (target.Ours ? 0.75f : 1.05f), target.Ours ? "허점" : "허점 적중", target.Ours ? InkUi.Blood : InkUi.Gold, target.Ours ? 72f : 96f, target.Ours ? 0.62f : 1.05f);
+                if (among == 0) Splash(target.Actor.OverHead + Vector3.up * (target.Ours ? 0.75f : 1.05f), target.Ours ? "허점" : "허점 적중", target.Ours ? InkUi.Blood : InkUi.Gold, target.Ours ? 72f : 96f, target.Ours ? 0.62f : 1.05f);
                 if (!target.Ours)
                 {
                     App.StartCoroutine(Glitter(target.Actor.Chest, right));
-                    Reason(target.Actor.OverHead + Vector3.up * 1.05f, Why(ArtOf(strike.ArtName, sides[strike.ActorName]), target.Stance, strike.Note), 1.25f);
+                    if (among == 0) Reason(target.Actor.OverHead + Vector3.up * 1.05f, Why(ArtOf(strike.ArtName, sides[strike.ActorName]), target.Stance, strike.Note), 1.25f);
                 }
             }
-            else if (last && dull && !dullHushed) Splash(target.Actor.OverHead + dullSpot, "막힘", InkUi.Faint, 62f);
+            else if (last && dull && !dullHushed && among == 0) Splash(target.Actor.OverHead + dullSpot, "막힘", InkUi.Faint, 62f);
             ShowHealth(target, healthLeft);
             Color blood = target.Ours ? new Color(1.1f, 0.24f, 0.2f) : Tone.Aura;
             if (touch != Touch.None) { if (!guarded && !blocked) Bite(target.Actor.Chest, right, last, heavy, blood); }

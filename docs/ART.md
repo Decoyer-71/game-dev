@@ -101,7 +101,7 @@
 
 GPT 는 **동작마다 그림 한 장**을 낸다. Claude 가 `AgentScripts/dots/pack_dots.py` 로 격자를 고르게 맞추고 시트로 묶는다. 본보기는 주인공(`Assets/Resources/Dots/주인공.png`).
 
-- 원본 자리 — `ArtDrafts/raw/<이름>/{stand,guard,slash,thrust,hurt,leap}.png`. 싸우지 않는 사람은 `stand` 하나면 된다
+- 원본 자리 — `ArtDrafts/raw/<이름>/{stand,guard,slash,thrust,hurt,leap}.png`. 싸우지 않는 사람은 `stand` 하나면 된다. ⚠ 싸우는 사람(`foes` · `companions`)을 `stand` 만으로 구우면 겨눔부터 점프까지 선 채로 미끄러진다 — `audit.py 사람` 의 `사람-싸움` 이 센다(2026-12-26 서리 · 무각 · 귀보 · 청운자)
 - 투명 배경, 한 줄에 왼쪽부터 프레임을 늘어놓는다. 오른쪽을 보는 옆모습. **여섯 장의 사람 크기와 바닥선이 같아야 한다**(머리 크기로 맞춘다). 프레임끼리 닿지 않게
 - 비율은 §2-0. 도트 한 칸이 원본에서 6px 이상, 서 있는 키가 100칸 안팎
 
