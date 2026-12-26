@@ -207,6 +207,40 @@ namespace Jianghu.Tests.Combat
             Assert.IsFalse(battle.CanUseFinisher(ArtKind.Attack));
         }
 
+        /// <summary>관우의 일화. 첫 칼은 아무도 움직이기 전에 오고, 한 번뿐이고, 여느 살초보다 아프다.</summary>
+        [Test]
+        public void 첫_일합은_아무도_움직이기_전에_한_번_온다()
+        {
+            int Hurt(FoeFeat feat, uint seed, out bool first)
+            {
+                var foe = new LiveFoe(new Combatant("관우", new CharacterStats(9000, 100, 5, 0, 5), new Loadout(Art("벌중도법"))), BattleRow.Front, 3, new[] { Art("벌중도법") }, null, feat);
+                var battle = new CombatResolver.LiveBattle(new Combatant("나", new CharacterStats(9000, 100, 5, 0, 9), new Loadout(Art("절정검법"))), new[] { foe }, new XorShiftRandom(seed));
+                int whole = battle.FoeHealth(0);
+                RunToCrisis(battle);
+                first = battle.IsFirstClash;
+                if (first)
+                {
+                    Assert.AreEqual(1, battle.Round);
+                    Assert.AreEqual(whole, battle.FoeHealth(0), "나보다 먼저 온다.");
+                }
+                int before = battle.HeroHealth;
+                battle.Miss();
+                int hurt = before - battle.HeroHealth;
+                if (!battle.IsOver) { while (battle.Phase == LiveBattlePhase.Fighting) battle.Step(); Assert.IsFalse(battle.IsFirstClash, "두 번째부터는 여느 살초다."); }
+                return hurt;
+            }
+
+            int famous = 0, plain = 0;
+            for (uint seed = 1; seed <= 40; seed++)
+            {
+                famous += Hurt(FoeFeat.FirstClash, seed, out bool first);
+                Assert.IsTrue(first);
+                plain += Hurt(FoeFeat.None, seed, out first);
+                Assert.IsFalse(first);
+            }
+            Assert.That(famous / (double)plain, Is.InRange(1.25, 1.75));
+        }
+
         [Test]
         public void 같은_시드에_같은_손이면_같은_싸움이다()
         {

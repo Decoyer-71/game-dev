@@ -21,8 +21,11 @@ namespace Jianghu.Core.Combat
         /// <summary>차례마다 돌아가는 자세. 비어 있으면 자세가 없다.</summary>
         public IReadOnlyList<FoeStance> Stances { get; }
 
+        /// <summary>옛 영웅의 일화에서 온 버릇. 보통 적은 없다.</summary>
+        public FoeFeat Feat { get; }
+
         public LiveFoe(Combatant fighter, BattleRow row = BattleRow.Front, int crisisEvery = 0,
-            IReadOnlyList<LearnedArt> crisisArts = null, IReadOnlyList<FoeStance> stances = null)
+            IReadOnlyList<LearnedArt> crisisArts = null, IReadOnlyList<FoeStance> stances = null, FoeFeat feat = FoeFeat.None)
         {
             Fighter = fighter ?? throw new ArgumentNullException(nameof(fighter));
             if (crisisEvery < 0) throw new ArgumentOutOfRangeException(nameof(crisisEvery));
@@ -30,7 +33,17 @@ namespace Jianghu.Core.Combat
             CrisisEvery = crisisEvery;
             CrisisArts = crisisArts ?? new LearnedArt[0];
             Stances = stances ?? new FoeStance[0];
+            Feat = feat;
         }
+    }
+
+    /// <summary>옛 영웅마다 하나씩 가진 버릇. 일화가 곧 싸움의 규칙이다(docs/story/뼈대.md 「엔딩 뒤의 강호」).</summary>
+    public enum FoeFeat
+    {
+        None = 0,
+
+        /// <summary>첫 일합 — 아무도 움직이기 전에 큰 살초가 온다. 술이 식기 전에 돌아온 사람의 칼이다.</summary>
+        FirstClash = 1,
     }
 
     /// <summary>개입 전투에 함께 나선 동료 한 명. 제 순서대로 저절로 싸운다.</summary>
@@ -133,6 +146,9 @@ namespace Jianghu.Core.Combat
             /// <summary>살초의 위력(%) — 평소 한 방의 몇 배인가. 제대로 맞으면 판이 기운다.</summary>
             private const int CrisisPowerPercent = 260;
 
+            /// <summary>첫 일합(<see cref="FoeFeat.FirstClash"/>)이 여느 살초보다 센 만큼(%). 제대로 답하면 남과 같고, 틀리면 한 번에 판이 기운다.</summary>
+            private const int FirstClashPercent = 150;
+
             /// <summary>절초(공격)의 위력(%).</summary>
             private const int FinisherPowerPercent = 320;
 
@@ -213,6 +229,7 @@ namespace Jianghu.Core.Combat
                     this.foes[i].Team = TeamSideB;
                     this.foes[i].Row = foes[i].Row;
                     if (foes[i].Stances.Count > 0) this.foes[i].Stance = foes[i].Stances[0];
+                    if (foes[i].Feat == FoeFeat.FirstClash) turnsSinceCrisis[i] = foes[i].CrisisEvery;          // 첫 차례가 곧 살초다
                 }
                 TakeFormation(foes);
             }
@@ -504,6 +521,11 @@ namespace Jianghu.Core.Combat
                 return every > 0 && foe.ParalyzeTurns <= 0 && turnsSinceCrisis[i] >= every - 1;
             }
 
+            private bool clashed;
+
+            /// <summary>지금 날아오는 살초가 옛 영웅의 첫 일합인가.</summary>
+            public bool IsFirstClash => crisisFoe != null && !clashed && foeInfo[Array.IndexOf(foes, crisisFoe)].Feat == FoeFeat.FirstClash;
+
             /// <summary>누구를 노리는가. 혼자면 고를 것이 없으므로 난수를 쓰지 않는다.</summary>
             private Fighter PickMark()
             {
@@ -554,6 +576,8 @@ namespace Jianghu.Core.Combat
             {
                 Fighter foe = crisisFoe;
                 LearnedArt art = crisisArt;
+                int power = CrisisPowerPercent * (IsFirstClash ? FirstClashPercent : 100) / 100;
+                clashed = true;
                 var log = new List<CombatLogEntry>();
 
                 crisisFoe = null;
@@ -566,7 +590,7 @@ namespace Jianghu.Core.Combat
                 bool broke = answer == CrisisAnswer.Clash && grade == CrisisGrade.Good;
                 if (broke) Strike(who, foe, mine, 260, "[파훼]", log);        // 제대로 읽은 반격은 먼저 닿는다. 살초는 나오지 못한다
                 else if (TakenPercent(answer, grade) == 0) log.Add(Missed(foe, art, "[살초] 회피", who));
-                else Strike(foe, who, art, CrisisPowerPercent * TakenPercent(answer, grade) / 100 * BracedPercent(who) / 100, "[살초]", log);
+                else Strike(foe, who, art, power * TakenPercent(answer, grade) / 100 * BracedPercent(who) / 100, "[살초]", log);
 
                 if (!who.IsDown)
                 {

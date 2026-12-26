@@ -100,7 +100,15 @@ namespace Jianghu.Unity.Game
         private ToastLine toast;
 
         /// <summary>저장 파일 이름. 자동으로 걷는 점검 스크립트는 다른 이름을 써서 사람의 여정을 덮지 않는다.</summary>
-        public static string SaveName = "journey.txt";
+        public static string SaveName = Asked("-save") ?? "journey.txt";
+
+        /// <summary>실행 인자의 값. <c>-save 이름</c> 은 여느 여정과 따로 도는 시험용 여정을 연다.</summary>
+        private static string Asked(string key)
+        {
+            string[] args = System.Environment.GetCommandLineArgs();
+            int at = System.Array.IndexOf(args, key);
+            return at < 0 || at + 1 >= args.Length ? null : System.IO.Path.GetFileNameWithoutExtension(args[at + 1]) + ".txt";
+        }
         public static bool HasSave => JourneySlots.Has(0);
 
         /// <summary>여정 중에 저장 목록에서 불러오기로 한 것. 표지를 거치지 않고 바로 이어진다.</summary>

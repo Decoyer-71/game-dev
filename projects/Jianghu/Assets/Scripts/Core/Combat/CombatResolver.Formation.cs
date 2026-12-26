@@ -31,6 +31,7 @@ namespace Jianghu.Core.Combat
             private void TakeFormation(IReadOnlyList<LiveFoe> against)
             {
                 delayed = new bool[foes.Length];
+                for (int i = 0; i < foes.Length; i++) if (foeInfo[i].Feat == FoeFeat.FirstClash) openers.Add(foes[i]);          // 첫 일합은 선봉보다도 빠르다
                 foreach (LiveAlly ally in allyInfo) field = field ?? ally.Formation;
                 if (field == null) return;
                 hero.Row = field.HeroRow;

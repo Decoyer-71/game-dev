@@ -764,6 +764,7 @@ namespace Jianghu.Unity.Game
             DotSpell menace = DotSpell.Cast("menace", foe.Actor.Chest, 4.2f, false, new Color(2.4f, 1f, 0.9f), 0.9f, true, -0.1f);
             yield return App.Stage.Mute(1f, 0.35f);
 
+            if (battle.IsFirstClash) yield return Banner("첫 일합", InkUi.Blood, 1.2f);          // 옛 영웅의 칼은 아무도 움직이기 전에 온다
             yield return CrisisGuide.Once(App, art);
             ShowTags(false);
             var panel = new CrisisPanel(Root, App.State, battle, foe.Actor.Look, Answers);

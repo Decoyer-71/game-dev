@@ -194,6 +194,9 @@ namespace Jianghu.Core.Journey
         public CharacterStats Stats { get; internal set; }
         public int CrisisEvery { get; internal set; }
 
+        /// <summary>옛 영웅의 일화에서 온 버릇(<c>일화: 첫 일합</c>).</summary>
+        public FoeFeat Feat { get; internal set; }
+
         /// <summary>차례마다 돌아가는 자세.</summary>
         public IReadOnlyList<FoeStance> Stances { get; internal set; }
 
@@ -217,8 +220,11 @@ namespace Jianghu.Core.Journey
         /// <summary>동료 하나가 늘 때마다 더 단단해지는 몫(%). 혼자 싸울 때와 여럿이 싸울 때의 고비가 비슷해진다.</summary>
         internal const int CrowdHealth = 60;
 
-        private static CharacterStats Crowded(CharacterStats body, int helpers) =>
-            helpers == 0 ? body : new CharacterStats(body.MaxHealth * (100 + helpers * CrowdHealth) / 100, body.MaxQi, body.Attack, body.Defense, body.Agility);
+        /// <summary>여럿을 홀로 맞서는 사람이 상대 하나가 늘 때마다 더 단단해지고(%) 더 세지는 만큼(<c>맞섬</c> · <c>맞섬공격</c>). 옛 영웅은 혼자 와도 셋이 와도 버거워야 한다.</summary>
+        internal int Stands = CrowdHealth, Presses;
+
+        private CharacterStats Crowded(CharacterStats body, int helpers) =>
+            helpers == 0 ? body : new CharacterStats(body.MaxHealth * (100 + helpers * Stands) / 100, body.MaxQi, body.Attack + helpers * Presses, body.Defense, body.Agility);
 
         private CharacterStats Grown(int level)
         {
@@ -247,7 +253,7 @@ namespace Jianghu.Core.Journey
             }
             var crisis = new LearnedArt[CrisisArts.Count];
             for (int i = 0; i < crisis.Length; i++) crisis[i] = Learned(CrisisArts[i]);
-            return new LiveFoe(new Combatant(shownName, Crowded(Deeper(Grown(level), depth), helpers), new Loadout(worn), masteries), Row, CrisisEvery, crisis, Stances);
+            return new LiveFoe(new Combatant(shownName, Crowded(Deeper(Grown(level), depth), helpers), new Loadout(worn), masteries), Row, CrisisEvery, crisis, Stances, Feat);
         }
 
         internal static LearnedArt Learned((MartialArt art, int stage) entry)
@@ -420,6 +426,9 @@ namespace Jianghu.Core.Journey
             return false;
         }
 
+        /// <summary>에필로그가 남기는 기억. 이것이 있으면 남의 땅과 떠도는 강자가 열린다. ⚠ 결말(8장)을 쓰기 전이라 아직 남기는 장면이 없다 — 쓰면 <see cref="Problems"/> 의 예외를 지운다.</summary>
+        public const string EpilogueMark = "엔딩";
+
         public StoryScene SceneOf(string name)
         {
             return scenes.TryGetValue(name, out StoryScene scene)
@@ -577,6 +586,16 @@ namespace Jianghu.Core.Journey
             };
         }
 
+        private static FoeFeat FeatOf(TextBlock b)
+        {
+            switch (b.Get("일화"))
+            {
+                case "": return FoeFeat.None;
+                case "첫 일합": return FoeFeat.FirstClash;
+                default: throw new FormatException(b.Name + ": 없는 일화 — " + b.Get("일화"));
+            }
+        }
+
         private FoeTemplate ReadFoe(TextBlock b)
         {
             return new FoeTemplate
@@ -586,7 +605,7 @@ namespace Jianghu.Core.Journey
                 Row = b.Get("열", "앞") == "뒤" ? BattleRow.Rear : BattleRow.Front,
                 Stats = new CharacterStats(
                     b.GetInt("체력", 260), b.GetInt("기력", 50), b.GetInt("공격", 3), b.GetInt("방어", 1), b.GetInt("민첩", 1)),
-                CrisisEvery = b.GetInt("살초간격", 0), Rival = b.GetInt("맞수", 0),
+                Feat = FeatOf(b), Stands = b.GetInt("맞섬", FoeTemplate.CrowdHealth), Presses = b.GetInt("맞섬공격", 0), CrisisEvery = b.GetInt("살초간격", 0), Rival = b.GetInt("맞수", 0),
                 Silver = b.GetInt("은전", 0),
                 Lore = b.GetInt("심득", 1),
                 Exp = b.GetInt("경험", b.GetInt("체력", 260) / 20 + b.GetInt("심득", 1) * 4),
@@ -849,6 +868,7 @@ namespace Jianghu.Core.Journey
                     if (step.PlaceName.Length > 0 && !places.ContainsKey(step.PlaceName)) found.Add(quest.Name + ": 없는 장소로 가라 한다 — " + step.PlaceName);
                 }
             }
+            written.Add(EpilogueMark);
             foreach ((string where, string mark) in read)
             {
                 if (!written.Contains(mark)) found.Add("[" + where + "] 아무도 남기지 않는 기억을 읽는다 — " + mark);
