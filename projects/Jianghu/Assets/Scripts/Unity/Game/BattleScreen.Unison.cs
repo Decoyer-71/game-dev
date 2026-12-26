@@ -53,9 +53,8 @@ namespace Jianghu.Unity.Game
             mate.Actor.Flash(InkUi.Gold, 1.1f);
             MateSecret duo = battle.AllyAt(index).Duo;          // 둘만의 합격기가 열렸으면 그 이름을 부른다
             yield return Herald(duo?.Name ?? art.Name, mate.Name + (duo == null ? " · 합공" : " · " + duo.Words), hero.Actor.Home.x, 1.2f, (mate.Actor.Look, 660f, 420f, 0.12f), (App.HeroFace, 720f, 10f, 0f));
-            IReadOnlyList<CombatLogEntry> log = battle.UseUnison(index);
+            yield return Play(battle.UseUnison(index), FinisherSize, "finisher_strike");
             if (duo != null && duo.Heals) Tend();
-            yield return Play(log, FinisherSize, "finisher_strike");
             yield return App.Stage.Mute(0f, 0.3f);
         }
 
