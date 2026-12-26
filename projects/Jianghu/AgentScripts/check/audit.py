@@ -401,7 +401,7 @@ class Scene:
     def __init__(self, path, b):
         self.where, self.name, self.stage, self.place = f'{path}:{b.line} {b.name}', b.name, b.get('배경'), b.get('장소')
         self.inplace, self.waiting, self.file = b.get('무대') == '그대로', words(b.get('사람')), path
-        self.line, self.when, self.talker = b.line, b.get('조건'), b.get('말동무')
+        self.line, self.when, self.talker, self.kin = b.line, b.get('조건'), b.get('말동무'), b.get('사이')
         self.steps = [self.step(n, l) for n, l in b.body]
 
     @staticmethod
@@ -618,7 +618,7 @@ def check_story(tree, book):
         heroes[os.path.basename(path)] = tuple(owner.get(side) or [one for each in owner.values() for one in each])
     walk = Walk(tree, book, scenes, people, places, folk, heroes)
     for scene in scenes.values():
-        if scene.place:
+        if scene.place or scene.kin:                              # 곁을 걷는 사람이 찾아오는 이야기(ch60)는 장소가 없다
             walk.run(scene)
     reached = {s[0] for s in walk.seen}
     for scene in scenes.values():                                  # 들판(wilds)이나 코드가 부르는 장면
@@ -717,6 +717,9 @@ def check_names(tree, book):
     for b in blocks(tree.text(STORY + 'bloom.txt')):
         if b.get('크기') == '특성':
             need('Traits/', b.name, pictures, '이름-그림', f'bloom.txt:{b.line} {b.name}', '특성 문양(Resources/Traits)이 없다')
+    for b in blocks(tree.text(STORY + 'ways.txt')):          # 함께 걷는 길이 주는 특성 — 주인공: 길 / 특성 / 효과 / 풀이
+        for hero, way in b.keys:
+            need('Traits/', (way.split('/') + [''])[1].strip(), pictures, '이름-그림', f'ways.txt:{b.line} {b.name} · {hero}', '특성 문양(Resources/Traits)이 없다')
     speaking = set()
     for path in tree.list(STORY + 'ch*.txt'):
         for b in blocks(tree.text(path)):

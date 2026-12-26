@@ -23,6 +23,9 @@ namespace Jianghu.Unity.Game
     {
         public static readonly Dantian[] All = { Dantian.Upper, Dantian.Middle, Dantian.Lower };
 
+        /// <summary>'하단전' 처럼 이름으로 적힌 단전.</summary>
+        public static Dantian Named(string name) => (Dantian)Mathf.Max(0, System.Array.IndexOf(Growth.Names, name));
+
         /// <summary>단전에 마우스를 올리면 뜨는 말.</summary>
         public static string MeaningOf(Dantian which) =>
             which == Dantian.Upper ? "무공을 깨치는 머리. 심득 절약, 실전 성취, 몸놀림" : which == Dantian.Middle ? "기를 돌리는 심장. 공격, 기세가 차는 빠르기" : "내공을 담는 그릇. 체력, 방어, 최대 기력";

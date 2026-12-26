@@ -212,6 +212,13 @@ namespace Jianghu.Unity.Game
 
         private Transform Picture(Transform parent, NewsLine news, float size, float x, float y)
         {
+            if (news.Kind == NewsKind.Dantian && app.State != null)
+            {
+                Trainee me = Trainee.Me(app);               // 단전은 그 사람의 몸으로 보인다
+                RawImage gate = GrowthView.Icon(parent, GrowthView.Named(news.Name), me.Look, me.Woman);
+                InkUi.Pin(gate.gameObject, 0f, 0f, x, y, size, size);
+                return gate.transform;
+            }
             Texture2D drawn = Resources.Load<Texture2D>("Goods/" + news.Name);
             if (drawn == null && app.Library.Gears.TryGetValue(news.Name, out Gear gear)) drawn = Resources.Load<Texture2D>("Gear/" + gear.Picture);
             RawImage icon = drawn != null ? InkUi.Picture(parent, "Icon", drawn) : RelicOf(parent, news) ?? InkUi.Icon(parent, GlyphOf(news));
@@ -255,7 +262,6 @@ namespace Jianghu.Unity.Game
                 case NewsKind.Item: return Glyph.Goods;
                 case NewsKind.Art: return Glyph.Arts;
                 case NewsKind.Book: case NewsKind.Lesson: case NewsKind.Saved: return Glyph.Journal;
-                case NewsKind.Dantian: return news.Name.StartsWith("상") ? Glyph.Upper : news.Name.StartsWith("하") ? Glyph.Lower : Glyph.Middle;
                 case NewsKind.Bond: return Glyph.Bond;
                 case NewsKind.Merit: return Glyph.Duel;
                 case NewsKind.Wound: case NewsKind.Defeat: return Glyph.Injury;
