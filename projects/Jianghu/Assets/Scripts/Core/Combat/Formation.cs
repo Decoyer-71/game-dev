@@ -69,6 +69,18 @@ namespace Jianghu.Core.Combat
         Rivals = 10,
     }
 
+    /// <summary>맺은 사이가 싸움에 주는 것. 세기가 아니라 성격이 다르다(2026-12-26 사용자 지시).</summary>
+    public enum TieRule
+    {
+        None = 0,
+
+        /// <summary>합세(의형제) — 의형제와 합공하면 곁의 다른 의형제가 잇달아 뛰어든다. 넓게 사귀는 보람이다.</summary>
+        Relay = 1,
+
+        /// <summary>감싸기(정인) — 나나 그 사람을 쓰러뜨릴 공격을 다른 한 사람이 대신 맞고 받아친다. 그 피해로 쓰러지지는 않는다. 싸움에 한 번이다.</summary>
+        Guard = 2,
+    }
+
     public static class FormationRule
     {
         /// <summary>앞사람이 서 있는 동안, 가려진 사람과 짧은 병기로 주고받는 피해(%).</summary>
@@ -84,7 +96,7 @@ namespace Jianghu.Core.Combat
         public const int SpearheadPercent = 75;
 
         public const int ShieldPercent = 50, RipostePercent = 50, FollowPercent = 60, MendPercent = 3, MendBelowPercent = 50, VanguardPercent = 160, DelayTurns = 2, SharedMomentum = 9, StandInMomentum = 15;
-        public const int ReboundPercent = 200, HoldPercent = 12, ReliefBelowPercent = 50, ReliefHealPercent = 35, AmbushRounds = 2, RivalPercent = 120, RivalTakenPercent = 112, ChainPercent = 200, StandInPercent = 30, EarlyUnisonAt = 65;
+        public const int ReboundPercent = 200, HoldPercent = 12, ReliefBelowPercent = 50, ReliefHealPercent = 35, AmbushRounds = 2, RivalPercent = 120, RivalTakenPercent = 112, ChainPercent = 200, StandInPercent = 30, EarlyUnisonAt = 65, RelayPercent = 200, GuardPercent = 100, BornePercent = 100;
 
         private static readonly (FormationRole role, string name, BattleRow row, string about)[] Roles =
         {
@@ -111,6 +123,15 @@ namespace Jianghu.Core.Combat
             (SetRule.Relief, "자리바꿈", "앞사람이 위태로우면 한 번 교대, 체력 회복"),
             (SetRule.Rivals, "외나무다리", "두 사람의 피해 크게 증가, 받는 피해도 증가"),
         };
+
+        private static readonly (TieRule rule, string name, string about)[] Ties =
+        {
+            (TieRule.Relay, "합세", "의형제와 합공하면 다른 의형제도 가세"),
+            (TieRule.Guard, "감싸기", "쓰러질 공격을 싸움에 한 번 대신 맞고 반격"),
+        };
+
+        public static string NameOf(TieRule rule) => Array.Find(Ties, t => t.rule == rule).name ?? "";
+        public static string AboutOf(TieRule rule) => Array.Find(Ties, t => t.rule == rule).about ?? "";
 
         public static string NameOf(FormationRole role) => Array.Find(Roles, r => r.role == role).name ?? "";
         public static string AboutOf(FormationRole role) => Array.Find(Roles, r => r.role == role).about ?? "";
@@ -175,8 +196,12 @@ namespace Jianghu.Core.Combat
             if (string.IsNullOrEmpty(note)) return null;
             foreach (var each in Roles) if (note.Contains(Tag(each.name))) return each.name;
             foreach (var each in Sets) if (note.Contains(Tag(each.name))) return each.name;
+            foreach (var each in Ties) if (note.Contains(Tag(each.name))) return each.name;
             return null;
         }
+
+        /// <summary>곁의 사람이 대신 막아 준 공격의 기록인가.</summary>
+        public static bool IsGuarded(CombatLogEntry entry) => entry.LandedHits == 0 && entry.Note != null && entry.Note.Contains(Tag(NameOf(TieRule.Guard)));
 
         internal static string Tag(string name) => "[" + name + "]";
     }

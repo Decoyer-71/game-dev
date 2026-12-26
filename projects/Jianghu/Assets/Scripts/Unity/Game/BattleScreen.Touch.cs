@@ -124,7 +124,7 @@ namespace Jianghu.Unity.Game
                     Side struck = sides[strike.TargetName];
                     bool missed = strike.LandedHits == 0;
                     if (missed && cut > 0) continue;
-                    Missile.Fate fate = missed ? Missile.Fate.Pass : last && Blocks(struck, strike) ? Missile.Fate.Glance : Missile.Fate.Stick;
+                    Missile.Fate fate = FormationRule.IsGuarded(strike) ? Missile.Fate.Glance : missed ? Missile.Fate.Pass : last && Blocks(struck, strike) ? Missile.Fate.Glance : Missile.Fate.Stick;
                     Vector3 chest = struck.Actor.Home + (struck.Actor.Chest - struck.Actor.transform.position);
                     if (fate == Missile.Fate.Glance) chest -= ahead * 0.55f;
                     for (int k = 0; k < volley; k++)
@@ -172,6 +172,7 @@ namespace Jianghu.Unity.Game
                     yield return Hold(0.55f, 0.22f);
                 }
                 else if (landed) yield return Hold(last ? tempo.Stop : 0.03f);
+                if (cut == 0 && strikes.Exists(FormationRule.IsGuarded)) { yield return Hold(0.12f); yield return Hold(0.5f, 0.25f); }
                 yield return Wait(last ? 0.16f : 0.05f);
             }
 

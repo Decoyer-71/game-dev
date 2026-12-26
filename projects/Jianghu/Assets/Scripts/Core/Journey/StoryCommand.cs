@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Jianghu.Core.Combat;
 using Jianghu.Core.Martial;
 
 namespace Jianghu.Core.Journey
@@ -200,7 +201,7 @@ namespace Jianghu.Core.Journey
             Companion mate = r.Library.CompanionOf(who);
             int before = Kinship.StepOf(r.State, who);
             kind = Kinship.Tie(r.State, mate, kind);
-            r.Notify(who + " — " + (kind == KinKind.Friend ? "벗으로 맺은 사이" : Kinship.Kinds[(int)kind]) + (before == 0 ? ". " + Kinship.PerkOf(1, mate) : ""));
+            r.Notify(who + " — " + (kind == KinKind.Friend ? "벗으로 맺은 사이" : Kinship.Kinds[(int)kind]) + (before == 0 ? ". " + Kinship.PerkOf(1, mate) : "") + (kind == KinKind.Friend ? "" : ". " + FormationRule.AboutOf(Kinship.TieOf(kind))));
         }
 
         private static void Rise(StoryRunner r, string who)

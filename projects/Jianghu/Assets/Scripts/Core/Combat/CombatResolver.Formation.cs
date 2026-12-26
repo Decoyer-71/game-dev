@@ -317,6 +317,52 @@ namespace Jianghu.Core.Combat
                 return true;
             }
 
+            // ─────────────── 맺은 사이 ───────────────
+
+            private Fighter guardian, guardedFrom;
+            private int borne;                     // 대신 맞은 피해
+
+            /// <summary>나와 정인 가운데 하나가 이 한 방에 쓰러졌다. 다른 하나가 서 있으면 없던 일이 되고, 막은 사람이 곧 받아친다. 싸움에 한 번이다.</summary>
+            /// <param name="before">맞기 전의 체력.</param>
+            /// <param name="damage">들어온 피해. 막아선 사람이 대신 진다. 이것으로 쓰러지지는 않는다.</param>
+            internal bool Guarded(Fighter from, Fighter who, int before, int damage)
+            {
+                if (!who.IsDown || who.Team != TeamSideA) return false;
+                int beloved = Array.FindIndex(allyInfo, ally => ally.Tie == TieRule.Guard) + 1;
+                if (beloved == 0 || who != hero && who != heroSide[beloved]) return false;
+                Fighter other = who == hero ? heroSide[beloved] : hero;
+                if (other.IsDown || other.ParalyzeTurns > 0 || !used.Add(TieRule.Guard)) return false;
+                who.Health = before;
+                guardian = other;
+                guardedFrom = from;
+                borne = Math.Min(other.Health - 1, damage * FormationRule.BornePercent / 100);
+                return true;
+            }
+
+            /// <summary>대신 막은 사람이 받아친다.</summary>
+            private void Requite(List<CombatLogEntry> log)
+            {
+                if (guardian == null) return;
+                guardian.Health -= borne;
+                if (borne > 0) log.Add(CombatLogEntry.StatusTick(Round, guardian.Def.Name, "대신 맞음", 0, borne, guardian.Health));
+                if (!guardedFrom.IsDown) Interject(guardian, guardedFrom, FormationRule.GuardPercent, FormationRule.NameOf(TieRule.Guard), log);
+                guardian = guardedFrom = null;
+            }
+
+            /// <summary>의형제와의 합공에 곁의 다른 의형제가 뛰어든다. 맞은 적이 쓰러졌으면 다음 적을 친다.</summary>
+            private void Relay(int ally, List<Fighter> struck, List<CombatLogEntry> log)
+            {
+                if (allyInfo[ally].Tie != TieRule.Relay) return;
+                for (int i = 0; i < allyInfo.Length; i++)
+                {
+                    Fighter who = heroSide[i + 1];
+                    if (i == ally || allyInfo[i].Tie != TieRule.Relay || who.IsDown || who.ParalyzeTurns > 0 || !AnyAlive(foes)) continue;
+                    LearnedArt art = who.Def.Loadout.Attack ?? BasicStrike;
+                    if (struck.Count == 0 || struck[0].IsDown) PickTargets(foes, art.Art, 1, rng, struck);
+                    Strike(who, struck[0], art, FormationRule.RelayPercent, "[합공]" + FormationRule.Tag(FormationRule.NameOf(TieRule.Relay)), log, true);
+                }
+            }
+
             /// <summary>살초를 제대로 받아 냈다. 세트의 사람들이 잇달아 친다.</summary>
             private void Rebound(Fighter foe, List<CombatLogEntry> log)
             {

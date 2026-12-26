@@ -65,14 +65,21 @@ namespace Jianghu.Unity.Game
             Stripe.Draw(sheet, "Fond", Left + 300f, -36f, 330f, 18f, Kinship.Progress(state, mate.Name), 0f, InkUi.Crimson, Color.clear);
             Word(sheet, Kinship.WaitingOf(state, mate.Name, App.Library.IsBeside(mate, state)), Left + 650f, -26f, 22, Kinship.IsDue(state, mate.Name) ? InkUi.Crimson : InkUi.Ash, true);
             Word(sheet, mate.About.Replace("\n", " "), Left, -72f, 22, InkUi.Black, false, 860f);
-            Word(sheet, "싸움법", Left, -134f, 20, InkUi.Bronze, true);
-            Word(sheet, mate.Style, Left + 74f, -133f, 21, InkUi.Black, false, 780f);
-            Word(sheet, FormationRule.NameOf(mate.Role), Left, -166f, 20, InkUi.Bronze, true);
-            Word(sheet, FormationRule.AboutOf(mate.Role), Left + 74f, -165f, 21, InkUi.Black, false, 420f);
+            TieRule tie = Kinship.TieOf(Kinship.KindOf(state, mate.Name));          // 맺은 사이의 규칙이 있으면 줄 사이를 좁혀 한 줄 더 적는다
+            float first = tie == TieRule.None ? -134f : -122f, second = first - (tie == TieRule.None ? 32f : 27f);
+            if (tie != TieRule.None)
+            {
+                Word(sheet, FormationRule.NameOf(tie), Left, -176f, 20, InkUi.Bronze, true);
+                Word(sheet, FormationRule.AboutOf(tie), Left + 74f, -175f, 21, InkUi.Crimson, true);
+            }
+            Word(sheet, "싸움법", Left, first, 20, InkUi.Bronze, true);
+            Word(sheet, mate.Style, Left + 74f, first + 1f, 21, InkUi.Black, false, 780f);
+            Word(sheet, FormationRule.NameOf(mate.Role), Left, second, 20, InkUi.Bronze, true);
+            Word(sheet, FormationRule.AboutOf(mate.Role), Left + 74f, second + 1f, 21, InkUi.Black, false, 420f);
             int next = mate.KnowsUnison(state) ? step + 1 : 0;          // 다음에 열릴 것. 끝까지 왔으면 가진 것을 보인다
             bool whole = next >= Kinship.Steps.Length;
-            Word(sheet, whole ? "합격기" : Kinship.Steps[next], Left + 510f, -166f, 20, InkUi.Bronze, true);
-            Word(sheet, whole ? mate.Duo.Name + " · 이른 합공" : Kinship.PerkOf(next, mate), Left + 584f, -165f, 21, whole ? InkUi.Moss : InkUi.Ash, true);
+            Word(sheet, whole ? "합격기" : Kinship.Steps[next], Left + 510f, second, 20, InkUi.Bronze, true);
+            Word(sheet, whole ? mate.Duo.Name + " · 이른 합공" : Kinship.PerkOf(next, mate), Left + 584f, second + 1f, 21, whole ? InkUi.Moss : InkUi.Ash, true);
             Rule(sheet, -206f);
         }
 

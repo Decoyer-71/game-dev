@@ -259,9 +259,9 @@ namespace Jianghu.Tests
         {
             StoryLibrary library = StoryContentTests.Load();
             Playthrough[] runs = Playthrough.Many(library, 60, 0.6, background);
-            var won = new int[2];
+            var won = new int[4];          // 지기 · 한마음의 벗 · 한마음의 의형제 둘 · 한마음의 정인과 벗
             string[] mates = { "한 사공", "원정" };
-            for (int deep = 0; deep < 2; deep++)
+            for (int deep = 0; deep < won.Length; deep++)
                 for (int seed = 1; seed <= 60; seed++)
                 {
                     JourneyState state = JourneySave.Read(JourneySave.Write(runs[seed - 1].State), StoryLibrary.FindArt, library.Gears, _ => runs[seed - 1].State.Growth);
@@ -270,7 +270,9 @@ namespace Jianghu.Tests
                     foreach (string name in mates)
                     {
                         state.SetMark(Bond.MarkOf(name), 42);
-                        state.SetMark(Kinship.StepMark(name), deep * 3);
+                        state.SetMark(Kinship.StepMark(name), deep > 0 ? 3 : 0);
+                        if (deep == 2) state.SetMark(Kinship.KindMark(name, KinKind.Sworn), 1);
+                        if (deep == 3 && name == mates[0]) state.SetMark(Kinship.KindMark(name, KinKind.Beloved), 1);
                         library.CompanionOf(name).SetWith(state, true);
                     }
                     state.SetMark("삼웅_만남", 1);
@@ -279,8 +281,22 @@ namespace Jianghu.Tests
                     Playthrough.Fight(runner.Battle, new XorShiftRandom((uint)seed * 31u + 7u), 0.6);
                     if (runner.Battle.Phase == LiveBattlePhase.Won) won[deep]++;
                 }
-            TestContext.WriteLine(background + " — 지기 " + won[0] * 100 / 60 + "% · 한마음 " + won[1] * 100 / 60 + "%");
-            Assert.LessOrEqual(won[1] - won[0], 15, "특전이 너무 세다");
+            TestContext.WriteLine(background + " — 지기 " + won[0] * 100 / 60 + "% · 한마음 " + won[1] * 100 / 60 + "% · 의형제 둘 " + won[2] * 100 / 60 + "% · 정인 " + won[3] * 100 / 60 + "%");
+            for (int deep = 1; deep < won.Length; deep++) Assert.LessOrEqual(won[deep] - won[0], 15, "특전이 너무 세다 — " + deep);
+        }
+
+        [Test]
+        public void 사이의_이름마다_싸움의_규칙이_다르다()
+        {
+            StoryLibrary library = StoryContentTests.Load();
+            Companion mate = library.CompanionOf("호연표");
+            foreach (KinKind kind in new[] { KinKind.Friend, KinKind.Sworn, KinKind.Beloved })
+            {
+                JourneyState state = With("제천성", mate, 0, 20);
+                Assert.AreEqual(kind, Kinship.Tie(state, mate, kind));
+                Assert.AreEqual(Kinship.TieOf(kind), mate.ToAlly(state).Tie);
+            }
+            Assert.AreNotEqual(Kinship.TieOf(KinKind.Sworn), Kinship.TieOf(KinKind.Beloved));
         }
 
         [Test]

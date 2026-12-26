@@ -527,6 +527,7 @@ namespace Jianghu.Unity.Game
                     Vector3 chest = struck.Actor.Home + (struck.Actor.Chest - struck.Actor.transform.position);
                     if (strike.LandedHits == 0)
                     {
+                        if (FormationRule.IsGuarded(strike)) chest += back * 0.9f;
                         // 빗나간 칼은 빈자리를 벤다. 터지는 것까지 그리면 비켜선 몸이 안 보인다.
                         Mark(look, move, chest, Mathf.Min(size, CrisisSize) * 0.85f, right, spell);
                         continue;
@@ -572,6 +573,7 @@ namespace Jianghu.Unity.Game
                     yield return Hold(0.55f, 0.22f);           // 쓰러지는 것은 느리게 본다
                 }
                 else if (landed) yield return Hold(last ? tempo.Stop : 0.04f);
+                if (cut == 0 && strikes.Exists(FormationRule.IsGuarded)) { yield return Hold(0.12f); yield return Hold(0.5f, 0.25f); }
                 yield return Wait(swing * (last ? 0.30f : 0.16f));
             }
 
@@ -592,6 +594,7 @@ namespace Jianghu.Unity.Game
             if (strike.LandedHits == 0)
             {
                 if (cut > 0) return;
+                if (FormationRule.IsGuarded(strike)) { Warded(target, right); return; }
                 bool ghost = strike.Note != null && strike.Note.Contains("잔영");
                 Splash(target.Actor.OverHead + Vector3.up * 0.55f, ghost ? "잔영" : target.Ours ? "회피" : "빗나감", target.Ours ? InkUi.Jade : InkUi.Faint, 56f);
                 return;                 // 몸은 칼이 닿기 전에 이미 빠졌다(Defend)

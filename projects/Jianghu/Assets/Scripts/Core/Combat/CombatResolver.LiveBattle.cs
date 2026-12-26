@@ -65,10 +65,14 @@ namespace Jianghu.Core.Combat
         public int UnisonBonus { get; }
         public int UnisonAt { get; }
 
+        /// <summary>나와 맺은 사이가 이 싸움에서 듣는 규칙.</summary>
+        public TieRule Tie { get; }
+
         public LiveAlly(Combatant fighter, IReadOnlyList<TacticMove> moves = null, BattleRow row = BattleRow.Front, CrisisAnswer knack = CrisisAnswer.Block, LearnedArt signature = null,
             FormationRole role = FormationRole.None, Formation formation = null, MateSecret secret = null, LearnedArt finisher = null,
-            MateSecret duo = null, int unisonBonus = 0, int unisonAt = CombatResolver.LiveBattle.MaxMomentum)
+            MateSecret duo = null, int unisonBonus = 0, int unisonAt = CombatResolver.LiveBattle.MaxMomentum, TieRule tie = TieRule.None)
         {
+            Tie = tie;
             Duo = duo;
             UnisonBonus = unisonBonus;
             UnisonAt = unisonAt;
@@ -739,6 +743,7 @@ namespace Jianghu.Core.Combat
                     Linger(duo);
                 }
                 else if (struck.Count > 0) Strike(other, struck[0], theirs, power, "[합공]", log, true);
+                Relay(ally, struck, log);
                 Settle(log);
                 return log;
             }
@@ -761,7 +766,7 @@ namespace Jianghu.Core.Combat
                 if (field != null)
                 {
                     match = Read(from, to, match);
-                    powerPercent = powerPercent * PercentBetween(from, to, art.Art, note == "[합공]") / 100;
+                    powerPercent = powerPercent * PercentBetween(from, to, art.Art, note.StartsWith("[합공]")) / 100;
                 }
                 int damage = (int)Math.Round(full * powerPercent / 100.0 * StanceRule.Percent(match) / 100.0, MidpointRounding.AwayFromZero);
                 if (match == StanceMatch.Strong) note += " [허점]";
@@ -769,7 +774,13 @@ namespace Jianghu.Core.Combat
 
                 if (to.Ward > 0 && damage > 0) note += " " + WardNote;
                 damage = to.Soak(damage);
+                int before = to.Health;
                 to.Health = Math.Max(0, to.Health - damage);
+                if (Guarded(from, to, before, damage))
+                {
+                    log.Add(CombatLogEntry.Action(Round, from.Def.Name, to.Def.Name, art.Art.Name, 1, 0, 0, 0, to.Health, FormationRule.Tag(FormationRule.NameOf(TieRule.Guard))));
+                    return;
+                }
                 if (field != null && HoldOn(to)) note += " " + FormationRule.Tag(FormationRule.NameOf(SetRule.HoldOn));
                 string applied = damage > 0 && !to.IsDown
                     ? ApplyEffects(Round, from, to, art.Art, mastery, art.Proficiency, rng, log)
@@ -799,6 +810,7 @@ namespace Jianghu.Core.Combat
 
             private void Settle(List<CombatLogEntry> log)
             {
+                Requite(log);
                 if (!hero.IsDown) Pursue(log);
                 int rises = Worn(ArtKind.Internal)?.RisesAt ?? 0;
                 if (hero.IsDown && rises > 0 && !risen)

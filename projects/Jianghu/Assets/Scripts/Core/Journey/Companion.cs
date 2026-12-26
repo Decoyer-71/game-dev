@@ -180,7 +180,7 @@ namespace Jianghu.Core.Journey
             JourneyState body = BodyIn(state);
             int step = Kinship.StepOf(state, Name);
             return new LiveAlly(body.ToCombatant(), body.ToMoves(), Formations.RowOf(state, this), Knack, KnowsUnison(state) ? body.BestAttack : null, Role, Formations.Of(library, state), MateUltimate.IsOpen(this, body) ? Secret : MateSecret.None, body.BestAttack,
-                step >= Kinship.DuoStep ? Duo : null, step > 0 ? KinPower : 0, step >= Kinship.EarlyStep ? KinMomentum : CombatResolver.LiveBattle.MaxMomentum);
+                step >= Kinship.DuoStep ? Duo : null, step > 0 ? KinPower : 0, step >= Kinship.EarlyStep ? KinMomentum : CombatResolver.LiveBattle.MaxMomentum, Kinship.TieOf(Kinship.KindOf(state, Name)));
         }
 
         private static bool Contains(IReadOnlyList<string> names, string name)

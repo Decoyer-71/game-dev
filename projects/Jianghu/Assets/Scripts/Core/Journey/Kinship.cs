@@ -1,9 +1,10 @@
 using System;
 using System.Collections.Generic;
+using Jianghu.Core.Combat;
 
 namespace Jianghu.Core.Journey
 {
-    /// <summary>지기를 넘어선 사이의 이름. 어느 쪽이든 특전은 똑같다 — 벗으로 남겠다는 답에 손해가 없다.</summary>
+    /// <summary>지기를 넘어선 사이의 이름. 합공의 특전은 똑같고, 의형제와 정인에게는 저마다의 규칙이 하나 더 있다(2026-12-26 사용자 지시).</summary>
     public enum KinKind { Friend = 0, Sworn = 1, Beloved = 2 }
 
     /// <summary>
@@ -61,6 +62,9 @@ namespace Jianghu.Core.Journey
                 default: return "";
             }
         }
+
+        /// <summary>사이의 이름이 싸움에 더하는 규칙. 벗은 없다.</summary>
+        public static TieRule TieOf(KinKind kind) => kind == KinKind.Sworn ? TieRule.Relay : kind == KinKind.Beloved ? TieRule.Guard : TieRule.None;
 
         /// <summary>이번 단계의 문턱에서 다음 문턱까지 얼마나 왔나(0~1). 끝까지 왔으면 1.</summary>
         public static float Progress(JourneyState state, string who)

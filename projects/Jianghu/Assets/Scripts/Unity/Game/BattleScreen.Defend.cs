@@ -21,12 +21,55 @@ namespace Jianghu.Unity.Game
         /// <summary>칼이 닿기 <paramref name="lead"/> 초 전. 피할 사람은 여기서 몸을 빼고, 막을 사람은 병기를 세운다.</summary>
         private void Defend(Side target, CombatLogEntry strike, Move move, float lead, bool first, bool last)
         {
-            if (strike.LandedHits == 0) { if (first) App.StartCoroutine(Evade(target, strike, move, lead)); }
+            if (FormationRule.IsGuarded(strike)) { if (first) App.StartCoroutine(StepIn(target, lead)); }
+            else if (strike.LandedHits == 0) { if (first) App.StartCoroutine(Evade(target, strike, move, lead)); }
             else if (Blocks(target, strike) && (last || first))
             {
                 target.Actor.Perform(DotAct.Block, BlockSeconds, Mathf.Clamp01(0.36f - lead / BlockSeconds));      // 셋째 장이 닿는 순간에 온다
                 if (!target.Actor.Can(DotAct.Block)) target.Actor.Lean(9f);
             }
+        }
+
+        /// <summary>쓰러질 사람의 앞을 막아선다. 나와 정인 가운데 다른 한 사람이다.</summary>
+        private IEnumerator StepIn(Side target, float lead)
+        {
+            Side guardian = target == hero ? mates.Find(m => IsBeloved(m)) : hero;
+            DotActor actor = guardian.Actor;
+            Vector3 home = actor.Home, front = target.Actor.Home + new Vector3(0.75f, 0f, -0.12f);
+            guardian.FreeAt = Time.time + 1.3f;
+            target.FreeAt = Time.time + 0.9f;
+            Sound.Play("dash", 0.9f);
+            actor.Trail(Glowing(InkUi.Gold, 0.4f), 0.05f);
+            actor.Play(DotMotion.Leap, lead + 0.06f);
+            yield return actor.MoveTo(front, Mathf.Max(0.05f, lead * 0.8f), 0.2f);
+            actor.Perform(DotAct.Block, 1f, 0.3f);
+            yield return Wait(lead * 0.2f + 0.75f);
+            actor.Trail(Color.clear, 0f);
+            actor.Play(DotMotion.Leap, 0.3f);
+            yield return actor.MoveTo(home, 0.28f, 0.3f);
+            actor.Ease();
+        }
+
+        private bool IsBeloved(Side mate)
+        {
+            int i = mates.IndexOf(mate);
+            return i >= 0 && battle.AllyAt(i).Tie == TieRule.Guard;
+        }
+
+        /// <summary>대신 막은 순간 — 금빛이 갈라지고 화면이 느려진다.</summary>
+        private void Warded(Side target, bool right)
+        {
+            Vector3 at = target.Actor.Home + (target.Actor.Chest - target.Actor.transform.position) + new Vector3(1.1f, 0f, -0.3f);
+            var gold = new Color(1.6f, 1.15f, 0.4f);
+            Splash(target.Actor.OverHead + Vector3.up * 0.75f, FormationRule.NameOf(TieRule.Guard), InkUi.Gold, 92f, 1.1f);
+            Slash.Spray(at, 10, 7.5f, 0.05f, gold, 0.45f);
+            Slash.Halo(at, 2.1f, 0.06f, gold, 0.5f);
+            Impact.Flood(at, gold, 34f, 7f, 0.5f);
+            DotSpell.Cast("hit", at, 3f, right, gold, 0.45f);
+            Sound.Play("parry", 1f);
+            Sound.Play("clang", 0.8f, 1f, 0f);
+            App.Stage.Shake(0.16f);
+            App.Stage.Punch(3f);
         }
 
         /// <summary>내려오는 칼은 옆으로 비키고, 쓸어 오는 칼은 뒤로 뛰고, 스쳐 가는 칼은 몸을 젖혀 흘린다.</summary>

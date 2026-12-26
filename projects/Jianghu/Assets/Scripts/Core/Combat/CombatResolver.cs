@@ -454,8 +454,14 @@ namespace Jianghu.Core.Combat
 
             bool warded = target.Ward > 0 && damage > 0;
             damage = target.Soak(damage);
+            int before = target.Health;
             target.Health -= damage;
             if (target.Health < 0) target.Health = 0;
+            if (field != null && field.Guarded(actor, target, before, damage))          // 정인이 대신 막았다. 닿지 않은 공격이라 뒤따르는 것도 없다
+            {
+                log.Add(CombatLogEntry.Action(turn, actor.Def.Name, target.Def.Name, chosen.Art.Name, attempts, 0, 0, qiCost, target.Health, FormationRule.Tag(FormationRule.NameOf(TieRule.Guard))));
+                return;
+            }
             bool held = field != null && field.HoldOn(target);
 
             // 4) 명중했으면 상태이상 부여를 판정한다.

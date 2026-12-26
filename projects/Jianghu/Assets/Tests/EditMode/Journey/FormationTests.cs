@@ -27,14 +27,14 @@ namespace Jianghu.Tests.Journey
 
         /// <summary>나와 벗 둘이 적 셋과 맞선다.</summary>
         private static CombatResolver.LiveBattle Start(uint seed, Formation field, FormationRole role = FormationRole.None, BattleRow first = Front, BattleRow second = Front,
-            string mine = "절정검법", string theirs = "벌중도법", int momentum = 0, int crisisEvery = 3, int health = 260)
+            string mine = "절정검법", string theirs = "벌중도법", int momentum = 0, int crisisEvery = 3, int health = 260, TieRule tie = TieRule.None, TieRule other = TieRule.None)
         {
             var foes = new List<LiveFoe>();
             for (int i = 0; i < 3; i++) foes.Add(new LiveFoe(Man("적" + i, 200, theirs), Front, crisisEvery, new[] { Art("벌중도법") }, new[] { FoeStance.Guard, FoeStance.Press }));
             var allies = new[]
             {
-                new LiveAlly(Man("벗1", health, "유독척"), null, first, CrisisAnswer.Block, null, role, field),
-                new LiveAlly(Man("벗2", health, "절정검법"), null, second, CrisisAnswer.Dodge, null, FormationRole.None, field),
+                new LiveAlly(Man("벗1", health, "유독척"), null, first, CrisisAnswer.Block, null, role, field, tie: tie),
+                new LiveAlly(Man("벗2", health, "절정검법"), null, second, CrisisAnswer.Dodge, null, FormationRole.None, field, tie: other),
             };
             return new CombatResolver.LiveBattle(Man("나", health, mine, "양화신공", "피신보"), foes, new XorShiftRandom(seed), momentum, null, allies);
         }
@@ -384,6 +384,82 @@ namespace Jianghu.Tests.Journey
                 held |= times == 1;
             }
             Assert.IsTrue(held);
+        }
+
+        // ─────────────── 맺은 사이 ───────────────
+
+        private static int Count(string text, string word) => text.Split(new[] { word }, StringSplitOptions.None).Length - 1;
+
+        [Test]
+        public void 정인은_쓰러질_공격을_싸움에_한_번_대신_막고_받아친다()
+        {
+            int guarded = 0, answered = 0;
+            for (uint seed = 1; seed <= 60; seed++)
+            {
+                CombatResolver.LiveBattle battle = Start(seed, new Formation(), health: 120, tie: TieRule.Guard);
+                List<CombatLogEntry> log = Fight(battle);
+                List<CombatLogEntry> saves = log.FindAll(FormationRule.IsGuarded);
+                Assert.LessOrEqual(saves.Count, 1);
+                if (saves.Count == 0) continue;
+                guarded++;
+                CombatLogEntry save = saves[0], back = log.Find(e => e.LandedHits > 0 && e.Note != null && e.Note.Contains("[감싸기]"));
+                Assert.That(save.TargetName, Is.EqualTo("나").Or.EqualTo("벗1"), "정인이 아닌 사람을 막았다.");
+                Assert.Greater(save.TargetHealthAfter, 0);
+                if (back == null) continue;
+                answered++;
+                Assert.AreEqual(save.TargetName == "나" ? "벗1" : "나", back.ActorName, "막은 사람이 받아쳐야 한다.");
+                Assert.AreEqual(save.ActorName, back.TargetName);
+            }
+            Assert.Greater(guarded, 20);
+            Assert.Greater(answered, guarded / 2);
+        }
+
+        [Test]
+        public void 의형제가_둘이면_합공에_다른_의형제가_뛰어든다()
+        {
+            int Joined(TieRule first, TieRule second, int with)
+            {
+                int joined = 0;
+                foreach (CombatLogEntry each in Start(3, new Formation(), momentum: 100, tie: first, other: second).UseUnison(with)) if (each.Note != null && each.Note.Contains("[합세]")) { joined++; Assert.AreEqual(with == 0 ? "벗2" : "벗1", each.ActorName); }
+                return joined;
+            }
+            Assert.AreEqual(1, Joined(TieRule.Relay, TieRule.Relay, 0));
+            Assert.AreEqual(1, Joined(TieRule.Relay, TieRule.Relay, 1));
+            Assert.AreEqual(0, Joined(TieRule.Relay, TieRule.None, 0), "의형제가 아닌 사람이 뛰어들었다.");
+            Assert.AreEqual(0, Joined(TieRule.Relay, TieRule.None, 1), "의형제와의 합공이 아니다.");
+            Assert.AreEqual(0, Joined(TieRule.Relay, TieRule.Guard, 0));
+        }
+
+        /// <summary>두 사이의 값이 비슷해야 답이 취향으로 남는다. 이긴 싸움의 수로 견준다.</summary>
+        [Test]
+        public void 의형제_둘과_정인_하나는_비슷하게_이롭고_싸움을_대신_이겨_주지_않는다()
+        {
+            int Won(TieRule first, TieRule second)
+            {
+                int won = 0;
+                for (uint seed = 1; seed <= 400; seed++)
+                {
+                    CombatResolver.LiveBattle battle = Start(seed, new Formation(), health: 150, tie: first, other: second);
+                    while (!battle.IsOver)
+                    {
+                        if (battle.CanUseUnison(0)) battle.UseUnison(0);
+                        else if (battle.CanUseUnison(1)) battle.UseUnison(1);
+                        else if (battle.Phase == LiveBattlePhase.Fighting) battle.Step();
+                        else if (battle.CrisisAllyIndex >= 0) battle.Entrust();
+                        else battle.Answer(CrisisAnswer.Dodge);
+                    }
+                    if (battle.Phase == LiveBattlePhase.Won) won++;
+                }
+                return won / 4;
+            }
+            int none = Won(TieRule.None, TieRule.None), sworn = Won(TieRule.Relay, TieRule.Relay), beloved = Won(TieRule.Guard, TieRule.None), both = Won(TieRule.Guard, TieRule.Relay);
+            string told = "벗 " + none + "% · 의형제 둘 " + sworn + "% · 정인 " + beloved + "% · 정인과 의형제 " + both + "%";
+            TestContext.WriteLine(told);
+            Assert.That(none, Is.InRange(20, 80), told);
+            Assert.Greater(sworn, none, told);
+            Assert.Greater(beloved, none, told);
+            Assert.LessOrEqual(Math.Abs(sworn - beloved), 8, told);
+            Assert.LessOrEqual(Math.Max(sworn, beloved) - none, 20, told);
         }
 
         [Test]
