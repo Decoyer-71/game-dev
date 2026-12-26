@@ -328,6 +328,7 @@ namespace Jianghu.Core.Journey
                         break;
                     case Arg.Companion:
                         written.Add(Companion.JoinedMark(value));
+                        written.Add(Companion.BenchMark(value));
                         written.Add(Companion.CountMark);
                         if (library.CompanionOf(value) == null) report("동료가 될 수 없는 사람 — " + value);
                         break;

@@ -394,12 +394,14 @@ def check_people(tree, book):
 
 SITTING = ('찻잔', '식사', '앉음')                                 # 앉은 그림이라 깔고 앉을 것이 있어야 한다
 ME = '나'
+PICKED, PARTY = re.compile(r'동료:([^,]+), !대기:\1$'), 2          # 「함께 걷고, 쉬고 있지 않다」 — 그런 사람은 둘까지다(Companion.MaxParty)
 
 
 class Scene:
     def __init__(self, path, b):
         self.where, self.name, self.stage, self.place = f'{path}:{b.line} {b.name}', b.name, b.get('배경'), b.get('장소')
         self.inplace, self.waiting, self.file = b.get('무대') == '그대로', words(b.get('사람')), path
+        self.line, self.when, self.talker = b.line, b.get('조건'), b.get('말동무')
         self.steps = [self.step(n, l) for n, l in b.body]
 
     @staticmethod
@@ -487,6 +489,8 @@ class Walk:
         if when and (kind in self.STAGING or kind in ('장면', '말', '배경', '전투', '비무', '단체전', '단체비무')):
             if opposite(when) in known:
                 return after()
+            if when not in known and PICKED.match(when) and sum(1 for one in known if PICKED.match(one)) >= PARTY:
+                return after()                                     # 나설 사람은 둘뿐이다. 둘이 이미 섰으면 이 사람은 쉬고 있다
             if when not in known:                                  # 두 갈래로 나뉜다. 이 조건은 이 이야기 안에서 바뀌지 않는다고 본다
                 return after(known=known | {opposite(when)}) + [(name, at, stage, field, here, seated, gone, setup, known | {when})]
         elif when:
@@ -552,6 +556,38 @@ class Walk:
         return after(here=here, gone=gone, seated=seated)
 
 
+def check_mates(tree, book, scenes):
+    """영입한 동료가 남의 이야기에 '동료가 아닌 사람'으로 나오지 않는가. 동료인지 묻지 않고 그 사람을 세우거나 말하게 하는 줄을 짚는다."""
+    homes = {b.name: b.get('인연') for b in blocks(tree.text(STORY + 'folk.txt'))}
+    mates = [b.name for b in blocks(tree.text(STORY + 'companions.txt')) if not b.get('영입').startswith('이야기')]
+    roots = [s for s in scenes.values() if s.when or s.place or s.talker]
+    met, told = 0, set()
+    for root in roots:
+        todo, seen = [(root.name, frozenset(m for m in mates if '동료:' + m in root.when or f'!{m}_이음' in root.when))], set()        # 아직 안 만난 사람은 영입할 수도 없다
+        while todo:
+            name, asked = todo.pop()
+            scene = scenes.get(name)
+            if scene is None or (name, asked) in seen:
+                continue
+            seen.add((name, asked))
+            if scene is not root:
+                asked = asked | {m for m in mates if '동료:' + m in scene.when}
+            asked = asked | {m for m in mates if any('동료:' + m in when for _, when, _, _ in scene.steps)}      # 갈래를 나누었다
+            for number, when, kind, args in [(scene.line, '', '등장', [one]) for one in scene.waiting] + scene.steps:
+                if kind in ('장면', '고름'):
+                    todo.append((args[0], asked | {m for m in mates if '동료:' + m in when}))
+                elif kind in ('전투', '비무', '단체전', '단체비무'):
+                    todo += [(one, asked) for one in args[1:3]]
+                who = args[0] if kind in ('말', '등장') else ''
+                if who not in mates:
+                    continue
+                met += 1
+                if who not in asked and '동료:' + who not in when and homes.get(root.talker) != who and (scene.name, who) not in told:
+                    told.add((scene.name, who))
+                    book.bad('동료-자리', f'{who} · {scene.name}', f'{scene.file}:{number} {scene.name}', f'「{kind}」 — 동료가 된 뒤에도 그대로 나온다. 조건에 「!동료:{who}」 를 달거나 「[동료:{who}]」 갈래를 나눈다. 동료여도 맞는 말이면 까닭을 exceptions.txt 에 적는다')
+    book.count('동료가 나오는 줄', met)
+
+
 def check_story(tree, book):
     people = {b.name: b.get('모습') for b in blocks(tree.text(STORY + 'people.txt'))}
     places = {b.name: b.get('배경', '들') for b in blocks(tree.text(STORY + 'places.txt'))}
@@ -588,6 +624,7 @@ def check_story(tree, book):
     for scene in scenes.values():                                  # 들판(wilds)이나 코드가 부르는 장면
         if scene.name not in reached:
             walk.run(scene)
+    check_mates(tree, book, scenes)
     book.count('장면', len(scenes))
     book.count('따라간 걸음', walk.steps)
 
