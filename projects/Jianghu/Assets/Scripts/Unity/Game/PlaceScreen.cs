@@ -628,6 +628,7 @@ namespace Jianghu.Unity.Game
             var story = new StoryPlayer(App, scene, view) { Surprise = surprise };
             int today = App.State.Day, hour = App.State.Hour;
             yield return story.Run();
+            if (story.Withdrawn) yield break;       // 청한 비무를 물렸다. 시간도 흐르지 않는다
             Ending = story.Ending;
             if (App.State.Day == today && App.State.Hour == hour) App.State.PassHours(1);       // 이야기 하나, 싸움 한 번에 한 시진
             if (Ending == null && App.State.Place == Here.Name)
