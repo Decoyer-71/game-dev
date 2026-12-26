@@ -201,13 +201,18 @@ namespace Jianghu.Unity.Game
             Put(mesh, body, a, 0f);
         }
 
+        /// <summary>마른 붓자국은 한 줄짜리 단추의 것이다. 높이를 그대로 따르면 큰 카드에서 이백 점 넘게 뻗고, 고른 동안에는 떨릴 때마다 길이가 바뀌어 화면이 찢어진 것처럼 보인다(2026-12-26 사용자 지적).</summary>
+        private const float BristleTall = 62f, BristleMost = 80f;
+
         private void Bristles(VertexHelper mesh, Rect r, float slant, Color ink, float a)
         {
+            if (r.height > BristleMost) return;
+            float tall = Mathf.Min(r.height, BristleTall);
             Color32 full = Tone(ink, a), none = Tone(ink, 0f);
             for (int i = 0; i < 4; i++)
             {
                 float t = 0.14f + i * 0.23f + Rough(40 + i, 0.06f), y = Mathf.Lerp(r.yMin, r.yMax, t), x = r.xMax + slant * (t - 0.5f) - 4f;
-                float thick = r.height * (0.045f + 0.02f * (i % 2)), length = r.height * (0.34f + Mathf.Abs(Rough(50 + i, 0.4f)));
+                float thick = tall * (0.045f + 0.02f * (i % 2)), length = tall * (0.34f + Mathf.Abs(Rough(50 + i, 0.4f)));
                 int at = mesh.currentVertCount;
                 mesh.AddVert(new Vector3(x, y - thick), full, Vector2.zero);
                 mesh.AddVert(new Vector3(x + slant * 0.06f, y + thick), full, Vector2.zero);

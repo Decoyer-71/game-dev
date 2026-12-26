@@ -36,11 +36,15 @@ namespace Jianghu.Unity.Game
             InkUi.Place(dim.gameObject, 0, 0, 1, 1);
             Transform card = InkUi.Panel(Root, "Card", 0.95f, Cut.Slab).transform;
             InkUi.Pin(card.gameObject, 0.5f, 0.5f, 0, 0, Wide, Tall);
+            Rect view = ((RectTransform)Root).rect;          // 좁거나 납작한 창에서는 통째로 줄인다
+            card.localScale = Vector3.one * Mathf.Clamp(Mathf.Min((view.width - 36f) / Wide, (view.height - 36f) / Tall), 0.4f, 1f);
             Text head = InkUi.Label(card, "Title", "전투 가이드", 40, InkUi.Gold, TextAnchor.MiddleLeft, true);
             InkUi.Pin(head.gameObject, 0f, 1f, 56, -24, 400, 56, 0f, 1f);
-            Say(card, "적의 자세를 보고, 약한 초식을 순서 위쪽에 배치", 330, Tall - 76, 25, InkUi.Paper);
+            Say(card, "적의 자세를 보고, 약한 초식을 순서 앞쪽에 배치", 330, Tall - 76, 25, InkUi.Paper);
 
             for (int i = 0; i < StanceLook.All.Length; i++) Row(card, i, RowTop - RowTall - i * (RowTall + 10f) + 62f);
+
+            Order(card);
 
             // ── 시범 ──
             demo = InkUi.Fill(card, "Demo", new Color(0f, 0f, 0f, 0.42f)).transform;
@@ -66,6 +70,28 @@ namespace Jianghu.Unity.Game
 
             Button go = InkUi.Button(card, "CloseGuide", "확인", 26, () => done = true, true);
             InkUi.Pin(go.gameObject, 1f, 0f, -52, 24, 240, 62, 1f, 0f);
+        }
+
+        /// <summary>초식 순서를 읽는 법. 전투 준비에 놓인 것과 같은 책 세 권으로 보인다 — 때가 안 맞는 책은 어둡고, 맞는 첫 책이 나가고, 맨 끝 책은 나머지를 맡는다.</summary>
+        private static void Order(Transform card)
+        {
+            const float size = 62f, step = 84f, left = 66f, low = 28f;
+            for (int i = 1; i < 3; i++)
+            {
+                float from = left + (i - 1) * step + size * 0.86f, to = left + i * step + size * 0.14f, knot = low + size * 0.57f - Tall;
+                Cord.Draw(card, "Thread" + i, new Color(0.91f, 0.13f, 0.09f), 3.5f, 20f, false, new Vector2(from, knot), new Vector2((from + to) * 0.5f, knot - 7f), new Vector2(to, knot));
+            }
+            for (int i = 0; i < 3; i++)
+            {
+                RawImage book = Relics.Show(card, "Book" + i, RelicKind.Book, 0);
+                InkUi.Pin(book.gameObject, 0f, 0f, left + i * step, low, size, size, 0f, 0f);
+                if (i == 0) book.color = new Color(0.36f, 0.35f, 0.36f);
+            }
+            float x = left + 3f * step + 14f;
+            float at = Say(card, "왼쪽 초식부터", x, 60, 23, InkUi.Gold);
+            Say(card, "때를 살펴, 맞는 첫 초식 사용", at + 12f, 60, 23, InkUi.Paper);
+            at = Say(card, "맨 끝 초식은", x, 24, 23, InkUi.Gold);
+            Say(card, "반격과 강공 절초, 회피 · 막기 · 기력 회복의 구결 담당", at + 12f, 24, 23, InkUi.Paper);
         }
 
         /// <summary>자세 하나 — 약한 형과 막는 형, 그리고 내가 가진 무공 가운데 통하는 것.</summary>

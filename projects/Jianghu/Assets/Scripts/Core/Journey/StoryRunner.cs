@@ -120,7 +120,8 @@ namespace Jianghu.Core.Journey
             this.challenge = challenge;
             this.library = library ?? throw new ArgumentNullException(nameof(library));
             State = state ?? throw new ArgumentNullException(nameof(state));
-            Enter(start ?? throw new ArgumentNullException(nameof(start)));
+            sought = challenge != null || IsSought(library, start ?? throw new ArgumentNullException(nameof(start)));
+            Enter(start);
             Advance();
         }
 
@@ -232,6 +233,46 @@ namespace Jianghu.Core.Journey
             }
         }
 
+        // ─────────────── 물리기 ───────────────
+
+        /// <summary>내가 스스로 청한 겨루기인가. 첫 싸움에 나서고 나면 더는 물릴 수 없다.</summary>
+        private bool sought;
+
+        /// <summary>청한 뒤로 적은 기억과 그전의 값. 물리면 이대로 되돌린다.</summary>
+        private readonly List<(string mark, int before)> written = new List<(string, int)>();
+
+        /// <summary>거리의 비무, 만상비, 문파의 대련 · 도장깨기 · 시험은 내가 청한다. 이야기가 거는 싸움과 길에서 만난 적은 아니다.</summary>
+        private static bool IsSought(StoryLibrary library, StoryScene start)
+        {
+            foreach (Passerby person in library.Folk) if (person.Duel == start) return true;
+            foreach (Sect sect in library.Sects) if (start.Name == sect.SparScene || start.Name == sect.StormScene || start.Name == sect.TrialScene) return true;
+            return false;
+        }
+
+        /// <summary>지금 물릴 수 있는가. 스스로 청한 겨루기의 첫 싸움을 앞두었고 아직 칼을 뽑지 않았을 때뿐이다.</summary>
+        public bool CanWithdraw => sought && Beat == StoryBeat.Battle && battle == null && Surprise == Surprise.None;
+
+        /// <summary>청한 겨루기를 물렸다. 장면은 그대로 끝나고, 날 · 기력 · 횟수 · 만상령 · 호감도는 청하기 전과 같다.</summary>
+        public bool Withdrawn { get; private set; }
+
+        /// <summary>싸움에 나서지 않고 돌아선다. 청한 뒤로 적은 기억을 모두 되돌린다.</summary>
+        public void Withdraw()
+        {
+            if (!CanWithdraw) throw new InvalidOperationException("물릴 수 있는 싸움이 아니다.");
+            for (int i = written.Count - 1; i >= 0; i--) State.SetMark(written[i].mark, written[i].before);
+            written.Clear();
+            notices.Clear();
+            cues.Clear();
+            Withdrawn = true;
+            Beat = StoryBeat.Done;
+        }
+
+        /// <summary>곧 고칠 기억의 지금 값을 적어 둔다. 물리면 되돌린다.</summary>
+        private void Remember(string mark)
+        {
+            if (sought) written.Add((mark, State.MarkOf(mark)));
+        }
+
         /// <summary>쌓인 알림(무공 획득 등)을 꺼내고 비운다.</summary>
         public List<string> TakeNotices()
         {
@@ -275,6 +316,7 @@ namespace Jianghu.Core.Journey
             IReadOnlyList<GearItem> found = Loot;
             List<Companion> fellows = Fellows;
             battle = null;
+            sought = false;
             if (won)
             {
                 State.BearWounds(left, max);
@@ -364,6 +406,7 @@ namespace Jianghu.Core.Journey
             foreach ((Companion who, string word) in library.PartWays(State)) Notify(who.Name + " — 결별. " + word);
             scene = next;
             line = 0;
+            Remember(SeenMark(next.Name));
             State.SetMark(SeenMark(next.Name), State.Day);     // 며칠 뒤 다시 열리는 것이 있어 본 날을 적는다
             if (next.Stage.Length > 0) Stage = next.Stage;
             else if (Stage == null || next.PlaceName.Length > 0) Stage = library.Places[State.Place].Stage;
@@ -517,6 +560,7 @@ namespace Jianghu.Core.Journey
         /// <summary>만상령 하나를 끼우고 만상비의 그림자와 겨룬다. 져도 비무처럼 멍만 든다.</summary>
         internal void StartEcho(FoeTemplate boss, int level, string win, string lose)
         {
+            Remember(Goods.MarkOf(library.EchoKey.Name));
             State.Spend(library.EchoKey, 1);
             echo = boss;
             depth = level;

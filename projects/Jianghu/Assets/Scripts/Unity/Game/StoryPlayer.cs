@@ -60,6 +60,9 @@ namespace Jianghu.Unity.Game
         /// <summary>결말에 닿았으면 그 이름.</summary>
         public string Ending { get; private set; }
 
+        /// <summary>청한 겨루기를 전투 준비에서 물렸다. 아무 일도 없었으니 시간도 흐르지 않는다.</summary>
+        public bool Withdrawn => runner.Withdrawn;
+
         public StoryPlayer(GameApp app, StoryScene scene, FieldView view = null) : this(app, scene, new StoryRunner(app.Library, app.State, scene), view) { }
 
         /// <param name="runner">만상비처럼 이미 상대를 고른 이야기.</param>
@@ -188,9 +191,10 @@ namespace Jianghu.Unity.Game
                         // 이야기하던 자리에서 그대로 붙는 싸움은 막을 내리지 않는다. 아무도 없던 길에서 맞닥뜨린 싸움만 양쪽이 들어선다.
                         talk.Show(false);
                         app.Announce(runner.TakeNotices());
-                        var order = new OrderScreen(app, runner.Foes, runner.FoeLooks, runner.Together, null, runner.Surprise);
+                        var order = new OrderScreen(app, runner.Foes, runner.FoeLooks, runner.Together, null, runner.Surprise, runner.CanWithdraw);
                         yield return order.Run();
                         order.Close();
+                        if (order.Leaving) { runner.Withdraw(); break; }
                         Dictionary<string, Vector3> present = Present();
                         bool here = present != null && !inField && app.Stage.StageName == runner.Stage;
                         if (!here) yield return app.Cover();

@@ -99,17 +99,17 @@ namespace Jianghu.Core.Combat
 
         private static readonly (SetRule rule, string name, string about)[] Sets =
         {
-            (SetRule.StandIn, "대신 서기", "모든 살초를 {0} 혼자 받고, 살초 피해 크게 감소와 기세 상승"),
-            (SetRule.Chain, "꼬리물기", "적이 쓰러질 때마다 이 사람들이 남은 적을 바로 추격"),
-            (SetRule.Overlap, "겹쳐 치기", "한 바퀴에 같은 적을 잇달아 치면 뒤의 공격은 허점"),
-            (SetRule.Spread, "번짐", "상태이상에 걸린 적을 치면 곁의 적에게도 전염"),
-            (SetRule.OneMomentum, "한 기세", "이 동료가 맞힐 때마다 기세가 더 많이 상승"),
+            (SetRule.StandIn, "대신 서기", "{0} 혼자 모든 살초 담당, 살초 피해 감소와 기세 상승"),
+            (SetRule.Chain, "꼬리물기", "적이 쓰러질 때마다 남은 적 추격"),
+            (SetRule.Overlap, "겹쳐 치기", "한 바퀴에 같은 적을 이어 치면 뒤는 허점"),
+            (SetRule.Spread, "번짐", "맞은 적의 상태이상이 곁의 적에게 전염"),
+            (SetRule.OneMomentum, "한 기세", "동료가 맞힐 때마다 기세 추가 상승"),
             (SetRule.EarlyUnison, "이른 합공", "기세가 덜 차도 합공 가능"),
             (SetRule.HoldOn, "붙들기", "쓰러질 한 방을 싸움에 한 번 버팀"),
-            (SetRule.Rebound, "맞섬", "살초를 제대로 받아 내면 두 사람이 잇달아 반격"),
+            (SetRule.Rebound, "맞섬", "살초를 받아 내면 두 사람 함께 반격"),
             (SetRule.Ambush, "기습", "처음 두 바퀴 동안 적의 모든 자세가 허점"),
-            (SetRule.Relief, "자리바꿈", "앞사람이 위태로우면 뒷사람과 한 번 교대하고 체력 회복"),
-            (SetRule.Rivals, "외나무다리", "두 사람 모두 주는 피해 크게 증가, 받는 피해도 증가"),
+            (SetRule.Relief, "자리바꿈", "앞사람이 위태로우면 한 번 교대, 체력 회복"),
+            (SetRule.Rivals, "외나무다리", "두 사람의 피해 크게 증가, 받는 피해도 증가"),
         };
 
         public static string NameOf(FormationRole role) => Array.Find(Roles, r => r.role == role).name ?? "";
