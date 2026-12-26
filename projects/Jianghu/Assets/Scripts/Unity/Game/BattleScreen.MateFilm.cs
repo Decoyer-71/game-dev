@@ -188,13 +188,15 @@ namespace Jianghu.Unity.Game
                     yield return Till(() => film.At >= next.Moves);
                     if (next.Swift)
                     {
-                        // 웅크린 사람이 사라지고, 적의 뒤에 칼을 다 휘두른 채 서 있다. 적은 한 박자 뒤에야 베인 줄 안다.
+                        // 웅크린 사람이 사라지고, 적의 뒤에 칼을 다 휘두른 채 서 있다. 적은 한참 뒤에야 베인 줄 안다.
                         Ring("swish_quick", 1f, 1.3f);
                         App.StartCoroutine(Shout(mate.Actor.Look, next.Voice));
                         film.Leap(i + 2f, next.Moves + 0.3f, next.Meets, 0.07f / Pace);
                         yield return Beat(0.07f);
-                        film.Play(99f, 1.1f * Pace);
-                        yield return Beat(0.13f);
+                        film.Play(next.Meets + 0.16f, 1.1f * Pace);
+                        yield return Beat(0.16f);
+                        film.Play(99f, 0.28f * Pace);          // 다 벤 사람만 내려앉고, 적은 아직 멀쩡히 서 있다
+                        yield return Beat(0.6f);
                         film.Play(99f, 0.5f * Pace);
                         continue;
                     }

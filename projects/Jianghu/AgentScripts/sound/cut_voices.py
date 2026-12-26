@@ -35,7 +35,21 @@ CUTS = {
 # 이름: 말 사이의 쉼을 줄일 자리 [(그 토막 안의 시작, 끝, 남길 길이)]
 SPOKEN = {'단목비_breath': [], '하연_after': [], '열아홉_after': [(0.62, 2.50, 0.46)], '독고한_after': [(1.27, 2.40, 0.42)], '여울_breath': [], '여울_after': []}
 # 말은 CUTS 의 크기를 쓰지 않고 모두 -1.5 로 맞춘다. 나직해야 하는 사람만 여기에 적는다(2026-12-26 사용자).
-QUIET = {'열아홉_after': -6.5}
+QUIET = {'열아홉_after': -7}
+# 귀엣말. 목청의 울림을 숨소리로 바꾼 것을 이만큼 섞는다 — 말의 높이와 빠르기는 그대로다.
+WHISPER = {'열아홉_after': 0.7}
+
+
+def whisper(x, amount):
+    size, hop = 768, 192          # 17ms. 이보다 길면 받침이 뭉개진다
+    rng, window = np.random.default_rng(5), np.hanning(768)
+    padded, air = np.concatenate([np.zeros(size), x, np.zeros(size)]), np.zeros(len(x) + 2 * size)
+    for i in range(0, len(padded) - size, hop):
+        seen = np.fft.rfft(padded[i:i + size] * window)
+        air[i:i + size] += np.fft.irfft(np.abs(seen) * np.exp(2j * np.pi * rng.random(len(seen))), size) * window
+    air = sosfilt(butter(2, 480, 'high', fs=RATE, output='sos'), air[size:-size])
+    thin = sosfilt(butter(1, 260, 'high', fs=RATE, output='sos'), x)
+    return amount * air / np.sqrt((air ** 2).mean()) + (1 - amount) * thin / np.sqrt((thin ** 2).mean())
 
 
 def clear(x, pauses, even=0.55, grit=2.6):
@@ -90,6 +104,8 @@ def main():
             x = x * np.clip(np.max(loud) / loud, 1, 3.2) ** 0.75
         if name in SPOKEN:
             x, peak = clear(x, SPOKEN[name], *((0.4, 1.8) if dry else ())), QUIET.get(name, -1.5)
+        if name in WHISPER:
+            x = whisper(x, WHISPER[name])
         rise, fall = int(0.006 * RATE), int(fade * RATE)
         x[:rise] *= np.linspace(0, 1, rise)
         x[-fall:] *= np.linspace(1, 0, fall) ** 1.5
