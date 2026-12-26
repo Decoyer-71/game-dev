@@ -16,7 +16,7 @@ from PIL import Image
 from scipy import ndimage
 
 R = "Assets/Resources/"
-SHEETS = ["Dots/%s", "Dots/Talk/%s", "Dots/Acts/%s", "Dots/Defend/%s", "Dots/Strike/%s", "Dots/Lotus/%s", "Fishing/%s", "Dots/Run/%s"]
+SHEETS = ["Dots/%s", "Dots/Talk/%s", "Dots/Acts/%s", "Dots/Defend/%s", "Dots/Strike/%s", "Dots/Lotus/%s", "Fishing/%s", "Dots/Run/%s", "Dots/Swing/%s"]
 CELL_W, CELL_H = 256, 176
 BIG, PAGE_W, PAGE_H, GAP = 3, 512, 340, 16       # 도트 하나를 세 배로. 한 장이 1536×1020 이다
 GREEN = (0, 255, 0)

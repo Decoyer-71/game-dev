@@ -29,8 +29,11 @@ namespace Jianghu.Unity.Game
         /// <summary>얼굴 영상에서 기운이 터지는 자리(초). 뽑을 때 세 사람을 여기에 맞췄다.</summary>
         private const float BurstAt = 3.33f;
 
-        /// <summary>문파의 무공이거나, 제 손으로 끝(10성)까지 닦은 무공이면 온 힘을 다한 모습을 보인다.</summary>
-        private static bool IsSplendid(LearnedArt art) => art.Art.Tier >= ArtTier.Major || art.Stage >= MartialStage.MaxStage;
+        /// <summary>
+        /// 큰 문파의 무공이거나, 몸담은 곳의 무공이거나, 제 손으로 끝(10성)까지 닦은 무공이면 온 힘을 다한 모습을 보인다.
+        /// ⚠ 몸담은 곳을 빼먹었더니 작은 문파 사람인 도경은 제 무공으로 웃지도 외치지도 않았다(2026-12-26 사용자가 잡음).
+        /// </summary>
+        private bool IsSplendid(LearnedArt art) => art.Art.Tier >= ArtTier.Major || (!art.Art.IsWandererArt && App.State.BelongsTo(art.Art.School)) || art.Stage >= MartialStage.MaxStage;
 
         /// <summary>
         /// 처음 옷이 아닌 차림을 입었는가. 초식 절초의 영상은 둘 중 하나다 — 처음 옷은 도트로 구운 영상(여는 장면과 얼굴), 차림은 애니메이션 영상(<see cref="SchoolFilm"/>).
@@ -222,6 +225,7 @@ namespace Jianghu.Unity.Game
             App.Stage.Aim(StageShot.Corner, 0f);
             App.StartCoroutine(emblem.Play(full ? 0f : Mathf.Max(0f, emblem.Breaks - 0.5f), emblem.Length, (full ? 1.1f : 1.35f) * Pace, full ? 0.32f : 0f, Skipped));
             yield return Till(() => emblem.At >= (full ? 0.4f : 0f) || emblem.Over);
+            if (full && Mocking) Sound.Voice(App.HeroSelf, "laugh", 0.95f);          // 도경은 옷을 갈아입어도 웃고 나서 벤다
             CanvasGroup title = null;
             Sound.Play("blade_song", 0.8f, Lordly ? 0.8f : 1f, 0f);
             yield return Title(art, aura, full ? 0.09f : 0.05f, made => title = made);

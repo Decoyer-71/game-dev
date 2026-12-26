@@ -125,14 +125,34 @@ namespace Jianghu.Tests
         {
             StoryLibrary library = StoryContentTests.Load();
             JourneyState state = Begin("제천성");
-            Companion first = library.CompanionOf("호연표"), second = library.CompanionOf("마운희"), closed = library.CompanionOf("원정");
+            Companion first = library.CompanionOf("호연표"), same = library.CompanionOf("마운희"), closed = library.CompanionOf("원정");
             Assert.AreEqual(KinKind.Friend, Kinship.Tie(state, closed, KinKind.Beloved), "정인의 길이 없는 사람이다.");
             Assert.AreEqual(KinKind.Beloved, Kinship.Tie(state, first, KinKind.Beloved));
-            Assert.AreEqual(KinKind.Friend, Kinship.Tie(state, second, KinKind.Beloved), "정인이 둘이 됐다.");
-            Assert.AreEqual(1, Kinship.StepOf(state, second.Name), "벗으로 남아도 단계는 오른다.");
+            JourneyState taken = Begin("정파");
+            taken.SetMark(Kinship.BelovedMark, 1);
+            Assert.AreEqual(KinKind.Friend, Kinship.Tie(taken, same, KinKind.Beloved), "정인이 둘이 됐다.");
+            Assert.AreEqual(1, Kinship.StepOf(taken, same.Name), "벗으로 남아도 단계는 오른다.");
             Assert.AreEqual("정인 · 맺음", Kinship.NameOf(state, first.Name));
             JourneyState back = JourneySave.Read(JourneySave.Write(state), _ => null, new Dictionary<string, Gear>());
             Assert.AreEqual(KinKind.Beloved, Kinship.KindOf(back, first.Name));
+        }
+
+        [Test]
+        public void 정인은_성별이_서로_다른_사람끼리다()
+        {
+            StoryLibrary library = StoryContentTests.Load();
+            int pairs = 0;
+            foreach (string background in new[] { "정파", "사파", "마교", "제천성" })
+            {
+                JourneyState state = Begin(background);
+                foreach (Companion mate in library.Companions)
+                {
+                    bool loves = Kinship.Tie(Begin(background), mate, KinKind.Beloved) == KinKind.Beloved;
+                    if (loves) pairs++;
+                    Assert.IsFalse(loves && mate.Woman == library.HeroOf(state).Woman, background + " · " + mate.Name);
+                }
+            }
+            Assert.Greater(pairs, 0);
         }
 
         [Test]

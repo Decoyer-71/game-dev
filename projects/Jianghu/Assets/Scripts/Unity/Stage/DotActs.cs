@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Jianghu.Unity.Stage
 {
-    /// <summary>시트에 없는 몸짓. 앞의 여덟은 값이 곧 <c>Dots/Acts</c>(절초)의 줄 번호고, 막기와 회피는 <c>Dots/Defend</c> 의 두 줄, 아래와 위로 베기는 <c>Dots/Strike</c> 의 두 줄이다. 줄마다 네 장이다.</summary>
+    /// <summary>시트에 없는 몸짓. 앞의 여덟은 값이 곧 <c>Dots/Acts</c>(절초)의 줄 번호고, 막기와 회피는 <c>Dots/Defend</c> 의 두 줄, 아래와 위로 베기는 <c>Dots/Strike</c> 의 두 줄이다. 줄마다 네 장이고, 사이 장을 그려 넣은 사람은 여덟 장이다(<c>pack_swing.py</c>).</summary>
     public enum DotAct { Rise = 0, Air = 1, Dive = 2, Dash = 3, Spin = 4, Land = 5, Gather = 6, Final = 7, Block = 8, Evade = 9, StrikeFront = 10, StrikeBack = 11 }
 
     /// <summary>
@@ -11,7 +11,7 @@ namespace Jianghu.Unity.Stage
     /// </summary>
     internal static class DotActs
     {
-        private const int Rows = 8, DefendRows = 2, Columns = 4;
+        private const int Rows = 8, DefendRows = 2, Keys = 4;
 
         /// <summary>네 장이 저마다 언제 시작하는가(동작 길이에 견준 몫). 당김은 짧게 머물고, 벤 뒤의 자세가 오래 남는다.</summary>
         private static readonly float[][] Starts =
@@ -41,18 +41,44 @@ namespace Jianghu.Unity.Stage
 
         public static DotMotion Instead(DotAct act) => Nearest[(int)act];
 
-        public static int FrameAt(DotAct act, float share)
+        private static int RowsOf(DotAct act) => act < DotAct.Block ? Rows : DefendRows;
+
+        /// <summary>그 시트의 한 줄에 몇 장이 있는가. 칸의 비율은 어느 시트나 같다.</summary>
+        public static int ColumnsOf(DotAct act, Texture2D sheet) => Mathf.RoundToInt(sheet.width / (float)sheet.height * RowsOf(act) * DotSheet.CellHeight / DotSheet.CellWidth);
+
+        /// <summary>원래의 네 장 가운데 어디인가.</summary>
+        public static int FrameAt(DotAct act, float share) => FrameAt(act, share, Keys);
+
+        /// <summary>사이 장이 있으면 원래 장이 머물던 시간의 뒤 절반을 사이 장이 가진다. 원래 장이 시작하는 때는 그대로라 타격의 박자는 바뀌지 않는다.</summary>
+        public static int FrameAt(DotAct act, float share, int columns)
         {
             float[] starts = Starts[(int)act];
             int frame = 0;
             while (frame + 1 < starts.Length && share >= starts[frame + 1]) frame++;
-            return frame;
+            if (columns <= Keys) return frame;
+            float end = frame + 1 < starts.Length ? starts[frame + 1] : 1f;
+            return frame * 2 + (share >= (starts[frame] + end) * 0.5f ? 1 : 0);
         }
 
-        public static Rect Uv(DotAct act, int frame)
+        /// <summary>촘촘한 베기와 찌르기(<c>Dots/Swing</c>, 두 줄 열두 장)가 저마다 언제 시작하는가. 닿는 순간은 열둘의 다섯째(0.417)다 — 싸움 시트의 박자와 같다.</summary>
+        private static readonly float[][] SwingStarts =
         {
-            int rows = act < DotAct.Block ? Rows : DefendRows, row = IsStrike(act) ? act - DotAct.StrikeFront : IsDefense(act) ? act - DotAct.Block : (int)act;
-            return new Rect(frame / (float)Columns, (rows - 1 - row) / (float)rows, 1f / Columns, 1f / rows);
+            new[] { 0f, 0.05f, 0.10f, 0.25f, 0.315f, 0.37f, 0.417f, 0.46f, 0.50f, 0.63f, 0.79f, 0.90f },
+            new[] { 0f, 0.05f, 0.10f, 0.25f, 0.315f, 0.37f, 0.417f, 0.49f, 0.56f, 0.67f, 0.80f, 0.91f },
+        };
+
+        public static Rect SwingUv(bool thrust, float share)
+        {
+            float[] starts = SwingStarts[thrust ? 1 : 0];
+            int frame = 0;
+            while (frame + 1 < starts.Length && share >= starts[frame + 1]) frame++;
+            return new Rect(frame / (float)starts.Length, thrust ? 0f : 0.5f, 1f / starts.Length, 0.5f);
+        }
+
+        public static Rect Uv(DotAct act, int frame, int columns)
+        {
+            int rows = RowsOf(act), row = IsStrike(act) ? act - DotAct.StrikeFront : IsDefense(act) ? act - DotAct.Block : (int)act;
+            return new Rect(frame / (float)columns, (rows - 1 - row) / (float)rows, 1f / columns, 1f / rows);
         }
     }
 

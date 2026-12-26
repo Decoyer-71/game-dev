@@ -834,6 +834,7 @@ namespace Jianghu.Unity.Game
                 yield break;
             }
             Time.timeScale = 0.15f;
+            Sound.Rehearse(App.HeroSelf);
             hud.HideCallout();
             Sound.Play("finisher", 0.9f, 1f, 0f);
             Otherworld world = null;
@@ -853,6 +854,7 @@ namespace Jianghu.Unity.Game
             }
             Time.timeScale = Pace;
             App.Stage.Aim(StageShot.Battle, 0.3f);
+            Sound.Voice(App.HeroSelf, "shout", 0.9f);          // 영상이 없는 짧은 절초에서도 기합은 지른다
             yield return Play(battle.UseFinisher(kind), FinisherSize, "finisher_strike");
             yield return App.Stage.Mute(0f, 0.3f);
         }

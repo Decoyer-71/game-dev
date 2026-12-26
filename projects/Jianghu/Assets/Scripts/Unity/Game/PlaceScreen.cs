@@ -177,7 +177,14 @@ namespace Jianghu.Unity.Game
                 System.Func<IEnumerator> act = menu[i].act;
                 Button button = InkUi.IconButton(hud, menu[i].name, menu[i].glyph, menu[i].key, menu[i].label, 60f, () => Do(act));
                 InkUi.Pin(button.gameObject, 0f, 1f, 58, -154 - i * 70, 60, 60);          // 아이콘은 단추보다 조금 크다. 두 막대(-98 까지) 아래에서 시작한다
-                if (menu[i].name == "Self") BloomScreen.Badge(App, button.transform);
+                if (menu[i].name == "Self")
+                {
+                    Trainee me = Trainee.Me(App);            // 인물 단추의 몸은 그 사람의 몸이다
+                    RawImage body = button.transform.GetChild(0).GetComponent<RawImage>(), mine = GrowthView.Icon(button.transform, Dantian.Middle, me.Look, me.Woman);
+                    (body.texture, body.uvRect) = (mine.texture, mine.uvRect);
+                    Object.Destroy(mine.gameObject);
+                    BloomScreen.Badge(App, button.transform);
+                }
             }
 
             // 고을 이름은 들어설 때 한 번 크게 떴다 사라진다.
@@ -588,6 +595,7 @@ namespace Jianghu.Unity.Game
                 if (pointing) at = new Vector2(Mathf.Clamp(at.x, -half.x + width + 116f, half.x - width), Mathf.Clamp(at.y, -half.y + 100f, half.y - 260f));
                 if (pointing && at.x + width > half.x - dial.Reach) at.y = Mathf.Max(at.y, -half.y + 182f);          // 오른쪽 아래의 곳 이름과 시각을 덮지 않는다
                 if (!pointing && Mathf.Abs(at.x - head.x) < width + 20f && at.y > head.y - 130f && at.y < head.y) at.y = head.y;       // 주인공의 얼굴을 덮지 않는다
+                if (!pointing && at.y > half.y - 800f) at.x = Mathf.Max(at.x, -half.x + 126f + width);          // 왼쪽 단추 밑으로 들어가지 않는다
                 if (at.y > panels) at.x = Mathf.Min(at.x, half.x - QuestStrip.Wide - 40f - width);
                 spot.Rect.anchoredPosition = at + new Vector2(0f, bob);
                 if (spot == near) spot.Rect.SetAsLastSibling();

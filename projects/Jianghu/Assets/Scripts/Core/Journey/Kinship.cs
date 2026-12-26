@@ -187,6 +187,9 @@ namespace Jianghu.Core.Journey
                 if (scene.KinWho != Anyone && CompanionOf(scene.KinWho) == null) found.Add("[" + scene.Name + "] 동료가 될 수 없는 사람의 사이다 — " + scene.KinWho);
             }
             foreach (Companion each in companions)
+                foreach (Protagonist hero in heroes)
+                    if (each.Loves(hero.Background) && each.Woman == hero.Woman) found.Add(each.Name + ": 정인은 성별이 서로 다른 사람끼리다 — " + hero.Name);
+            foreach (Companion each in companions)
                 for (int step = 1; step < Kinship.Steps.Length; step++) if (!told.Contains(step + each.Name)) found.Add(each.Name + ": " + Kinship.Steps[step] + "의 이야기가 없다.");
         }
     }

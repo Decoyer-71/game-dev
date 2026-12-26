@@ -60,7 +60,7 @@ namespace Jianghu.Unity.Game
             made.voice = picture.gameObject.AddComponent<AudioSource>();
             made.voice.playOnAwake = false;
             made.voice.priority = 0;
-            made.voice.volume = Loud;
+            made.voice.volume = Loud * Loudness.Gain(SoundPart.Effect);
             made.voice.clip = Resources.Load<AudioClip>(Folder + school);
             made.player.Prepare();
             return made;

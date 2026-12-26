@@ -113,7 +113,10 @@ namespace Jianghu.Unity.Game
                     App.Stage.Shake(0.10f);
                     Sound.Play("down", 0.55f, 1.25f);
                     Dust(actor, right, 3.0f);
-                    yield return Rest(LeapIn / 0.36f - LeapIn);
+                    // 웅크려 딛고 곧바로 일어선다. ⚠ 착지의 셋째 장은 뒤로 버티며 미끄러지는 그림이라, 제자리에 뛰어내린 사람이 하면 한 번 누웠다 일어나는 것처럼 보였다(2026-12-26 사용자).
+                    yield return Rest(0.26f);
+                    if (arriving > 0 && actor.Can(DotAct.Land)) actor.Perform(DotAct.Land, LeapIn / 0.36f, 0.84f);      // 몸짓 그림이 없는 사람은 저절로 일어선다. 다시 시키면 웅크린 채 머문다
+                    yield return Rest(0.22f);
                 }
             }
             else

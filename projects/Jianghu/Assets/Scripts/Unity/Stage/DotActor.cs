@@ -144,7 +144,7 @@ namespace Jianghu.Unity.Stage
             public Texture2D Sheet, Relief;
         }
 
-        private Repertoire arts, defenses, strikes;
+        private Repertoire arts, defenses, strikes, swings;
         private bool acting;
         private DotAct act;
         private float actLength, ghostGap, ghostAt;
@@ -161,6 +161,17 @@ namespace Jianghu.Unity.Stage
             if (found != null) return found;
             string name = DotActs.SheetOf(wanted, sheet.name);
             return found = new Repertoire { Sheet = Resources.Load<Texture2D>("Dots/" + name), Relief = DotSheet.Relief(name) };
+        }
+
+        /// <summary>사이 장까지 그린 베기와 찌르기가 있으면 그것. 없으면 싸움 시트의 줄을 쓴다.</summary>
+        private Repertoire Swings
+        {
+            get
+            {
+                if (swings != null) return swings;
+                string name = "Swing/" + sheet.name;
+                return swings = new Repertoire { Sheet = Resources.Load<Texture2D>("Dots/" + name), Relief = DotSheet.Relief(name) };
+            }
         }
 
         /// <summary>절초의 몸짓을 한다. 끝나면 마지막 장으로 머문다 — 다른 동작을 시키거나 <see cref="Ease"/> 하면 풀린다.</summary>
@@ -442,9 +453,11 @@ namespace Jianghu.Unity.Stage
             if (lit != facingRight) { lit = facingRight; mesh.tangents = Along(lit); }
             if (shade != null) shade.localPosition = new Vector3(0f, 0.012f - transform.position.y / transform.localScale.y, 0.04f);      // 뛰어올라도 그림자는 땅에 남는다
 
-            Rect uv = acting ? DotActs.Uv(act, DotActs.FrameAt(act, clock / actLength)) : held != null ? new Rect(heldFrame / (float)heldFrames, 0f, 1f / heldFrames, 1f) : living ? DotSheet.LifeUv(false, lifeFrame) : way != null ? DotSheet.WayUv(toward, frame) : stroll != null ? DotSheet.StrollUv(stroll, frame) : dash != null ? DotSheet.RunUv(dash, toward, frame) : DotSheet.CellUv(sheet, shown, frame);
-            Repertoire part = acting ? Of(act) : null;
-            Texture2D now = acting ? part.Sheet : held != null ? held : living ? life : way != null ? way : stroll != null ? stroll : dash != null ? dash : sheet, bump = acting ? part.Relief : held != null ? null : living ? lifeRelief : way != null ? DotSheet.Relief("Way/" + way.name) : stroll != null ? DotSheet.Relief(DotSheet.StrollName(stroll, Look)) : dash != null ? DotSheet.Relief("Run/" + dash.name) : relief;
+            bool swinging = playing && !acting && held == null && (shown == DotMotion.Slash || shown == DotMotion.Thrust) && Swings.Sheet != null;
+            int fine = acting ? DotActs.ColumnsOf(act, Of(act).Sheet) : 0;
+            Rect uv = swinging ? DotActs.SwingUv(shown == DotMotion.Thrust, clock / Mathf.Max(0.01f, motionLength)) : acting ? DotActs.Uv(act, DotActs.FrameAt(act, clock / actLength, fine), fine) : held != null ? new Rect(heldFrame / (float)heldFrames, 0f, 1f / heldFrames, 1f) : living ? DotSheet.LifeUv(false, lifeFrame) : way != null ? DotSheet.WayUv(toward, frame) : stroll != null ? DotSheet.StrollUv(stroll, frame) : dash != null ? DotSheet.RunUv(dash, toward, frame) : DotSheet.CellUv(sheet, shown, frame);
+            Repertoire part = acting ? Of(act) : swinging ? swings : null;
+            Texture2D now = part != null ? part.Sheet : held != null ? held : living ? life : way != null ? way : stroll != null ? stroll : dash != null ? dash : sheet, bump = part != null ? part.Relief : held != null ? null : living ? lifeRelief : way != null ? DotSheet.Relief("Way/" + way.name) : stroll != null ? DotSheet.Relief(DotSheet.StrollName(stroll, Look)) : dash != null ? DotSheet.Relief("Run/" + dash.name) : relief;
             block.SetTexture(BaseMap, now);
             block.SetTexture(EmissionMap, now);
             block.SetTexture(BumpMap, bump != null ? bump : Texture2D.normalTexture);

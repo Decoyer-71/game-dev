@@ -91,10 +91,11 @@ namespace Jianghu.Core.Journey
         /// <summary>둘만의 합격기. 사이가 그만큼 깊어져야 합공에 실린다(<see cref="Kinship"/>).</summary>
         public MateSecret Duo { get; private set; }
 
-        /// <summary>정인이 될 수 있는 주인공의 배경들. 나이가 어른으로 적힌 사람에게만 있다.</summary>
+        /// <summary>정인이 될 수 있는 주인공의 배경들. 나이가 어른으로 적힌 사람에게만 있고, 주인공과 성별이 다르다(2026-12-26 사용자 지시).</summary>
         private IReadOnlyList<string> loves;
 
-        public bool CanLove(JourneyState state) => Contains(loves, state.Background);
+        public bool CanLove(JourneyState state) => Loves(state.Background);
+        internal bool Loves(string background) => Contains(loves, background);
         internal bool HasLove => loves.Count > 0;
 
         /// <summary>하나라도 맞으면 떠난다. 앞은 까닭, 뒤는 떠나며 남기는 말이다.</summary>
