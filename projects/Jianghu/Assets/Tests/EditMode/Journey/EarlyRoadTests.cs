@@ -27,7 +27,10 @@ namespace Jianghu.Tests
         private static readonly string[] Openers = { "막아서다", "말을 붙이다", "산길의 싸움", "붉은 밀랍의 술", "호미 든 채주", "두 번 말하지 않는다", "노인을 벤 사람", "못 본 것으로", "버선을 파러 온 사람" };
 
         /// <summary>자세를 읽고 순서를 바꿔야 하는 보스. 위지연은 세 갈래 가운데 어디서든 만난다.</summary>
-        private static readonly string[] Bosses = { "곽대산", "월영", "선우현", "여울", "붉은 장쇠", "위지강", "위지연", "구양척" };
+        private static readonly string[] Bosses = { "곽대산", "월영", "여울", "위지강" };
+
+        /// <summary>장의 끝을 막아선 메인 보스. 두 국면으로 싸운다. 준비 없이는 몇 번 져 보고 수를 읽어야 넘는다.</summary>
+        private static readonly string[] Gates = { "선우현", "붉은 장쇠", "위지연", "구양척" };
 
         /// <summary>져도 이야기가 이어지는 겨루기. 1장 첫머리에 만날 수도 있어 반반이면 된다.</summary>
         private const string Spar = "유설";
@@ -63,7 +66,7 @@ namespace Jianghu.Tests
         {
             StoryLibrary library = StoryContentTests.Load();
             var fights = Looked(background).SelectMany(r => r.Met.GroupBy(m => m.Scene + "|" + m.Foes).Select(g => g.First()))
-                .Where(m => !Rematches.Contains(m.Scene)).GroupBy(m => Bosses.Contains(m.Foes) ? m.Foes : m.Scene + " — " + m.Foes).ToList();
+                .Where(m => !Rematches.Contains(m.Scene)).GroupBy(m => Bosses.Contains(m.Foes) || Gates.Contains(m.Foes) ? m.Foes : m.Scene + " — " + m.Foes).ToList();
             var found = new (string, Encounter, EarlyRoad.Result[])[fights.Count];
             Parallel.For(0, fights.Count, Playthrough.Hands, i =>
             {
@@ -92,13 +95,46 @@ namespace Jianghu.Tests
                 bool fine;
                 if (Openers.Contains(first.Scene)) { openers++; fine = given.Rate >= 90 && given.Health >= 60 - Slack; }
                 else if (Bosses.Contains(first.Foes)) { bosses++; fine = plain.Rate >= 40 - Slack && plain.Rate <= 70 + Slack && read.Rate >= 75 - Slack; }
+                else if (Gates.Contains(first.Foes)) continue;          // 아래의 시험이 따로 잰다
                 else if (first.Foes == Spar) fine = read.Rate >= 45;
                 else fine = read.Rate >= 75 - Slack;
                 if (!fine) wrong.Add(line);
             }
             Assert.IsEmpty(wrong, string.Join("\n", wrong));
             Assert.That(openers, Is.GreaterThanOrEqualTo(background == "제천성" ? 1 : 2), "첫 싸움의 이름이 바뀌었다.");
-            Assert.That(bosses, Is.GreaterThanOrEqualTo(background == "제천성" ? 1 : 2), "보스의 이름이 바뀌었다.");
+            Assert.That(bosses, Is.GreaterThanOrEqualTo(background == "제천성" ? 0 : 1), "보스의 이름이 바뀌었다.");
+        }
+
+        /// <summary>
+        /// 메인 보스의 기준 — 초식 하나로 덤비면 열에 셋도 못 이기고, 약점에 맞춰 짜도 첫 판은 반반이다.
+        /// 세 번 져서 수를 다 읽으면 같은 몸으로도 열에 일곱은 이기고, 몸을 키워 오면(단전 · 장비 · 심득) 첫 판에도 열에 여섯은 이긴다.
+        /// </summary>
+        [TestCase("정파")]
+        [TestCase("사파")]
+        [TestCase("마교")]
+        [TestCase("제천성")]
+        public void 메인_보스는_준비가_없으면_몇_번_부딪쳐야_넘는다(string background)
+        {
+            StoryLibrary library = StoryContentTests.Load();
+            string gate = null, line = "";
+            var by = new EarlyRoad.Result[5];
+            foreach (var met in Looked(background).SelectMany(r => r.Met.Where(m => Gates.Contains(m.Foes) && !Rematches.Contains(m.Scene)).Take(1)).GroupBy(m => m.Foes))
+            {
+                gate = met.Key;
+                List<Encounter> each = met.Take(40).ToList();
+                Parallel.For(0, by.Length, Playthrough.Hands, i =>
+                {
+                    by[i] = new EarlyRoad.Result();
+                    foreach (Encounter m in each) by[i].Add(EarlyRoad.Replay(library, m, i == 0 ? Order.First : Order.Read, Rounds / each.Count + 1, i == 4 ? 0 : Math.Max(0, i - 1), i == 4));
+                });
+                line += $"{gate}({each.Count}): 처음 {by[0].Rate:F0} · 읽음 {by[1].Rate:F0} · 한 번 진 뒤 {by[2].Rate:F0} · 두 번 {by[3].Rate:F0} · 키운 몸 {by[4].Rate:F0}\n";
+                Assert.That(by[0].Rate, Is.LessThanOrEqualTo(30 + Slack), line);
+                Assert.That(by[1].Rate, Is.InRange(25 - Slack, 55 + Slack), line);
+                Assert.That(by[3].Rate, Is.GreaterThanOrEqualTo(60 - Slack), line);
+                Assert.That(by[4].Rate, Is.GreaterThanOrEqualTo(56 - Slack), line);
+            }
+            Assert.IsNotNull(gate, "메인 보스를 만나지 못했다.");
+            TestContext.WriteLine(line);
         }
 
         // ─────────────── 발견할 거리 ───────────────
@@ -242,7 +278,7 @@ namespace Jianghu.Tests
         public string Stuck { get; private set; }
         private int steps;
 
-        private static readonly Dictionary<string, string> Lasts = new Dictionary<string, string> { { "정파", "" }, { "사파", "사파2_끝" }, { "마교", "마교2_끝" }, { "제천성", "" } };
+        private static readonly Dictionary<string, string> Lasts = new Dictionary<string, string> { { "정파", "매화_매듭" }, { "사파", "사파2_끝" }, { "마교", "마교2_끝" }, { "제천성", "제천1_끝" } };
 
         public EarlyRoad(StoryLibrary library, string background, int seed, Stride stride)
         {
@@ -420,8 +456,17 @@ namespace Jianghu.Tests
             public void Add(Result other) { Won += other.Won; All += other.All; Left += other.Left; Beats += other.Beats; }
         }
 
-        public static Result Replay(StoryLibrary library, Encounter met, Order order, int rounds)
+        /// <param name="reads">이미 읽어 낸 수.</param>
+        /// <param name="grown">채비를 하고 온 몸 — 세 레벨 위, 쥔 무공마다 두 성 위.</param>
+        public static Result Replay(StoryLibrary library, Encounter met, Order order, int rounds, int reads = 0, bool grown = false)
         {
+            if (reads > 0 || grown)
+            {
+                JourneyState better = library.Restore(met.Save);
+                foreach (string n in met.FoeNames) better.SetMark("읽은수:" + n, reads);
+                if (grown) Grow(better);
+                met = new Encounter { Scene = met.Scene, FoeNames = met.FoeNames, Foes = met.Foes, Place = met.Place, Save = JourneySave.Write(better), Level = better.Level, Index = met.Index, Side = met.Side, Together = met.Together };
+            }
             if (order != Order.Read) return Rounds(library, met, s => Arrange(s, order), rounds, 1u);
             // 어떤 순서가 가장 나은지 먼저 가려내고, 다른 난수로 다시 잰다. 같은 판으로 고르고 재면 운까지 실력이 된다.
             int arts = Attacks(library.Restore(met.Save)).Count;
@@ -436,6 +481,15 @@ namespace Jianghu.Tests
                 if (score > top) { top = score; best = plan; }
             }
             return Rounds(library, met, best, rounds, 1u);
+        }
+
+        /// <summary>채비를 하고 온 몸. 만상비와 곁가지를 몇 판 돌면 닿는 만큼이다.</summary>
+        private static void Grow(JourneyState s)
+        {
+            int goal = s.Level + 3;
+            while (s.Level < goal) s.EarnExp(20);
+            foreach (LearnedArt art in s.Arts.Where(s.IsWorn).ToList())
+                for (int i = 0; i < 2 && !s.IsAtPeak(art); i++) { s.EarnLore(s.TrainCost(art)); if (s.CanTrain(art)) s.Train(art); }
         }
 
         private static List<LearnedArt> Attacks(JourneyState s) => s.Arts.Where(a => a.Art.Kind == ArtKind.Attack && s.CanWield(a.Art)).ToList();
@@ -456,7 +510,7 @@ namespace Jianghu.Tests
             if (arts.Count == 0) return;
             s.Equip(arts[basic]);
             FoeStance own = StanceRule.StrongAgainst(arts[basic].Art);
-            foreach (IGrouping<FoeStance, FoeStance> g in met.FoeNames.SelectMany(n => library.Foes[n].Stances).GroupBy(x => x).OrderByDescending(g => g.Count()))
+            foreach (IGrouping<FoeStance, FoeStance> g in met.FoeNames.SelectMany(n => library.Foes[n].TurnAt > 0 ? library.Foes[n].Stances.Concat(library.Foes[n].TurnStances) : library.Foes[n].Stances).GroupBy(x => x).OrderByDescending(g => g.Count()))
             {
                 if (g.Key == own || s.Tactics.Count >= JourneyState.MaxTactics) continue;
                 LearnedArt fit = arts.Where(a => a != arts[basic] && StanceRule.StrongAgainst(a.Art) == g.Key && !s.IsWorn(a)).OrderByDescending(a => a.Stage).FirstOrDefault();
@@ -477,7 +531,7 @@ namespace Jianghu.Tests
             foreach (string n in met.FoeNames)
             {
                 used[n] = used.TryGetValue(n, out int k) ? k + 1 : 1;
-                foes.Add(library.Foes[n].Create(met.FoeNames.Count(x => x == n) > 1 ? n + " " + "갑을병정무기"[used[n] - 1] : n, state.Level, 0, party.Count));
+                foes.Add(library.Foes[n].Create(met.FoeNames.Count(x => x == n) > 1 ? n + " " + "갑을병정무기"[used[n] - 1] : n, state.Level, 0, party.Count, library.ReadsOf(state, library.Foes[n])));
             }
             var sum = new Result();
             for (int i = 0; i < rounds; i++)

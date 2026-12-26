@@ -154,7 +154,8 @@ namespace Jianghu.Tests
         [Test]
         public void 천무개화는_봉인이_풀린_이야기_끝에_한_번만_나온다()
         {
-            StoryLibrary library = StoryContentTests.Load();
+            // 봉인을 푸는 이야기는 위지헌의 7장이다. 그 장을 쓰면 덧붙인 장면을 지운다.
+            StoryLibrary library = StoryContentTests.Read("=== 시험용 봉인 해제\n\n불이 붙었다.\n> 깃발 소교주\n");
             JourneyState state = HeroOf("마교", 0);
             Assert.IsNull(library.TakeFreed(state), "아직 봉인이 풀리지 않았다.");
 

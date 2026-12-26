@@ -141,7 +141,8 @@ namespace Jianghu.Unity.Game
             ready.Clear();
             foreach (LearnedArt art in Mine.Arts) if (Mine.IsWorn(art) && CrisisRule.FormOf(art.Art) is Morpheme form) ready.Add(form.Meaning);
             float tall = alone ? 300f : Mathf.Min(208f, 624f / foes.Count);
-            leftSheet.Want = 58f + foes.Count * tall;
+            leftSheet.Want = 58f + foes.Count * tall + (alone && foes[0].Turn != null ? 176f : 0f);
+            if (alone && foes[0].Turn != null) ShowTurn(foes[0], -58f - tall);
             BattleRow[] rows = together ? FormationRule.RowsOf(foes) : null;
             for (int i = 0; i < foes.Count; i++)
             {
@@ -175,6 +176,27 @@ namespace Jianghu.Unity.Game
                     if (alone) Stance(row, runs[s].stance, runs[s].times, x, -58f - s * step, 200f, true);
                     else Stance(row, runs[s].stance, runs[s].times, x + s * step, -46f, step, false, tall > 180f);
             }
+        }
+
+        /// <summary>보스의 둘째 국면. 한 번이라도 져 본 사람만 무엇이 오는지 안다.</summary>
+        private void ShowTurn(LiveFoe foe, float y)
+        {
+            bool known = foe.Read > 0;
+            Transform row = InkUi.Pin(InkUi.Group(left, "Turn"), 0f, 1f, 0, y, LeftWide, 166f, 0f, 1f);
+            InkUi.Pin(InkUi.Fill(row, "Rule", new Color(1f, 1f, 1f, 0.12f)).gameObject, 0f, 1f, 0, 0, LeftWide, 2f, 0f, 1f);
+            Text head = InkUi.Label(row, "Head", "둘째 국면   체력 " + foe.Turn.At + "%", 25, InkUi.Blood, TextAnchor.MiddleLeft, true);
+            InkUi.Pin(head.gameObject, 0f, 1f, 4, -10, 330, 36, 0f, 1f);
+            Text reads = InkUi.Label(row, "Reads", "읽은 수 " + foe.Read + "/" + FoeTemplate.MostReads, 23, known ? InkUi.Gold : InkUi.Faint, TextAnchor.MiddleRight, true);
+            InkUi.Pin(reads.gameObject, 1f, 1f, -6, -10, 220, 36, 1f, 1f);
+            if (!known)
+            {
+                Text blank = InkUi.Label(row, "Blank", "? ? ?   겪어야 아는 수", 23, InkUi.Faint, TextAnchor.MiddleLeft);
+                InkUi.Pin(blank.gameObject, 0f, 1f, 4, -62, LeftWide - 10f, 40, 0f, 1f);
+                return;
+            }
+            var seen = new List<FoeStance>();
+            foreach (FoeStance stance in foe.Turn.Stances) if (!seen.Contains(stance)) seen.Add(stance);
+            for (int i = 0; i < seen.Count; i++) Stance(row, seen[i], 1, 8f + i * 204f, -56f, 200f, false, false);
         }
 
         private static readonly string[] Times = { "", "", "두 번", "세 번", "네 번", "다섯 번", "여섯 번", "여러 번" };

@@ -15,7 +15,7 @@ namespace Jianghu.Tests.Journey
             var told = new HashSet<string>();
             foreach (string background in new[] { "정파", "사파", "마교", "제천성" })
             {
-                JourneyState state = Playthrough.Random(library, 7, 1.0, background).State;
+                JourneyState state = Playthrough.Random(library, 7, 1.0, background, Playthrough.Seasoned(background)).State;
                 foreach (Quest quest in library.Quests)
                 {
                     if (quest.Kind == "본줄기" || !quest.IsFor(state) || quest.StatusOf(state) != QuestStatus.Done) continue;

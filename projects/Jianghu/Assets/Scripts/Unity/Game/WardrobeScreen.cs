@@ -122,7 +122,7 @@ namespace Jianghu.Unity.Game
             foreach (RawImage dot in dots) { Dress(dot, sheet, owned); if (!owned) dot.color = Dusk; }
 
             UiFactory.Clear(title);
-            string name = owned ? Picked?.Name ?? "처음 옷" : Unknown;
+            string name = owned ? Picked?.Name ?? hero.FirstWear : Unknown;
             InkUi.Tiles(title, name, Mathf.Min(88f, 780f / name.Length));
             ShowWords(owned);
             ShowCards();
@@ -144,7 +144,7 @@ namespace Jianghu.Unity.Game
             UiFactory.Clear(about);
             if (owned)
             {
-                Text tale = InkUi.Label(about, "Tale", Picked == null ? "길을 떠나던 날의 옷." : Picked.About, 25, InkUi.Black, TextAnchor.MiddleLeft);
+                Text tale = InkUi.Label(about, "Tale", Picked == null ? hero.FirstWearAbout : Picked.About, 25, InkUi.Black, TextAnchor.MiddleLeft);
                 InkUi.Pin(tale.gameObject, 0f, 1f, 34, -10, Wide - 68f, 44, 0f, 1f);
                 tale.Fit(Wide - 68f, 18);
             }
@@ -222,7 +222,7 @@ namespace Jianghu.Unity.Game
                     RawImage bolt = InkUi.Icon(card.transform, Glyph.Sealed);
                     InkUi.Pin(bolt.gameObject, 0.5f, 0.5f, 0, 12, 56, 56);
                 }
-                Text name = InkUi.Label(card.transform, "Name", owned ? all[i]?.Name ?? "처음 옷" : Unknown, 20, on ? InkUi.Gold : owned ? InkUi.Paper : InkUi.Faint, TextAnchor.MiddleCenter, true);
+                Text name = InkUi.Label(card.transform, "Name", owned ? all[i]?.Name ?? hero.FirstWear : Unknown, 20, on ? InkUi.Gold : owned ? InkUi.Paper : InkUi.Faint, TextAnchor.MiddleCenter, true);
                 InkUi.Pin(name.gameObject, 0.5f, 0f, 0, 5, wide - 12f, 30, 0.5f, 0f);
                 name.Fit(wide - 14f);
                 if (on)

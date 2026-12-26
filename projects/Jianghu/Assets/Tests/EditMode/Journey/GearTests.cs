@@ -19,7 +19,7 @@ namespace Jianghu.Tests
         private static JourneyState Hero(uint seed = 7u) => Playthrough.Begin(Library, "정파", seed);
 
         /// <summary>둘째 장까지 걸어온 사람.</summary>
-        private static JourneyState Veteran() => Playthrough.Random(Library, 3, 0.6, "정파").State;
+        private static JourneyState Veteran() => Playthrough.Random(Library, 3, 0.6, "정파", Playthrough.Seasoned("정파")).State;
 
         private static List<FoeTemplate> Bosses() => Library.Foes.Values.Where(f => f.Treasures.Count > 0).ToList();
 

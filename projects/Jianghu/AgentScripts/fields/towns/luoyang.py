@@ -132,6 +132,9 @@ def wards(M, new):
     a.stand("taohouse", 23, 24, 5, solid=2.2); a.stand("tilehouse", 14.4, 24.4, 4.6, solid=2.2); a.stand("smalltile", 32.4, 25, 4.4, solid=2)
     a.stand("pavilion", 36, 21, 4.6, solid=1.6, foot=3); a.stand("pond", 9.6, 20, 2.6, solid=1.8); a.stand("steles", 16, 21.6, 1.8, solid=0.4); a.stand("plum_pink", 28.6, 25.6, 4.8, solid=0.6, foot=1); a.stand("stele", 29.4, 20.4, 2.2, solid=0.5)
     a.stand("tree_cherry", 5.4, 22.4, 4.6, solid=0.5, foot=0.8); a.stand("tree_cherry", 41, 21, 4.6, solid=0.5, foot=0.8); a.stand("tree_willow", 12.4, 21.6, 4.4, solid=0.5, foot=0.8)
+    # 담장 밖의 큰 무덤(ch61). 앞쪽 숲을 비워 무덤과 비석이 보이게 하고, 담장 문에서 돌길을 낸다
+    a.rect(19, 0, 41, 6, a.ground, w.tree); a.scatter("bg*", 12, a.ground, (19, 0, 41, 5)); a.path([(34, 12.6), (34, 5), (28.6, 4)], 1.8, "x"); a.blob(28.6, 3.8, 3.2, 1.5, "x")
+    a.stand("mound_big", 28.6, 7.8, 2.2, solid=1.6); a.put_down("stone_drum", 0.8, (25.4, 4.6), (31.8, 4.6)); a.put_down("jade_censer", 0.9, (26.9, 4.9, 0.6, 0.4)); a.stand("tree_grave", 23.4, 6.6, 4.4, solid=0.5, foot=0.8); a.stand("tree_grave", 38, 6.4, 4.2, solid=0.5, foot=0.8)
     a.row("stonewall", 2, 19, 10.8, 1.3, 0.4); a.row("stonewall", 28, 38, 10.4, 1.3, 0.4, skip=((33, 35),))
     a.put_down("lamp", 2.4, (20.4, 16.2, 0.5, 0.4), (25.8, 16.2, 0.5, 0.4), (38.6, 15.8, 0.5, 0.4), (7, 15.8, 0.5, 0.4)); a.put_down("plum_pot", 0.9, (20.6, 23.6), (25.4, 23.6), (12.4, 24), (30.4, 24.4)); a.put_down("stone_drum", 0.7, (21.2, 17.8), (24.8, 17.8)); a.put_down("goban", 0.9, (18.4, 19.6, 0.9, 0.5)); a.put_down("jars", 1.2, (17.4, 24, 1.2, 0.5)); a.put_down("broom", 1.2, (26.6, 23.8)); a.put_down("scroll_table", 0.9, (27.2, 21.6, 1.4, 0.5))
     a.fringe("A", GRASS, 0.3); a.fringe("x", GRASS, 0.34)

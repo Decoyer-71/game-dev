@@ -56,6 +56,10 @@ namespace Jianghu.Core.Journey
         /// <summary>자라는 결과 타고난 특성.</summary>
         public Growth Growth { get; private set; }
 
+        /// <summary>길을 떠날 때 입고 있던 옷의 이름과 풀이. 얻는 차림이 아니라 늘 지닌 것이다.</summary>
+        public string FirstWear { get; private set; }
+        public string FirstWearAbout { get; private set; }
+
         /// <summary>여정에서 얻는 차림들. 뒤로 갈수록 나중에 얻는다.</summary>
         public IReadOnlyList<Outfit> Outfits { get; private set; }
 
@@ -64,6 +68,9 @@ namespace Jianghu.Core.Journey
             foreach (Outfit each in Outfits) if (each.Name == name) return each;
             return null;
         }
+
+        /// <summary>지금 입은 옷의 이름.</summary>
+        public string WearNameIn(JourneyState state) => WornBy(state)?.Name ?? FirstWear;
 
         /// <summary>인물 화면의 단전 그림이 본다.</summary>
         public bool Woman { get; private set; }
@@ -103,11 +110,16 @@ namespace Jianghu.Core.Journey
             return keys;
         }
 
-        internal static Protagonist Read(TextBlock b) => new Protagonist
+        internal static Protagonist Read(TextBlock b)
         {
-            keys = KeysOf(b), LockWords = b.Get("잠금말"), WearyWords = b.Get("지친말"),
-            Name = b.Name, Background = b.Get("배경"), Alignment = ParseBackground(b.Get("배경")), Look = b.Get("모습"), Woman = b.Get("성별") == "여", PlaceName = b.Get("시작"),
-            Title = b.Get("소개"), Nature = b.Get("성향"), About = string.Join("\n", b.Body), Growth = Growth.Read(b), Schools = b.GetList("소속"), Outfits = Outfit.ReadAll(b),
-        };
+            string[] first = b.Get("처음옷").Split('/');
+            return new Protagonist
+            {
+                FirstWear = first[0].Trim(), FirstWearAbout = first.Length > 1 ? first[1].Trim() : "",
+                keys = KeysOf(b), LockWords = b.Get("잠금말"), WearyWords = b.Get("지친말"),
+                Name = b.Name, Background = b.Get("배경"), Alignment = ParseBackground(b.Get("배경")), Look = b.Get("모습"), Woman = b.Get("성별") == "여", PlaceName = b.Get("시작"),
+                Title = b.Get("소개"), Nature = b.Get("성향"), About = string.Join("\n", b.Body), Growth = Growth.Read(b), Schools = b.GetList("소속"), Outfits = Outfit.ReadAll(b),
+            };
+        }
     }
 }

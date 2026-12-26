@@ -173,7 +173,7 @@ namespace Jianghu.Tests
         {
             StoryLibrary library = StoryContentTests.Load();
             Companion mate = library.CompanionOf("원정"), away = library.CompanionOf("하연");
-            JourneyState state = Playthrough.Random(library, 3, 0.6, "정파").State;          // 끝까지 걸어 이길 만큼 자란 사람
+            JourneyState state = Playthrough.Random(library, 3, 0.6, "정파", Playthrough.Seasoned("정파")).State;          // 끝까지 걸어 이길 만큼 자란 사람
             foreach (Companion each in library.Companions) if (each.IsWith(state)) each.SetWith(state, false);
             mate.SetWith(state, true);
             state.SetMark(Bond.MarkOf(mate.Name), 5);
@@ -258,7 +258,7 @@ namespace Jianghu.Tests
         public void 끝까지_맺어도_싸움이_저절로_이기지는_않는다([Values("정파", "제천성")] string background)
         {
             StoryLibrary library = StoryContentTests.Load();
-            Playthrough[] runs = Playthrough.Many(library, 60, 0.6, background);
+            Playthrough[] runs = Playthrough.Many(library, 60, 0.6, background, Playthrough.Seasoned(background));
             var won = new int[4];          // 지기 · 한마음의 벗 · 한마음의 의형제 둘 · 한마음의 정인과 벗
             string[] mates = { "한 사공", "원정" };
             for (int deep = 0; deep < won.Length; deep++)

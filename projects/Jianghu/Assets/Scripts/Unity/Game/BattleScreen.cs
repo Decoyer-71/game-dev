@@ -127,6 +127,7 @@ namespace Jianghu.Unity.Game
                 Vector2 spot = spots[i % spots.Length] + new Vector2(0.9f, 0f) * (i / spots.Length);
                 var side = new Side { Name = battle.FoeAt(i).Name, Actor = stage.Enter(foeLooks[i], spot.x + FormationBanner.FoeStep(battle, i), false, spot.y), MaxHealth = battle.FoeAt(i).Stats.MaxHealth, Weapon = WeaponOf(battle.FoeAt(i)) };
                 (side.Tag, side.Health) = FoeTag.Build(Root, app, side.Actor, battle.FoeAt(i).Name, i);
+                ReadTag(side)?.Notch(battle.TurnAt(i));
                 sides[side.Name] = side;
             }
 
@@ -141,6 +142,8 @@ namespace Jianghu.Unity.Game
             Sync(true);
             Withdraw(present, here);
         }
+
+        private static FoeTag ReadTag(Side side) => side.Tag == null ? null : side.Tag.GetComponent<FoeTag>();
 
         private static MartialArt WeaponOf(Combatant who) => who.Loadout.SlotOf(ArtKind.Attack)?.Art;
 
@@ -279,6 +282,32 @@ namespace Jianghu.Unity.Game
             yield return Linger(group, told ? 7f : 1.7f);
         }
 
+        private bool TurnNamed(CombatLogEntry entry)
+        {
+            for (int i = 0; i < battle.FoeCount; i++) if (battle.FoeAt(i).Name == entry.ActorName && battle.TurnName(i) == entry.ArtName) return true;
+            return false;
+        }
+
+        /// <summary>보스가 둘째 국면으로 넘어간다. 소리가 가라앉고, 가까이 잡은 몸에서 기운이 터지며 국면의 이름이 찍힌다.</summary>
+        private IEnumerator TurnOver(Side boss, string name)
+        {
+            App.StartCoroutine(App.Stage.Mute(0.7f, 0.25f));
+            App.Stage.Aim(StageShot.CloseOn(boss.Actor.Home.x), 0.5f);
+            boss.Actor.Play(DotMotion.Guard, 1.2f);
+            yield return Beat(0.55f);
+            Sound.Play("finisher", 0.9f, 0.62f, 0f);
+            App.Stage.Shake(0.16f);
+            App.Stage.Punch(3f);
+            boss.Actor.Flash(InkUi.Blood, 1f);
+            DotSpell.Cast("finisher_qi", boss.Actor.Chest, 5.2f, false, new Color(1.5f, 0.35f, 0.25f), 1.6f);
+            Impact.Flood(boss.Actor.Home + new Vector3(0f, 0.7f, -0.7f), InkUi.Blood, 110f, 14f, 0.8f);
+            yield return Banner(name, InkUi.Blood, 1.7f, "둘째 국면 · 자세 변화 · 곧 살초");
+            App.StartCoroutine(App.Stage.Mute(0f, 0.4f));
+            App.Stage.Aim(StageShot.Battle, 0.6f);
+            ReadTag(boss)?.Notch(0);
+            yield return Beat(0.3f);
+        }
+
         /// <summary>졌다. 색이 빠지고 소리가 가라앉은 뒤에야 글자가 번져 나온다.</summary>
         private IEnumerator Ruin()
         {
@@ -414,6 +443,7 @@ namespace Jianghu.Unity.Game
                 switch (entry.Kind)
                 {
                     case CombatLogKind.StatusTick:
+                        if (TurnNamed(entry)) { yield return TurnOver(actor, entry.ArtName); break; }
                         ShowTick(actor, entry);
                         yield return Wait(0.35f);
                         break;

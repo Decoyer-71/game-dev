@@ -478,6 +478,19 @@ namespace Jianghu.Unity.Game
             return (go, gauge);
         }
 
+        private GameObject notch;
+
+        /// <summary>둘째 국면으로 넘어가는 자리를 체력 줄에 새긴다. 0 이면 지운다.</summary>
+        public void Notch(int percent)
+        {
+            if (notch != null) Destroy(notch);
+            if (percent <= 0) return;
+            Image mark = InkUi.Fill(transform, "Notch", InkUi.Gold);
+            mark.raycastTarget = false;
+            InkUi.Pin(mark.gameObject, 0.5f, 0f, -75f + 150f * percent / 100f, -4, 4, 24, 0.5f, 0f);
+            notch = mark.gameObject;
+        }
+
         /// <summary>지금의 자세. 바뀌는 순간 한 번 커졌다 돌아온다.</summary>
         public void Show(FoeStance now)
         {

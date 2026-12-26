@@ -70,6 +70,18 @@ namespace Jianghu.Core.Journey
             return winScenes[boss];
         }
 
+        /// <summary>그 보스에게 져 보고 읽어 낸 수(0~<see cref="FoeTemplate.MostReads"/>).</summary>
+        public int ReadsOf(JourneyState state, FoeTemplate foe) => foe.TurnAt == 0 ? 0 : Math.Min(FoeTemplate.MostReads, state.MarkOf("읽은수:" + foe.TrueName));
+
+        /// <summary>수를 하나 더 읽는다. 읽을 것이 없는 상대면 0.</summary>
+        internal int Fathom(JourneyState state, FoeTemplate foe)
+        {
+            if (foe.TurnAt == 0) return 0;
+            int read = Math.Min(FoeTemplate.MostReads, ReadsOf(state, foe) + 1);
+            state.SetMark("읽은수:" + foe.TrueName, read);
+            return read;
+        }
+
         /// <summary>만상비 앞에 서는 장면.</summary>
         public StoryScene Echo => SceneOf(EchoScene);
 

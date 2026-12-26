@@ -24,8 +24,15 @@ namespace Jianghu.Core.Combat
         /// <summary>옛 영웅의 일화에서 온 버릇. 보통 적은 없다.</summary>
         public FoeFeat Feat { get; }
 
+        /// <summary>체력이 어느 만큼 줄면 넘어가는 둘째 국면. 장의 끝을 막아선 보스만 가진다. 없으면 null.</summary>
+        public FoeTurn Turn { get; }
+
+        /// <summary>이 사람에게 져 보고 읽어 낸 수의 개수. 한 번이라도 졌으면 둘째 국면을 미리 안다.</summary>
+        public int Read { get; }
+
         public LiveFoe(Combatant fighter, BattleRow row = BattleRow.Front, int crisisEvery = 0,
-            IReadOnlyList<LearnedArt> crisisArts = null, IReadOnlyList<FoeStance> stances = null, FoeFeat feat = FoeFeat.None)
+            IReadOnlyList<LearnedArt> crisisArts = null, IReadOnlyList<FoeStance> stances = null, FoeFeat feat = FoeFeat.None,
+            FoeTurn turn = null, int read = 0)
         {
             Fighter = fighter ?? throw new ArgumentNullException(nameof(fighter));
             if (crisisEvery < 0) throw new ArgumentOutOfRangeException(nameof(crisisEvery));
@@ -34,6 +41,38 @@ namespace Jianghu.Core.Combat
             CrisisArts = crisisArts ?? new LearnedArt[0];
             Stances = stances ?? new FoeStance[0];
             Feat = feat;
+            Turn = turn;
+            Read = read;
+        }
+    }
+
+    /// <summary>
+    /// 보스의 둘째 국면. 체력이 <see cref="At"/>% 로 줄면 걸린 것을 떨치고 다른 사람처럼 싸운다.
+    /// 한 방이 아무리 커도 이 문턱을 건너뛰지 못한다 — 누구나 두 국면을 다 겪고 이긴다.
+    /// </summary>
+    public sealed class FoeTurn
+    {
+        /// <summary>남은 체력(%).</summary>
+        public int At { get; }
+
+        /// <summary>국면의 이름. 넘어가는 순간 큰 글씨로 뜬다.</summary>
+        public string Name { get; }
+
+        /// <summary>그때부터의 몸. 이름과 체력은 앞 국면과 같다.</summary>
+        public Combatant Fighter { get; }
+        public int CrisisEvery { get; }
+        public IReadOnlyList<LearnedArt> CrisisArts { get; }
+        public IReadOnlyList<FoeStance> Stances { get; }
+
+        public FoeTurn(int at, string name, Combatant fighter, int crisisEvery, IReadOnlyList<LearnedArt> crisisArts, IReadOnlyList<FoeStance> stances)
+        {
+            if (at < 1 || at > 99) throw new ArgumentOutOfRangeException(nameof(at));
+            At = at;
+            Name = name;
+            Fighter = fighter ?? throw new ArgumentNullException(nameof(fighter));
+            CrisisEvery = crisisEvery;
+            CrisisArts = crisisArts;
+            Stances = stances;
         }
     }
 
@@ -229,6 +268,7 @@ namespace Jianghu.Core.Combat
                     this.foes[i].Team = TeamSideB;
                     this.foes[i].Row = foes[i].Row;
                     if (foes[i].Stances.Count > 0) this.foes[i].Stance = foes[i].Stances[0];
+                    if (foes[i].Turn != null) this.foes[i].Floor = Math.Max(1, foes[i].Fighter.Stats.MaxHealth * foes[i].Turn.At / 100);
                     if (foes[i].Feat == FoeFeat.FirstClash) turnsSinceCrisis[i] = foes[i].CrisisEvery;          // 첫 차례가 곧 살초다
                 }
                 TakeFormation(foes);
@@ -456,7 +496,7 @@ namespace Jianghu.Core.Combat
             private void ShiftStance(Fighter foe)
             {
                 int i = Array.IndexOf(foes, foe);
-                IReadOnlyList<FoeStance> stances = foeInfo[i].Stances;
+                IReadOnlyList<FoeStance> stances = StancesOf(i);
                 if (stances.Count > 0) foe.Stance = stances[++stanceStep[i] % stances.Count];
             }
 
@@ -517,7 +557,7 @@ namespace Jianghu.Core.Combat
             private bool IsCrisisDue(Fighter foe)
             {
                 int i = Array.IndexOf(foes, foe);
-                int every = foeInfo[i].CrisisEvery;
+                int every = Turned(i) ? foeInfo[i].Turn.CrisisEvery : foeInfo[i].CrisisEvery;
                 return every > 0 && foe.ParalyzeTurns <= 0 && turnsSinceCrisis[i] >= every - 1;
             }
 
@@ -536,7 +576,8 @@ namespace Jianghu.Core.Combat
 
             private LearnedArt PickCrisisArt(Fighter foe)
             {
-                IReadOnlyList<LearnedArt> arts = foeInfo[Array.IndexOf(foes, foe)].CrisisArts;
+                int i = Array.IndexOf(foes, foe);
+                IReadOnlyList<LearnedArt> arts = Turned(i) ? foeInfo[i].Turn.CrisisArts : foeInfo[i].CrisisArts;
                 if (arts.Count > 0) return arts[rng.Range(0, arts.Count)];
                 return foe.Def.Loadout.Attack ?? BasicStrike;
             }
@@ -799,7 +840,7 @@ namespace Jianghu.Core.Combat
                 if (to.Ward > 0 && damage > 0) note += " " + WardNote;
                 damage = to.Soak(damage);
                 int before = to.Health;
-                to.Health = Math.Max(0, to.Health - damage);
+                to.Health = Math.Max(to.Floor, to.Health - damage);
                 if (Guarded(from, to, before, damage))
                 {
                     log.Add(CombatLogEntry.Action(Round, from.Def.Name, to.Def.Name, art.Art.Name, 1, 0, 0, 0, to.Health, FormationRule.Tag(FormationRule.NameOf(TieRule.Guard))));
@@ -832,8 +873,41 @@ namespace Jianghu.Core.Combat
                 Momentum = Clamp(Momentum + (amount * percent + 5000) / 10000, 0, MaxMomentum);
             }
 
+            // ─────────────── 둘째 국면 ───────────────
+
+            /// <summary>그 적이 둘째 국면에 들어섰는가.</summary>
+            public bool Turned(int index) => foeInfo[index].Turn != null && foes[index].Floor == 0;
+
+            /// <summary>둘째 국면이 남은 적의 문턱(%). 없거나 이미 넘었으면 0.</summary>
+            public int TurnAt(int index) => foes[index].Floor > 0 ? foeInfo[index].Turn.At : 0;
+
+            public string TurnName(int index) => foeInfo[index].Turn?.Name;
+
+            private IReadOnlyList<FoeStance> StancesOf(int index) => Turned(index) ? foeInfo[index].Turn.Stances : foeInfo[index].Stances;
+
+            /// <summary>문턱에 닿은 보스가 걸린 것을 떨치고 일어선다. 다음 차례가 곧 살초다.</summary>
+            private void TurnOver(List<CombatLogEntry> log)
+            {
+                for (int i = 0; i < foes.Length; i++)
+                {
+                    Fighter foe = foes[i];
+                    if (foe.Floor == 0 || foe.Health > foe.Floor) continue;
+                    FoeTurn turn = foeInfo[i].Turn;
+                    foe.Floor = 0;
+                    foe.Def = turn.Fighter;
+                    foe.Statuses.Clear();
+                    foe.ParalyzeTurns = 0;
+                    foe.Qi = foe.Def.EffectiveMaxQi;
+                    stanceStep[i] = 0;
+                    if (turn.Stances.Count > 0) foe.Stance = turn.Stances[0];
+                    turnsSinceCrisis[i] = turn.CrisisEvery;
+                    log.Add(CombatLogEntry.StatusTick(Round, foe.Def.Name, turn.Name, 0, 0, foe.Health));
+                }
+            }
+
             private void Settle(List<CombatLogEntry> log)
             {
+                TurnOver(log);
                 Requite(log);
                 if (!hero.IsDown) Pursue(log);
                 int rises = Worn(ArtKind.Internal)?.RisesAt ?? 0;

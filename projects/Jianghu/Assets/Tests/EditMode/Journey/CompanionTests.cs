@@ -620,7 +620,7 @@ namespace Jianghu.Tests.Journey
             for (int skip = 0; skip < names.Length; skip++)
             {
                 int won = 0, all = 0, levels = 0;
-                Playthrough[] runs = Playthrough.Many(library, 60, 0.6, background);
+                Playthrough[] runs = Playthrough.Many(library, 60, 0.6, background, Playthrough.Seasoned(background));
                 for (int seed = 1; seed <= 60; seed++)
                 {
                     JourneyState state = runs[seed - 1].State;

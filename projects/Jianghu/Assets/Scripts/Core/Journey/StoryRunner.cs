@@ -153,7 +153,7 @@ namespace Jianghu.Core.Journey
                 if (battle != null || Beat != StoryBeat.Battle) return battle;
                 List<Companion> party = Fellows;
                 if (swelling && party.Count > 0)
-                    for (int i = 0; i < foes.Count; i++) foes[i] = foeTemplates[i].Create(foes[i].Fighter.Name, State.Level, depth, party.Count);
+                    for (int i = 0; i < foes.Count; i++) foes[i] = foeTemplates[i].Create(foes[i].Fighter.Name, State.Level, depth, party.Count, foes[i].Read);
                 battle = new CombatResolver.LiveBattle(State.ToCombatant(), foes, new XorShiftRandom(State.NextBattleSeed()), State.SpendFreshness(), State.ToMoves(),
                     party.Count > 0 ? party.ConvertAll(c => c.ToAlly(State)) : null, State.Vigor, State.HeldWeapon?.Origin.IsLong == true);
                 if (Surprise != Surprise.None) battle.Catch(Surprise);
@@ -335,14 +335,27 @@ namespace Jianghu.Core.Journey
             {
                 State.SufferSpar();
                 Notify("비무에서 졌다. 내상 " + JourneyState.SparInjury + "%");
+                Fathom();
             }
             else
             {
                 State.SufferDefeat();
                 Notify("쓰러졌다. " + JourneyState.DefeatDays + "일이 지나고, 내상이 남았다.");
+                Fathom();
             }
             Enter(library.SceneOf(won ? winScene : loseScene));
             Advance();
+        }
+
+        /// <summary>두 국면을 가진 보스에게 졌으면 그 수를 하나 읽는다.</summary>
+        private void Fathom()
+        {
+            if (echo != null) return;
+            foreach (FoeTemplate foe in foeTemplates)
+            {
+                int read = library.Fathom(State, foe);
+                if (read > 0) Notify("읽은 수 " + read + "/" + FoeTemplate.MostReads + "   " + foe.Name + " 체력 -" + read * FoeTemplate.ReadHealth + "% · 공격 -" + read * FoeTemplate.ReadAttack);
+            }
         }
 
         /// <summary>낚싯대를 거뒀다. 낚았으면 물건이 손에 들어온다.</summary>
@@ -591,7 +604,7 @@ namespace Jianghu.Core.Journey
             {
                 FoeTemplate template = library.Foes[name];
                 used[name] = used.TryGetValue(name, out int n) ? n + 1 : 1;
-                foes.Add(template.Create(total[name] > 1 ? name + " " + "갑을병정무기"[used[name] - 1] : name, State.Level, depth));
+                foes.Add(template.Create(total[name] > 1 ? name + " " + "갑을병정무기"[used[name] - 1] : name, State.Level, depth, 0, echo != null ? 0 : library.ReadsOf(State, template)));
                 foeLooks.Add(template.Look);
                 foeTemplates.Add(template);
             }

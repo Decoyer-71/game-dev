@@ -48,13 +48,15 @@ namespace Jianghu.Tests
             }
         }
 
-        private static StoryLibrary Read()
+        /// <param name="more">아직 쓰지 않은 장의 규칙을 시험할 때 덧붙이는 장면.</param>
+        internal static StoryLibrary Read(params string[] more)
         {
             string folder = Folder();
             var scenes = new List<string>();
             string[] files = Directory.GetFiles(folder, "ch*.txt");
             Array.Sort(files, StringComparer.Ordinal);
             foreach (string file in files) scenes.Add(File.ReadAllText(file));
+            scenes.AddRange(more);
             return StoryLibrary.Load(name => File.Exists(Path.Combine(folder, name + ".txt")) ? File.ReadAllText(Path.Combine(folder, name + ".txt")) : "", scenes);
         }
 
@@ -184,10 +186,13 @@ namespace Jianghu.Tests
             Assert.GreaterOrEqual(endings.Count, 3, "나온 매듭: " + string.Join(", ", endings));
         }
 
-        /// <summary>1장의 어떤 매듭에서든 2장이 이어지고, 2장의 세 매듭이 모두 나온다.</summary>
-        [TestCase("사파", "사파2_끝")]
-        [TestCase("마교", "마교2_끝")]
-        public void 첫_장을_어떻게_맺었든_둘째_장의_매듭에_닿는다(string background, string last)
+        /// <summary>앞 장을 어떻게 맺었든 다음 장이 이어지고, 지금 쓰인 마지막 장의 매듭이 고루 나온다. 강운의 여섯째 「북망의 새 주인」은 삼백 번에 네 번뿐이라 다섯이면 된다.</summary>
+        [TestCase("정파", "매화_매듭", 5)]
+        [TestCase("사파", "사파2_끝", 3)]
+        [TestCase("마교", "마교2_끝", 3)]
+        [TestCase("마교", "5장_끝", 3)]
+        [TestCase("제천성", "제천1_끝", 3)]
+        public void 앞_장을_어떻게_맺었든_쓰인_데까지_닿는다(string background, string last, int kinds)
         {
             StoryLibrary library = Load();
             var endings = new HashSet<string>();
@@ -205,7 +210,7 @@ namespace Jianghu.Tests
                 }
             }
             foreach (var each in fights) TestContext.WriteLine(each.Key + " — " + each.Value.won + "/" + each.Value.all + " 이김, 이겼을 때 남은 체력 " + each.Value.left / Math.Max(1, each.Value.won) + "%");
-            Assert.AreEqual(3, endings.Count, "나온 매듭: " + string.Join(", ", endings));
+            Assert.GreaterOrEqual(endings.Count, kinds, "나온 매듭: " + string.Join(", ", endings));
         }
     }
 
@@ -235,6 +240,12 @@ namespace Jianghu.Tests
             Parallel.For(0, count, Hands, i => runs[i] = Random(library, i + 1, skill, background, last));
             return runs;
         }
+
+        /// <summary>
+        /// 웬만큼 걸은 사람이 필요한 시험이 멈추는 곳. 한 사람의 이야기를 여덟 장으로 나눈 뒤로 처음 만나는 매듭은 너무 이르다(2026-12-27).
+        /// 나누기 전의 첫 매듭과 레벨이 비슷한 자리다(레벨 16~30).
+        /// </summary>
+        public static string Seasoned(string background) => background == "정파" ? "3장_끝" : background == "사파" ? "사파1_끝" : background == "마교" ? "마교1_끝" : "제천1_끝";
 
         public static Playthrough For(JourneyState state) => new Playthrough { State = state };
 

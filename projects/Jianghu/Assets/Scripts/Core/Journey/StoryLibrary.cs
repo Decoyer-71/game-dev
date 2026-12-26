@@ -208,6 +208,22 @@ namespace Jianghu.Core.Journey
         internal IReadOnlyList<(MartialArt art, int stage)> Arts;
         internal IReadOnlyList<(MartialArt art, int stage)> CrisisArts;
 
+        /// <summary>둘째 국면의 문턱(체력 %)과 이름(<c>국면: 50 / 이름</c>). 0 이면 국면이 하나다. 장의 끝을 막아선 보스가 가진다.</summary>
+        public int TurnAt { get; internal set; }
+        public string TurnName { get; internal set; }
+        public IReadOnlyList<FoeStance> TurnStances { get; internal set; }
+        internal int TurnAttack, TurnCrisisEvery;
+        internal IReadOnlyList<(MartialArt art, int stage)> TurnArts, TurnCrisisArts;
+
+        /// <summary>
+        /// 져 본 사람은 수를 읽는다. 질 때마다 다음 판의 이 사람이 그만큼 덜 버티고 덜 아프다. 세 번까지 쌓인다.
+        /// 준비 없이 와도 몇 번 부딪치면 넘을 수 있고, 준비하고 오면 한 번에 넘는다.
+        /// </summary>
+        public const int MostReads = 3, ReadHealth = 6, ReadAttack = 1;
+
+        private static CharacterStats Fathomed(CharacterStats body, int read) =>
+            read == 0 ? body : new CharacterStats(body.MaxHealth * (100 - read * ReadHealth) / 100, body.MaxQi, Math.Max(0, body.Attack - read * ReadAttack), body.Defense, body.Agility);
+
         /// <summary>이 사람만 내놓는 장비. 있으면 만상비에서 다시 겨룰 수 있는 이름난 자다.</summary>
         public IReadOnlyList<Treasure> Treasures { get; internal set; }
 
@@ -241,19 +257,32 @@ namespace Jianghu.Core.Journey
 
         /// <param name="shownName">같은 적이 여럿일 때 구분하는 이름. 전투 기록이 이름으로 사람을 가른다.</param>
         /// <param name="helpers">맞은편에 나를 거들러 나온 동료의 수.</param>
-        public LiveFoe Create(string shownName, int level = 0, int depth = 0, int helpers = 0)
+        public LiveFoe Create(string shownName, int level = 0, int depth = 0, int helpers = 0, int read = 0)
+        {
+            if (TurnAt == 0) read = 0;
+            CharacterStats body = Fathomed(Crowded(Deeper(Grown(level), depth), helpers), read);
+            FoeTurn turn = TurnAt == 0 ? null : new FoeTurn(TurnAt, TurnName,
+                Bodied(shownName, new CharacterStats(body.MaxHealth, body.MaxQi, body.Attack + TurnAttack, body.Defense, body.Agility), TurnArts), TurnCrisisEvery, All(TurnCrisisArts), TurnStances);
+            return new LiveFoe(Bodied(shownName, body, Arts), Row, CrisisEvery, All(CrisisArts), Stances, Feat, turn, read);
+        }
+
+        private static LearnedArt[] All(IReadOnlyList<(MartialArt art, int stage)> arts)
+        {
+            var learned = new LearnedArt[arts.Count];
+            for (int i = 0; i < learned.Length; i++) learned[i] = Learned(arts[i]);
+            return learned;
+        }
+
+        private static Combatant Bodied(string name, CharacterStats body, IReadOnlyList<(MartialArt art, int stage)> arts)
         {
             var masteries = new List<DisciplineMastery>();
-            var worn = new LearnedArt[Arts.Count];
+            LearnedArt[] worn = All(arts);
             for (int i = 0; i < worn.Length; i++)
             {
-                worn[i] = Learned(Arts[i]);
                 Discipline d = worn[i].Art.Discipline;
                 if (!d.IsSupport()) masteries.Add(new DisciplineMastery(d, worn[i].TrainingSessions));
             }
-            var crisis = new LearnedArt[CrisisArts.Count];
-            for (int i = 0; i < crisis.Length; i++) crisis[i] = Learned(CrisisArts[i]);
-            return new LiveFoe(new Combatant(shownName, Crowded(Deeper(Grown(level), depth), helpers), new Loadout(worn), masteries), Row, CrisisEvery, crisis, Stances, Feat);
+            return new Combatant(name, body, new Loadout(worn), masteries);
         }
 
         internal static LearnedArt Learned((MartialArt art, int stage) entry)
@@ -598,6 +627,7 @@ namespace Jianghu.Core.Journey
 
         private FoeTemplate ReadFoe(TextBlock b)
         {
+            string[] turn = b.Get("국면").Split('/');
             return new FoeTemplate
             {
                 Name = b.Name,
@@ -611,16 +641,23 @@ namespace Jianghu.Core.Journey
                 Exp = b.GetInt("경험", b.GetInt("체력", 260) / 20 + b.GetInt("심득", 1) * 4),
                 Arts = ReadArts(b, "무공"),
                 CrisisArts = ReadArts(b, "살초"),
-                Stances = ReadStances(b),
+                Stances = ReadStances(b, "자세"),
+                TurnAt = turn.Length > 1 ? int.Parse(turn[0].Trim()) : 0,
+                TurnName = turn.Length > 1 ? turn[1].Trim() : "",
+                TurnAttack = b.GetInt("국면공격", 0),
+                TurnCrisisEvery = b.GetInt("국면간격", b.GetInt("살초간격", 0)),
+                TurnArts = ReadArts(b, b.Get("국면무공").Length > 0 ? "국면무공" : "무공"),
+                TurnCrisisArts = ReadArts(b, b.Get("국면살초").Length > 0 ? "국면살초" : "살초"),
+                TurnStances = ReadStances(b, b.Get("국면자세").Length > 0 ? "국면자세" : "자세"),
                 Treasures = ReadTreasures(b), TrueName = b.Get("본모습", b.Name),
             };
         }
 
         /// <summary>"막기, 막기, 몰아치기" — 차례마다 하나씩, 끝나면 처음부터.</summary>
-        private static List<FoeStance> ReadStances(TextBlock b)
+        private static List<FoeStance> ReadStances(TextBlock b, string key)
         {
             var stances = new List<FoeStance>();
-            foreach (string name in b.GetList("자세"))
+            foreach (string name in b.GetList(key))
             {
                 FoeStance stance = StanceRule.Parse(name);
                 if (stance == FoeStance.None) throw new FormatException(b.Name + ": 없는 자세다 — " + name);

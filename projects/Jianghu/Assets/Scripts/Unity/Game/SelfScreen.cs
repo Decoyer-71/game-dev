@@ -163,7 +163,7 @@ namespace Jianghu.Unity.Game
             InkUi.Pin(dot.gameObject, 0f, 0f, 66, -6, DotSheet.CellWidth * 5f / 3f, DotSheet.CellHeight * 5f / 3f, 0.5f, 0f);
             Text what = InkUi.Label(face, "What", "차림 바꾸기", 29, InkUi.Paper, TextAnchor.MiddleLeft, true);
             InkUi.Pin(what.gameObject, 0f, 0.5f, 118, 15, 200, 38, 0f, 0.5f);
-            Text worn = InkUi.Label(face, "Worn", hero.WornBy(App.State)?.Name ?? "처음 옷", 20, InkUi.Gold, TextAnchor.MiddleLeft, true);
+            Text worn = InkUi.Label(face, "Worn", hero.WearNameIn(App.State), 20, InkUi.Gold, TextAnchor.MiddleLeft, true);
             InkUi.Pin(worn.gameObject, 0f, 0.5f, 118, -19, 200, 28, 0f, 0.5f);
             Text count = InkUi.Label(face, "Count", owned + " / " + (hero.Outfits.Count + 1), 26, InkUi.Paper, TextAnchor.MiddleRight, true);
             InkUi.Pin(count.gameObject, 1f, 0.5f, -30, 0, 90, 40, 1f, 0.5f);

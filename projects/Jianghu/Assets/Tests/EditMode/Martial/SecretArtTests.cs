@@ -227,7 +227,7 @@ namespace Jianghu.Tests.Martial
             int head = trial.IndexOf(' '), tail = trial.LastIndexOf(' ');
             string background = trial.Substring(0, head), scene = trial.Substring(head + 1, tail - head - 1), secret = trial.Substring(tail + 1);
             int won = 0, all = 0, levels = 0;
-            Playthrough[] runs = Playthrough.Many(library, 40, 0.6, background);
+            Playthrough[] runs = Playthrough.Many(library, 40, 0.6, background, Playthrough.Seasoned(background));
             for (int seed = 1; seed <= 40; seed++)
             {
                 JourneyState state = runs[seed - 1].State;

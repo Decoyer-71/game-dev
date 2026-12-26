@@ -44,8 +44,7 @@ namespace Jianghu.Core.Combat
                 {
                     case StatusEffectKind.Bleed:
                         // 지속제. 매 턴 고정 피해, 방어 무시.
-                        f.Health -= s.Potency;
-                        if (f.Health < 0) f.Health = 0;
+                        f.Health = Math.Max(f.Floor, f.Health - s.Potency);
                         log.Add(CombatLogEntry.StatusTick(turn, f.Def.Name, "출혈", s.Potency, 0, f.Health));
                         expired = --s.RemainingTurns <= 0;
                         break;
@@ -54,8 +53,7 @@ namespace Jianghu.Core.Combat
                     {
                         // 스택제. 쌓일수록 아프고, 매 턴 한 겹씩 빠진다.
                         int dmg = s.Potency * s.Stacks;
-                        f.Health -= dmg;
-                        if (f.Health < 0) f.Health = 0;
+                        f.Health = Math.Max(f.Floor, f.Health - dmg);
                         log.Add(CombatLogEntry.StatusTick(turn, f.Def.Name, "중독 " + s.Stacks + "중첩", dmg, 0, f.Health));
                         expired = --s.Stacks <= 0;
                         break;
@@ -78,8 +76,7 @@ namespace Jianghu.Core.Combat
                         //   이름은 같지만 의미가 다르다. 다시 걸려도 이 값은 리셋되지 않는다.
                         if (s.Stacks < MaxBurnEscalation) s.Stacks++;
                         int burn = s.Potency * s.Stacks;
-                        f.Health -= burn;
-                        if (f.Health < 0) f.Health = 0;
+                        f.Health = Math.Max(f.Floor, f.Health - burn);
                         log.Add(CombatLogEntry.StatusTick(turn, f.Def.Name, "화상 " + s.Stacks + "단계", burn, 0, f.Health));
                         expired = --s.RemainingTurns <= 0;
                         break;

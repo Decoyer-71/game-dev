@@ -25,6 +25,22 @@ namespace Jianghu.Tests.Journey
         }
 
         [Test]
+        public void 처음_입은_옷에도_저마다_이름과_풀이가_있다()
+        {
+            StoryLibrary library = StoryContentTests.Load();
+            var names = new HashSet<string>();
+            foreach (string background in new[] { "정파", "사파", "마교", "제천성" })
+            {
+                Protagonist hero = library.HeroOf(background);
+                Assert.IsNotEmpty(hero.FirstWear, hero.Name);
+                Assert.IsNotEmpty(hero.FirstWearAbout, hero.Name);
+                Assert.IsTrue(names.Add(hero.FirstWear), hero.FirstWear);
+                Assert.IsNull(hero.OutfitOf(hero.FirstWear), "얻는 차림과 이름이 같다.");
+                Assert.AreEqual(hero.FirstWear, hero.WearNameIn(library.Begin(hero, 5u)));
+            }
+        }
+
+        [Test]
         public void 첫_장을_맺은_위지헌은_법을_든_손의_옷을_입는다()
         {
             StoryLibrary library = StoryContentTests.Load();
@@ -63,18 +79,15 @@ namespace Jianghu.Tests.Journey
             int points = state.PointsOf(Dantian.Middle), held = state.DantianOf(Dantian.Middle);
             Assert.IsTrue(state.HasBloomed(Dantian.Middle), "이 무렵이면 중단전이 핀 뒤라야 한다.");
 
-            StoryScene scene = library.AutomaticScene(state);
-            Assert.AreEqual("꺼진 성화", scene.Name);
-            Playthrough.For(state).Tell(library, scene, new Jianghu.Core.Rng.XorShiftRandom(seed));
-
-            Assert.AreEqual("소교주", hero.WornBy(state).Name);
+            // 봉인을 푸는 장면은 7장에 있다(docs/story/미룬 글/위지헌 7장.md). 그 장을 쓰기 전까지는 기억만 남겨 본다.
+            state.SetMark("소교주", 1);
+            Assert.AreEqual("소교주", hero.Claim(state).Name);
             Assert.IsTrue(hero.WornBy(state).Frees(state.Growth));
             Assert.AreEqual(100, state.Growth.ReleaseIn(state));
             Assert.GreaterOrEqual(state.ReleasedOf(Dantian.Middle), held);
             // 핀 단전은 저절로 세지는 대신 점수를 준다. 봉인에 묶여 있던 깊이가 그날 한꺼번에 점수로 들어온다.
             Assert.GreaterOrEqual(state.PointsOf(Dantian.Middle), points + 3);
             Assert.IsFalse(new List<Trait>(state.Growth.TraitsIn(state)).Exists(t => t.Burden), "봉인이 풀렸는데 제약이 남았다.");
-            Assert.AreNotEqual("꺼진 성화", library.AutomaticScene(state)?.Name, "같은 장면이 되풀이된다.");
         }
 
         [Test]

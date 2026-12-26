@@ -4,7 +4,10 @@
 글자 , 흙
 글자 . 풀
 글자 = 널
+글자 A 대로
 글자 C 풀 tree_cherry 4.4 막힘
+글자 L 물 lotus 0.7 막힘
+글자 R 물 reeds_big|reeds_small 1.8 막힘
 글자 T 풀 tree_oak|tree_oak|tree_cherry 4.8 막힘
 글자 b 풀 bush|flowerbush 1.1 막힘
 글자 g 풀 grass_tall 0.7
@@ -19,14 +22,277 @@
 둘레 tree_oak|tree_cherry 5
 소리 town
 시야 39
+잎그늘 0.66
+해 1.6 42 -32 FFE6BC
+노출 0.4
 
 세움 inn 14 23 7 발판 6.44 3.2
 세움 armory 35.4 23 4.9 발판 9.74 2.2
 세움 hqgate 27 30 8 발판 13.31 2.6
 세움 arena 45 22 3 발판 3.76 4.7
-세움 board 21.4 21.6 2.3 발판 2.19 0.4
-세움 echostele 30.6 21.8 1.9 발판 1.00 0.5
-세움 well 20 13.4 1.3 발판 1.45 0.8
+세움 house 5 22.8 4.6 발판 6.55 2
+세움 tavern 21.4 24.6 4.6 발판 4.86 2.2
+세움 tilehouse 51 25 4.6 발판 4.63 2
+세움 smalltile 11 29.4 4.4 발판 5.49 2
+세움 house 18.6 30 4.6 발판 6.55 2
+세움 tilehouse 36.6 29.4 4.6 발판 4.63 2
+세움 smalltile 42.6 29.6 4.4 발판 5.49 2
+세움 board 21.4 20.8 2.3 발판 2.19 0.4
+세움 echostele 30.6 20.8 1.9 발판 1.00 0.5
+세움 well 20 13.8 1.3 발판 1.45 0.8
+세움 lion 24 26.6 1.9 발판 1.07 0.6
+세움 lion 30 26.6 1.9 발판 1.07 0.6 뒤집기
+세움 greenshop 32.6 13.4 2.9 발판 2.64 1.1
+세움 redshop 12 13.4 2.8 발판 2.70 1.1
+세움 street_stall 44.6 12.8 2 발판 2.60 0.8
+세움 street_stall 7 13 2 발판 2.60 0.8
+세움 dining_table 16.4 12.8 0.95 발판 1.5 0.7
+앉은이 0 15.45 12.85
+앉은이 3 17.35 12.85 왼쪽
+세움 dining_table 48.6 13.6 0.95 발판 1.5 0.7
+앉은이 5 47.65 13.65
+앉은이 6 49.55 13.65 왼쪽
+세움 dining_table 9.4 19.8 0.95 발판 1.5 0.7
+앉은이 2 8.45 19.85
+앉은이 4 10.35 19.85 왼쪽
+세움 railing 3.28679 11 1.1 발판 2.57 0.3
+세움 railing 5.80891 11 1.1 발판 2.57 0.3
+세움 railing 8.33102 11 1.1 발판 2.57 0.3
+세움 railing 10.8531 11 1.1 발판 2.57 0.3
+세움 railing 13.3752 11 1.1 발판 2.57 0.3
+세움 railing 15.8974 11 1.1 발판 2.57 0.3
+세움 railing 18.4195 11 1.1 발판 2.57 0.3
+세움 railing 20.9416 11 1.1 발판 2.57 0.3
+세움 railing 23.4637 11 1.1 발판 2.57 0.3
+세움 railing 31.6868 11 1.1 발판 2.57 0.3
+세움 railing 34.2089 11 1.1 발판 2.57 0.3
+세움 railing 36.731 11 1.1 발판 2.57 0.3
+세움 railing 39.2531 11 1.1 발판 2.57 0.3
+세움 railing 41.7752 11 1.1 발판 2.57 0.3
+세움 railing 44.2974 11 1.1 발판 2.57 0.3
+세움 railing 46.8195 11 1.1 발판 2.57 0.3
+세움 railing 49.3416 11 1.1 발판 2.57 0.3
+세움 railing 51.8637 11 1.1 발판 2.57 0.3
+세움 boat1 38 6.6 3.4
+세움 boat3 18 8.4 1.6
+세움 boat2 47 8 2.6
+세움 boat3 32.6 8.6 1.6
+세움 tree_willow 3 13 4.6 발판 0.80 0.5
+세움 tree_willow 52 13.4 4.6 발판 0.80 0.5
+세움 tree_cherry 40.2 25.4 4.4 발판 0.80 0.5
+세움 tree_cherry 8.6 25.6 4.4 발판 0.80 0.5
+세움 cauldron 13.4 5 1.8 발판 1.08 0.6
+세움 strawhut 6.6 2.6 3 발판 2.74 1.4
+세움 firewood 16.6 3.4 1.1 발판 1.2 0.5
+세움 shoulder_pails 17.4 5.4 0.9
+세움 baskets 10 3 0.9 발판 1 0.5
+세움 jars 22.4 3.2 1.2 발판 1.2 0.5
+세움 red_lamp_post 24.2 13.4 2.4 발판 0.4 0.3
+세움 red_lamp_post 29.8 13.4 2.4 발판 0.4 0.3
+세움 red_lamp_post 24 20.4 2.4 발판 0.4 0.3
+세움 red_lamp_post 30 23.6 2.4 발판 0.4 0.3
+세움 red_lamp_post 24 23.6 2.4 발판 0.4 0.3
+세움 red_lamp_post 17.8 20.2 2.4 발판 0.4 0.3
+세움 red_lamp_post 39 20.2 2.4 발판 0.4 0.3
+세움 red_lamp_post 8 20.6 2.4 발판 0.4 0.3
+세움 red_lamp_post 50 20.2 2.4 발판 0.4 0.3
+세움 lamp 9.4 11.7 2.4 발판 0.5 0.4
+세움 lamp 36 11.7 2.4 발판 0.5 0.4
+세움 lamp 42 11.7 2.4 발판 0.5 0.4
+세움 lamp 30.2 3.4 2.4 발판 0.5 0.4
+세움 spear_rack 39 22 1.9 발판 1.4 0.5
+세움 blade_rack 32.4 21.8 1.6 발판 1.4 0.5
+세움 war_drum 40.8 18.8 1.9 발판 1.2 0.6
+세움 jars 19 21.8 1.2 발판 1.2 0.5
+세움 jars 10 22 1.2 발판 1.2 0.5
+세움 rice_sacks 14.6 13 0.9 발판 1 0.5
+세움 rice_sacks 35.2 12.8 0.9 발판 1 0.5
+세움 cloth_sacks 46.9 12.4 0.8 발판 1 0.5
+세움 cabbage_cart 18.8 14.8 1.3 발판 1.6 0.6
+세움 handcart 51 15 1 발판 1.6 0.6
+세움 bales 5 14.4 0.9 발판 1.2 0.6
+세움 bales 39.6 28.8 0.9 발판 1.2 0.6
+세움 tea_stove 18 12.2 1 발판 0.7 0.4
+세움 baskets 30.8 12.6 0.9 발판 1 0.5
+세움 fish_basket 36.6 12.6 0.6
+세움 fish_basket 10 12.4 0.6
+세움 water_buckets 21.2 13.2 0.6
+세움 firewood 14.8 28.8 1.1 발판 1.2 0.5
+세움 plum_pot 24.8 28 0.9
+세움 plum_pot 29.2 28 0.9
+세움 flowers 26.25 1.80 0.43
+세움 grass_tall 4.49 11.83 0.61
+세움 grass_tall 8.29 11.16 0.51
+세움 grass_tall 10.14 11.50 0.50
+세움 grass_tall 15.58 11.48 0.51
+세움 flowers 16.87 11.18 0.35
+세움 grass_tall 17.83 11.50 0.54
+세움 flowers 19.15 11.51 0.38
+세움 grass_tall 21.70 11.11 0.61
+세움 grass_tall 24.41 11.32 0.59
+세움 grass_tall 31.63 11.76 0.59
+세움 grass_tall 32.58 11.15 0.56
+세움 grass_tall 34.23 11.44 0.45
+세움 flowers 36.76 11.77 0.38
+세움 grass_tall 37.78 11.25 0.55
+세움 flowers 40.30 11.68 0.40
+세움 flowers 41.88 11.32 0.43
+세움 flowers 43.70 11.11 0.40
+세움 flowers 45.81 11.45 0.33
+세움 flowers 47.70 11.89 0.43
+세움 grass_tall 48.76 11.48 0.47
+세움 grass_tall 4.12 12.88 0.46
+세움 grass_tall 7.73 12.49 0.42
+세움 grass_tall 8.40 12.73 0.54
+세움 grass_tall 9.28 12.46 0.45
+세움 grass_tall 25.57 12.39 0.49
+세움 grass_tall 26.75 12.25 0.50
+세움 flowers 27.75 12.89 0.34
+세움 flowers 35.82 12.85 0.37
+세움 flowers 45.25 12.87 0.41
+세움 grass_tall 46.37 12.29 0.51
+세움 grass_tall 49.76 12.33 0.47
+세움 grass_tall 10.75 13.61 0.51
+세움 grass_tall 16.89 13.69 0.49
+세움 flowers 17.73 13.51 0.36
+세움 grass_tall 37.76 13.51 0.54
+세움 grass_tall 3.11 14.60 0.54
+세움 grass_tall 6.28 14.81 0.52
+세움 grass_tall 8.57 14.75 0.51
+세움 grass_tall 9.32 14.51 0.50
+세움 flowers 10.83 14.85 0.34
+세움 grass_tall 14.48 14.55 0.54
+세움 flowers 16.15 14.87 0.33
+세움 flowers 19.89 14.50 0.41
+세움 flowers 20.58 14.26 0.39
+세움 flowers 21.29 14.15 0.35
+세움 grass_tall 22.27 14.70 0.52
+세움 flowers 23.51 14.76 0.41
+세움 grass_tall 24.34 14.10 0.51
+세움 flowers 29.84 14.60 0.34
+세움 flowers 31.38 14.58 0.44
+세움 grass_tall 32.35 14.69 0.50
+세움 flowers 33.89 14.24 0.40
+세움 grass_tall 34.70 14.80 0.42
+세움 grass_tall 37.76 14.70 0.53
+세움 flowers 39.89 14.79 0.32
+세움 flowers 40.86 14.21 0.37
+세움 flowers 45.61 14.41 0.39
+세움 grass_tall 46.78 14.66 0.50
+세움 grass_tall 49.13 14.60 0.49
+세움 grass_tall 50.57 14.47 0.54
+세움 grass_tall 52.40 14.11 0.51
+세움 grass_tall 25.16 15.61 0.48
+세움 grass_tall 26.48 15.38 0.54
+세움 flowers 27.52 15.62 0.38
+세움 grass_tall 28.57 15.53 0.42
+세움 grass_tall 39.27 16.25 0.56
+세움 grass_tall 41.23 16.76 0.53
+세움 grass_tall 43.30 16.58 0.55
+세움 flowers 44.34 16.72 0.38
+세움 flowers 45.40 16.84 0.42
+세움 flowers 28.35 17.58 0.40
+세움 grass_tall 37.34 17.21 0.50
+세움 grass_tall 42.74 17.24 0.45
+세움 grass_tall 48.85 17.50 0.48
+세움 grass_tall 27.77 18.13 0.53
+세움 grass_tall 28.28 18.15 0.55
+세움 grass_tall 46.45 18.60 0.50
+세움 flowers 49.34 18.69 0.40
+세움 grass_tall 1.36 19.42 0.52
+세움 flowers 4.74 19.44 0.36
+세움 flowers 11.45 19.77 0.37
+세움 grass_tall 14.69 19.56 0.46
+세움 flowers 19.55 19.61 0.43
+세움 flowers 22.54 19.26 0.37
+세움 grass_tall 23.66 19.88 0.47
+세움 grass_tall 30.67 19.12 0.44
+세움 flowers 31.51 19.55 0.37
+세움 flowers 32.51 19.23 0.36
+세움 grass_tall 45.47 19.87 0.54
+세움 flowers 49.66 19.68 0.35
+세움 flowers 51.29 19.47 0.36
+세움 flowers 12.74 20.56 0.39
+세움 grass_tall 13.88 20.23 0.48
+세움 flowers 14.33 20.71 0.42
+세움 grass_tall 15.54 20.75 0.61
+세움 grass_tall 16.26 20.27 0.54
+세움 grass_tall 32.28 20.33 0.53
+세움 grass_tall 35.47 20.57 0.58
+세움 grass_tall 48.21 20.28 0.62
+세움 grass_tall 49.36 20.19 0.48
+세움 grass_tall 20.67 21.70 0.54
+세움 flowers 24.70 21.44 0.35
+세움 flowers 29.19 21.61 0.39
+세움 grass_tall 37.29 21.88 0.52
+세움 flowers 44.30 21.80 0.36
+세움 grass_tall 29.58 22.16 0.54
+세움 grass_tall 40.30 22.80 0.48
+세움 flowers 42.14 22.87 0.32
+세움 grass_tall 24.22 23.67 0.51
+세움 flowers 29.68 23.19 0.40
+세움 flowers 29.24 26.84 0.33
+세움 grass_tall 29.69 28.45 0.50
+세움 grass_tall 25.63 29.18 0.47
+세움 flowers 27.76 29.41 0.38
+세움 grass_tall 25.29 31.77 0.52
+세움 flowers 13.37 1.39 0.44
+세움 grass_tall 5.20 2.58 0.50
+세움 grass_tall 16.12 2.72 0.47
+세움 grass_tall 25.13 2.58 0.47
+세움 grass_tall 26.78 2.58 0.56
+세움 grass_tall 28.90 2.58 0.50
+세움 grass_tall 34.46 2.52 0.48
+세움 grass_tall 38.23 2.66 0.50
+세움 grass_tall 41.26 2.66 0.50
+세움 grass_tall 43.12 2.31 0.51
+세움 flowers 4.20 3.60 0.34
+세움 grass_tall 13.14 3.13 0.55
+세움 grass_tall 23.69 3.59 0.49
+세움 grass_tall 24.71 3.60 0.59
+세움 flowers 27.84 3.58 0.42
+세움 grass_tall 28.18 3.79 0.59
+세움 grass_tall 29.90 3.44 0.47
+세움 grass_tall 38.89 3.79 0.45
+세움 grass_tall 21.36 4.73 0.50
+세움 flowers 6.38 5.57 0.42
+세움 grass_tall 15.85 5.75 0.50
+세움 grass_tall 17.26 5.17 0.49
+세움 grass_tall 7.61 6.47 0.46
+세움 grass_tall 15.70 6.28 0.46
+세움 grass_tall 16.34 6.73 0.60
+세움 grass_tall 10.56 19.35 0.50
+세움 flowers 8.86 23.81 0.38
+세움 grass_tall 48.80 23.34 0.43
+세움 flowers 7.36 24.33 0.40
+세움 flowers 7.79 25.67 0.38
+세움 grass_tall 47.65 25.89 0.56
+세움 grass_tall 6.32 26.26 0.59
+세움 flowers 48.68 26.20 0.44
+행인 행인_이야기꾼 33.6 18.6
+행인 행인_수다 34.8 18.8 왼쪽
+행인 행인_아이 34.6 17.8 왼쪽
+행인 행인_곡예사 41.4 14.8 왼쪽
+행인 행인_상인 47.4 14.6 왼쪽
+행인 행인_수다 48.8 17.2
+행인 행인_상인 50 17.4 왼쪽
+행인 행인_상인 7.4 14.6
+행인 행인_바구니 8.6 14.8 왼쪽
+행인 행인_국수장수 13.6 14.8
+행인 행인_선비 15.8 14.6 왼쪽
+행인 행인_포졸 25.4 26.4
+행인 행인_포졸 28.6 26.4 왼쪽
+행인 행인_포졸 40 17 길 40 17 8 17.4 8 16 40 16
+행인 행인_짐꾼 27 5 길 27 3.6 27 14 27 17 50 16.4
+행인 행인_물동이 22 15 길 21.6 15 27 17.6 27 24 24.4 17.6
+행인 행인_탕후루 23 18.4 거닐기 1.4
+행인 행인_아이 20 17 길 20 17 25 15.4 30 17.4 24 19 걸음 2.2
+행인 행인_귀부인 31.6 15.4 왼쪽
+행인 행인_꽃장수 30.4 15.2
+행인 행인_아기업은 11.4 17.8
+행인 행인_비질 25.6 22 거닐기 1.2
+행인 행인_어부 34.4 3.4
+행인 행인_빨래 41.4 4.4
 길목 낙양 1.4 17
 자리 다리 위 27 8
 자리 다리 밑 20 4
@@ -39,37 +305,37 @@
 자리 서쪽 길머리 5 17
 
 지도
-.TT..TT......T..T.TTTTT.TTTT.TTTTTTTTT.TT.T.TTT.T.TTTT
-T....T..TTT.TTTT.TT................T*T.T.T.TT.T..TT.TT
-.T..T.T.TTTTTTTTT.T......xxxx........T.TTTTTTT.TTT....
-.TT.T...T....T.CT.T......xxxx.............T.........TT
-.T.......................xxxx.........T.......b....TTT
-..T.............g....b...xxxx.......g*..*......g...T.T
-.T..b.........b..........xxxx..C.........b.........TTT
-TT...................*...xxxx.......................T.
-T.T...................*..xxxx......................TTT
-.........................xxxx.......................TT
-TT.......................xxxx......................T.T
-TTT.C....................xxxx.......xxxxxxxxx.......TT
-.........*...............xxxx.....xxxxxxxxxxxxxx.....T
-TTTg....b................xxxx....xxxxxxxxxxxxxxxxCg...
+...T.*T..TT..TT.T.T..TTT.T.T.T..TT.T..T.T...TTT.T..TTT
+T.T.TTTTT...T...........xxxxxx.....T*TTT..TTT....TTTTT
+T.TT....................xxxxxx................T..TTT.T
+T.......................xxxxxx....................T.TT
+T..T....................xxxxxx.....................T.T
+TTT.............g....b..xAAAAx.................g..TTT.
+TTT.b.........C.........xAAAAx...........b.....,,.....
+T.....,,................xAAAAx.................,,.....
+TT....,,................xAAAAx.................,,.....
+T......,,...............xAAAAx.................,,.....
+T......,,...............xAAAAx................,,,...TT
+T.......,,..............xAAAAx..........xxxxxx,,...T.T
+T.......,,..........xxx.xAAAAx.......xxxxxxxxx,,x..T..
+..Tg....b,,.xxxxxxxxxxxxxAAAAxxxxxxxxxxxxxxxxx,,xxx.TT
+xxxxxxxxx,,xxxxxxxxxxxxxxAAAAxxxxxxxxxxxxxxxxx,,xxxxxx
+AAAAAAAAAAAAAAAAAAAAAAAAAxxxxAAAAAAxxxxxxxxxxxxxxxxAAA
+ooooooooooooooooooooooooooooxAAAAAAAAxxxxxxxxxxxxAAAAA
+ooooooooooooooooooooooooooooxAAAAAAAAAAxxxxxxxxxAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAxxxxAAAAAAAAAAAAAAAAAAAAAAAAA
 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-ooooooooooooooooooooooooooooxxxxxxxxxxxxxxxxxxxxxxxxxx
-ooooooooooooooooooooooooooooxxxxxxxxxxxxxxxxxxxxxxxxxx
-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-.........................xxxx............*.......*.T.T
-.........................xxxx......*....b..........TT.
-.........................====...................b.T.T.
-.TT................*.....====......................T.T
-~~~~~~~~~~~~~~~==============~~~~~~~~~~~~~~~~~~~~~~~~~
-~~~~~~~~~~~~~================~~~~~~~~~~~~~~~~~~~~~~~~~
-~~~~~~~~~~~~=======~====~====~~~~~~~~~~~~~~~~~~~~~~~~~
-~~~~~~~,,,,,,,,,,~~=====~====~~~~~~~~~~~~~~~~~~~~~~~~~
-T....,,,,,,,,,,,,,,......====.......................T.
-.Tb.,,,,,,,,,,,,,,,,....*====...C........b..........T.
-TT..,,,,,,,,,,,,,,,...*..xxxx.T...T........T*......TbT
-T.TTT,,,,,,,,,,,,,,....T.xxxxT.T.T....TT..TTT.gT.TT.TT
-TT..TT..,,,,,,,T.T.TTT.T.xxxx....TTTgTTTTT.T.T..TT.T.T
-T.TTTTTTTTTTTTTT.TTTTTTTT.TTT.T...TT..TT...TTT..T.T...
+..........xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.b.......
+....xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx...
+....xxxxxxxxxxxxxxxxxxxxx====xxxxxxxxxxxxxxxxxxxxxx...
+.........................====.........................
+~~~~~~~~R~~~~~~==============~~~~~~~~~~LL~~~~~~~~~~~~~
+~~R~R~~~~~~~~================~~~~~~~~~~~~~L~~~~~~~~~~~
+R~~~~~~R~~~~=======~====~====~~~~~~~~~L~~~~~~~~~~~~~~~
+~~~~~R~,,,,,,,,,,~~=====~====~~~~~~~~~~~~~L~~~~~~~~~~~
+TT....,,,,,,,,,,,,,.g....====.......................TT
+T.Tb.,,,,,,,,,,,,,,,,,,,,,===...C...b..g.b.........TTT
+TTT.,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,T.....TbT
+.T..,,,,,,,,,,,,,,,......,,,,,,,,,,,,,,,,,,,,.g....T.T
+TTT....,,,,,,,,,...C..bg.xxxx....**............*.g..TT
+T.T......*..........*..g.................b....b....T.T

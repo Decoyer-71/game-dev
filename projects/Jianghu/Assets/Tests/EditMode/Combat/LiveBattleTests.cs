@@ -55,6 +55,34 @@ namespace Jianghu.Tests.Combat
             }
         }
 
+        /// <summary>큰 한 방으로도 둘째 국면을 건너뛰지 못한다. 넘어가면 자세가 바뀌고 곧바로 살초가 온다.</summary>
+        [Test]
+        public void 보스는_문턱에서_멈추고_둘째_국면으로_한_번_넘어간다()
+        {
+            for (uint seed = 1; seed < 20; seed++)
+            {
+                var body = new Combatant("적", CharacterStats.Starting(), new Loadout(Art("벌중도법")));
+                var turn = new FoeTurn(50, "둘째", body, 2, new[] { Art("벌중도법") }, new[] { FoeStance.Guard });
+                var foe = new LiveFoe(body, BattleRow.Front, 99, new[] { Art("벌중도법") }, turn: turn);
+                var battle = new CombatResolver.LiveBattle(new Combatant("나", CharacterStats.MaxLevel(), new Loadout(Art("절정검법"), Art("양화신공"), Art("피신보"))), new[] { foe }, new XorShiftRandom(seed));
+                int half = body.Stats.MaxHealth / 2, turned = 0;
+                while (!battle.IsOver)
+                {
+                    if (battle.Phase != LiveBattlePhase.Fighting) { battle.Answer(CrisisAnswer.Block); continue; }
+                    foreach (CombatLogEntry entry in battle.Step())
+                    {
+                        if (entry.Kind != CombatLogKind.StatusTick || entry.ArtName != "둘째") continue;
+                        turned++;
+                        Assert.AreEqual(half, battle.FoeHealth(0), 1, "문턱에서 멈추지 않았다.");
+                        Assert.AreEqual(FoeStance.Guard, battle.FoeStanceAt(0));
+                        Assert.IsTrue(battle.Turned(0));
+                    }
+                    if (battle.FoeHealth(0) < half - 1) Assert.AreEqual(1, turned, "국면을 건너뛰고 체력이 내려갔다.");
+                }
+                if (battle.Phase == LiveBattlePhase.Won) Assert.AreEqual(1, turned);
+            }
+        }
+
         [Test]
         public void 장검은_첫_차례에_바로_뽑고_한_차례씩_걸러_벤다()
         {

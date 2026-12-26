@@ -62,6 +62,9 @@ namespace Jianghu.Core.Combat
             /// <summary>호신강기. 받는 피해를 이만큼 대신 받아 내고 사라진다. 개입 전투의 내공 절초만 두른다.</summary>
             public int Ward;
 
+            /// <summary>체력이 이 밑으로는 내려가지 않는다. 다음 국면이 남은 보스만 0 보다 크다.</summary>
+            public int Floor;
+
             /// <summary>호신강기가 먼저 받아 내고 남은 피해.</summary>
             public int Soak(int damage)
             {
@@ -455,8 +458,7 @@ namespace Jianghu.Core.Combat
             bool warded = target.Ward > 0 && damage > 0;
             damage = target.Soak(damage);
             int before = target.Health;
-            target.Health -= damage;
-            if (target.Health < 0) target.Health = 0;
+            target.Health = Math.Max(target.Floor, target.Health - damage);
             if (field != null && field.Guarded(actor, target, before, damage))          // 정인이 대신 막았다. 닿지 않은 공격이라 뒤따르는 것도 없다
             {
                 log.Add(CombatLogEntry.Action(turn, actor.Def.Name, target.Def.Name, chosen.Art.Name, attempts, 0, 0, qiCost, target.Health, FormationRule.Tag(FormationRule.NameOf(TieRule.Guard))));
@@ -536,8 +538,7 @@ namespace Jianghu.Core.Combat
             if (damage < MinDamagePerHit) damage = MinDamagePerHit;
 
             damage = victim.Soak(damage);
-            victim.Health -= damage;
-            if (victim.Health < 0) victim.Health = 0;
+            victim.Health = Math.Max(victim.Floor, victim.Health - damage);
 
             log.Add(CombatLogEntry.Action(
                 turn, counterer.Def.Name, victim.Def.Name, art.Art.Name,

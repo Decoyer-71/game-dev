@@ -15,14 +15,14 @@ namespace Jianghu.Tests
     public class BlendForgeTests
     {
         private static StoryLibrary Library => StoryContentTests.Load();
-        private static JourneyState Veteran(string background = "정파") => Playthrough.Random(Library, 3, 0.6, background).State;
+        private static JourneyState Veteran(string background = "정파") => Playthrough.Random(Library, 3, 0.6, background, Playthrough.Seasoned(background)).State;
 
         // ─────────────── 구결 혼합 ───────────────
 
         [Test]
         public void 처음에는_섞을_수_없고_이야기를_걷다_보면_열린다()
         {
-            foreach (string background in new[] { "정파", "사파", "마교", "제천" })
+            foreach (string background in new[] { "정파", "사파", "마교", "제천성" })
             {
                 JourneyState fresh = Playthrough.Begin(Library, background, 3u);
                 JourneyState old = Veteran(background);
