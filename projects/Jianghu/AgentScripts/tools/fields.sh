@@ -4,5 +4,5 @@ $U command editor.playmode stop >/dev/null; sleep 1
 [ -n "$REFRESH" ] && refresh
 eval_cs 'UnityEditor.EditorUtility.audioMasterMute = true; return 1;'
 $U command editor.playmode start >/dev/null; sleep 5
-$U command script run --file AgentScripts/dots/FieldTour.cs --entry FieldTour.Run --args "[\"$SHOTS/$1\",\"$SAVES/heir3.txt\",\"$2\"]" --timeout 110 2>&1 | quiet | tail -30
+$U command script run --file AgentScripts/dots/FieldTour.cs --entry FieldTour.Run --args "[\"$SHOTS/$1\",\"$SAVES/heir3.txt\",\"$2\"]" --timeout 200 2>&1 | quiet | tail -30
 sheet "$1" ${W:-640} ${H:-360} ${C:-3}

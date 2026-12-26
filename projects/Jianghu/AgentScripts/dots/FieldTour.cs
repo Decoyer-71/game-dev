@@ -47,6 +47,12 @@ public static class FieldTour
             File.WriteAllText(target, text);
             if (Find("Continue") == null) { log.AppendLine("이어 가기가 없다"); break; }
             Find("Continue").onClick.Invoke();
+            for (int i = 0; i < 500 && Find("Road") == null; i++)        // 마을에 들자마자 여는 이야기가 있으면 넘긴다
+            {
+                Button next = Find("CloseGuide") ?? Find("Night") ?? Find("Choice0") ?? Find("Advance");
+                if (next != null && next.interactable) next.onClick.Invoke();
+                await Task.Delay(60);
+            }
             await Until(() => GameObject.Find("Place") != null && Clear());
             var app = (Component)Object.FindFirstObjectByType(type);
             await Task.Delay(4200);        // 마을 이름이 걷힐 때까지
