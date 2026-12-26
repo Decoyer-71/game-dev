@@ -23,7 +23,7 @@ namespace Jianghu.Unity.Game
             Bare(true);
             if (Root.Find(nameof(FormationBanner)) is Transform sets) Object.Destroy(sets.gameObject);
             tally.Show(false);
-            Sound.Still(Murmur, 0.35f / Pace);
+            Sound.Still(0.1f, 0.35f / Pace);          // 치지 않는 절초라 목소리를 받쳐 줄 타격음이 없다. 곡과 바람을 크게 남긴다
             App.StartCoroutine(App.Stage.Mute(0.55f, 0.3f));
 
             // 돌봄을 받을 사람들. 돌보는 사람 자신은 큰 몸이 대신한다.
@@ -39,7 +39,7 @@ namespace Jianghu.Unity.Game
 
             MateFilm film = MateFilm.Open(Root, mate.Actor.Look, marks);
             mate.Actor.gameObject.SetActive(false);
-            if (marks.Air.Length > 0) Sound.Lay(marks.Air, 0.4f, 0.5f);
+            if (marks.Air.Length > 0) Sound.Lay(marks.Air, 0.9f, 0.5f);
             bool snows = marks.Leaves == "눈";
             if (snows) foreach (Side one in tended) Snow(one.Actor.Home, 2.4f / Pace);
 

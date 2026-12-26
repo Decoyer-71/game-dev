@@ -46,7 +46,7 @@ namespace Jianghu.Unity.Game
             foreach (Side side in sides.Values) if (side.Ours && side.Actor.gameObject.activeSelf) hidden.Add(side.Actor);
             foreach (DotActor one in hidden) one.gameObject.SetActive(false);          // 큰 몸 뒤에 작은 몸이 겹치지 않는다
 
-            if (marks.Air.Length > 0) Sound.Lay(marks.Air, 0.38f, 0.5f);
+            if (marks.Air.Length > 0) Sound.Lay(marks.Air, first.Thrown ? 0.7f : 0.38f, 0.5f);
 
             // 숨 한 번. 이름은 몸이 움직이기 전에 걷힌다 — 한 수를 글자가 가리지 않는다.
             CanvasGroup title = null;
@@ -114,7 +114,7 @@ namespace Jianghu.Unity.Game
                     App.Stage.Punch(last ? 3.5f : 2f);
                 }
                 if (marks.Air.Length > 0 && i == blows - 2) Sound.Lay("", 0f, 0.03f);          // 깔리던 소리가 칼 하나에 끊긴다
-                if (marks.Air.Length > 0 && last && blows > 1) Sound.Lay(marks.Air, glass ? 0.6f : 0.9f, 0.05f);          // 그리고 한꺼번에 돌아온다
+                if (marks.Air.Length > 0 && last && blows > 1) Sound.Lay(marks.Air, glass ? 0.6f : 1f, 0.05f);          // 그리고 한꺼번에 돌아온다
                 if (glass && !last)
                 {
                     // 칼이 닿은 자리에서 금이 번지고 적은 굳는다. 피해는 마지막 칼에 한꺼번에 터진다.
@@ -258,7 +258,7 @@ namespace Jianghu.Unity.Game
         private float shouting;
 
         /// <summary>말하는 절초에서 곡과 바탕을 줄이는 깊이. 다 끄면 목소리만 허공에 남는다.</summary>
-        private const float Murmur = 0.3f;
+        private const float Murmur = 0.03f;
 
         private IEnumerator Shout(string who, string what)
         {
