@@ -62,36 +62,66 @@ namespace Jianghu.Unity.Game
             InkUi.Pin(level.gameObject, 1f, 1f, -7, -3, 60, 34, 1f, 1f);
         }
 
-        /// <summary>능력을 한 줄로 늘어놓는다. 견줄 것을 주면 바꿔 찼을 때의 차이도 적는다.</summary>
-        public static void Stats(Transform parent, GearItem item, GearItem beside, float x, float y, float step, bool onPaper)
+        /// <summary>
+        /// 능력을 칸을 맞춰 늘어놓는다. 너비에 들어가는 만큼 세우고 나머지는 다음 줄로 내린다. 견줄 것을 주면 바꿔 찼을 때의 차이도 적는다.
+        /// 다 놓은 높이를 돌려준다 — 밑에 오는 글은 그만큼 내려 놓는다.
+        /// </summary>
+        public static float Stats(Transform parent, GearItem item, GearItem beside, float x, float y, float width, bool onPaper)
         {
-            int at = 0;
+            const float Cell = 172f, Row = 34f;          // 「체력 130 -115」 가 들어가는 너비
+            int across = Mathf.Max(1, (int)(width / Cell)), at = 0;
+            float pitch = width / across;
             for (int i = 0; i < Gear.StatNames.Length; i++)
             {
                 int amount = item.AmountOf((GearStat)i), other = beside == null ? 0 : beside.AmountOf((GearStat)i);
                 if (amount == 0 && (beside == item || other == 0)) continue;
-                Text name = InkUi.Label(parent, "Stat" + i, Gear.StatNames[i], 21, onPaper ? InkUi.Ash : InkUi.Faint, TextAnchor.MiddleLeft);
-                InkUi.Pin(name.gameObject, 0f, 1f, x + at * step, y, 60, 32, 0f, 1f);
-                Text value = InkUi.Label(parent, "Value" + i, amount.ToString(), 27, onPaper ? InkUi.Black : InkUi.Paper, TextAnchor.MiddleLeft, true);
-                value.horizontalOverflow = HorizontalWrapMode.Overflow;
-                InkUi.Pin(value.gameObject, 0f, 1f, x + at * step + 50, y, 50, 32, 0f, 1f);
-                int gap = beside == item ? 0 : amount - other;
-                if (gap != 0)
-                {
-                    Text change = InkUi.Label(parent, "Gap" + i, gap.ToString("+0;-0"), 20, gap > 0 ? onPaper ? InkUi.Moss : InkUi.Jade : onPaper ? InkUi.Crimson : InkUi.Blood, TextAnchor.MiddleLeft, true);
-                    change.horizontalOverflow = HorizontalWrapMode.Overflow;
-                    InkUi.Pin(change.gameObject, 0f, 1f, x + at * step + 56 + value.preferredWidth, y - 2, 50, 32, 0f, 1f);
-                }
+                Stat(parent, i, amount, beside == item ? 0 : amount - other, x + at % across * pitch, y - at / across * Row, onPaper);
                 at++;
             }
+            return (at + across - 1) / across * Row;
         }
 
-        /// <summary>능력을 말로 — 「공격 2  체력 14」.</summary>
-        public static string Words(GearItem item)
+        /// <summary>능력 하나 — 이름, 수, 달라지는 몫.</summary>
+        private static void Stat(Transform parent, int which, int amount, int gap, float x, float y, bool onPaper)
         {
-            var words = new List<string>();
-            for (int i = 0; i < Gear.StatNames.Length; i++) if (item.AmountOf((GearStat)i) != 0) words.Add(Gear.StatNames[i] + " " + item.AmountOf((GearStat)i));
-            return string.Join("   ", words);
+            Text name = InkUi.Label(parent, "Stat" + which, Gear.StatNames[which], 21, onPaper ? InkUi.Ash : InkUi.Faint, TextAnchor.MiddleLeft);
+            InkUi.Pin(name.gameObject, 0f, 1f, x, y, 60, 32, 0f, 1f);
+            Text value = InkUi.Label(parent, "Value" + which, amount.ToString(), 27, onPaper ? InkUi.Black : InkUi.Paper, TextAnchor.MiddleLeft, true);
+            value.horizontalOverflow = HorizontalWrapMode.Overflow;
+            InkUi.Pin(value.gameObject, 0f, 1f, x + 50, y, 50, 32, 0f, 1f);
+            if (gap != 0) Gap(parent, which, gap, x + 56 + value.preferredWidth, y - 2, onPaper);
+        }
+
+        /// <summary>늘고 준 몫. 놓은 너비를 돌려준다.</summary>
+        public static float Gap(Transform parent, int which, int gap, float x, float y, bool onPaper)
+        {
+            Text change = InkUi.Label(parent, "Gap" + which, gap.ToString("+0;-0"), 20, gap > 0 ? onPaper ? InkUi.Moss : InkUi.Jade : onPaper ? InkUi.Crimson : InkUi.Blood, TextAnchor.MiddleLeft, true);
+            change.horizontalOverflow = HorizontalWrapMode.Overflow;
+            InkUi.Pin(change.gameObject, 0f, 1f, x, y, 50, 32, 0f, 1f);
+            return change.preferredWidth;
+        }
+
+        /// <summary>능력을 말로 — 「공격 2  체력 14」. <paramref name="across"/> 를 주면 그 수마다 줄을 바꾼다. 덤이 많이 붙은 것은 여섯 가지가 다 있다.</summary>
+        public static string Words(GearItem item, int across = 6)
+        {
+            var words = new System.Text.StringBuilder();
+            int at = 0;
+            for (int i = 0; i < Gear.StatNames.Length; i++)
+            {
+                if (item.AmountOf((GearStat)i) == 0) continue;
+                if (at > 0) words.Append(at % across == 0 ? "\n" : "   ");
+                words.Append(Gear.StatNames[i]).Append(' ').Append(item.AmountOf((GearStat)i));
+                at++;
+            }
+            return words.ToString();
+        }
+
+        /// <summary><see cref="Words"/> 가 차지하는 줄 수.</summary>
+        public static int RowsOf(GearItem item, int across)
+        {
+            int count = 0;
+            for (int i = 0; i < Gear.StatNames.Length; i++) if (item.AmountOf((GearStat)i) != 0) count++;
+            return (count + across - 1) / across;
         }
 
         /// <summary>차고 있는 사람의 얼굴을 패의 왼쪽 위에 단다. 지금 쥔 병기는 테가 금빛이고, 갖춰만 둔 병기는 테가 흐리다.</summary>

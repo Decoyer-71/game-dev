@@ -75,13 +75,14 @@ namespace Jianghu.Unity.Game
             rows.sizeDelta = new Vector2(0f, -y + 12f);
         }
 
-        internal static void Line(Transform rows, Goods goods, int count, float y)
+        internal static void Line(Transform rows, Goods goods, int count, float y, float room = 700f)
         {
             Text name = InkUi.Label(rows, "Name", goods.Name + (count > 0 ? "  ×" + count : "") + (goods.Heals > 0 ? "   내상 -" + goods.Heals + "%  ·  체력 +" + Mathf.Min(99, goods.Heals * JourneyState.VigorPerHeal) + "%" : ""), 27, InkUi.Black, TextAnchor.MiddleLeft, true);
             InkUi.Pin(name.gameObject, 0f, 1f, 132, y - 6, 640, 38, 0f, 1f);
+            name.Fit(room);
             Icon(rows, goods.Name, y);
             Text about = InkUi.Label(rows, "About", goods.About, 21, InkUi.Ash, TextAnchor.UpperLeft);
-            InkUi.Pin(about.gameObject, 0f, 1f, 132, y - 48, 700, 44, 0f, 1f);
+            InkUi.Pin(about.gameObject, 0f, 1f, 132, y - 48, room, 44, 0f, 1f);
         }
 
         /// <summary>물건의 그림 — <c>Resources/Goods/&lt;이름&gt;.png</c>. 없으면 비워 둔다.</summary>

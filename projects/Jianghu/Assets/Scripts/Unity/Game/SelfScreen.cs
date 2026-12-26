@@ -144,20 +144,37 @@ namespace Jianghu.Unity.Game
             if (!opened) done = true;
         }
 
-        /// <summary>얻은 차림을 차례로 갈아입는 단추. 처음 옷밖에 없으면 없다.</summary>
+        /// <summary>차림 화면으로 가는 문. 흉상의 발치에 지금 입은 옷의 이름과 모은 수가 선다.</summary>
         private void Wardrobe()
         {
             Protagonist hero = App.Library.HeroOf(App.State);
-            var owned = new List<Outfit> { null };
-            foreach (Outfit each in hero.Outfits) if (each.IsEarned(App.State)) owned.Add(each);
-            if (owned.Count < 2) return;
-            Outfit worn = hero.WornBy(App.State), next = owned[(owned.IndexOf(worn) + 1) % owned.Count];
-            Button change = InkUi.Button(Root, "Wardrobe", worn == null ? "처음 옷" : worn.Name, 24, () =>
-            {
-                hero.Wear(App.State, next);
-                Look(Trainee.Me(App));
-            });
-            InkUi.Pin(change.gameObject, 0f, 0f, 270, 34, 300, 56, 0.5f, 0f);
+            if (hero == null || hero.Outfits.Count == 0) return;
+            int owned = 1;
+            foreach (Outfit each in hero.Outfits) if (each.IsEarned(App.State)) owned++;
+            Button open = InkUi.Button(Root, "Wardrobe", "", 24, () => App.StartCoroutine(Away(Change())), true);
+            InkUi.Pin(open.gameObject, 0f, 0f, 296, 30, 420, 84, 0.5f, 0f);
+            Transform face = open.transform;
+            // 옷을 고르는 곳임을 그림이 먼저 말한다 — 지금 옷을 입고 선 작은 몸
+            Texture2D sheet = DotSheet.Load(App.HeroLook);
+            Image light = Skew.On(InkUi.Fill(face, "Light", new Color(InkUi.Accent.r, InkUi.Accent.g, InkUi.Accent.b, 0.75f)), 0.3f);
+            InkUi.Pin(light.gameObject, 0f, 0.5f, 64, 0, 72, 66);
+            RawImage dot = InkUi.Picture(face, "Dot", sheet);
+            dot.uvRect = DotSheet.CellUv(sheet, DotSheet.Has(sheet, DotMotion.Stand) ? DotMotion.Stand : DotMotion.Guard, 0);
+            InkUi.Pin(dot.gameObject, 0f, 0f, 66, -6, DotSheet.CellWidth * 5f / 3f, DotSheet.CellHeight * 5f / 3f, 0.5f, 0f);
+            Text what = InkUi.Label(face, "What", "차림 바꾸기", 29, InkUi.Paper, TextAnchor.MiddleLeft, true);
+            InkUi.Pin(what.gameObject, 0f, 0.5f, 118, 15, 200, 38, 0f, 0.5f);
+            Text worn = InkUi.Label(face, "Worn", hero.WornBy(App.State)?.Name ?? "처음 옷", 20, InkUi.Gold, TextAnchor.MiddleLeft, true);
+            InkUi.Pin(worn.gameObject, 0f, 0.5f, 118, -19, 200, 28, 0f, 0.5f);
+            Text count = InkUi.Label(face, "Count", owned + " / " + (hero.Outfits.Count + 1), 26, InkUi.Paper, TextAnchor.MiddleRight, true);
+            InkUi.Pin(count.gameObject, 1f, 0.5f, -30, 0, 90, 40, 1f, 0.5f);
+        }
+
+        private IEnumerator Change()
+        {
+            var room = new WardrobeScreen(App);
+            yield return room.Run();
+            room.Close();
+            Look(Trainee.Me(App));
         }
 
         private static void Word(Transform parent, string word, float x, float y, float width, int size, Color color, bool bold)

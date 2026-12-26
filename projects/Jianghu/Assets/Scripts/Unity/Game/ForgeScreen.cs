@@ -154,7 +154,8 @@ namespace Jianghu.Unity.Game
                 Shard big = GearView.Tile(anvil, "Made", made.Origin, made.Grade, 180f, null);
                 InkUi.Pin(big.gameObject, 0.5f, 1f, 0, -262, 180, 180, 0.5f, 1f);
                 Line(made.Title, -452f, GearView.Ink(made.Grade), 34);
-                Line(GearView.KindOf(made) + "   " + GearView.Words(made), -498f, InkUi.Black, 22);
+                Line(GearView.KindOf(made), -492f, InkUi.Ash, 22);
+                Line(GearView.Words(made, 3), GearView.RowsOf(made, 3) > 1 ? -542f : -528f, InkUi.Black, 22);
             }
             else if (slots.Length > 0) Line(slots, -330f, GearView.Ink(feed[0].Grade + 1), 30);
 

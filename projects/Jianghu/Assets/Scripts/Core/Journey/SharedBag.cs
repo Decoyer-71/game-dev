@@ -29,7 +29,7 @@ namespace Jianghu.Core.Journey
         }
 
         /// <summary>그 사람의 몸. null 이면 나다.</summary>
-        private JourneyState BodyOf(Companion who) => who == null ? state : who.BodyIn(state);
+        internal JourneyState BodyOf(Companion who) => who == null ? state : who.BodyIn(state);
 
         /// <summary>동료가 벗어 둔 것을 짐으로 거둔다.</summary>
         private void Gather()

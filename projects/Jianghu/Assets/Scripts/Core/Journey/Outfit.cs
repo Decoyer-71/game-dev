@@ -23,6 +23,9 @@ namespace Jianghu.Core.Journey
 
         public bool IsEarned(JourneyState state) => state.MarkOf(EarnedMark(Name)) != 0;
 
+        /// <summary>세어서 얻는 차림이면 지금 센 수와 모을 수. 아니면 둘 다 0.</summary>
+        public (int now, int goal) ProgressIn(JourneyState state) => When.Counter == null ? (0, 0) : (Math.Min(When.Counter(state), When.Goal), When.Goal);
+
         /// <summary>이 차림을 얻은 일이 곧 봉인을 푼 일인가.</summary>
         public bool Frees(Growth growth)
         {

@@ -61,6 +61,7 @@ namespace Jianghu.Unity.Game
                 InkUi.Pin(name.gameObject, 0f, 1f, 144, y, 300, 38, 0f, 1f);
                 Text kind = InkUi.Label(shelf, "Kind", GearView.KindOf(item) + "   " + GearView.Words(item), 21, InkUi.Ash, TextAnchor.MiddleLeft, true);
                 InkUi.Pin(kind.gameObject, 0f, 1f, 160 + name.preferredWidth, y - 3, 320, 36, 0f, 1f);
+                kind.Fit(530f - name.preferredWidth);          // 구입 단추 앞까지. 줄을 바꾸면 풀이를 덮는다
                 Text about = InkUi.Label(shelf, "About", gear.About, 21, InkUi.Ash, TextAnchor.UpperLeft);
                 InkUi.Pin(about.gameObject, 0f, 1f, 144, y - 42, 500, 56, 0f, 1f);
                 Button buy = InkUi.Button(shelf, "Buy " + gear.Name, mine ? "보유 중" : "구입 " + price, 24, () =>
@@ -79,7 +80,7 @@ namespace Jianghu.Unity.Game
             {
                 Goods goods = each;
                 int price = App.Library.PriceNow(state, goods.Price);
-                GoodsScreen.Line(shelf, goods, 0, y);
+                GoodsScreen.Line(shelf, goods, 0, y, 560f);          // 구입 단추 앞까지
                 GoodsScreen.Act(shelf, "Buy " + goods.Name, "구입 " + price, y, state.Silver >= price, () =>
                 {
                     state.Buy(goods, price);
@@ -143,10 +144,13 @@ namespace Jianghu.Unity.Game
                 Shard tile = GearView.Tile(bag, "Mine", item.Origin, item.Grade, 60f, null);
                 InkUi.Pin(tile.gameObject, 0f, 1f, 30, down, 60, 60, 0f, 1f);
                 GearView.Badge(tile.transform, item);
+                int rows = GearView.RowsOf(item, 3);
                 Text name = InkUi.Label(bag, "Name", item.Title, 23, GearView.Ink(item.Grade), TextAnchor.MiddleLeft, true);
                 InkUi.Pin(name.gameObject, 0f, 1f, 102, down + 2, 230, 32, 0f, 1f);
-                Text gives = InkUi.Label(bag, "Gives", GearView.Words(item), 18, InkUi.Ash, TextAnchor.MiddleLeft);
-                InkUi.Pin(gives.gameObject, 0f, 1f, 102, down - 30, 250, 28, 0f, 1f);
+                name.Fit(230f);
+                Text gives = InkUi.Label(bag, "Gives", GearView.Words(item, 3), 18, InkUi.Ash, TextAnchor.UpperLeft);
+                InkUi.Pin(gives.gameObject, 0f, 1f, 102, down - 32, 250, 28, 0f, 1f);
+                gives.Fit(236f);
                 if (state.CanSell(item))
                 {
                     Button sell = InkUi.Button(bag, "Sell " + item.Name, "판매 " + item.SellPrice, 22, () =>
@@ -159,7 +163,7 @@ namespace Jianghu.Unity.Game
                     sell.Coined(26f);
                 }
                 else if (state.IsWorn(item) || item.Locked) Note(bag, item.Locked ? "잠금" : "착용", down - 6);
-                down -= 74f;
+                down -= rows > 1 ? 96f : 74f;
             }
             bag.sizeDelta = new Vector2(0f, -down + 20f);
         }

@@ -30,14 +30,17 @@ namespace Jianghu.Unity.Game
                 RectTransform card = InkUi.Pin(InkUi.Panel(result, "Drop" + i, 0.96f, Jianghu.Unity.Game.Cut.Slab).gameObject, 0.5f, 0.5f, 0, 0, CardWide, CardTall);
                 Shard tile = GearView.Tile(card, "Tile", item.Origin, item.Grade, 80f, null);
                 InkUi.Pin(tile.gameObject, 0f, 0.5f, 10, 0, 80, 80, 0f, 0.5f);
+                // 윗줄에 이름과 종류, 그 밑에 능력이 셋씩 두 줄까지. 덤이 여섯이라도 글자를 줄이지 않는다.
+                bool two = GearView.RowsOf(item, 3) > 1;
+                Text kind = InkUi.Label(card, "Kind", GearView.KindOf(item), 17, InkUi.Faint, TextAnchor.MiddleRight);
+                InkUi.Pin(kind.gameObject, 1f, 0.5f, -16, two ? 23 : 17, 120, 30, 1f, 0.5f);
                 Text name = InkUi.Label(card, "Name", item.Title, 27, glow, TextAnchor.MiddleLeft, true).Outlined();
-                name.horizontalOverflow = HorizontalWrapMode.Overflow;
-                InkUi.Pin(name.gameObject, 0f, 0.5f, 106, 17, 240, 38, 0f, 0.5f);
-                Text kind = InkUi.Label(card, "Kind", GearView.KindOf(item) + "   " + GearView.Words(item), 18, InkUi.Paper, TextAnchor.MiddleLeft);
-                InkUi.Pin(kind.gameObject, 0f, 0.5f, 106, -18, 256, 30, 0f, 0.5f);
-                kind.resizeTextForBestFit = true;
-                kind.resizeTextMinSize = 13;
-                kind.resizeTextMaxSize = 18;
+                InkUi.Pin(name.gameObject, 0f, 0.5f, 102, two ? 24 : 17, 240, 38, 0f, 0.5f);
+                name.Fit(CardWide - 102f - 16f - kind.preferredWidth - 10f);
+                Text gives = InkUi.Label(card, "Gives", GearView.Words(item, 3), 18, InkUi.Paper, TextAnchor.MiddleLeft);
+                InkUi.Pin(gives.gameObject, 0f, 0.5f, 102, two ? -17 : -18, 256, 48, 0f, 0.5f);
+                gives.horizontalOverflow = HorizontalWrapMode.Overflow;
+                gives.lineSpacing = 0.86f;
                 Image flash = InkUi.Fill(card, "Flash", Color.clear);
                 InkUi.Place(flash.gameObject, 0, 0, 1, 1);
 
