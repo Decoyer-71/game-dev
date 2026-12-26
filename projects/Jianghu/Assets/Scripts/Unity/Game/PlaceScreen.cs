@@ -194,6 +194,7 @@ namespace Jianghu.Unity.Game
             InkUi.Pin(strip.gameObject, 0.5f, 1f, 0, -110, about.preferredWidth + 72f, 48, 0.5f, 1f);
 
             hint = InkUi.Group(hud, "Hint").AddComponent<CanvasGroup>();
+            banner.alpha = hint.alpha = 0f;          // 막이 천천히 걷히는 동안 비치지 않는다
             hint.blocksRaycasts = false;
             InkUi.Pin(hint.gameObject, 0.5f, 0f, 0, 34, 800, 40, 0.5f, 0f);
             float along = 0f;
