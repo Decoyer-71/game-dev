@@ -2,11 +2,11 @@
 """붓글씨 한 벌을 게임이 쓰는 한 장으로 묶는다.
   python brush.py <sheet_1.png 이 든 폴더> <글자 차례 txt> <Assets/Resources/Ui>
   python brush.py add <새 sheet_N.png> <그 시트의 글자 서른> <Assets/Resources/Ui>   묶은 것 끝에 잇는다
-원본은 흰 바탕에 검은 글자(한 칸 256, 6칸 x 5줄). 결과는 흰 글자에 투명 바탕(한 칸 192, 12칸씩)이라 코드가 빛깔을 입힌다."""
+원본은 흰 바탕에 검은 글자(한 칸 256, 6칸 x 5줄). 결과는 흰 글자에 투명 바탕(한 칸 192, 18칸씩)이라 코드가 빛깔을 입힌다."""
 import io, os, sys
 from PIL import Image, ImageFilter, ImageOps
 
-COLUMNS, CELL = 12, 192
+COLUMNS, CELL = 18, 192
 
 
 def ink(image):
@@ -25,7 +25,10 @@ def add(page, letters, target):
     old, new = Image.open(os.path.join(target, 'brush.png')).convert('RGBA'), Image.open(page).convert('L')
     rows = (len(had) + len(fresh) + COLUMNS - 1) // COLUMNS
     sheet = Image.new('RGBA', (COLUMNS * CELL, rows * CELL), (255, 255, 255, 0))
-    sheet.paste(old, (0, 0))
+    wide = old.width // CELL          # 옛 판은 한 줄이 열두 칸이었다. 칸 수가 달라도 다시 늘어놓는다
+    for i in range(len(had)):
+        x, y = i % wide * CELL, i // wide * CELL
+        sheet.paste(old.crop((x, y, x + CELL, y + CELL)), (i % COLUMNS * CELL, i // COLUMNS * CELL))
     for i, (at, _) in enumerate(fresh, len(had)):
         sheet.paste(cut(new, at), (i % COLUMNS * CELL, i // COLUMNS * CELL))
     sheet.save(os.path.join(target, 'brush.png'))

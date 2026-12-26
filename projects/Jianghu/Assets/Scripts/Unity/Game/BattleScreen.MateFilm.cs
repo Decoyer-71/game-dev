@@ -29,7 +29,7 @@ namespace Jianghu.Unity.Game
             Bare(true);
             if (Root.Find(nameof(FormationBanner)) is Transform sets) Object.Destroy(sets.gameObject);
             tally.Show(false);
-            Sound.Still(1f, 0.35f / Pace);          // 싸움의 소리가 먼저 꺼진다
+            Sound.Still(marks.Cuts[0].Thrown ? Murmur : 1f, 0.35f / Pace);          // 싸움의 소리가 먼저 꺼진다. 말을 하는 사람에게는 줄이기만 한다
             App.StartCoroutine(App.Stage.Mute(0.55f, 0.3f));
 
             IReadOnlyList<CombatLogEntry> log = battle.UseAllyFinisher(index);
@@ -50,13 +50,20 @@ namespace Jianghu.Unity.Game
 
             // 숨 한 번. 이름은 몸이 움직이기 전에 걷힌다 — 한 수를 글자가 가리지 않는다.
             CanvasGroup title = null;
-            film.Play(first.Moves, Pace * Mathf.Min(1f, first.Moves / 1.42f));          // 고요가 짧은 영상은 천천히 넘긴다
+            if (first.Thrown) film.Play(MateFilm.Hush, MateFilm.Hush / 1.2f * Pace);          // 뛰기 전에는 웅크리고만 있다. 뛰는 몸은 늦추지 않는다
+            else film.Play(first.Moves, Pace * Mathf.Min(1f, first.Moves / 1.42f));          // 고요가 짧은 영상은 천천히 넘긴다
             Sound.Voice(mate.Actor.Look, "breath");          // 베기 전에 하는 말. 목소리가 없는 사람은 조용히 넘어간다
             yield return Title(named, aura, 0.07f, made => title = made, true);
             if (title != null)
             {
                 Text who = InkUi.Label(title.transform, "Who", under, 32, InkUi.Paper, TextAnchor.LowerRight, true).Outlined();
                 InkUi.Pin(who.gameObject, 1f, 1f, -20, 4, 1100, 50, 1f, 0f);
+            }
+            if (first.Thrown)
+            {
+                yield return Till(() => film.At >= MateFilm.Hush - 0.01f);
+                film.Play(first.Moves, Pace);
+                Ring("heft", 0.9f, 1.2f);
             }
             yield return Till(() => film.At >= first.Moves - 0.12f);
             if (title != null) App.StartCoroutine(Fade(title, 0.12f));
@@ -167,7 +174,11 @@ namespace Jianghu.Unity.Game
                 }
                 dullHushed = crowded = false;
                 dullSpot = Vector3.up * 0.75f;
-                if (last) break;
+                if (last)
+                {
+                    if (marks.Back != null) App.StartCoroutine(Return(film, marks.Cuts.Count));
+                    break;
+                }
                 yield return Hold(skipping ? 0.03f : 0.07f);
                 if (i + 1 < marks.Cuts.Count)
                 {
@@ -177,9 +188,9 @@ namespace Jianghu.Unity.Game
                     yield return Till(() => film.At >= next.Moves);
                     if (cut.Feint) film.Zoom(i + 2f, (next.Meets - film.At) / Pace);          // 웅크린 동안에는 땅에 붙어 있다가 한 번에 적을 지나친다
                     Ring("swish_heavy", 0.9f, i + 2 == marks.Cuts.Count ? 0.95f : 1.12f);
-                    Sound.Voice(mate.Actor.Look, next.Voice);
+                    App.StartCoroutine(Shout(mate.Actor.Look, next.Voice));
                     yield return Till(() => film.At >= next.Meets);
-                    if (i + 2 == marks.Cuts.Count) film.Play(99f, 0.5f * Pace);          // 다 벤 뒤는 천천히 — 옷자락이 내려앉고 표정이 번진다
+                    if (i + 2 == marks.Cuts.Count) film.Play(marks.Rest > 0f ? marks.Rest : 99f, (first.Thrown ? 0.85f : 0.5f) * Pace);          // 다 벤 뒤는 천천히 — 옷자락이 내려앉고 표정이 번진다
                     continue;
                 }
                 yield return Beat(0.2f);
@@ -217,6 +228,13 @@ namespace Jianghu.Unity.Game
                 yield return Beat(0.12f);
             }
             if (marks.Cuts.Count > 1) yield return Beat(0.5f);          // 여러 칼을 벤 사람은 기합이 그치고 표정이 번질 틈을 둔다
+            if (marks.Rest > 0f)
+            {
+                yield return Till(() => shouting <= 0.35f);          // 기합의 울림이 가시는 동안 웅크려 숨을 고르고
+                film.Play(99f, 0.85f * Pace);
+            }
+            if (first.Thrown) yield return Till(() => film.Settled);          // 제자리에 선 뒤에 부른다
+            yield return Till(() => shouting <= 0.2f);          // 두 목소리가 겹치지 않게
             float said = Sound.Voice(mate.Actor.Look, "after") - 0.35f;          // 뒤의 울림은 기다리지 않는다
             float least = (marks.Cuts.Count > 1 ? 0.9f : 0.6f) / Pace;
             for (float t = 0f; t < Mathf.Max(least, said) && !skipping; t += Tick.Step) { Skipped(); yield return null; }          // 말이 끝나기 전에 다음 싸움 소리가 덮지 않게
@@ -234,6 +252,25 @@ namespace Jianghu.Unity.Game
 
             if (battle.AllyAt(index).Secret.Rushes) yield return Hastened();          // 먼저 뛴 사람이 부르면 우리 편이 따라 나선다
             if (rest.Count > 0) yield return Play(rest, PlainSize);
+        }
+
+        /// <summary>지금 외치는 기합이 끝나기까지 남은 때. 소리는 싸움의 빠르기와 상관없이 흐른다.</summary>
+        private float shouting;
+
+        /// <summary>말하는 절초에서 곡과 바탕을 줄이는 깊이. 다 끄면 목소리만 허공에 남는다.</summary>
+        private const float Murmur = 0.3f;
+
+        private IEnumerator Shout(string who, string what)
+        {
+            for (shouting = Sound.Voice(who, what); shouting > 0f; shouting -= Tick.Step) yield return null;
+        }
+
+        /// <summary>적에게 몸을 던졌던 사람이 재주를 넘어 제자리로 돌아온다.</summary>
+        private IEnumerator Return(MateFilm film, int cuts)
+        {
+            yield return Beat(0.22f);
+            film.Zoom(cuts + 1f, 0.42f / Pace);
+            Ring("swish_quick", 0.8f, 0.9f);
         }
 
         /// <summary>날아온 병기가 박히는 순간의 작은 튐.</summary>

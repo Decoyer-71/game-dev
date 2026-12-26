@@ -330,7 +330,7 @@ namespace Jianghu.Unity.Game
         {
             Morpheme form = art == null ? null : CrisisRule.FormOf(art.Art);
             if (form == null) return;
-            InkUi.Chip(button.transform, form.Meaning, x, y, InkUi.Gold, 28f);
+            InkUi.Chip(button.transform, form.Meaning, x, y, InkUi.Jade, 28f);          // 형의 패는 어느 화면에서나 초록이다
             foreach (FoeStance stance in StanceLook.All)
             {
                 StanceMatch match = StanceRule.Of(art.Art, stance);

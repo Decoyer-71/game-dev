@@ -16,7 +16,7 @@ namespace Jianghu.Unity.Game
     internal sealed class BattleGuide : GameScreen
     {
         private const string Seen = "도움말:전투 가이드 그림";
-        private const float Wide = 1420f, Tall = 812f, RowTall = 148f, RowTop = 640f, StageX = 868f, StageWide = 500f;
+        private const float Wide = 1420f, Tall = 690f, RowTall = 148f, RowTop = 518f, StageX = 868f, StageWide = 500f;
         private static readonly Color Soft = new Color(1f, 0.42f, 0.36f);
 
         private readonly Image[] glows = new Image[3];
@@ -41,11 +41,10 @@ namespace Jianghu.Unity.Game
             Say(card, "적의 자세를 보고, 약한 초식을 순서 위쪽에 배치", 330, Tall - 76, 25, InkUi.Paper);
 
             for (int i = 0; i < StanceLook.All.Length; i++) Row(card, i, RowTop - RowTall - i * (RowTall + 10f) + 62f);
-            Tips(card);
 
             // ── 시범 ──
             demo = InkUi.Fill(card, "Demo", new Color(0f, 0f, 0f, 0.42f)).transform;
-            InkUi.Pin(demo.gameObject, 0f, 0f, StageX, 232, StageWide, 474, 0f, 0f);
+            InkUi.Pin(demo.gameObject, 0f, 0f, StageX, 110, StageWide, 474, 0f, 0f);
             Text name = InkUi.Label(demo, "Name", "시범", 24, InkUi.Gold, TextAnchor.MiddleLeft, true);
             InkUi.Pin(name.gameObject, 0f, 1f, 20, -10, 200, 36, 0f, 1f);
             hero = Gem.Set(demo, "Hero", App.HeroFace, "나", 150f, InkUi.Gold, 96, 200);
@@ -95,10 +94,18 @@ namespace Jianghu.Unity.Game
             x = Say(row, stance == FoeStance.Guard ? "초식은 막힘" : stance == FoeStance.Flow ? "초식은 비껴감" : "초식은 짓눌림", x + 2, 52, 26, InkUi.Paper);
             Say(row, "피해 " + Times(StanceRule.WeakPercent), x + 22, 52, 26, InkUi.Faint);
 
-            var mine = new List<string>();
-            foreach (LearnedArt art in App.State.Arts) if (art.Art.Kind == ArtKind.Attack && StanceRule.StrongAgainst(art.Art) == stance && mine.Count < 3) mine.Add(art.Art.Name);
+            // 형이 무엇인지는 말로 적지 않고, 내 무공 이름 옆에 그 패를 붙여 보인다. 살초와 절초는 처음 만날 때 그 자리에서 알린다.
+            var mine = new List<MartialArt>();
+            foreach (LearnedArt art in App.State.Arts) if (art.Art.Kind == ArtKind.Attack && StanceRule.StrongAgainst(art.Art) == stance && mine.Count < 3) mine.Add(art.Art);
             x = Say(row, "쓸 무공", 142, 8, 25, InkUi.Gold);
-            Say(row, mine.Count > 0 ? string.Join(" · ", mine) : "아직 없음", x + 14, 8, 27, mine.Count > 0 ? InkUi.Paper : InkUi.Faint);
+            if (mine.Count == 0) Say(row, "아직 없음", x + 14, 8, 27, InkUi.Faint);
+            x += 14f;
+            foreach (MartialArt art in mine)
+            {
+                if (x > 580f) break;          // 줄을 넘기지 않는다
+                x = Say(row, art.Name, x, 8, 27, InkUi.Paper);
+                x = InkUi.Chip(row, CrisisRule.FormOf(art).Meaning, x + 8f, 10, InkUi.Jade, 32f) + 14f;
+            }
         }
 
         /// <summary>줄 뒤에 까는 바탕. 시범이 그 줄을 보일 때만 밝다.</summary>
@@ -128,25 +135,6 @@ namespace Jianghu.Unity.Game
             c.a = on ? 0.24f + 0.34f * now : 0f;
             band.color = c;
             band.transform.GetChild(0).GetComponent<Image>().enabled = on;
-        }
-
-        private static void Tips(Transform card)
-        {
-            (Glyph glyph, string word, string line)[] tips =
-            {
-                (Glyph.Look, "형", "초식 이름 옆의 초록 패"),
-                (Glyph.Parry, "살초", "적의 큰 기술. 멈춘 화면에서 방어 · 회피 · 반격 중 선택"),
-                (Glyph.Duel, "절초", "기세가 가득 차면 화면 아래 단추로 사용"),
-            };
-            for (int i = 0; i < tips.Length; i++)
-            {
-                float y = 146f - i * 56f;
-                RawImage icon = InkUi.Icon(card, tips[i].glyph);
-                InkUi.Pin(icon.gameObject, 0f, 0f, 60, y, 50, 50, 0f, 0f);
-                Say(card, tips[i].word, 126, y + 4, 27, InkUi.Gold);
-                if (i == 0) { float x = Say(card, "초식 이름 옆의", 206, y + 4, 25, InkUi.Paper); Chips(card, new[] { "무거움" }, x + 10, y + 8); Say(card, "글자", x + 118, y + 4, 25, InkUi.Paper); }
-                else Say(card, tips[i].line, 206, y + 4, 25, InkUi.Paper);
-            }
         }
 
         private static string Times(int percent) => (percent / 100f).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + "배";

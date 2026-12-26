@@ -32,19 +32,14 @@ namespace Jianghu.Unity.Game
 
             // ── 뜻을 알 때 ──
             Transform know = Leaf(card, 56f, InkUi.Gold, "글자의 뜻을 알 때");
-            Letters(know, art, form);
-            Put(know, CrisisRule.WhyOf(art), 24, -212, Half - 48, 66, 26, InkUi.Paper, TextAnchor.MiddleCenter);
+            Scene(know, art, form);
+            Explain(know, InkUi.Gold, "금빛 글자의 뜻은 「" + form.Meaning + "」", CrisisRule.WhyOf(art));
             Answer(know, best, "정답");
 
             // ── 뜻을 모를 때 ──
             Transform guess = Leaf(card, Wide - 56f - Half, InkUi.Sky, "글자의 뜻을 모를 때");
-            Letters(guess, art, null);          // 같은 초식을 나란히 놓는다. 다른 것은 뜻이 안 보인다는 것뿐이다
-            Put(guess, "회색은 모르는 글자. 아래 문장의 뜻을 잘 볼 것", 24, -198, Half - 48, 34, 23, InkUi.Sky, TextAnchor.MiddleCenter);
-            Image quote = InkUi.Fill(guess, "Quote", new Color(InkUi.Sky.r, InkUi.Sky.g, InkUi.Sky.b, 0.24f));
-            InkUi.Pin(quote.gameObject, 0f, 1f, 24, -234, Half - 48, 50, 0f, 1f);
-            Text tell = InkUi.Label(quote.transform, "Tell", CrisisRule.TellOf(art), 27, InkUi.Paper, TextAnchor.MiddleCenter, true);
-            InkUi.Place(tell.gameObject, 0, 0, 1, 1, 12, 2, 12, 2);
-            Put(guess, Hunch(best), 24, -286, Half - 48, 34, 23, InkUi.Faint, TextAnchor.MiddleCenter);
+            Scene(guess, art, null);
+            Explain(guess, InkUi.Sky, "모르는 글자는 회색. 푸른 칸의 문장에서 짐작", Hunch(best));
             Answer(guess, best, "짐작");
 
             // ── 답 셋 ──
@@ -76,36 +71,61 @@ namespace Jianghu.Unity.Game
             return leaf;
         }
 
-        /// <summary>초식의 이름을 한 글자씩 놓고 그 아래에 한자를 단다. 아는 글자만 금빛으로 뜻까지 밝히고, 모르면 모두 회색이다.</summary>
-        private static void Letters(Transform leaf, MartialArt art, Morpheme known)
+        /// <summary>
+        /// 싸움에서 살초가 뜨는 모양 그대로다(<see cref="CrisisPanel"/>). 붓글씨 이름, 한자, 기색 문장.
+        /// 두 쪽의 다른 점은 아는 글자가 있느냐뿐이고, 볼 자리에만 빛깔을 깐다.
+        /// </summary>
+        private static void Scene(Transform leaf, MartialArt art, Morpheme known)
         {
+            const float size = 104f, step = size * 0.86f;
+            Image night = InkUi.Fill(leaf, "Scene", new Color(0.10f, 0.13f, 0.20f, 1f));
+            InkUi.Pin(night.gameObject, 0.5f, 1f, 0, -60, Half - 32, 214, 0.5f, 1f);
+            night.gameObject.AddComponent<RectMask2D>();
+            float mid = (art.Name.Length - 1) * 0.5f;
             IReadOnlyList<Morpheme> letters = MartialArtFactory.Decompose(art).Body;
-            float step = Mathf.Min(120f, 520f / art.Name.Length), left = Half * 0.5f - (art.Name.Length - 1) * step * 0.5f;
-            for (int i = 0; i < art.Name.Length; i++)
+
+            BrushWord name = BrushWord.Write(night.transform, art.Name, size, InkUi.Paper, new Color(0.9f, 0.16f, 0.12f), 0f, 1.5f);
+            InkUi.Pin(name.gameObject, 0.5f, 1f, 0, -58, art.Name.Length * step, size);
+            Image mark = InkUi.Fill(night.transform, "Mark", known != null ? new Color(InkUi.Gold.r, InkUi.Gold.g, InkUi.Gold.b, 0.13f) : new Color(InkUi.Sky.r, InkUi.Sky.g, InkUi.Sky.b, 0.42f));
+            if (known == null) InkUi.Pin(mark.gameObject, 0.5f, 0f, 0, 6, Half - 48, 62, 0.5f, 0f);
+            foreach (Morpheme letter in letters)
             {
-                Morpheme letter = null;
-                foreach (Morpheme each in letters) if (art.Name.IndexOf(each.Korean) == i) letter = each;
-                bool key = letter != null && letter == known;
+                int at = art.Name.IndexOf(letter.Korean);
+                if (at < 0) continue;
+                bool key = letter == known;
                 if (key)
                 {
-                    Image glow = InkUi.Fill(leaf, "Key", new Color(InkUi.Gold.r, InkUi.Gold.g, InkUi.Gold.b, 0.2f));
-                    InkUi.Pin(glow.gameObject, 0f, 1f, left + i * step, -62, step - 6f, 134, 0.5f, 1f);
+                    name.Tint(at, InkUi.Gold);
+                    InkUi.Pin(mark.gameObject, 0.5f, 1f, (at - mid) * step, -6, step + 8f, 138, 0.5f, 1f);
                 }
-                Text big = Put(leaf, art.Name[i].ToString(), left + i * step, -56, step, 92, 74, key ? InkUi.Gold : InkUi.Faint, TextAnchor.MiddleCenter, 0.5f);
-                big.font = InkUi.Heavy;
-                if (letter != null) Put(leaf, letter.Hanja + (key ? " " + letter.Meaning : ""), left + i * step, -148, 170, 44, 25, key ? InkUi.Gold : InkUi.Faint, TextAnchor.MiddleCenter, 0.5f);
+                Text small = InkUi.Label(night.transform, "Hanja", letter.Hanja + (key ? " " + letter.Meaning : ""), 23, key ? InkUi.Gold : InkUi.Faint, TextAnchor.MiddleCenter, true).Outlined();
+                InkUi.Pin(small.gameObject, 0.5f, 1f, (at - mid) * step, -110, 140, 34, 0.5f, 1f);
             }
+            Text tell = InkUi.Label(night.transform, "Tell", CrisisRule.TellOf(art), 25, InkUi.Paper, TextAnchor.MiddleCenter, true).Outlined();
+            InkUi.Pin(tell.gameObject, 0.5f, 0f, 0, 6, Half - 60, 62, 0.5f, 0f);
+        }
+
+        /// <summary>보기를 풀어 주는 글. 게임의 말과 헷갈리지 않도록 상자 밖에 명조로 쓰고 낙관을 단다.</summary>
+        private static void Explain(Transform leaf, Color tone, string look, string why)
+        {
+            Image seal = InkUi.Fill(leaf, "Seal", InkUi.Crimson);
+            InkUi.Pin(seal.gameObject, 0f, 1f, 24, -286, 50, 62, 0f, 1f);
+            Text word = InkUi.Label(seal.transform, "Word", "풀이", 21, InkUi.Paper, TextAnchor.MiddleCenter);
+            word.font = InkUi.Serif;
+            InkUi.Place(word.gameObject, 0, 0, 1, 1);
+            Put(leaf, look, 90, -282, Half - 106, 36, 24, tone).font = InkUi.Serif;
+            Put(leaf, why, 90, -316, Half - 106, 36, 24, InkUi.Paper).font = InkUi.Serif;
         }
 
         /// <summary>읽은 끝에 고를 답.</summary>
         private static void Answer(Transform leaf, CrisisAnswer best, string how)
         {
             Transform slab = InkUi.Fill(leaf, "Answer", new Color(InkUi.Gold.r, InkUi.Gold.g, InkUi.Gold.b, 0.16f)).transform;
-            InkUi.Pin(slab.gameObject, 0.5f, 0f, 0, 22, 320, 100, 0.5f, 0f);
-            Put(slab, how, 22, -30, 80, 40, 23, InkUi.Faint);
+            InkUi.Pin(slab.gameObject, 0.5f, 0f, 0, 8, 320, 80, 0.5f, 0f);
+            Put(slab, how, 22, -20, 80, 40, 23, InkUi.Faint);
             RawImage icon = InkUi.Icon(slab, GlyphOf(best));
-            InkUi.Pin(icon.gameObject, 0f, 0.5f, 98, 0, 84, 84, 0f, 0.5f);
-            Put(slab, NameOf(best), 196, -20, 110, 60, 40, InkUi.Gold);
+            InkUi.Pin(icon.gameObject, 0f, 0.5f, 98, 0, 70, 70, 0f, 0.5f);
+            Put(slab, NameOf(best), 196, -10, 110, 60, 40, InkUi.Gold);
         }
 
         private static string Hunch(CrisisAnswer best) =>

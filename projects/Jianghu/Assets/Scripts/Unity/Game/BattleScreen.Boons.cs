@@ -62,6 +62,9 @@ namespace Jianghu.Unity.Game
         {
             Sound.Play("mirage", 0.9f, 1.1f, 0f);
             Sound.Play("dash", 0.8f, 1f, 0f);
+            Vector3 middle = Vector3.zero;
+            foreach (Side side in Ours()) middle += side.Actor.OverHead / Ours().Count;
+            Splash(middle + Vector3.up * 0.3f, "한 번 더", InkUi.Jade, 64f, 0.8f);          // 사람마다 찍으면 서로 겹친다
             foreach (Side side in Ours())
             {
                 Vector3 chest = side.Actor.Chest;
@@ -70,7 +73,6 @@ namespace Jianghu.Unity.Game
                 side.Actor.Trail(WindInk, 0.03f);
                 side.Actor.Play(DotMotion.Leap, 0.4f);
                 App.StartCoroutine(StepUp(side.Actor));
-                Pop(side.Actor.OverHead, "한 번 더", InkUi.Jade, 28);
                 yield return Wait(0.09f);
             }
             hud.Refresh(false);

@@ -26,15 +26,17 @@ CUTS = {
     '하연_short': ('hayeon', 0.76, 0.40, 0.08, -7), '하연_shout': ('hayeon', 3.63, 1.00, 0.30, -6), '하연_after': ('hayeon', 8.97, 1.15, 0.20, -8),          # 핫 · 하아앗 · …나갔다!
     '단목비_breath': ('danmokbi', 1.50, 1.08, 0.12, -13), '단목비_short': ('danmokbi', 4.80, 0.32, 0.08, -9), '단목비_again': ('danmokbi', 7.60, 0.38, 0.10, -7), '단목비_shout': ('danmokbi', 10.20, 0.92, 0.20, -5),          # 내 뒤에 서시오 · 핫 · 핫 · 하앗
     '열아홉_short': ('yeolahop2', 0.56, 0.40, 0.10, -9), '열아홉_after': ('yeolahop2', 3.70, 3.62, 0.15, -12),          # 훗 · 들었나. 내 발소리다
+    '독고한_short': ('dokgohan', 2.18, 0.46, 0.14, -10), '독고한_after': ('dokgohan', 5.84, 3.20, 0.15, -12),          # 흐읍 · 손이 시리거든, 이리 대게
+    '여울_breath': ('yeoul', 0.93, 1.24, 0.12, -10), '여울_shout': ('yeoul', 5.66, 1.22, 0.35, -5), '여울_after': ('yeoul', 9.98, 1.16, 0.12, -9),          # 먼저 간다 · 하아앗 · 따라와
 }
 
 
 # 기합이 아니라 말. 알아들어야 하므로 크기를 고르게 펴고 자음을 세운다(2026-12-26 사용자 — "중얼거려서 잘 모르겠다").
 # 이름: 말 사이의 쉼을 줄일 자리 [(그 토막 안의 시작, 끝, 남길 길이)]
-SPOKEN = {'단목비_breath': [], '하연_after': [], '열아홉_after': [(0.62, 2.50, 0.46)]}
+SPOKEN = {'단목비_breath': [], '하연_after': [], '열아홉_after': [(0.62, 2.50, 0.46)], '독고한_after': [(1.27, 2.40, 0.42)], '여울_breath': [], '여울_after': []}
 
 
-def clear(x, pauses):
+def clear(x, pauses, even=0.55, grit=2.6):
     for start, end, left in reversed(pauses):
         a, b = int(start * RATE), int(end * RATE)
         k, half = int(0.02 * RATE), int(left * RATE) // 2
@@ -46,9 +48,21 @@ def clear(x, pauses):
     x = x + 0.9 * sosfilt(butter(2, [2000, 5500], 'band', fs=RATE, output='sos'), x)
     loud = np.sqrt(np.maximum(sosfilt(butter(1, 9, 'low', fs=RATE, output='sos'), x ** 2), 0))
     floor = loud.max() * 0.05          # 숨소리와 바닥 소음까지 끌어올리지 않는다
-    x = x * np.where(loud > floor, (loud.max() / np.maximum(loud, floor)) ** 0.55, (loud.max() / floor) ** 0.55 * loud / floor)
+    x = x * np.where(loud > floor, (loud.max() / np.maximum(loud, floor)) ** even, (loud.max() / floor) ** even * loud / floor)
     x = x / np.abs(x).max()
-    return np.tanh(x * 2.6) / np.tanh(2.6)
+    return np.tanh(x * grit) / np.tanh(grit)
+
+
+# 울림 없이 담백하게 두는 사람. 입 앞의 저음과 입술 소리만 던다.
+# ⛔ 야외 울림과 메아리를 입혀 봤으나 "울림이 너무 커졌다"(2026-12-26 사용자). 녹음실 티는 목소리만 고요 속에 남아서 난 것이라,
+#    목소리를 꾸미는 대신 곡 · 바탕 · 효과음을 줄여서 함께 들려준다(Sound.Voice · BattleScreen.MateFilm).
+PLAIN = ('독고한', '여울')
+
+
+def plain(x):
+    x = sosfilt(butter(2, 170, 'high', fs=RATE, output='sos'), x)
+    x = sosfilt(butter(1, 6500, 'low', fs=RATE, output='sos'), x)
+    return np.concatenate([x, np.zeros(int(0.4 * RATE))])          # 부르는 쪽은 끝의 0.35초를 여운으로 보고 기다리지 않는다
 
 
 def read(name):
@@ -65,6 +79,7 @@ def main():
     for name, (source, start, length, fade, peak) in CUTS.items():
         if len(sys.argv) > 1 and not name.startswith(sys.argv[1]):
             continue
+        dry = name.startswith(PLAIN)
         x = read(source)[int(start * RATE):int((start + length) * RATE)]
         x = sosfilt(butter(2, 90, 'high', fs=RATE, output='sos'), x)
         if name == '주인공_shout':          # 뒤로 갈수록 커지는 목소리를 처음부터 고르게 편다
@@ -72,12 +87,15 @@ def main():
             loud[:int(0.06 * RATE)] = loud[int(0.06 * RATE)]
             x = x * np.clip(np.max(loud) / loud, 1, 3.2) ** 0.75
         if name in SPOKEN:
-            x, peak = clear(x, SPOKEN[name]), -1.5
+            x, peak = clear(x, SPOKEN[name], *((0.4, 1.8) if dry else ())), -1.5
         rise, fall = int(0.006 * RATE), int(fade * RATE)
         x[:rise] *= np.linspace(0, 1, rise)
         x[-fall:] *= np.linspace(1, 0, fall) ** 1.5
-        x = np.concatenate([x, np.zeros(len(room))])
-        x = x + (0.07 if name in SPOKEN else 0.22) * fftconvolve(x, room)[:len(x)]
+        if dry:
+            x = plain(x)
+        else:
+            x = np.concatenate([x, np.zeros(len(room))])
+            x = x + (0.07 if name in SPOKEN else 0.22) * fftconvolve(x, room)[:len(x)]
         x *= 10 ** (peak / 20) / np.abs(x).max()
         with wave.open(TARGET + name + '.wav', 'wb') as out:
             out.setnchannels(1); out.setsampwidth(2); out.setframerate(RATE)

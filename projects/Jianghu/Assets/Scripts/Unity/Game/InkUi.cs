@@ -36,12 +36,15 @@ namespace Jianghu.Unity.Game
         public static bool Fresh => Time.unscaledTime - opened < 0.02f;
         public static void Open() => opened = Time.unscaledTime;
 
-        private static Font plain, heavy;
+        private static Font plain, heavy, serif;
         private static readonly System.Collections.Generic.Dictionary<string, Sprite> frames = new();
 
         /// <summary>반듯한 고딕(본고딕). 게임 안에 들어 있어 어느 컴퓨터에서나 같은 글씨로 보인다.</summary>
         public static Font Plain => plain != null ? plain : plain = Resources.Load<Font>("Fonts/NotoSansKR-Medium");
         public static Font Heavy => heavy != null ? heavy : heavy = Resources.Load<Font>("Fonts/NotoSansKR-Bold");
+
+        /// <summary>게임이 하는 말이 아니라 그 말을 풀어 주는 글의 명조. 보기와 풀이가 나란히 놓일 때 쓴다.</summary>
+        public static Font Serif => serif != null ? serif : serif = Resources.Load<Font>("Fonts/NotoSerifKR-SemiBold");
 
         // ─────────────── 자리 ───────────────
 

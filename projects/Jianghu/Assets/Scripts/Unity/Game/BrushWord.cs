@@ -6,12 +6,12 @@ namespace Jianghu.Unity.Game
 {
     /// <summary>
     /// 먹방울이 떨어져 터지며 찍히는 붓글씨. 무공 이름처럼 싸움에서 크게 외치는 말은 모두 이것으로 쓴다.
-    /// 글자 그림은 <c>Resources/Ui/brush.png</c>(열두 칸씩), 차례는 <c>brush_letters.txt</c>, 터지는 먹은 <c>brush_burst.png</c>(여섯 순간)다.
-    /// 그림에 없는 글자는 굵은 고딕으로 쓴다.
+    /// 글자 그림은 <c>Resources/Ui/brush.png</c>(열여덟 칸씩), 차례는 <c>brush_letters.txt</c>, 터지는 먹은 <c>brush_burst.png</c>(여섯 순간)다.
+    /// 그림에 없는 글자는 굵은 고딕으로 섞여 나온다. 이름에 새 글자가 생기면 <c>BrushLetterTests</c> 가 잡는다.
     /// </summary>
     internal sealed class BrushWord : MonoBehaviour
     {
-        private const int Columns = 12, BurstColumns = 3, BurstRows = 2;
+        private const int Columns = 18, BurstColumns = 3, BurstRows = 2;
 
         /// <summary>글자 하나가 내려앉는 시간과, 터진 먹이 다 퍼지는 시간(초).</summary>
         private const float Fall = 0.09f, Spread = 0.26f;

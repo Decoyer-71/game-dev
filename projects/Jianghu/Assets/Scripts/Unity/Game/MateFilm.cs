@@ -20,6 +20,8 @@ namespace Jianghu.Unity.Game
             /// <summary>찌르기 · 베기(위에서 비스듬히) · 올려(아래에서 위로) · 가로 · 내려(머리 위에서 곧게) · 헛칼(보여 주기만 하고 맞지 않는다) · 던짐(병기 하나가 먼저 날아가 박힌다) · 멈춤(때리려다 그친다. 돌보는 사람의 것이다).</summary>
             public string Way;
             public Vector2 Seat;
+            /// <summary>땅에서 들린 높이. 적이 선 데까지 몸을 던지는 칼만 적는다.</summary>
+            public float Lift;
             public string Voice;
             public bool Thrown => Way == "던짐";
             /// <summary>몸은 움직이지만 피해가 터지지 않는 칼.</summary>
@@ -35,8 +37,15 @@ namespace Jianghu.Unity.Game
             public Vector2 Near;
             /// <summary>끊임없이 깔리는 소리. 마지막 칼의 바로 앞 칼에서 뚝 끊겼다가 마지막 칼에서 돌아온다. 없으면 빈 글이다.</summary>
             public string Air;
+            /// <summary>칼이 끝난 뒤 돌아와 서는 높이와 왼쪽 자리. 없으면 마지막 칼의 자리에 머문다.</summary>
+            public Vector2? Back;
+            /// <summary>내려앉은 채 숨을 고르는 자리. 앞의 기합이 다 가신 뒤에 일어선다.</summary>
+            public float Rest;
             public readonly List<Cut> Cuts = new List<Cut>();
         }
+
+        /// <summary>던짐 · 멈춤으로 시작하는 영상의 앞머리(초). 이름이 찍히는 동안 아주 느리게 넘긴다.</summary>
+        public const float Hush = 0.25f;
 
         private RawImage body;
         private Marks marks;
@@ -57,7 +66,8 @@ namespace Jianghu.Unity.Game
                 for (int i = 5; i < said.Length; i++)
                 {
                     string[] word = said[i].Split(' ');
-                    marks.Cuts.Add(new Cut { Moves = Number(word[0]), Meets = Number(word[1]), Way = word[2], Seat = new Vector2(Number(word[3]), Number(word[4])), Voice = word[5] });
+                    if (word[0] == "섬") { marks.Back = new Vector2(Number(word[1]), Number(word[2])); if (word.Length > 3) marks.Rest = Number(word[3]); continue; }
+                    marks.Cuts.Add(new Cut { Moves = Number(word[0]), Meets = Number(word[1]), Way = word[2], Seat = new Vector2(Number(word[3]), Number(word[4])), Voice = word[5], Lift = word.Length > 6 ? Number(word[6]) : 0f });
                 }
                 return marks;
             }
@@ -90,6 +100,9 @@ namespace Jianghu.Unity.Game
         }
 
         public float At => at;
+
+        /// <summary>마지막 자세에 닿았는가.</summary>
+        public bool Settled => at >= film.Length - 0.42f;
 
         /// <summary>이 자리까지 튼다.</summary>
         public void Play(float end, float pace)
@@ -125,12 +138,13 @@ namespace Jianghu.Unity.Game
 
         private void Lay()
         {
-            Vector2 seat = marks.Near;
-            for (int i = 0; i < marks.Cuts.Count; i++) seat = Vector2.Lerp(seat, marks.Cuts[i].Seat, Mathf.SmoothStep(0f, 1f, zoom - i));
+            Vector3 seat = marks.Near;
+            for (int i = 0; i < marks.Cuts.Count; i++) seat = Vector3.Lerp(seat, new Vector3(marks.Cuts[i].Seat.x, marks.Cuts[i].Seat.y, marks.Cuts[i].Lift), Mathf.SmoothStep(0f, 1f, zoom - i));
+            if (marks.Back is Vector2 back) seat = Vector3.Lerp(seat, back, Mathf.SmoothStep(0f, 1f, zoom - marks.Cuts.Count));
             float high = seat.x;
             // 들어올 때 왼쪽에서 조금 미끄러진다.
             float x = seat.y - 110f * Mathf.Pow(1f - Mathf.Clamp01(clock / 0.3f), 3f);
-            InkUi.Pin(gameObject, 0f, 0f, x, -14f, high * film.Aspect, high, 0f, 0f);
+            InkUi.Pin(gameObject, 0f, 0f, x, seat.z - 14f, high * film.Aspect, high, 0f, 0f);
             body.uvRect = film.Seek(at).Window;
         }
     }

@@ -23,7 +23,7 @@ namespace Jianghu.Unity.Game
             Bare(true);
             if (Root.Find(nameof(FormationBanner)) is Transform sets) Object.Destroy(sets.gameObject);
             tally.Show(false);
-            Sound.Still(1f, 0.35f / Pace);
+            Sound.Still(Murmur, 0.35f / Pace);
             App.StartCoroutine(App.Stage.Mute(0.55f, 0.3f));
 
             // 돌봄을 받을 사람들. 돌보는 사람 자신은 큰 몸이 대신한다.
@@ -39,12 +39,12 @@ namespace Jianghu.Unity.Game
 
             MateFilm film = MateFilm.Open(Root, mate.Actor.Look, marks);
             mate.Actor.gameObject.SetActive(false);
-            if (marks.Air.Length > 0) Sound.Lay(marks.Air, 0.3f, 0.5f);
+            if (marks.Air.Length > 0) Sound.Lay(marks.Air, 0.4f, 0.5f);
             bool snows = marks.Leaves == "눈";
             if (snows) foreach (Side one in tended) Snow(one.Actor.Home, 2.4f / Pace);
 
             CanvasGroup title = null;
-            film.Play(hand.Moves, Pace);
+            film.Play(MateFilm.Hush, MateFilm.Hush / 1.2f * Pace);          // 눈 속의 두 손. 이름이 찍히는 동안 숨만 쉰다
             Sound.Voice(mate.Actor.Look, "breath");
             yield return Title(named, aura, 0.07f, made => title = made, true);
             if (title != null)
@@ -52,6 +52,8 @@ namespace Jianghu.Unity.Game
                 Text who = InkUi.Label(title.transform, "Who", under, 32, InkUi.Paper, TextAnchor.LowerRight, true).Outlined();
                 InkUi.Pin(who.gameObject, 1f, 1f, -20, 4, 1100, 50, 1f, 0f);
             }
+            yield return Till(() => film.At >= MateFilm.Hush - 0.01f);
+            film.Play(hand.Moves, Pace);
             for (int i = 0; i < marks.Cuts.Count - 1; i++)
             {
                 // 때리려던 주먹. 바람 소리가 나다 말고, 몸이 한 박 멎는다.
@@ -59,6 +61,7 @@ namespace Jianghu.Unity.Game
                 yield return Till(() => film.At >= held.Moves);
                 film.Zoom(i + 1f, (held.Meets - held.Moves) / Pace);
                 Ring("heft", 0.8f, 0.9f);
+                Sound.Voice(mate.Actor.Look, held.Voice);
                 yield return Till(() => film.At >= held.Meets);
                 film.Play(hand.Moves, 0.12f * Pace);
                 yield return Hold(skipping ? 0.02f : 0.4f);
@@ -72,6 +75,7 @@ namespace Jianghu.Unity.Game
             film.Zoom(marks.Cuts.Count, (hand.Meets - hand.Moves) / Pace);
             Ring("mirage", 0.5f, 0.8f);
             yield return Till(() => film.At >= hand.Meets);
+            film.Play(99f, 0.2f * Pace);          // 말하는 동안 붕대 끝만 날린다
             yield return App.Stage.Mute(0f, 0.25f);
 
             // 온기가 앞 사람부터 번진다. 회복한 수는 그 사람에게 닿을 때 뜬다.

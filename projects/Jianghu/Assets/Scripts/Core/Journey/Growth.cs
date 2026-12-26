@@ -88,6 +88,9 @@ namespace Jianghu.Core.Journey
 
         public IReadOnlyList<Trait> Traits => traits;
 
+        /// <summary>봉인이 풀린 뒤의 것까지, 이 사람이 언젠가 가질 수 있는 특성 전부.</summary>
+        public IReadOnlyList<Trait> EveryTrait => freed == null ? traits : new List<Trait>(traits) { freed };
+
         /// <summary>동료가 나를 따라나선 길. 그 길의 특성이 타고난 특성 뒤에 붙는다. 주인공과 옛 저장의 동료에게는 없다.</summary>
         internal CompanionWay Way { get; private set; }
 

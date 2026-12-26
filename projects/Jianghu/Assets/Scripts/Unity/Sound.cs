@@ -36,7 +36,8 @@ namespace Jianghu.Unity
             Ready();
             AudioSource voice = voices[next++ % Voices];
             voice.clip = Take(name);
-            voice.volume = volume;
+            loud[System.Array.IndexOf(voices, voice)] = volume;
+            voice.volume = voice == speaker ? volume : volume * aside;
             voice.pitch = pitch * (1f + Random.Range(-spread, spread));
             voice.Play();
         }
@@ -50,6 +51,7 @@ namespace Jianghu.Unity
             Ready();
             speaker = voices[next % Voices];
             Play("Voice/" + who + "_" + what, volume, 1f, 0f);
+            talking = what == "after" || what == "breath" ? speaker.clip : null;          // 기합은 타격과 함께 터지므로 물리지 않는다
             return clip.length;
         }
 
@@ -90,6 +92,21 @@ namespace Jianghu.Unity
 
         private static AudioSource speaker;
 
+        /// <summary>동료가 말하는 동안 효과음이 물러나는 크기. 끊지 않고 줄이기만 한다 — 목소리만 남으면 녹음실에서 읽는 것처럼 들린다(2026-12-26 사용자).</summary>
+        private const float Under = 0.5f;
+        private static readonly float[] loud = new float[Voices];
+        private static AudioClip talking;
+        private static float aside = 1f;
+
+        private static void GiveWay(float step)
+        {
+            bool now = talking != null && speaker != null && speaker.isPlaying && speaker.clip == talking;
+            if (!now) talking = null;
+            if (voices == null || (!now && aside >= 1f)) return;
+            aside = Mathf.MoveTowards(aside, now ? Under : 1f, 4f * step);
+            for (int i = 0; i < Voices; i++) if (voices[i] != speaker && voices[i].isPlaying) voices[i].volume = loud[i] * aside;
+        }
+
         /// <summary>
         /// 고요의 깊이. 1 이면 곡이 사라지고 바탕의 바람만 가늘게 남는다. 소리 하나를 또렷이 들려줄 때 쓰고, 끝나면 0 으로 돌린다.
         /// 여기에는 갈 곳만 적는다. 실제로는 <see cref="Calm"/> 이 <paramref name="seconds"/> 에 걸쳐 스민다 — 뚝 줄이면 소리가 고장 난 것처럼 들린다(2026-12-26 사용자).
@@ -111,6 +128,7 @@ namespace Jianghu.Unity
         /// <summary>고요를 한 걸음 옮긴다. 곡을 맡은 <c>Score</c> 가 장면마다 부른다.</summary>
         public static void Breathe(float step)
         {
+            GiveWay(step);
             if (cover != null && cover.isPlaying)
             {
                 cover.volume = Mathf.MoveTowards(cover.volume, coverTo, coverRate * step);

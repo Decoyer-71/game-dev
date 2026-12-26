@@ -593,7 +593,7 @@ namespace Jianghu.Unity.Game
             {
                 if (cut > 0) return;
                 bool ghost = strike.Note != null && strike.Note.Contains("잔영");
-                Pop(target.Actor.OverHead + Vector3.up * 0.55f, ghost ? "잔영" : target.Ours ? "회피" : "빗나감", target.Ours ? InkUi.Jade : InkUi.Faint, 32);
+                Splash(target.Actor.OverHead + Vector3.up * 0.55f, ghost ? "잔영" : target.Ours ? "회피" : "빗나감", target.Ours ? InkUi.Jade : InkUi.Faint, 56f);
                 return;                 // 몸은 칼이 닿기 전에 이미 빠졌다(Defend)
             }
 
@@ -609,7 +609,7 @@ namespace Jianghu.Unity.Game
                     target.Ours ? HitNumbers.Ink.Taken : (heavy || crit) && (last || lastShare == 0) ? HitNumbers.Ink.Heavy : HitNumbers.Ink.Plain,
                     last && lastShare > 0 ? 112f : (heavy || crit) && last ? 84f : last ? 62f : 50f);
             if (target.Ours) tally.Break(); else tally.Hit(last ? Remark(strike.Note) : null);
-            if (guarded) Pop(target.Actor.Chest, "방어", InkUi.Jade, 28);
+            if (guarded) Splash(target.Actor.Chest, "방어", InkUi.Jade, 50f);
             if (last && strike.Note != null && strike.Note.Contains(CombatResolver.LiveBattle.WardNote)) Pop(target.Actor.Chest + Vector3.up * 0.3f, "호신강기", InkUi.Sky, 26);
             string note = PlainNote(strike.Note);
             if (note.Length > 0 && last) Pop(target.Actor.Chest, note, InkUi.Jade, 24);
@@ -861,6 +861,7 @@ namespace Jianghu.Unity.Game
 
         // ─────────────── 글자 ───────────────
 
+        /// <summary>수와 상태의 이름처럼 작게 읽는 글자. 판정(막힘 · 회피 · 방어 …)과 무공의 이름은 붓글씨(<see cref="Splash(Vector3,string,Color,float,float)"/>)로 쓴다.</summary>
         private void Pop(Vector3 world, string text, Color color, int size)
         {
             Text label = InkUi.Label(Root, "Pop", text, size + 2, color, TextAnchor.MiddleCenter, true).Outlined();
