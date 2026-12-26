@@ -118,6 +118,7 @@ class Wild:
 
 
 def all_lands(M):
+    from towns import ferry, lanzhou, luoyang
     made = []
 
     def new(name, wide, deep, theme):
@@ -172,15 +173,6 @@ def all_lands(M):
     w.stone("동쪽 돌등", 33.4, 18).stone("남쪽 돌등", 23.6, 6.6).stone("서쪽 돌등", 5, 8.6).stone("북쪽 돌등", 16.4, 21).stone("이끼 낀 비석", 11.4, 11, "stele", 1.9).secret("곰굴 석실", 7, 14)
 
     # ─────────────── 낙수나루 ───────────────
-    w = new("낙수나루 어시장", 46, 30, "밤강"); a = w.a
-    a.rect(0, 0, 46, 8, "~"); a.path([(0, 8.6), (22, 9.2), (46, 8.4)], 2.4, ":", ".~"); a.scatter("R", 18, "~", (0, 4, 46, 9)); w.grow()
-    w.door("낙수나루", 1.4, 16)
-    a.rect(18, 2, 22, 10, "="); a.stand("fisher", 9, 20, 4.4, solid=2.2); a.stand("greenshop", 19, 18.4, 2.9, solid=1.1); a.stand("redshop", 27, 18.6, 2.8, solid=1.1); a.stand("warehouse", 37, 20, 4.8, solid=2.4)
-    a.stand("cargo", 32.4, 18, 1.6, solid=0.8); a.stand("jars", 23, 18, 1.2, solid=0.5); a.stand("lamp", 24.4, 11.6, 2.4, solid=0.3); a.stand("boat2", 13, 4, 2.6)
-    a.look("등불 24.4 2.1 11.2 10 7"); a.look("등불 19 1.8 17 7 6"); a.look("등불 27 1.8 17.2 7 6")
-    w.spot("좌판 사이", 23, 16).spot("창고 뒤", 41.6, 24).spot("창고 앞", 36, 17.4).spot("선창", 20, 5, False).spot("그물 말리는 곳", 9, 12.6)
-    w.walk([(20, 15), (20, 9)], 2.4)
-
     w = new("낙수나루 갈대섬", 40, 30, "밤강"); a = w.a
     a.rect(0, 0, 40, 30, "~"); a.blob(20, 15, 15, 9.5, ".", "~"); a.scatter("R", 90, "~"); a.scatter("L", 14, "~"); w.grow()
     w.door("낙수나루", 18, 28.6)
@@ -194,26 +186,6 @@ def all_lands(M):
     w.door("낙양", 24, 1.6).door("북망산", 25, 30.6)
     a.stand("teahut", 36, 18, 3.4, solid=1.4); a.stand("signpost", 27.6, 20, 2.1, solid=0.3); a.stand("mound_small", 9, 24, 1.8, solid=1.2); a.stand("deadtree", 6, 22, 4.6, solid=0.6, foot=1)
     w.spot("주막 앞", 35, 16).spot("성벽 그늘", 9, 10.4).spot("버려진 무덤", 9.4, 22.4).spot("이정표 옆", 25.4, 19).spot("북쪽 수풀", 40, 26)
-
-    w = new("낙양 남시", 50, 32, "도성"); a = w.a
-    a.rect(0, 0, 50, 8, "~"); a.path([(0, 8.6), (50, 8.6)], 2, ":", ".~"); a.scatter("R", 14, "~", (0, 3, 50, 8)); w.grow(); a.rect(8, 13, 44, 20, "o")
-    w.hub = (25, 16); w.door("낙양", 25, 30.6)
-    a.rect(14, 2, 18, 10, "="); w.walk([(16, 9), (16, 16)], 2.6, "o"); w.doors.append(("낙수나루", 16, 3))
-    a.stand("tavern", 11, 20.6, 5, solid=2.4); a.stand("greenshop", 19, 20.4, 2.9, solid=1.1); a.stand("redshop", 31, 20.4, 2.8, solid=1.1); a.stand("silkshop", 39.4, 20.8, 5, solid=2.4)
-    a.stand("cargo", 21.4, 11.2, 1.6, solid=0.7); a.stand("boat1", 24, 1.4, 3.4); a.stand("jars", 34.6, 20, 1.2, solid=0.5); a.stand("cauldron", 25.6, 21, 1.6, solid=0.5)
-    w.spot("좌판 골목", 29, 17.6).spot("짐 부리는 곳", 22, 9.8).spot("비단전 앞", 39.4, 18.6).spot("뒷골목", 45.6, 25.4).spot("물가 끝", 42, 10.4)
-
-    w = new("낙양 동촌", 48, 32, "들길"); a = w.a
-    a.rect(29, 20, 41, 26, "#"); a.path([(0, 7), (20, 5), (34, 8), (48, 6)], 2.4, "~"); w.grow()
-    w.door("낙양", 1.4, 18).door("소림사", 46.6, 16)
-    a.stand("tilehouse", 12, 22, 4.8, solid=2.4); a.stand("thatch", 21, 23.4, 4.4, solid=2.2); a.stand("watermill", 28, 9.4, 4.6, solid=2); a.stand("well", 17, 19.4, 1.3, solid=0.8); a.stand("veg", 32, 21, 2.2, "눕힘"); a.stand("veg", 37, 21, 2.2, "눕힘")
-    w.spot("물레방앗간", 27.6, 8.2).spot("우물가", 18.6, 18.6).spot("마을 타작마당", 24, 20.4).spot("다리 밑", 9, 9.4).spot("동쪽 숲", 42, 28)
-
-    w = new("낙양 서원", 46, 32, "도성"); a = w.a
-    w.grow(); a.rect(14, 18, 32, 24, "h")
-    w.door("낙양", 44.6, 14).door("화산", 1.4, 14)
-    a.stand("taohouse", 23, 24, 5, solid=2.2); a.stand("pavilion", 36, 21, 4.6, solid=1.6, foot=3); a.stand("pond", 9.6, 20, 2.6, solid=1.8); a.stand("steles", 16, 21.6, 1.8, solid=0.4); a.stand("plum_pink", 31, 24.6, 4.8, solid=0.6, foot=1); a.stand("stele", 29.4, 20.4, 2.2, solid=0.5)
-    w.spot("서원 마당", 22, 20).spot("정자", 36, 19.4).spot("연못가", 10, 17.8).spot("비석 앞", 29.4, 18.8).spot("담장 밖", 34, 5)
 
     # ─────────────── 북망산 · 소림사 · 화산 ───────────────
     w = new("북망산 뒷비탈", 44, 32, "묘지"); a = w.a
@@ -250,14 +222,6 @@ def all_lands(M):
     a.stand("swordmound", 9, 17, 2.4, solid=1); a.stand("goban", 33, 16.4, 0.9, solid=0.5); a.stand("strawhut", 34, 21, 3.9, solid=2)
     w.spot("검 무덤", 9.6, 15.4).spot("초막 앞", 33.6, 18.8).spot("매화 그늘", 13, 23).spot("개울 건너", 22, 3.4).spot("골짜기 끝", 38, 11.6)
 
-    # ─────────────── 난주 — 비단길의 물목 ───────────────
-    w = new("난주", 54, 34, "자갈길"); a = w.a
-    a.path([(0, 5), (18, 4), (36, 6), (54, 4)], 5, "~"); a.path([(0, 8.4), (18, 7.4), (36, 9.4), (54, 7.4)], 2, ":", "a"); w.grow(); a.rect(14, 14, 42, 21, ",")
-    w.door("화산", 52.6, 17).door("천마신교", 1.4, 18)
-    a.stand("inn", 17, 22, 7, solid=3.2); a.stand("smithy", 28.6, 22.4, 4.8, solid=2.2); a.stand("house", 38.6, 22.6, 4.8, solid=2.2); a.stand("smalltile", 46.4, 21, 4.4, solid=2.2); a.stand("greenshop", 23, 13, 2.9, solid=1.1); a.stand("redshop", 33.4, 12.6, 2.8, solid=1.1)
-    a.stand("board", 24.2, 21.6, 2.3, solid=0.4); a.stand("echostele", 21.8, 22, 1.9, solid=0.5); a.stand("cargo", 41.6, 14.6, 1.6, solid=0.8); a.stand("cargo", 9, 23, 1.8, solid=0.9); a.stand("well", 34, 20.6, 1.3, solid=0.8); a.stand("signpost", 47.6, 15.4, 2.1, solid=0.3)
-    w.spot("객잔 문", 16, 20.4).spot("대장간", 28.6, 20.6).spot("우물", 35.4, 19.6).spot("말 매는 곳", 41, 13).spot("강가", 24, 9.6).spot("상단 천막", 10, 21).spot("서쪽 언덕", 8, 28.6).spot("동쪽 숲", 49, 27).spot("게시판", 24.2, 20.4)
-
     # ─────────────── 천마신교 — 십만대산 ───────────────
     w = new("천마신교", 58, 42, "신교"); a = w.a
     w.grow(); a.rect(14, 14, 45, 33, "k")
@@ -281,10 +245,8 @@ def all_lands(M):
     a.stand("culttower", 22, 22, 7.6, solid=2); a.stand("brazier", 17, 18.6, 2.2, solid=0.5); a.stand("brazier", 27, 18.6, 2.2, solid=0.5); a.look("등불 17 2 18.2 10 9 FFA050"); a.look("등불 27 2 18.2 10 9 FFA050"); a.stand("serpent", 34, 17, 2.8, solid=0.7)
     w.spot("성화 앞", 22, 19.6).spot("절벽 끝", 34, 24).spot("기름 창고", 34, 8).spot("석상 뒤", 35.6, 19)
 
-    w = new("천마신교 아랫마을", 50, 32, "신교"); a = w.a
-    w.grow(); w.door("천마신교", 25, 30.6).door("난주", 48.6, 15)
-    a.stand("culthouse", 12, 20, 4.6, solid=2.2); a.stand("culthouse", 34, 20.6, 4.6, solid=2.2); a.stand("thatch", 41.6, 21, 4.2, solid=2); a.stand("strawhut", 7, 13, 3.6, solid=1.8); a.stand("well", 20.6, 18.6, 1.3, solid=0.8); a.stand("brazier", 29.4, 18.4, 1.9, solid=0.5); a.look("등불 29.4 1.8 18 9 8 FFA050"); a.stand("jars", 16, 19.4, 1.2, solid=0.5); a.stand("snow_wall", 38, 8, 1.6, solid=0.5); a.stand("cargo", 37.6, 19.4, 1.4, solid=0.6)
-    w.spot("우물가", 19.6, 17.4).spot("화로 곁", 30.4, 17).spot("눈길", 39, 10.6).spot("초가 앞", 8, 11.4).spot("마을 뒤", 7, 25).spot("짐 부리는 곳", 38, 17.6)
+    for town in (ferry, luoyang, lanzhou):        # 고을마다 제 파일이 있다
+        town.wards(M, new)
 
     # ─────────────── 길 ───────────────
     def road(name, theme, west, east, wide=72, deep=26, dip=(0.0, 0.0)):

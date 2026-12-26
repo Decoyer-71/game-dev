@@ -1,7 +1,10 @@
 """걸어 다니는 마을 지도를 짓는다 → Assets/Resources/Story/field/<장소>.txt (문법은 Core/Journey/Field.cs)
 
   python draw_fields.py            모두 다시 쓴다. 고을의 구역과 고을 사이의 길은 draw_wilds.py 에 있다
-  python draw_fields.py 미리보기.png   위에서 본 그림도 한 장 낸다
+  python draw_fields.py 청하진 난주     적은 땅만 다시 쓴다. 한 고을을 고칠 때는 이렇게 한다
+  python draw_fields.py 청하진 미리보기.png   위에서 본 그림도 한 장 낸다
+
+낙양 · 낙수나루 · 난주는 towns/ 에 한 파일씩 있다.
 
 왼쪽 아래(남서)가 (0, 0), x 는 동쪽, z 는 북쪽, 단위는 m. 지도를 고칠 때는 txt 가 아니라 여기를 고친다.
 카메라는 남쪽에서 북쪽을 내려다본다. 키 큰 건물은 뒤(북쪽)를 가리므로 길의 남쪽에 세우지 않는다.
@@ -14,12 +17,14 @@ import sys
 
 from PIL import Image, ImageDraw
 
+from towns import ferry, luoyang
+
 HERE = os.path.dirname(os.path.abspath(sys.argv[0]))
 ROOT = os.path.join(HERE, "..", "..", "Assets", "Resources")
 
 # 글자 → (땅, 세울 그림, 높이, 막는가)
 LEGEND = {
-    ".": ("풀",), ",": ("흙",), "~": ("물", None, 0, True), "f": ("숲",), "#": ("밭",), ":": ("모래",), ";": ("마른풀",), "%": ("이끼",),
+    "A": ("대로",), "W": ("선창돌",), "Y": ("모래돌길",), "x": ("돌길",), ".": ("풀",), ",": ("흙",), "~": ("물", None, 0, True), "f": ("숲",), "#": ("밭",), ":": ("모래",), ";": ("마른풀",), "%": ("이끼",),
     "o": ("포석",), "h": ("절돌",), "w": ("흰돌",), "=": ("널",), "@": ("구름", None, 0, True),
     "T": ("풀", "tree_oak|tree_oak|tree_cherry", 4.8, True), "C": ("풀", "tree_cherry", 4.4, True), "P": ("숲", "pine_big|pine_small|pine_big", 5.6, True),
     "p": ("풀", "pine", 5.2, True), "B": ("풀", "bamboo", 4.6, True), "K": ("마른풀", "deadtree|deadtree|crowtree", 4.4, True),
@@ -123,6 +128,32 @@ class Land:
                 self.stand(name, x, z, height, solid=solid, foot=wide)
             x += wide * 0.98
 
+    def put_down(self, name, height, *spots):
+        """작은 살림을 늘어놓는다. spots 는 (x, z) 나 (x, z, 발판 너비, 발판 깊이). 발판이 없으면 지나다닌다."""
+        for x, z, *foot in spots:
+            self.lines.append("세움 %s %g %g %g" % (name, x, z, height) + (" 발판 %g %g" % tuple(foot) if foot else ""))
+
+    def fringe(self, stone, names, chance):
+        """돌길 가장자리와 돌 틈에 풀포기를 심는다. names 는 (그림, 낮은 키, 높은 키)."""
+        for z in range(1, self.deep - 1):
+            for x in range(1, self.wide - 1):
+                if self.cell[z][x] != stone:
+                    continue
+                edge = any(self.cell[z + dz][x + dx] != stone for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+                if self.dice.random() < (chance if edge else chance * 0.12):
+                    name, low, high = self.dice.choice(names)
+                    self.lines.append("세움 %s %.2f %.2f %.2f" % (name, x + self.dice.uniform(0.1, 0.9), z + self.dice.uniform(0.1, 0.9), self.dice.uniform(low, high)))
+
+    def folk(self, look, x, z, *words):
+        """말을 걸 수 없는 행인. 왼쪽 · 거닐기 r · 길 x z x z …"""
+        self.lines.append(" ".join(["행인 %s %g %g" % (look, x, z)] + list(words)))
+
+    def table(self, x, z, *who):
+        """길가의 상 하나와 둘러앉은 사람들. who 는 (Patrons/seated 의 줄, 왼쪽인가)"""
+        self.lines.append("세움 dining_table %g %g 0.95 발판 1.5 0.7" % (x, z))
+        for row, left in who:
+            self.lines.append("앉은이 %d %g %g%s" % (row, x + (-0.95 if left else 0.95), z + 0.05, "" if left else " 왼쪽"))
+
     def gate(self, to, x, z):
         self.lines.append("길목 %s %g %g" % (to, x, z))
         self.spots.append((to, x, z))
@@ -163,7 +194,7 @@ class Land:
 
 
 COLORS = {"풀": (118, 160, 84), "흙": (196, 160, 104), "물": (84, 140, 176), "숲": (74, 96, 60), "밭": (140, 104, 70), "모래": (214, 200, 160), "마른풀": (136, 134, 106),
-          "이끼": (128, 140, 116), "포석": (176, 170, 160), "절돌": (184, 168, 148), "흰돌": (208, 208, 210), "널": (150, 112, 74), "구름": (226, 232, 240), "눈": (238, 242, 250), "검은돌": (70, 72, 82), "자갈": (150, 142, 134)}
+          "이끼": (128, 140, 116), "포석": (176, 170, 160), "절돌": (184, 168, 148), "흰돌": (208, 208, 210), "널": (150, 112, 74), "구름": (226, 232, 240), "눈": (238, 242, 250), "돌길": (186, 154, 122), "대로": (182, 184, 184), "선창돌": (132, 136, 138), "모래돌길": (212, 182, 138), "검은돌": (70, 72, 82), "자갈": (150, 142, 134)}
 
 
 def preview(lands, target):
@@ -197,48 +228,79 @@ def preview(lands, target):
 
 def village():
     a = Land("청하진", 52, 36, ".")
-    a.look("공기 낮 꽃잎"); a.look("해 1.25 46 -28 FFF2D8"); a.look("안개 26 70 BFE0E6"); a.look("노출 0.3"); a.look("소리 town"); a.look("둘레 tree_oak|tree_cherry|pine 5")
+    a.look("공기 낮 꽃잎"); a.look("해 1.7 42 -32 FFE8BE"); a.look("안개 26 70 D8DCC8"); a.look("노출 0.42"); a.look("소리 town"); a.look("둘레 tree_oak|tree_cherry|pine 5")
+    a.look("시야 39"); a.look("잎그늘 0.72")
     # 강과 나루터
     a.path([(0, 2), (18, 2.5), (34, 1.5), (52, 3)], 6, "~")
     a.path([(0, 5.8), (18, 6.3), (34, 5.3), (52, 6.8)], 2, ":", ".")
     a.rect(33, 2, 36, 7, "=")
     a.scatter("R", 26, "~", (0, 0, 32, 5)); a.scatter("R", 14, "~", (38, 0, 52, 6)); a.scatter("L", 12, "~", (6, 0, 50, 4))
-    # 길 — 장터를 가운데 두고 서 · 북 · 동으로 난다
+    # 길 — 돌을 깐 장터를 가운데 두고 서 · 북 · 동으로 난다. 고을 끝으로 갈수록 흙길이 된다
     a.path([(0, 24), (8, 21), (15, 17.5), (26, 16), (38, 15), (52, 14.5)], 3.4, ",")
-    a.blob(24, 15.5, 7.5, 4.2, ",")
     a.path([(27, 17), (34, 23), (36, 30), (36, 36)], 2.8, ",")
-    a.path([(34.5, 7), (34, 11), (31, 15)], 2.4, ",")
     a.path([(9, 21), (7, 26), (7, 29)], 2, ",")
-    a.path([(17, 19.5), (17, 17)], 3, ",")
+    a.path([(10, 19.8), (15, 17.5), (26, 16.2), (38, 15.6), (47, 15.2)], 4.6, "x")
+    a.blob(24, 14.6, 9.5, 5.4, "x"); a.blob(27, 9.4, 5.2, 3, "x"); a.blob(11.6, 12.4, 4.2, 2.6, "x")
+    a.path([(27, 17), (34, 23), (35, 26)], 3, "x")
+    a.path([(34.5, 7), (34, 11), (31, 15)], 3, "x")
+    a.rect(12, 18, 36, 20, "x")
+    a.rect(37, 17, 49, 19, "x")
     # 밭
     a.rect(39, 9, 47, 12, "#")
     # 숲
     a.rim("T", "서북", 3, "."); a.rim("T", "동", 2, ".", 0.6)
-    a.scatter("TbC", 26, ".", (10, 27, 33, 35)); a.scatter("Tp", 14, ".", (39, 26, 51, 35)); a.scatter("bgg**", 90, "."); a.scatter("r", 7, ".")
+    a.scatter("TbC", 24, ".", (10, 29, 33, 35)); a.scatter("Tp", 14, ".", (39, 27, 51, 35)); a.scatter("bgg**", 90, "."); a.scatter("r", 7, ".")
     a.blob(47, 31, 2.6, 2, ".", "TpCbr")
     a.path([(37, 27), (42, 29), (47, 31)], 2, ".", "TpCbr")
-    # 건물
+    # 거리의 북쪽 — 집과 가게가 어깨를 맞댄다
     a.stand("inn", 16.5, 20, 7.4, solid=3.4)
-    a.stand("smithy", 30.5, 20.5, 4.8, solid=2.2)
     a.stand("greenshop", 23.6, 20, 2.9, solid=1.2)
-    a.stand("tilehouse", 42, 19, 4.8, solid=2.4)
-    a.stand("thatch", 47.5, 21.5, 4.4, solid=2.2)
-    a.stand("smalltile", 25, 26.5, 4.4, solid=2.2)
+    a.stand("smithy", 30.5, 20.5, 4.8, solid=2.2)
+    a.stand("tilehouse", 40.2, 19.3, 4.8, solid=2.4)
+    a.stand("tavern", 46, 19.6, 5, solid=2.4)
+    # 둘째 줄 — 골목 안의 살림집
+    a.stand("strawhut", 5.2, 17.4, 3.9, solid=2)
+    a.stand("smalltile", 22.6, 25, 4.4, solid=2.2)
+    a.stand("thatch", 29, 26, 4.4, solid=2.2)
+    a.stand("hut", 41.6, 24.6, 4.2, solid=2)
+    a.stand("thatch", 48, 25, 4.4, solid=2.2)
     a.stand("shrine", 7, 30, 5.6, solid=2.6)
     a.stand("grave_blank", 11.6, 27, 1.9, solid=1.1)
+    # 거리의 남쪽 — 낮은 좌판
     a.stand("redshop", 20.8, 11.2, 2.8, solid=1.1)
-    a.stand("well", 27.6, 13, 1.3, solid=0.8)
+    a.stand("teahut", 11.4, 12.4, 3.4, solid=1.4)
+    a.stand("street_stall", 27.4, 9.7, 2, solid=0.8, foot=2.6)
+    a.stand("well", 30.2, 12.6, 1.3, solid=0.8)
+    a.table(25, 8.2, (0, True), (3, False)); a.table(28.6, 7.9, (5, True), (6, False))
     a.stand("veg", 41, 9.2, 2.2, "눕힘"); a.stand("veg", 45, 9.2, 2.2, "눕힘")
     a.row("fence", 38.5, 47.5, 12.2, 1.1, 0.3, skip=((42, 44.4),))
-    a.stand("laundry", 45.5, 17.2, 1.9, solid=0.3)
-    a.stand("jars", 11.9, 19.3, 1.2, solid=0.6)
-    a.stand("boat3", 30, 3.2, 1.6)
+    a.stand("laundry", 49.6, 17.6, 1.9, solid=0.3)
+    a.stand("boat3", 30, 3.2, 1.6); a.stand("boat3", 38.6, 2.6, 1.6)
     a.stand("board", 21.5, 18.9, 2.3, solid=0.4); a.stand("echostele", 24.9, 18.1, 1.9, solid=0.5)
     a.stand("dummy", 35.6, 19.6, 1.9, solid=0.5)
     a.stand("smallshrine", 38.8, 29.5, 1.9, solid=0.7)
+    a.stand("tree_willow", 5.2, 7.6, 4.6, solid=0.5, foot=0.8); a.stand("tree_cherry", 38, 9.4, 4.4, solid=0.5, foot=0.8)
+    # 강둑의 돌난간과 길의 등
+    a.row("railing", 10.5, 24, 6.9, 1.1, 0.3); a.row("railing", 36.8, 44, 7.3, 1.1, 0.3)
+    a.put_down("lamp", 2.4, (10.4, 16.2, 0.5, 0.4), (18.6, 12.4, 0.5, 0.4), (23.6, 10.4, 0.5, 0.4), (32.2, 12.8, 0.5, 0.4), (36.8, 17.4, 0.5, 0.4), (43.2, 18.4, 0.5, 0.4), (36.9, 8, 0.5, 0.4))
+    # 문 앞의 살림
+    a.put_down("jars", 1.2, (11.4, 19.6, 1.4, 0.6), (48.8, 19.5, 1.2, 0.5)); a.put_down("red_lamp_post", 2.2, (13.3, 19.4, 0.4, 0.3), (19.9, 19.4, 0.4, 0.3))
+    a.put_down("baskets", 0.9, (26, 19.7, 1, 0.5), (18.9, 10.9, 1, 0.5)); a.put_down("rice_sacks", 0.9, (26.4, 20.6, 1, 0.5)); a.put_down("cloth_sacks", 0.8, (22.9, 11, 1, 0.5))
+    a.put_down("firewood", 1.1, (34.6, 20.7, 1.2, 0.5), (24.6, 24.7, 1.2, 0.5)); a.put_down("charcoal_sack", 0.8, (26.9, 21.8, 0.8, 0.5)); a.put_down("water_buckets", 0.6, (31.7, 12.2), (34.5, 19.7))
+    a.put_down("handcart", 1, (38.2, 17.7, 1.6, 0.6)); a.put_down("cabbage_cart", 1.3, (38.4, 13, 1.6, 0.6)); a.put_down("crate_seat", 0.55, (13.6, 11.9), (9.2, 12)); a.put_down("tea_stove", 1, (13.4, 12.8, 0.7, 0.4))
+    a.put_down("cargo", 1.6, (31.6, 7, 1.8, 0.7)); a.put_down("fish_basket", 0.6, (32.7, 7.7), (37.6, 6.8)); a.put_down("net_rack", 1.6, (29.6, 6.4, 1.6, 0.4)); a.put_down("bales", 0.9, (39.6, 8, 1.2, 0.6))
+    a.put_down("plum_pot", 0.9, (38, 19.2), (42.1, 19.2), (28.9, 25.8)); a.put_down("shoulder_pails", 0.9, (23.9, 24.8,)); a.put_down("broom", 1.2, (7.6, 17.2))
     a.gate("청하진 대숲", 1.2, 24); a.gate("청하진 뒷산", 36, 34.6); a.gate("청하진 들녘", 50.6, 14.6); a.gate("청하진 강변", 34.5, 3.2)
-    for x, z in ((36, 33), (38.5, 28), (47, 31), (7, 28.6), (12, 25.8), (43, 14.5), (14, 9), (4, 10)):
+    for x, z in ((36, 33), (38.5, 28), (47, 31), (7, 28.6), (12, 25.8), (43, 14.5), (14, 9), (4, 10), (18.8, 30.8), (42.6, 27.4), (39.6, 25.6)):
         a.clear(x, z, 1.2)
+    a.fringe("x", (("grass_tall", 0.42, 0.56), ("grass_tall", 0.44, 0.62), ("flowers", 0.32, 0.44)), 0.42)
+    # 이름 없는 사람들
+    a.folk("행인_수다", 27.9, 16.6); a.folk("행인_상인", 29, 16.8, "왼쪽")
+    a.folk("행인_바구니", 22.6, 12.2, "왼쪽"); a.folk("행인_탕후루", 15.2, 14.9); a.folk("행인_아기업은", 16.3, 14.8, "왼쪽")
+    a.folk("행인_국수장수", 27, 10.6); a.folk("행인_어부", 33.2, 9.2); a.folk("행인_상인", 34.2, 9.3, "왼쪽")
+    a.folk("행인_비질", 44.4, 17.8, "거닐기 1.6"); a.folk("행인_빨래", 40.6, 6.3)
+    a.folk("행인_아이", 24, 16.9, "길 24 16.9 31 15.4 26.5 12.6 20 15.4", "걸음 2.2"); a.folk("행인_짐꾼", 47, 15.6, "길 47 15.6 36 16.4 27 14.6 15 16.4 9 20.2")
+    a.folk("행인_물동이", 30.8, 14.6, "길 30.8 13.9 28 15.4 20.4 17.2 12 18.6"); a.folk("행인_바구니", 34.4, 24, "길 34.4 24 30 18.4 38 16 45 16.6")
     return a
 
 
@@ -304,69 +366,7 @@ def mountain():
     return a
 
 
-def ferry():
-    a = Land("낙수나루", 52, 34, ".")
-    a.look("공기 밤 맑음"); a.look("해 1.1 44 -30 A0B4F0"); a.look("하늘빛 5A70A4 2A2E40"); a.look("안개 16 48 2A4684"); a.look("노출 0.95"); a.look("둘레 tree_oak|pine 5"); a.look("소리 river")
-    a.rect(0, 0, 52, 11, "~"); a.path([(0, 11), (12, 12), (26, 10.5), (40, 12), (52, 11)], 2.4, ":")
-    a.path([(0, 17), (12, 16), (26, 16), (38, 17), (46, 18)], 3.2, ",")
-    a.path([(20, 16), (18, 25), (20, 34)], 2.6, ",")
-    a.path([(26, 16), (26, 11)], 2.6, ","); a.path([(38, 17), (38, 12)], 2.6, ",")
-    a.rect(24, 3, 28, 12, "="); a.rect(18, 3, 25, 6, "="); a.rect(36, 5, 40, 13, "=")
-    a.rect(46, 13, 52, 20, ".", ":,")
-    a.scatter("R", 60, "~", (0, 6, 17, 11)); a.scatter("R", 26, "~", (41, 5, 52, 11)); a.scatter("L", 20, "~", (29, 1, 52, 9)); a.scatter("L", 8, "~", (2, 1, 15, 6))
-    a.rim("T", "서북동", 3, ".", 0.6); a.scatter("gb*g", 70, "."); a.scatter("Tb", 22, ".", (24, 26, 50, 33)); a.scatter("r", 8, ".:")
-    a.stand("tavern", 13, 19.6, 5, solid=2.4)
-    a.stand("fisher", 30, 20, 4.4, solid=2.2)
-    a.stand("warehouse", 39.5, 21, 4.8, solid=2.4)
-    a.stand("pavilion", 47, 15.6, 4.6, solid=1.6, foot=3)
-    a.stand("cargo", 34.8, 19, 1.6, solid=0.8)
-    a.stand("jars", 17, 19, 1.2, solid=0.6)
-    a.stand("boat1", 21.4, 0.8, 3.4); a.stand("boat2", 32.6, 5.4, 2.6); a.stand("boat3", 42.6, 6.6, 1.6)
-    a.stand("lamp", 23.4, 11.8, 2.4, solid=0.3); a.stand("lamp", 35.4, 12.6, 2.4, solid=0.3)
-    a.stand("board", 22.8, 18.2, 2.3, solid=0.4); a.stand("echostele", 25.2, 17.4, 1.9, solid=0.5)
-    a.stand("smallshrine", 8.4, 24.6, 1.9, solid=0.7)
-    a.look("등불 23.4 2.1 11.4 9 7"); a.look("등불 35.4 2.1 12.2 9 7"); a.look("등불 13 2.2 18.4 12 8"); a.look("등불 47 2 14.8 8 7")
-    a.gate("청하진", 1.2, 17); a.gate("흑풍산", 20, 32.6); a.gate("낙양", 19.4, 4.4); a.gate("낙수나루 어시장", 50.6, 22.4); a.gate("낙수나루 갈대섬", 38, 6)
-    a.path([(44, 18.6), (47, 22), (52, 22.4)], 2.4, ",", ".Tbrg*")
-    for x, z in ((8.4, 23.4), (44, 26), (32, 27), (47, 14.4), (5, 13), (30, 14)):
-        a.clear(x, z, 1.3)
-    a.path([(9, 17), (8.4, 23)], 1.6, ".", "Tbr"); a.path([(39, 18), (43, 22), (44, 26)], 1.6, ".", "Tbr"); a.path([(19, 28), (32, 27)], 1.6, ".", "Tbr")
-    return a
-
-
 # ─────────────── 2장 ───────────────
-
-def capital():
-    a = Land("낙양", 64, 42, "o")
-    a.look("공기 낮 맑음"); a.look("해 1.25 46 -28 FFF2D8"); a.look("안개 28 76 D8E2E8"); a.look("노출 0.4"); a.look("둘레 tree_oak|tree_cherry 5"); a.look("소리 town")
-    a.rect(0, 0, 64, 6, "~"); a.path([(0, 7), (64, 7)], 2, ":")
-    a.rect(14, 1, 18, 8, "=")
-    a.rect(0, 28, 9, 38, "."); a.rect(55, 28, 64, 38, "."); a.rect(24, 9, 39, 14, "."); a.rect(0, 38, 64, 42, ".")
-    a.rect(28, 36, 34, 42, ",")
-    a.path([(31, 8), (31, 14)], 4, "o"); a.path([(16, 8), (16, 12)], 3, "o")
-    a.rim("T", "북", 2, ".", 0.8); a.scatter("Tb", 14, ".", (0, 29, 8, 36)); a.scatter("Tb", 14, ".", (56, 29, 64, 36)); a.scatter("C*b*", 26, ".", (24, 9, 39, 14)); a.scatter("L", 24, "~"); a.scatter("R", 16, "~", (20, 0, 64, 6))
-    a.stand("citygate", 31, 36, 9.4, solid=2, foot=0.1)
-    w = 9.4 * aspect("citygate") / 2
-    a.row("citywall", -6, 31 - w + 0.4, 36, 5.6, 2); a.row("citywall", 31 + w - 0.4, 72, 36, 5.6, 2)
-    a.stand("restaurant", 14.5, 24, 9.4, solid=3.4)
-    a.stand("armory", 24.4, 26.4, 4.9, solid=2.2)
-    a.stand("silkshop", 40, 26.4, 5, solid=2.4)
-    a.stand("hqgate", 52, 25, 8, solid=2.6)
-    a.stand("house", 5, 24.5, 4.8, solid=2.2)
-    a.stand("paifang", 31, 22.6, 5.4)
-    a.stand("arena", 47.5, 12.4, 3, solid=4.7)
-    a.stand("pond", 21.5, 15, 2.6, solid=1.8)
-    a.stand("greenshop", 8.6, 14.4, 2.9, solid=1.1); a.stand("redshop", 13, 11.8, 2.8, solid=1.1)
-    a.row("railing", 20, 58, 7.4, 1.1, 0.3, skip=((27.5, 34.5),))
-    a.stand("board", 27, 21, 2.3, solid=0.4); a.stand("echostele", 24.6, 20.2, 1.9, solid=0.5); a.stand("lion", 48, 23.6, 1.9, solid=0.6); a.stand("lion", 56, 23.6, 1.9, "뒤집기", solid=0.6)
-    a.stand("jars", 20.4, 23.4, 1.2, solid=0.6); a.stand("cauldron", 40.5, 18.6, 1.8, solid=0.6)
-    a.stand("boat1", 11, 1.4, 3.4); a.stand("smallshrine", 5, 30.8, 1.9, solid=0.7)
-    a.gate("낙양 남시", 16, 2.4); a.gate("낙양 북문 밖", 31, 38.6); a.gate("낙양 동촌", 62.6, 18); a.gate("낙양 서원", 1.4, 18)
-    a.rect(28, 34, 34, 40, ",")
-    for x, z in ((5, 29.6), (59, 32), (26, 11), (36, 11.5), (31, 38.6)):
-        a.clear(x, z, 1.3, ".")
-    a.path([(9, 27), (5, 29)], 2, ".", "Tb"); a.path([(56, 28), (59, 32)], 2, ".", "Tb")
-    return a
 
 
 def tombs():
@@ -451,12 +451,15 @@ def cliffs():
     return a
 
 
-LANDS = [village, hermitage, mountain, ferry, capital, tombs, temple, cliffs]
+LANDS = [village, hermitage, mountain, lambda: ferry.ferry(sys.modules[__name__]), lambda: luoyang.capital(sys.modules[__name__]), tombs, temple, cliffs]
 
 if __name__ == "__main__":
     import draw_wilds
     made = [make() for make in LANDS] + draw_wilds.all_lands(sys.modules[__name__])
+    picked = [word for word in sys.argv[1:] if not word.endswith(".png")]
     for land in made:
-        land.save()
-    if len(sys.argv) > 1:
-        preview(made, sys.argv[1])
+        if not picked or land.name in picked:
+            land.save()
+    for target in sys.argv[1:]:
+        if target.endswith(".png"):
+            preview([land for land in made if not picked or land.name in picked], target)

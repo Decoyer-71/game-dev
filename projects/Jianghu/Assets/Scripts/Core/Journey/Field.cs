@@ -46,6 +46,25 @@ namespace Jianghu.Core.Journey
         public FieldPoint At { get; internal set; }
     }
 
+    /// <summary>이름 없는 행인. 말을 걸 수 없고 거리를 채운다.</summary>
+    public sealed class FieldFolk
+    {
+        /// <summary>마을 사람 시트의 이름. 상에 앉은 손님이면 null 이고 <see cref="Seat"/> 가 줄 번호다.</summary>
+        public string Look { get; internal set; }
+        public int Seat { get; internal set; }
+        public FieldPoint At { get; internal set; }
+        public bool Left { get; internal set; }
+
+        /// <summary>제자리 둘레를 거니는 반지름(m).</summary>
+        public double Roams { get; internal set; }
+
+        /// <summary>오가는 길. 비었으면 그 자리에 머문다.</summary>
+        public List<FieldPoint> Way { get; } = new List<FieldPoint>();
+
+        /// <summary>걷는 빠르기(m/초).</summary>
+        public double Pace { get; internal set; } = 0.95;
+    }
+
     /// <summary>
     /// 걸어 다니는 마을 한 장. 글자 하나가 1m 인 지도(맨 윗줄이 북쪽)와 그 위에 세운 것들이다.
     /// <code>
@@ -56,6 +75,8 @@ namespace Jianghu.Core.Journey
     /// 세움 fortgate 28 28 6 발판 8 1.2 틈 2.6   문처럼 가운데가 뚫린 것. 틈만큼은 지나다닌다
     /// 길목 흑풍산 22 27
     /// 자리 폭포 아래 9 21              이름 붙인 자리. 이야기 파일이 '자리: 폭포 아래' 로 부른다
+    /// 행인 행인_수다 22 16 왼쪽        말 없는 사람. 뒤에 거닐기 1.5 · 길 x z x z … · 걸음 2 를 붙인다
+    /// 앉은이 3 25 8 왼쪽              상에 앉은 손님(Dots/Patrons/seated 의 줄)
     /// 지도                          이 뒤로는 전부 지도다
     /// </code>
     /// 공기 · 해 · 등불처럼 보이기만 하는 줄은 <see cref="Looks"/> 에 모아 화면에 넘긴다.
@@ -80,6 +101,7 @@ namespace Jianghu.Core.Journey
         private readonly List<FieldPiece> pieces = new List<FieldPiece>();
         private readonly List<FieldGate> gates = new List<FieldGate>();
         private readonly List<string[]> looks = new List<string[]>();
+        private readonly List<FieldFolk> crowd = new List<FieldFolk>();
         private readonly Dictionary<string, FieldPoint> spots = new Dictionary<string, FieldPoint>();
         private readonly List<double[]> feet = new List<double[]>();        // 막는 네모 — 왼쪽 · 아래 · 오른쪽 · 위
         private string[] rows;
@@ -89,6 +111,7 @@ namespace Jianghu.Core.Journey
         public int Depth { get; private set; }
         public IReadOnlyList<FieldPiece> Pieces => pieces;
         public IReadOnlyList<FieldGate> Gates => gates;
+        public IReadOnlyList<FieldFolk> Crowd => crowd;
         public IReadOnlyList<string[]> Looks => looks;
 
         /// <summary>이름을 붙여 둔 자리. 이야기 파일이 좌표 대신 '자리: 폭포 아래' 처럼 부른다.</summary>
@@ -163,6 +186,20 @@ namespace Jianghu.Core.Journey
                     break;
                 case "자리":
                     spots.Add(NameOf(w), PointOf(w));
+                    break;
+                case "행인":
+                case "앉은이":
+                    var folk = new FieldFolk { At = new FieldPoint(FieldPoint.Number(w[2]), FieldPoint.Number(w[3])) };
+                    if (w[0] == "행인") folk.Look = w[1]; else folk.Seat = (int)FieldPoint.Number(w[1]);
+                    for (int i = 4; i < w.Length; i++)
+                    {
+                        if (w[i] == "왼쪽") folk.Left = true;
+                        else if (w[i] == "거닐기") folk.Roams = FieldPoint.Number(w[++i]);
+                        else if (w[i] == "걸음") folk.Pace = FieldPoint.Number(w[++i]);
+                        else if (w[i] == "길") while (i + 2 < w.Length && (char.IsDigit(w[i + 1][0]) || w[i + 1][0] == '-')) folk.Way.Add(new FieldPoint(FieldPoint.Number(w[++i]), FieldPoint.Number(w[++i])));
+                        else throw new FormatException("모르는 말 " + w[i]);
+                    }
+                    crowd.Add(folk);
                     break;
                 default:
                     looks.Add(w);

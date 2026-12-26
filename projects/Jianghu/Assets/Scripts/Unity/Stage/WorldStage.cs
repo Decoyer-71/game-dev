@@ -194,6 +194,7 @@ namespace Jianghu.Unity.Stage
         private void OnDestroy()
         {
             Shader.SetGlobalFloat(SplitId, 0f);
+            Shader.SetGlobalFloat(DappleId, 0f);
             if (pipeline == null) return;
             pipeline.renderScale = plainScale;
             pipeline.upscalingFilter = plainFilter;
@@ -232,6 +233,7 @@ namespace Jianghu.Unity.Stage
             string key = "마을 땅 " + placeName;
             Score.At(placeName);
             if (StageName == key) return current.Land;
+            FieldStage.LookDown(field);
             if (current != null) current.Root.SetActive(false);
             if (!built.TryGetValue(key, out current))
             {
@@ -306,10 +308,16 @@ namespace Jianghu.Unity.Stage
             if (weather != null) weatherHome = weather.transform.position;
         }
 
+        /// <summary>나뭇잎 그늘(JianghuDot.shader). 땅과 집과 사람에게 함께 진다.</summary>
+        private static readonly int DappleMap = Shader.PropertyToID("_DappleMap"), DappleId = Shader.PropertyToID("_Dapple");
+        private Texture2D dapple;
+
         private void Light(StageMood mood)
         {
             lit = mood;
             NightLamp.Kindled = mood.Kindled;
+            if (mood.Dapple > 0f && dapple == null) Shader.SetGlobalTexture(DappleMap, dapple = Resources.Load<Texture2D>("Stage/Dapple"));
+            Shader.SetGlobalFloat(DappleId, dapple != null ? mood.Dapple : 0f);
             sun.color = mood.Sun; sun.intensity = mood.SunPower; sun.transform.rotation = Quaternion.Euler(mood.SunAngle);
             fill.color = mood.Fill; fill.intensity = mood.FillPower;
             RenderSettings.ambientMode = AmbientMode.Trilight;

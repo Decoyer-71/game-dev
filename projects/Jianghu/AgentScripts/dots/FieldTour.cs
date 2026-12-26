@@ -1,5 +1,6 @@
 // 마을을 돌며 찍는다. Play 중에 실행한다. 표지 → 저장 이어 가기로 마을에 들어가 정한 자리마다 한 장.
 // 실행:  unity command script run --file AgentScripts/dots/FieldTour.cs --entry FieldTour.Run --args '["<폴더>","<저장 파일>","청하진:18 15;30 16|낙양:36 18"]' --timeout 110
+// 자리 앞에 '6시 ' 를 붙이면 그 시진(0 한밤 · 6 한낮 · 9 노을)의 하늘로 찍고, '속도' 라고 적으면 그 자리에서 3초 동안 프레임을 잰다.
 // 자리 뒤에 '@단추 이름' 을 붙이면 그 단추를 누르고 닿은 뒤를 찍는다(예: 25 13@Folk 청하진 맨발의 장꾼).
 using System.Collections.Generic;
 using System.Globalization;
@@ -48,8 +49,31 @@ public static class FieldTour
             Find("Continue").onClick.Invoke();
             await Until(() => GameObject.Find("Place") != null && Clear());
             var app = (Component)Object.FindFirstObjectByType(type);
-            foreach (string spot in stop.Substring(place.Length + 1).Split(';'))
+            await Task.Delay(4200);        // 마을 이름이 걷힐 때까지
+            foreach (string whole in stop.Substring(place.Length + 1).Split(';'))
             {
+                string spot = whole.Trim();
+                if (spot == "속도")
+                {
+                    int sync = QualitySettings.vSyncCount, cap = Application.targetFrameRate;
+                    QualitySettings.vSyncCount = 0; Application.targetFrameRate = -1;
+                    await Task.Delay(500);
+                    int frames = Time.frameCount; float since = Time.realtimeSinceStartup;
+                    await Task.Delay(3000);
+                    log.AppendLine("속도 " + place + " " + ((Time.frameCount - frames) / (Time.realtimeSinceStartup - since)).ToString("0") + " 장/초");
+                    QualitySettings.vSyncCount = sync; Application.targetFrameRate = cap;
+                    continue;
+                }
+                int hour = spot.IndexOf("시 ");
+                if (hour > 0)
+                {
+                    object state = type.GetProperty("State").GetValue(app);
+                    int goal = int.Parse(spot.Substring(0, hour));
+                    for (int i = 0; i < 12 && (int)state.GetType().GetProperty("Hour").GetValue(state) != goal; i++) state.GetType().GetMethod("PassHours").Invoke(state, new object[] { 1 });
+                    object stage = type.GetProperty("Stage").GetValue(app);
+                    stage.GetType().GetMethod("Daylight").Invoke(stage, new object[] { (float)goal, true });
+                    spot = spot.Substring(hour + 2);
+                }
                 string[] parts = spot.Split('@');
                 string[] at = parts[0].Trim().Split(' ');
                 if (at.Length == 2) type.GetProperty("At").SetValue(app, new FieldPoint(double.Parse(at[0], CultureInfo.InvariantCulture), double.Parse(at[1], CultureInfo.InvariantCulture)));

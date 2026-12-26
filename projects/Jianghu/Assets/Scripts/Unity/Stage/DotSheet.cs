@@ -31,6 +31,7 @@ namespace Jianghu.Unity.Stage
         {
             if (Cache.TryGetValue(look, out Texture2D sheet) && sheet != null) return sheet;
             sheet = Resources.Load<Texture2D>("Dots/" + look);
+            if (sheet == null) sheet = Life(look);           // 이름 없는 행인은 마을의 그림뿐이다
             if (sheet == null)
             {
                 int variant = look.IndexOf('_');         // 주인공_창 → 주인공

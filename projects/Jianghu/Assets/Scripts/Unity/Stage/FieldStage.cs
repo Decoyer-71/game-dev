@@ -12,8 +12,18 @@ namespace Jianghu.Unity.Stage
     public sealed class FieldStage
     {
         /// <summary>내려다보는 각도(도). 서 있는 그림은 이 각도만큼 눌려 보이므로 그만큼 늘여 세운다.</summary>
-        public const float Pitch = 31f;
-        public static readonly float Stretch = 1f / Mathf.Cos(Pitch * Mathf.Deg2Rad);
+        public static float Pitch { get; private set; } = PlainPitch;
+        private const float PlainPitch = 31f;
+
+        /// <summary>내려다보는 만큼 눌려 보이는 키를 되살리는 배율.</summary>
+        public static float Stretch => 1f / Mathf.Cos(Pitch * Mathf.Deg2Rad);
+
+        /// <summary>그 땅을 내려다보는 각도를 정한다(<c>시야 39</c>). 땅을 펼 때마다 부른다.</summary>
+        public static void LookDown(Field field)
+        {
+            Pitch = PlainPitch;
+            foreach (string[] w in field.Looks) if (w[0] == "시야") Pitch = Number(w[1]);
+        }
 
         /// <summary>주인공을 가린 그림이 비치는 정도.</summary>
 
@@ -47,7 +57,7 @@ namespace Jianghu.Unity.Stage
             CloudDrift.Spread(root, field);
             foreach (string[] w in field.Looks)
             {
-                if (Mood.Read(w)) continue;
+                if (w[0] == "시야" || Mood.Read(w)) continue;
                 if (w[0] == "등불") PaintedSet.Hang(root, PaintedSet.ReadLamp(w));
                 else if (w[0] == "둘레") Surround(w[1].Split('|'), Number(w[2]));
                 else Debug.LogError("[Stage] 모르는 말 " + w[0]);
@@ -59,7 +69,7 @@ namespace Jianghu.Unity.Stage
         private static readonly HashSet<string> Homes = new HashSet<string>
         {
             "inn", "smithy", "greenshop", "redshop", "silkshop", "tilehouse", "smalltile", "thatch", "strawhut", "hut", "house", "teahut", "tavern", "restaurant", "warehouse", "watermill",
-            "taohouse", "taohall", "mainhall", "dorm", "nunnery", "chiefhouse", "armory", "culthouse", "culthall", "belltower", "shrine", "tent", "fisher", "boat1", "lamp",
+            "taohouse", "taohall", "mainhall", "dorm", "nunnery", "chiefhouse", "armory", "culthouse", "culthall", "belltower", "shrine", "tent", "fisher", "boat1", "lamp", "red_lamp_post",
         };
 
         private void Kindle()
@@ -67,7 +77,7 @@ namespace Jianghu.Unity.Stage
             foreach (FieldPiece piece in field.Pieces)
             {
                 if (!Homes.Contains(piece.Picture)) continue;
-                bool post = piece.Picture == "lamp";
+                bool post = piece.Picture == "lamp" || piece.Picture == "red_lamp_post";
                 float tall = (float)piece.Height;
                 NightLamp.Hang(root, new Vector3((float)piece.At.X, post ? tall * 0.8f : Mathf.Clamp(tall * 0.42f, 1.5f, 2.6f), (float)piece.At.Z - (post ? 0.3f : 1.3f)), post ? 5f : 7f, post ? 6f : 5f + tall * 0.7f);
             }
@@ -204,7 +214,7 @@ namespace Jianghu.Unity.Stage
                     var at = new Vector3(x + (float)dice.NextDouble() * 1.4f, 0f, z + (float)dice.NextDouble() * 1.2f);
                     if (at.x > -0.8f && at.x < field.Width + 0.8f && at.z < field.Depth + 0.6f) continue;
                     string under = field.GroundAt((int)at.x, (int)at.z);
-                    if (under == "물" || under == "흙" || under == "포석" || under == "널" || under == "흰돌" || (under == "구름" && dice.Next(6) != 0)) continue;
+                    if (under == "물" || under == "흙" || under == "포석" || under.EndsWith("돌길") || under == "대로" || under == "선창돌" || under == "널" || under == "흰돌" || (under == "구름" && dice.Next(6) != 0)) continue;
                     int which = dice.Next(pictures.Length);
                     feet[which].Add(at);
                     flips[which].Add(dice.Next(2) == 0);

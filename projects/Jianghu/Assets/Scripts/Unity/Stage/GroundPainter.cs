@@ -22,7 +22,7 @@ namespace Jianghu.Unity.Stage
         {
             { "물", "water" }, { "구름", "cloud" }, { "모래", "sand" }, { "흙", "dirt" }, { "밭", "field" }, { "포석", "paving" }, { "절돌", "temple" }, { "흰돌", "white" },
             { "검은돌", "blackstone" }, { "자갈", "gravel" }, { "눈", "snow" },
-            { "이끼", "moss" }, { "마른풀", "drygrass" }, { "풀", "grass" }, { "숲", "forest" }, { "널", "deck" },
+            { "이끼", "moss" }, { "마른풀", "drygrass" }, { "풀", "grass" }, { "숲", "forest" }, { "널", "deck" }, { "돌길", "street" }, { "대로", "avenue" }, { "선창돌", "wharf" }, { "모래돌길", "caravan" },
         };
 
         private const int Water = 0, Cloud = 1, Sand = 2, Deck = 15;

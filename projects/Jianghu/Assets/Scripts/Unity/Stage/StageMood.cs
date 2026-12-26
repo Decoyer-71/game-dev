@@ -23,6 +23,9 @@ namespace Jianghu.Unity.Stage
         public StageWeather Weather = StageWeather.Clear;
         public bool Dark;
 
+        /// <summary>나뭇잎 사이로 드는 볕의 얼룩. 0 이면 없고 1 이면 그늘이 해를 다 가린다. 해가 기울면 옅어진다.</summary>
+        public float Dapple;
+
         /// <summary>집집의 불이 얼마나 밝은가. 낮 0, 밤 1.</summary>
         public float Kindled;
 
@@ -48,6 +51,7 @@ namespace Jianghu.Unity.Stage
                 case "해": SunPower = Number(w[1]); SunAngle = new Vector3(Number(w[2]), Number(w[3]), 0f); if (w.Length > 4) Sun = Hex(w[4]); return true;
                 case "하늘빛": Sky = Hex(w[1]); Ground = Hex(w[2]); return true;
                 case "소리": Air = w[1]; return true;
+                case "잎그늘": Dapple = Number(w[1]); return true;
                 default: return false;
             }
         }
@@ -102,7 +106,7 @@ namespace Jianghu.Unity.Stage
             SunAngle = Quaternion.Slerp(Quaternion.Euler(a.SunAngle), Quaternion.Euler(b.SunAngle), t).eulerAngles,
             Fill = Color.Lerp(a.Fill, b.Fill, t), FillPower = Mathf.Lerp(a.FillPower, b.FillPower, t),
             Sky = Color.Lerp(a.Sky, b.Sky, t), Ground = Color.Lerp(a.Ground, b.Ground, t), Haze = Color.Lerp(a.Haze, b.Haze, t),
-            HazeStart = a.HazeStart, HazeEnd = a.HazeEnd, Exposure = Mathf.Lerp(a.Exposure, b.Exposure, t),
+            HazeStart = a.HazeStart, HazeEnd = a.HazeEnd, Exposure = Mathf.Lerp(a.Exposure, b.Exposure, t), Dapple = Mathf.Lerp(a.Dapple, b.Dapple, t),
             Weather = a.Weather, Dark = a.Dark, Air = a.Air, Kindled = Mathf.Lerp(a.Kindled, b.Kindled, t),
         };
 

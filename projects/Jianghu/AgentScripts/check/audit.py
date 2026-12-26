@@ -388,7 +388,19 @@ def check_people(tree, book):
         for need in (dots + f'Beasts/{kind}.png', RES + f'Relief/Beasts/{kind}.png'):
             if not tree.has(need):
                 book.bad('사람-그림', kind, spots[0], '짐승의 그림이 없다 — ' + need[len(RES):])
+    crowd = {}
+    for path in tree.list(STORY + 'field/*.txt'):                  # 이름 없는 행인은 마을 그림(Life) 한 장으로 산다
+        for number, line in lines_of(tree.text(path)):
+            if line == '지도':
+                break
+            if line.startswith('행인 '):
+                crowd.setdefault(line.split()[1], f'{os.path.basename(path)}:{number}')
+    for look, where in sorted(crowd.items()):
+        lacks = [name for name, file in (('마을 그림', f'Dots/Life/{look}'), ('굴곡', f'Relief/Life/{look}')) if not tree.has(RES + file + '.png')]
+        if lacks:
+            book.bad('사람-행인', look, where, '행인의 그림이 없다 — ' + ' · '.join(lacks))
     book.count('사람의 모습', len(people))
+    book.count('행인', len(crowd))
     book.count('짐승', len(beasts))
     return people
 

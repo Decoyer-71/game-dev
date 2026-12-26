@@ -102,6 +102,18 @@ Shader "Jianghu/Dot"
                 return output;
             }
 
+            // 나뭇잎 사이로 드는 볕. 해의 방향을 따라 땅의 한 점으로 내려 읽으므로 땅과 벽과 사람의 얼룩이 이어진다. 1m 에 32칸이다.
+            TEXTURE2D(_DappleMap);
+            float _Dapple;
+
+            half Dappled(float3 at, float3 toSun)
+            {
+                if (_Dapple <= 0.0) return 1.0h;
+                float2 down = at.xz - toSun.xz * (at.y / max(toSun.y, 0.25));
+                float2 sway = float2(sin(_Time.y * 0.7 + down.y * 0.35), sin(_Time.y * 0.53 + down.x * 0.3)) * 0.09;
+                return 1.0h - _Dapple * (1.0h - SAMPLE_TEXTURE2D_LOD(_DappleMap, sampler_PointRepeat, (down + sway) / 16.0, 0).r);
+            }
+
             half Stair(half value, half steps) { return round(value * steps) / steps; }
 
             #if defined(_ROUND_ON)
@@ -166,7 +178,7 @@ Shader "Jianghu/Dot"
                 Light sun = GetMainLight(at.shadowCoord, at.positionWS, half4(1, 1, 1, 1));
                 half flatLit = saturate(dot(normalize(input.normalWS), sun.direction));
                 half lit = saturate(flatLit + Stair(saturate(dot(at.normalWS, sun.direction)) - flatLit, SHADE_STEPS));
-                half3 light = sun.color * (lit * sun.distanceAttenuation * Stair(sun.shadowAttenuation, SHADOW_STEPS));
+                half3 light = sun.color * (lit * sun.distanceAttenuation * Stair(sun.shadowAttenuation, SHADOW_STEPS) * Dappled(at.positionWS, sun.direction));
 
                 // 등불 — 다 더한 뒤에 나눈다. 따로 나누면 겹친 자리에 금이 여럿 간다.
                 half3 lamps = 0;

@@ -73,6 +73,7 @@ namespace Jianghu.Unity.Game
                 }
                 bodies[person.Name] = Critter.Release(things.transform, person.Look, World(person.At), (float)person.Height, (float)person.Roams, Open);
             }
+            Fill();
             foreach (StoryScene scene in app.Library.OpenScenes(app.State))
             {
                 if (scene.At == null) continue;
@@ -95,6 +96,39 @@ namespace Jianghu.Unity.Game
             Sect sect = app.Library.SectAt(Place.Name);
             if (sect != null && sect.Prop.Length > 0 && sect.IsOpen(app.State)) Thing(sect.Prop, sect.At, (float)sect.PropHeight);
             Look(true);
+        }
+
+        /// <summary>거리를 이름 없는 사람들로 채운다. 말을 걸 수 없으므로 <see cref="bodies"/> 에 넣지 않는다.</summary>
+        private void Fill()
+        {
+            if (Field.Crowd.Count == 0) return;
+            var crowd = things.AddComponent<Townsfolk>();
+            foreach (FieldFolk folk in Field.Crowd)
+            {
+                if (folk.Look == null)
+                {
+                    Patron guest = Patron.Sit(things.transform, folk.Seat, World(folk.At), !folk.Left, new Color(0.84f, 0.84f, 0.84f));
+                    if (guest == null) continue;
+                    guest.transform.localScale = new Vector3(1f, FieldStage.Stretch, 1f);
+                    crowd.Add(guest.gameObject);
+                    continue;
+                }
+                if (DotSheet.Life(folk.Look) == null) { Debug.LogWarning("[Stage] 행인 그림이 없다: " + folk.Look); continue; }
+                DotActor body = app.Stage.EnterField(folk.Look, folk.At, !folk.Left);
+                body.Live();
+                if (folk.Way.Count > 1) Wayfarer.Send(body, WayOf(folk), (float)folk.Pace);
+                else Villager.Settle(body, Hero.transform, (float)folk.Roams, Open);
+                crowd.Add(body.gameObject);
+            }
+        }
+
+        /// <summary>적어 둔 자리들을 막힌 것을 피해 잇는다.</summary>
+        private List<Vector3> WayOf(FieldFolk folk)
+        {
+            var way = new List<Vector3> { World(Field.Nearest(folk.Way[0])) };
+            for (int i = 1; i < folk.Way.Count; i++)
+                foreach (FieldPoint at in Field.Path(folk.Way[i - 1], folk.Way[i]) ?? new List<FieldPoint>()) way.Add(World(at));
+            return way;
         }
 
         /// <summary>함께 걷는 사람이 이미 이 땅에 서 있는가. 그러면 이야기가 같은 사람을 또 세우지 않는다.</summary>

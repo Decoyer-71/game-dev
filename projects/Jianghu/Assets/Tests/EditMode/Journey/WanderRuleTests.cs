@@ -32,6 +32,22 @@ namespace Jianghu.Tests
         }
 
         [Test]
+        public void 이름_없는_행인은_길을_오가고_상에_앉는다()
+        {
+            Field street = Field.Parse("행인 아이 2.5 3 길 2.5 3 6 3 걸음 2.2\n행인 노인 4.5 4 왼쪽 거닐기 1.5\n앉은이 3 7 2 왼쪽\n" + Ground + "..........\n..........\n..........\n..........\n..........\n..........\n");
+            Assert.AreEqual(3, street.Crowd.Count);
+            FieldFolk child = street.Crowd[0], elder = street.Crowd[1], guest = street.Crowd[2];
+            Assert.AreEqual("아이", child.Look);
+            Assert.AreEqual(2, child.Way.Count);
+            Assert.AreEqual(2.2, child.Pace, 1e-9);
+            Assert.IsTrue(elder.Left);
+            Assert.AreEqual(1.5, elder.Roams, 1e-9);
+            Assert.IsNull(guest.Look, "앉은 손님은 마을 사람의 그림을 쓰지 않는다.");
+            Assert.AreEqual(3, guest.Seat);
+            Assert.Throws<FormatException>(() => Field.Parse("행인 아이 1 1 춤\n" + Ground + "....\n"));
+        }
+
+        [Test]
         public void 벽_너머로는_돌아서_간다()
         {
             var from = new FieldPoint(5, 1);
