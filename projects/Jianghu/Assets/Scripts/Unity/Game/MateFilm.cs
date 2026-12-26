@@ -26,6 +26,8 @@ namespace Jianghu.Unity.Game
             public bool Thrown => Way == "던짐";
             /// <summary>몸은 움직이지만 피해가 터지지 않는 칼.</summary>
             public bool Feint => Way == "헛칼" || Thrown;
+            /// <summary>눈에 안 보이게 지나친다. 닿는 초에는 이미 적의 뒤에 있고, 상처는 한 박자 늦게 터진다.</summary>
+            public bool Swift;
         }
 
         /// <summary>표의 한 줄.</summary>
@@ -69,7 +71,7 @@ namespace Jianghu.Unity.Game
                 {
                     string[] word = said[i].Split(' ');
                     if (word[0] == "섬") { marks.Back = new Vector2(Number(word[1]), Number(word[2])); if (word.Length > 3) marks.Rest = Number(word[3]); continue; }
-                    marks.Cuts.Add(new Cut { Moves = Number(word[0]), Meets = Number(word[1]), Way = word[2], Seat = new Vector2(Number(word[3]), Number(word[4])), Voice = word[5], Lift = word.Length > 6 ? Number(word[6]) : 0f });
+                    marks.Cuts.Add(new Cut { Moves = Number(word[0]), Meets = Number(word[1]), Way = word[2], Seat = new Vector2(Number(word[3]), Number(word[4])), Voice = word[5], Swift = word[word.Length - 1] == "순간", Lift = word.Length > 6 && word[6] != "순간" ? Number(word[6]) : 0f });
                 }
                 return marks;
             }
@@ -125,6 +127,54 @@ namespace Jianghu.Unity.Game
 
         public void Leave(float seconds) { leaving = 0f; leaveSeconds = Mathf.Max(0.01f, seconds); }
 
+        /// <summary>제자리에서 사라져 그 번째 칼의 자리에 나타난다. 지나간 길에 잔상만 남는다.</summary>
+        /// <param name="pose">잔상의 자세(초).</param>
+        /// <param name="arrive">나타날 때의 자세(초).</param>
+        public void Leap(float number, float pose, float arrive, float seconds)
+        {
+            Vector3 from = SeatAt(zoom), until = SeatAt(number);
+            Rect window = film.Seek(pose).Window;
+            for (int i = 0; i < Ghosts; i++)
+            {
+                float along = (i + 0.5f) / Ghosts;
+                RawImage ghost = InkUi.Picture(transform.parent, "Ghost", film.Sheet);
+                ghost.raycastTarget = false;
+                ghost.transform.SetSiblingIndex(transform.GetSiblingIndex());
+                ghost.uvRect = window;
+                ghost.color = Color.clear;
+                Seat(ghost.gameObject, Vector3.Lerp(from, until, along), 0f);
+                ghosts.Add((ghost, along * seconds, along));
+            }
+            passing = 0f;
+            passes = Mathf.Max(0.01f, seconds);
+            zoom = zoomTo = number;
+            at = to = arrive;
+        }
+
+        private const int Ghosts = 6;
+        private const float GhostStays = 0.26f;
+        private readonly List<(RawImage image, float born, float along)> ghosts = new List<(RawImage, float, float)>();
+        private float passing = -1f, passes;
+
+        /// <summary>잔상은 지나간 차례로 떠올라 차례로 스러진다. 다 지나가기 전에는 몸이 보이지 않는다.</summary>
+        private bool Passing(float step)
+        {
+            if (passing < 0f) return false;
+            passing += step;
+            foreach ((RawImage image, float born, float along) in ghosts)
+            {
+                float left = passing < born ? 0f : 1f - Mathf.Clamp01((passing - born) / GhostStays);
+                Color tint = Color.Lerp(marks.Aura, Color.white, 0.45f * along);
+                image.color = new Color(tint.r, tint.g, tint.b, (0.3f + 0.4f * along) * left * left);
+            }
+            return passing < passes;
+        }
+
+        private void OnDestroy()
+        {
+            foreach ((RawImage image, float _, float _) in ghosts) if (image != null) Destroy(image.gameObject);
+        }
+
         private void Update()
         {
             float step = Tick.Step;
@@ -134,20 +184,26 @@ namespace Jianghu.Unity.Game
             Lay();
             float seen = Mathf.Clamp01(clock / 0.25f);
             if (leaving >= 0f) { leaving += step; seen *= 1f - Mathf.Clamp01(leaving / leaveSeconds); }
-            body.color = new Color(1f, 1f, 1f, seen);
+            body.color = new Color(1f, 1f, 1f, Passing(step) ? 0f : seen);
             if (leaving >= leaveSeconds) Destroy(gameObject);
         }
 
         private void Lay()
         {
+            // 들어올 때 왼쪽에서 조금 미끄러진다.
+            Seat(gameObject, SeatAt(zoom), -110f * Mathf.Pow(1f - Mathf.Clamp01(clock / 0.3f), 3f));
+            body.uvRect = film.Seek(at).Window;
+        }
+
+        private void Seat(GameObject who, Vector3 seat, float slide) => InkUi.Pin(who, 0f, 0f, seat.y + slide, seat.z - 14f, seat.x * film.Aspect, seat.x, 0f, 0f);
+
+        /// <summary>높이 · 왼쪽 · 들린 높이.</summary>
+        private Vector3 SeatAt(float zoom)
+        {
             Vector3 seat = marks.Near;
             for (int i = 0; i < marks.Cuts.Count; i++) seat = Vector3.Lerp(seat, new Vector3(marks.Cuts[i].Seat.x, marks.Cuts[i].Seat.y, marks.Cuts[i].Lift), Mathf.SmoothStep(0f, 1f, zoom - i));
             if (marks.Back is Vector2 back) seat = Vector3.Lerp(seat, back, Mathf.SmoothStep(0f, 1f, zoom - marks.Cuts.Count));
-            float high = seat.x;
-            // 들어올 때 왼쪽에서 조금 미끄러진다.
-            float x = seat.y - 110f * Mathf.Pow(1f - Mathf.Clamp01(clock / 0.3f), 3f);
-            InkUi.Pin(gameObject, 0f, 0f, x, seat.z - 14f, high * film.Aspect, high, 0f, 0f);
-            body.uvRect = film.Seek(at).Window;
+            return seat;
         }
     }
 }

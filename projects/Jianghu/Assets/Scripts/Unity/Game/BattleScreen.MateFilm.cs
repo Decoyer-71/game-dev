@@ -186,6 +186,18 @@ namespace Jianghu.Unity.Game
                     MateFilm.Cut next = marks.Cuts[i + 1];
                     if (!cut.Feint) film.Zoom(i + 2f, (next.Meets - film.At) / Pace);
                     yield return Till(() => film.At >= next.Moves);
+                    if (next.Swift)
+                    {
+                        // 웅크린 사람이 사라지고, 적의 뒤에 칼을 다 휘두른 채 서 있다. 적은 한 박자 뒤에야 베인 줄 안다.
+                        Ring("swish_quick", 1f, 1.3f);
+                        App.StartCoroutine(Shout(mate.Actor.Look, next.Voice));
+                        film.Leap(i + 2f, next.Moves + 0.3f, next.Meets, 0.07f / Pace);
+                        yield return Beat(0.07f);
+                        film.Play(99f, 1.1f * Pace);
+                        yield return Beat(0.13f);
+                        film.Play(99f, 0.5f * Pace);
+                        continue;
+                    }
                     if (cut.Feint) film.Zoom(i + 2f, (next.Meets - film.At) / Pace);          // 웅크린 동안에는 땅에 붙어 있다가 한 번에 적을 지나친다
                     Ring("swish_heavy", 0.9f, i + 2 == marks.Cuts.Count ? 0.95f : 1.12f);
                     App.StartCoroutine(Shout(mate.Actor.Look, next.Voice));
