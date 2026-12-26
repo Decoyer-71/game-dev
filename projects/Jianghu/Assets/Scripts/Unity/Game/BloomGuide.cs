@@ -195,7 +195,10 @@ namespace Jianghu.Unity.Game
         public static IEnumerator Show(GameApp app, Trainee who, Dantian gate, bool greeting, Action opening = null)
         {
             var guide = new BloomGuide(app, who, gate, greeting);
+            ToastLine toasts = UnityEngine.Object.FindFirstObjectByType<ToastLine>();
+            if (toasts != null) toasts.Hush(true);              // 알림은 첫 조각을 가리므로 안내를 닫은 뒤에 이어서 보인다
             yield return guide.Run();
+            if (toasts != null) toasts.Hush(false);
             guide.Close();
             if (guide.Opening) opening?.Invoke();
         }
