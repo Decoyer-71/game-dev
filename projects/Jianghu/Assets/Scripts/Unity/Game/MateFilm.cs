@@ -37,6 +37,8 @@ namespace Jianghu.Unity.Game
             public Vector2 Near;
             /// <summary>끊임없이 깔리는 소리. 마지막 칼의 바로 앞 칼에서 뚝 끊겼다가 마지막 칼에서 돌아온다. 없으면 빈 글이다.</summary>
             public string Air;
+            /// <summary>고요하게 벤 사람이 입을 열 때 곡과 함께 돌아오는 소리. 없으면 빈 글이다.</summary>
+            public string Words;
             /// <summary>칼이 끝난 뒤 돌아와 서는 높이와 왼쪽 자리. 없으면 마지막 칼의 자리에 머문다.</summary>
             public Vector2? Back;
             /// <summary>내려앉은 채 숨을 고르는 자리. 앞의 기합이 다 가신 뒤에 일어선다.</summary>
@@ -62,7 +64,7 @@ namespace Jianghu.Unity.Game
                 if (cut < 0 || line.StartsWith("//", StringComparison.Ordinal) || line.Substring(0, cut).Trim() != look) continue;
                 string[] said = Array.ConvertAll(line.Substring(cut + 1).Split('/'), word => word.Trim());
                 ColorUtility.TryParseHtmlString("#" + said[0], out Color aura);
-                var marks = new Marks { Aura = aura, Blow = said[1], Leaves = said[2], Air = said[3] == "고요" ? "" : said[3], Near = Pair(said[4]) };
+                var marks = new Marks { Aura = aura, Blow = said[1], Leaves = said[2], Air = said[3].StartsWith("고요") ? "" : said[3], Words = said[3].StartsWith("고요 ") ? said[3].Substring(3) : "", Near = Pair(said[4]) };
                 for (int i = 5; i < said.Length; i++)
                 {
                     string[] word = said[i].Split(' ');

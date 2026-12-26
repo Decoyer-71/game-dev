@@ -235,11 +235,18 @@ namespace Jianghu.Unity.Game
             }
             if (first.Thrown) yield return Till(() => film.Settled);          // 제자리에 선 뒤에 부른다
             yield return Till(() => shouting <= 0.2f);          // 두 목소리가 겹치지 않게
+            if (marks.Words.Length > 0)
+            {
+                // 칼과 발소리는 고요 속에 두고, 말에는 곡과 밤소리를 깔아 준다. 목소리만 남으면 녹음실처럼 들린다.
+                Sound.Still(Murmur, 0.5f / Pace);
+                Sound.Lay(marks.Words, 0.7f, 0.4f);
+                yield return Beat(0.35f);
+            }
             float said = Sound.Voice(mate.Actor.Look, "after") - 0.35f;          // 뒤의 울림은 기다리지 않는다
             float least = (marks.Cuts.Count > 1 ? 0.9f : 0.6f) / Pace;
             for (float t = 0f; t < Mathf.Max(least, said) && !skipping; t += Tick.Step) { Skipped(); yield return null; }          // 말이 끝나기 전에 다음 싸움 소리가 덮지 않게
             film.Finish();
-            if (marks.Air.Length > 0) Sound.Lay("", 0f, 1.2f);
+            if (marks.Air.Length + marks.Words.Length > 0) Sound.Lay("", 0f, 1.2f);
             film.Leave(0.25f / Pace);
             tally.Show(true);          // 연격 글자는 창끝이 비켜난 뒤에
             foreach (DotActor one in hidden) if (one != null) one.gameObject.SetActive(true);

@@ -21,7 +21,7 @@ SOURCE, TARGET = 'ArtDrafts/raw/voice/', 'Assets/Resources/Sound/Voice/'
 # 시작은 소리가 **터지는 순간**이다. 큰 기합은 원본에서 0.3~0.7초에 걸쳐 커지는데, 그대로 두면 입이 벌어진 한참 뒤에 들린다(2026-12-24 사용자).
 CUTS = {
     '주인공_short': ('kangwoon', 2.88, 0.36, 0.12, -7), '주인공_shout': ('kangwoon', 5.32, 1.42, 0.16, -3), '주인공_after': ('kangwoon', 8.25, 0.60, 0.20, -20),
-    '사파주인공_laugh': ('dokyung', 0.24, 0.98, 0.15, -9), '사파주인공_short': ('dokyung', 2.74, 0.60, 0.15, -7), '사파주인공_shout': ('dokyung_laugh', 7.44, 2.52, 0.25, -3), '사파주인공_after': ('dokyung', 7.62, 1.10, 0.30, -14),
+    '사파주인공_laugh': ('dokyung2', 0.78, 0.95, 0.12, -9), '사파주인공_short': ('dokyung2', 2.95, 0.56, 0.12, -6), '사파주인공_shout': ('dokyung2', 4.78, 2.77, 0.25, -3), '사파주인공_after': ('dokyung2', 8.47, 0.95, 0.30, -14),          # 크크큭 · 하앗 · 하! 하하하하 · 하아. 오프닝의 목소리를 본으로 다시 뽑았다(2026-12-26)
     '마교주인공_breath': ('wiji', 0.28, 0.44, 0.12, -13), '마교주인공_short': ('wiji', 2.24, 0.36, 0.12, -9), '마교주인공_shout': ('wiji', 2.24, 0.32, 0.16, -5),
     '하연_short': ('hayeon', 0.76, 0.40, 0.08, -7), '하연_shout': ('hayeon', 3.63, 1.00, 0.30, -6), '하연_after': ('hayeon', 8.97, 1.15, 0.20, -8),          # 핫 · 하아앗 · …나갔다!
     '단목비_breath': ('danmokbi', 1.50, 1.08, 0.12, -13), '단목비_short': ('danmokbi', 4.80, 0.32, 0.08, -9), '단목비_again': ('danmokbi', 7.60, 0.38, 0.10, -7), '단목비_shout': ('danmokbi', 10.20, 0.92, 0.20, -5),          # 내 뒤에 서시오 · 핫 · 핫 · 하앗
@@ -34,6 +34,8 @@ CUTS = {
 # 기합이 아니라 말. 알아들어야 하므로 크기를 고르게 펴고 자음을 세운다(2026-12-26 사용자 — "중얼거려서 잘 모르겠다").
 # 이름: 말 사이의 쉼을 줄일 자리 [(그 토막 안의 시작, 끝, 남길 길이)]
 SPOKEN = {'단목비_breath': [], '하연_after': [], '열아홉_after': [(0.62, 2.50, 0.46)], '독고한_after': [(1.27, 2.40, 0.42)], '여울_breath': [], '여울_after': []}
+# 말은 CUTS 의 크기를 쓰지 않고 모두 -1.5 로 맞춘다. 나직해야 하는 사람만 여기에 적는다(2026-12-26 사용자).
+QUIET = {'열아홉_after': -6.5}
 
 
 def clear(x, pauses, even=0.55, grit=2.6):
@@ -87,7 +89,7 @@ def main():
             loud[:int(0.06 * RATE)] = loud[int(0.06 * RATE)]
             x = x * np.clip(np.max(loud) / loud, 1, 3.2) ** 0.75
         if name in SPOKEN:
-            x, peak = clear(x, SPOKEN[name], *((0.4, 1.8) if dry else ())), -1.5
+            x, peak = clear(x, SPOKEN[name], *((0.4, 1.8) if dry else ())), QUIET.get(name, -1.5)
         rise, fall = int(0.006 * RATE), int(fade * RATE)
         x[:rise] *= np.linspace(0, 1, rise)
         x[-fall:] *= np.linspace(1, 0, fall) ** 1.5
